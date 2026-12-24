@@ -412,7 +412,9 @@ impl World {
         self.log.hours[class][4] += (before - left) as f64;
         left = over(left, "things");
         before = left;
-        self.wear(h, &place, &tr);
+        self.wear(h, &place, &mut tr, &mut left);
+        self.log.hours[class][4] += (before - left) as f64;
+        before = left;
 
         // Thoughts.
         if !self.knobs.still {
@@ -1167,9 +1169,16 @@ impl World {
             }
             let have = h.has(w.d);
             let one = w.n <= 1.0;
-            let missing = if one { if have >= 0.34 { 0.0 } else { 1.0 } } else { w.n - have };
+            let mut missing = if one { if have >= 0.34 { 0.0 } else { 1.0 } } else { w.n - have };
             if missing <= 0.12 * w.n && missing < 1.0 {
                 continue;
+            }
+            // How far along is the one they work on? Many things are made one after the other.
+            let share = match h.doing { Some((d, x)) if d == w.d && x < 1.0 => x, _ => 0.0 };
+            let piece = w.cost / w.n * missing.min(1.0);
+            let can = (*left * 0.8).max(0.0);
+            if missing >= 2.0 && missing * piece - share * piece > can {
+                missing = (can / piece + share).floor().clamp(1.0, missing);
             }
             let hours = w.cost * missing / w.n;
             let months = self.n.t.months(w.d).min(if self.n.t.get(w.d).can.kg > 6.0 { 1.0 / h.moves.max(0.01) } else { 60.0 }).min(60.0);
@@ -1205,20 +1214,21 @@ impl World {
                     continue;
                 }
             }
-            let done = match h.doing { Some((d, x)) if d == w.d => x, _ => 0.0 };
             let can = (*left * 0.8).max(0.0);
-            if hours - done > can {
+            let need = (hours - share * piece).max(0.0);
+            if need > can {
                 // A long piece of work goes on next month, one at a time.
                 if can > 5.0 && h.doing.map_or(true, |x| x.0 == w.d) {
-                    h.doing = Some((w.d, done + can));
+                    let more = (can / piece.max(0.01)).min(1.0 - share);
+                    h.doing = Some((w.d, share + more));
                     *left -= can;
-                    self.made_by(h, w.d, missing * can / hours.max(0.01), tr);
+                    self.made_by(h, w.d, missing.min(1.0) * more, tr);
                     break;
                 }
                 continue;
             }
-            *left -= hours - done;
-            self.made_by(h, w.d, missing * (1.0 - done / hours.max(0.01)).max(0.0), tr);
+            *left -= need;
+            self.made_by(h, w.d, (missing - share * missing.min(1.0)).max(0.0), tr);
             if h.doing.map_or(false, |x| x.0 == w.d) {
                 h.doing = None;
             }
@@ -1271,6 +1281,18 @@ impl World {
             if steps > 60 || q < 1e-3 {
                 continue;
             }
+            // Leftovers and scrap first.
+            let mut q = q;
+            if steps > 1 && self.n.t.is_bulk(d) {
+                let old = h.has(d).min(q);
+                if old > 0.0 {
+                    h.take_gear(d, old);
+                    q -= old;
+                    if q < 1e-3 {
+                        continue;
+                    }
+                }
+            }
             let Ok(i) = h.plan.cost.binary_search_by_key(&d, |m| m.d) else {
                 if d == self.hard_wood || d == self.soft_wood {
                     let kg = q.min(self.life.wood[h.sq as usize]);
@@ -1278,12 +1300,7 @@ impl World {
                     tr.used[Task::Chop as usize] += q / h.speed[Task::Chop as usize];
                     tr.craft[FELL] += q / h.speed[Task::Chop as usize];
                 } else {
-                    // Leftovers and scrap first, then from the ground.
-                    let old = h.has(d).min(q);
-                    if old > 0.0 {
-                        h.take_gear(d, old);
-                    }
-                    self.dig_out(h.sq, d, q - old);
+                    self.dig_out(h.sq, d, q);
                 }
                 continue;
             };
@@ -1336,7 +1353,7 @@ impl World {
     }
 
     /// Things wear out, tear and rot.
-    fn wear(&mut self, h: &mut Hearth, place: &Place, tr: &Traces) {
+    fn wear(&mut self, h: &mut Hearth, place: &Place, tr: &mut Traces, left: &mut f32) {
         let mut broke = false;
         for i in 0..h.shared.len() {
             let (g, d) = h.shared[i];
@@ -1358,6 +1375,16 @@ impl World {
             it.n -= (hours / life).max(it.n.max(1.0) / self.n.t.months(it.d).max(1.0));
             if it.n < 0.34 {
                 broke = true;
+            }
+        }
+        // Some wore out several of a kind in one month. They had to make them all.
+        let more: Vec<(DesignId, f32)> = h.gear.iter().filter(|i| i.n < 0.0 && !self.n.t.is_bulk(i.d)).map(|i| (i.d, -i.n)).collect();
+        for (d, n) in more {
+            let c = h.cost_of(d);
+            if c < FAR {
+                let can = (*left / c.max(1e-3)).min(n);
+                *left -= can * c;
+                self.made_by(h, d, can, tr);
             }
         }
         if broke {

@@ -29,6 +29,8 @@ pub struct Notes {
     pub fires: Vec<DesignId>,
     pub chosen: Vec<(DesignId, DesignId)>,
     pub src: Vec<Src>,
+    /// stuff that lies ready at home, kg
+    pub home: Vec<(DesignId, f32)>,
 }
 #[derive(Clone, Copy, Debug)]
 pub struct Src {
@@ -390,6 +392,8 @@ impl World {
         }
         // For later, when they talk about working together: what would a costly thing save them, if they did not have to pay for it alone?
         let mut together = [(0.0f32, 0.0f32); BIG];
+        s.home.clear();
+        s.home.extend(h.gear.iter().filter(|g| g.n >= 0.05 && n.t.is_bulk(g.d)).map(|g| (g.d, g.n)));
         for round in 0..3 {
             let haul = each[Task::Haul as usize] * h.ease[CARRY];
             let chop = each[Task::Chop as usize] * h.ease[FELL];
@@ -413,12 +417,6 @@ impl World {
                     s.better(d, o.asks, BOUGHT, &idle);
                 }
             }
-            // What lies ready at home.
-            for g in &h.gear {
-                if g.n >= 0.6 && n.t.is_bulk(g.d) {
-                    s.better(g.d, 0.05, BOUGHT, &idle);
-                }
-            }
             let dead_wood = 0.03 + haul * 0.8 * wood_km;
             for (wi, &w) in h.ways.iter().enumerate() {
                 let x = ideas.get(w);
@@ -427,7 +425,12 @@ impl World {
                     let o = n.outcome(o);
                     let mut c = o.hours * (h.ease[x.craft as usize] * s.special[x.special as usize]).sqrt();
                     for &(d, q) in &o.uses {
-                        c += q * if d == t.fuel && (d == hard_wood || d == soft_wood) { dead_wood } else { s.cost[d as usize] };
+                        // What lies ready at home costs next to nothing, as far as it goes.
+                        let home = s.home.iter().find(|x| x.0 == d).map_or(0.0, |x| x.1.min(q));
+                        c += home * 0.05;
+                        if q > home {
+                            c += (q - home) * if d == t.fuel && (d == hard_wood || d == soft_wood) { dead_wood } else { s.cost[d as usize] };
+                        }
                     }
                     for &(d, u) in &o.wears {
                         if shared.contains(&d) {
@@ -668,7 +671,7 @@ impl World {
         h.plan = Plan { month: self.month, sq: h.sq, tool, each, wish, cost, raw, hope, want, food, hours, parts: vec![], together: together.into_iter().filter(|x| x.1 > 1.0).collect() };
         h.stale = false;
         h.news = false;
-        if h.plan.cost.iter().any(|c| c.idea == BOUGHT) {
+        if h.plan.cost.iter().any(|c| c.idea == BOUGHT) || !self.notes.home.is_empty() {
             for i in 0..h.plan.wish.len() {
                 let w = h.plan.wish[i];
                 let parts = self.leaves(h, w.d, w.n);

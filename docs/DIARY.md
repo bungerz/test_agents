@@ -85,3 +85,11 @@ All five causes were mistakes of mine:
 3. A tool was judged by the work people had planned, not by the work they really did. Someone could hunt 71 hours a month and find a bow useless.
 4. A half-finished thing that nobody wanted any more blocked every other long piece of work for good.
 5. People who looked at others' tools forgot that they had oxen themselves.
+
+Three more mistakes turned up while looking at single homes, two of which gave work away for free:
+
+- A bow that lasts 16 hours of use served 145 hours of hunting in a month, and only one was paid for. Now every one that wears out has to be made.
+- When the estimated cost of a long work dropped halfway, the hours already spent came back as free time. Now a long work advances by its share, and many things are made one after the other.
+- A handful of earth at home made people believe that all the earth for a house lay ready. They then waited for someone to sell them the rest, for good.
+
+Without the free hours young worlds grow more slowly: 1,900 people in year 200 in both worlds tried, instead of 3,700 and 2,400.

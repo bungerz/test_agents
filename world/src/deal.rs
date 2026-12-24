@@ -669,8 +669,25 @@ impl World {
             if steps > 60 || q < 1e-3 {
                 continue;
             }
-            let Ok(i) = h.plan.cost.binary_search_by_key(&d, |m| m.d) else { continue };
+            // What lies at home is used first.
+            let bulk = self.n.t.is_bulk(d);
+            let old = if bulk && steps > 1 { h.has(d).min(q) } else { 0.0 };
+            let i = h.plan.cost.binary_search_by_key(&d, |m| m.d);
+            let foreign = i.is_err() && !h.plan.raw.iter().any(|r| r.0 == d && r.1 < FAR);
+            if foreign && bulk {
+                // It cannot be had here at all: all of it has to be there.
+                match out.iter_mut().find(|y| y.0 == d) {
+                    Some(y) => y.1 += q,
+                    None => out.push((d, q)),
+                }
+                continue;
+            }
+            let Ok(i) = i else { continue };
             let x = h.plan.cost[i];
+            if x.idea != BOUGHT && old >= q * 0.999 {
+                continue;
+            }
+            let q = if x.idea == BOUGHT { q } else { q - old };
             if x.idea == BOUGHT {
                 match out.iter_mut().find(|y| y.0 == d) {
                     Some(y) => y.1 += q,

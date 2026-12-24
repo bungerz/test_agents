@@ -261,6 +261,11 @@ impl World {
                 fires.push(m.d);
             }
         }
+        for g in &h.gear {
+            if g.n >= 0.3 && self.n.t.is_bulk(g.d) && !stuffs.contains(&g.d) {
+                stuffs.push(g.d);
+            }
+        }
         for f in [self.hard_wood, self.soft_wood, self.charcoal, self.stone_coal] {
             if stuffs.contains(&f) {
                 fuels.push(f);
@@ -322,7 +327,7 @@ impl World {
         let wish = h.plan.wish.iter().any(|w| speeds(&self.n.t.get(w.d).can, ALL_FACTS, &power, settled)[t] > now * 1.2 && h.has(w.d) < 0.34);
         let known: Vec<(DesignId, f32)> = h.plan.cost.iter().filter(|m| m.hours < FAR && speeds(&self.n.t.get(m.d).can, ALL_FACTS, &power, settled)[t] > now * 1.2).map(|m| (m.d, m.hours)).collect();
         let why = if wish {
-            "wants one, has not made it yet"
+            if h.plan.wish.iter().any(|w| w.gain * 1.5 > w.cost && w.cost < 0.2 * h.hands * crate::body::HOURS && speeds(&self.n.t.get(w.d).can, ALL_FACTS, &power, settled)[t] > now * 1.2) { "makes one first thing next month" } else { "wants one, has not made it yet" }
         } else if !known.is_empty() {
             // Hours a month it saves, less what making it anew costs.
             let pays = known.iter().any(|&(d, c)| {
@@ -473,6 +478,12 @@ impl World {
             let get = |d: DesignId| new.iter().find(|x| x.0 == d).map_or(FAR, |x| x.1).min(h.cost_of(d)).min(if h.has(d) > 0.3 { 2.0 } else { FAR });
             let mut c = o.hours * (h.ease[craft_of(&self.n, t)] * special(special_of(&self.n, t) as u16)).sqrt();
             for &(d, q) in &o.uses {
+                let home = if self.n.t.is_bulk(d) { h.has(d).min(q) } else { 0.0 };
+                c += home * 0.05;
+                let q = q - home;
+                if q <= 0.0 {
+                    continue;
+                }
                 c += q * if d == t.fuel && self.n.t.stuff_of(d).map_or(false, |s| self.n.m.get(s).kind == Kind::Living) { get(d).min(0.1) } else { get(d) };
             }
             for &(d, u) in &o.wears {

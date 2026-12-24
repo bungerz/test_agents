@@ -957,6 +957,14 @@ fn why() {
         println!("{t:?}: {:.1} h a month for each home", hours / homes.len() as f32);
         // A few of them from near.
         let mut shown = 0;
+        if t == Task::Haul {
+            let mut long: Vec<_> = w.alive().filter_map(|h| h.doing.map(|x| (x.1, x.0, h.plan.wish.iter().find(|w| w.d == x.0).map(|w| (w.n, w.gain, w.cost)), h.hands))).collect();
+            long.sort_by(|a, b| b.0.total_cmp(&a.0));
+            println!("  {} homes work on something long; the longest:", long.len());
+            for x in long.iter().take(arg("--look", 0.0) as usize) {
+                println!("    {:.0} h so far, wants {:?} (how many, saves a month, costs), {:.1} hands: {}", x.0, x.2, x.3, w.n.name(x.1).chars().take(120).collect::<String>());
+            }
+        }
         for &i in homes.iter().skip(homes.len() / 7).step_by(5) {
             if shown >= arg("--look", 0.0) as usize || !matches!(t, Task::Haul | Task::Dig | Task::Grind | Task::Far) {
                 break;
