@@ -7,3 +7,4 @@ edition.workspace = true
 world = { path = "../world" }
 trials = { path = "../trials" }
 watch = { path = "../watch" }
+serde_json = "1"

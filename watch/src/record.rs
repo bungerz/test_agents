@@ -1,11 +1,11 @@
 //! Snapshots of a world for the page: what it looked like in one year, in numbers and plain words.
 
 use crate::*;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use world::facts::FACT_TEXT;
 use world::log::Event;
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Group {
     pub id: u32,
     pub born: i32,
@@ -21,7 +21,7 @@ pub struct Group {
     pub words: Vec<(String, i32)>,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Snapshot {
     pub height: Height,
     pub hearths: u32,

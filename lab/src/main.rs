@@ -1,3 +1,5 @@
+mod many;
+
 use trials::plan::*;
 use trials::stairs::*;
 use world::acts::Nature;
@@ -44,8 +46,15 @@ fn main() {
     let what = std::env::args().nth(1).unwrap_or_default();
     match what.as_str() {
         "run" => run(),
+        "many" => many::many(),
         "bodies" => bodies(),
         "same" => same(),
+        "stamp" => {
+            for f in std::env::args().skip(2) {
+                let w = world::world::World::load(&f).unwrap();
+                println!("{f}: year {}, {} people, stamp {:x}", w.month / 12, w.count(), w.stamp());
+            }
+        }
         "watch" => {
             // Reads one or more saved worlds.
             for f in std::env::args().skip(2) {
@@ -108,7 +117,7 @@ fn main() {
             let site = Site::from_map(&n, &k, &land, &life, home, 2);
             trials::earth::together(&mut n, &k, &site, arg("--per-km2", 10.0) as f32, arg("--rich", 3.0) as f32);
         }
-        _ => println!("lab run | stairs | earth | together"),
+        _ => println!("lab run | many | same | room | watch FILE | stairs | earth | together"),
     }
 }
 

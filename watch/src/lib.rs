@@ -3,7 +3,7 @@
 
 pub mod record;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 use trials::plan::{storeys, Book};
 use world::acts::Try;
@@ -14,7 +14,7 @@ use world::things::*;
 use world::world::World;
 
 /// How high a world stands, measured five ways.
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Height {
     pub year: i32,
     pub people: u32,
