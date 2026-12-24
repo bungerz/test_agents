@@ -124,6 +124,27 @@ fn run() {
         }
     }
     println!("{} designs, {} outcomes, {} ideas, {} tries, {} plans", w.n.t.list.len(), w.n.outcomes.len(), w.ideas.list.len(), w.log.tries, w.log.plans);
+    if flag("--time") {
+        println!("seconds: {}", ["nature", "bodies", "meet", "plan", "feed", "make", "notice", "wonder", "roam"].iter().zip(&w.log.time).map(|(n, t)| format!("{n} {t:.1}")).collect::<Vec<_>>().join(", "));
+    }
+    if flag("--hunger") {
+        hunger(&mut w);
+    }
+    if flag("--facts") {
+        // When was each fact first noticed by anyone, how, and how often was it noticed anew?
+        let mut first: std::collections::BTreeMap<u8, (i32, bool, u32, u32)> = Default::default();
+        for (m, _, e) in &w.log.events {
+            if let Event::Noticed { fact, by_try, .. } = e {
+                let x = first.entry(*fact).or_insert((*m, *by_try, 0, 0));
+                if *by_try { x.3 += 1 } else { x.2 += 1 }
+            }
+        }
+        let mut v: Vec<_> = first.into_iter().collect();
+        v.sort_by_key(|x| x.1 .0);
+        for (f, (m, t, a, b)) in v {
+            println!("  year {:>4} {} {:<62} seen {a}, by trying {b}", m / 12, if t { "try " } else { "seen" }, FACT_TEXT[f as usize]);
+        }
+    }
     if flag("--gear") {
         gear(&w);
     }
@@ -205,4 +226,41 @@ fn bodies() {
     for (name, v) in [("health", health), ("reserve", fat), ("fed", fed)] {
         println!("{name:<9}{}", v.iter().map(|x| format!("{:>5.2}", x / per)).collect::<String>());
     }
+}
+
+/// One more year, watching who goes hungry, when, and what they had.
+fn hunger(w: &mut world::world::World) {
+    let mut by = [[0.0f32; 6]; 12];
+    for _ in 0..12 {
+        let m = w.month.rem_euclid(12) as usize;
+        w.step();
+        for h in w.alive() {
+            let kcal: f32 = (0..w.foods.len().min(h.ready.len())).map(|f| h.food[f] * h.ready[f].kcal).sum::<f32>() / (66_000.0 * h.mouths.max(0.5));
+            let b = &mut by[m];
+            b[0] += 1.0;
+            b[1] += h.fed;
+            b[2] += (h.fed < 0.9) as i32 as f32;
+            b[3] += kcal;
+            b[4] += h.lean[m];
+            b[5] += h.fat;
+        }
+    }
+    println!("month: hearths, fed, share hungry, months of food in store, hours for 1,000 kcal, reserve in the body");
+    for (m, b) in by.iter().enumerate() {
+        println!("  {m:>2}: {:>5} {:.3} {:.3} {:.2} {:.2} {:.2}", b[0], b[1] / b[0], b[2] / b[0], b[3] / b[0], b[4] / b[0], b[5] / b[0]);
+    }
+    let has = |f: world::facts::F| w.alive().filter(|h| world::facts::has(h.facts, f)).count();
+    use world::facts::F;
+    println!("know: seeds grow {}, dry keeps {}, seasons return {}, bare ground {}, fed animals stay {}, of {}", has(F::SeedsGrow), has(F::DryKeeps), has(F::SeasonsReturn), has(F::BareGrows), has(F::FedStay), w.alive().count());
+    let mut food: std::collections::BTreeMap<String, f32> = Default::default();
+    for h in w.alive() {
+        for f in &h.plan.food {
+            let n = match f.0 { world::people::From::Part(i) => w.k.parts[i as usize].name.clone(), world::people::From::Beast(i) => format!("hunting {}", w.k.beasts[i as usize].name), world::people::From::Field(i) => format!("sowing {}", w.k.plants[i as usize].name), world::people::From::Kept(i) => format!("keeping {}", w.k.beasts[i as usize].name) };
+            *food.entry(n).or_default() += f.1;
+        }
+    }
+    let total: f32 = food.values().sum();
+    let mut v: Vec<_> = food.into_iter().collect();
+    v.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+    println!("they plan to eat: {}", v.iter().take(14).map(|x| format!("{} {:.0}%", x.0, 100.0 * x.1 / total)).collect::<Vec<_>>().join(", "));
 }

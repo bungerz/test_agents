@@ -48,6 +48,7 @@ impl Default for Traces {
 
 impl World {
     pub fn step(&mut self) {
+        let clock = std::time::Instant::now();
         let m = self.month.rem_euclid(12) as usize;
         if m == 0 {
             self.weather();
@@ -58,6 +59,7 @@ impl World {
         self.wet = wet;
         self.fields_grow(m);
         self.look_around();
+        self.log.time[0] += clock.elapsed().as_secs_f64();
         let mut order: Vec<u32> = (0..self.hearths.len() as u32).filter(|&i| self.hearths[i as usize].alive).collect();
         let mut l = self.luck(0, 3);
         for i in (1..order.len()).rev() {
@@ -68,9 +70,12 @@ impl World {
             self.live(i, &mut h, m);
             self.hearths[i as usize] = h;
         }
+        let clock = std::time::Instant::now();
         for &i in &order {
             self.bodies(i, m);
         }
+        self.log.time[1] += clock.elapsed().as_secs_f64();
+        let clock = std::time::Instant::now();
         for &i in &order {
             if self.hearths[i as usize].alive {
                 self.meet(i);
@@ -79,6 +84,7 @@ impl World {
                 }
             }
         }
+        self.log.time[2] += clock.elapsed().as_secs_f64();
         if m == 5 {
             self.pair_up();
         }
@@ -216,9 +222,12 @@ impl World {
         h.mouths = mouths;
         h.hands = hands;
         let place = self.place(h.sq);
-        if h.stale || h.plan.sq != h.sq || self.month - h.plan.month >= 12 {
+        let since = self.month - h.plan.month;
+        if h.stale && since >= 3 || h.plan.sq != h.sq || since >= 12 || h.plan.raw.is_empty() {
             self.grip(h, &place);
+            let clock = std::time::Instant::now();
             self.replan(h);
+        self.log.time[3] += clock.elapsed().as_secs_f64();
             self.log.plans += 1;
         }
         let total = hands * HOURS;
@@ -244,18 +253,26 @@ impl World {
 
         // Food.
         let need = 66_000.0 * mouths * (1.0 + 0.12 * bare);
-        self.feed(h, &place, m, need, crew, &mut left, &mut tr, &mut l);
+        let clock = std::time::Instant::now();
+            self.feed(h, &place, m, need, crew, &mut left, &mut tr, &mut l);
+        self.log.time[4] += clock.elapsed().as_secs_f64();
         self.herd(h, m, &mut left, &mut tr, &mut l);
         self.work_fields(h, &place, m, &mut left, &mut tr);
 
         // Things.
-        self.make_things(h, &place, &mut left, &mut tr);
+        let clock = std::time::Instant::now();
+            self.make_things(h, &place, &mut left, &mut tr);
+        self.log.time[5] += clock.elapsed().as_secs_f64();
         self.wear(h, &place, &tr);
 
         // Thoughts.
         if !self.knobs.still {
-            self.notice(slot, h, &place, m, &tr, &mut l);
-            self.wonder(slot, h, &place, &mut left, &mut tr, &mut l);
+            let clock = std::time::Instant::now();
+            self.notice(h, &place, m, &tr, &mut l);
+        self.log.time[6] += clock.elapsed().as_secs_f64();
+            let clock = std::time::Instant::now();
+            self.wonder(h, &place, &mut left, &mut tr, &mut l);
+        self.log.time[7] += clock.elapsed().as_secs_f64();
         }
 
         // What the month leaves in body and memory.
@@ -283,7 +300,9 @@ impl World {
             p.health += 0.2 * (aim - p.health) + 0.02 * l.bell();
             p.health = p.health.clamp(0.02, 1.0);
         }
-        self.roam(slot, h, &place, m, &mut l);
+        let clock = std::time::Instant::now();
+            self.roam(slot, h, &place, m, &mut l);
+        self.log.time[8] += clock.elapsed().as_secs_f64();
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -939,12 +958,30 @@ impl World {
             let mut best = (cost_here * 0.9 - stay_worth / per, here);
             // The squares around, sometimes some further off, and where it was good at this time of the year.
             let mut spots: Vec<usize> = place.near.iter().skip(1).map(|&x| x as usize).collect();
-            if hungry || l.chance(0.2) {
+            if !spots.is_empty() && (hungry || l.chance(0.2)) {
                 for _ in 0..4 {
                     let a = spots[l.below(spots.len())];
                     let far: Vec<usize> = self.land.near(a).collect();
                     if let Some(&b) = l.pick(&far) {
                         spots.push(b);
+                    }
+                }
+            }
+            // Now and then the boldest one walks far to see what is there, more often when food is hard to find.
+            let bold = h.who.iter().map(|&p| self.people[p as usize].bold * (self.month - self.people[p as usize].born > 180) as i32 as f32).fold(0.0, f32::max);
+            if l.chance(bold * if hungry { 0.5 } else { 0.1 }) {
+                let (x, y) = ((here % self.land.w) as i32, (here / self.land.w) as i32);
+                for _ in 0..4 {
+                    let (a, b) = (x + l.below(17) as i32 - 8, y + l.below(17) as i32 - 8);
+                    if a >= 0 && b >= 0 && a < self.land.w as i32 && b < self.land.h as i32 {
+                        let s = b as usize * self.land.w + a as usize;
+                        if self.land.sq[s].land && !spots.contains(&s) && s != here {
+                            let c = self.square_cost(h, s, next);
+                            if c < h.round[next].1 {
+                                h.round[next] = (s as u16, c);
+                            }
+                            spots.push(s);
+                        }
                     }
                 }
             }
@@ -1023,7 +1060,7 @@ impl World {
             }
             v += h.tie(o, x.id).map_or(0.01, |t| t.fond * 0.12);
         }
-        self.knobs.company * v.clamp(-0.5, 0.35)
+        self.knobs.company * v.clamp(-0.5, 0.2)
     }
 
     /// They pack what they can carry and walk.

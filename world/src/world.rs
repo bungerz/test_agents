@@ -197,16 +197,21 @@ impl World {
             if !s.land || self.land.near(i).count() < 5 {
                 continue;
             }
+            // What bare hands find there in each month. A place is only as good as its poor months.
             let mut v = 0.0;
-            for j in std::iter::once(i).chain(self.land.near(i)) {
-                for p in &self.k.parts {
-                    if self.k.food(p.stuff).cooked > 0.0 {
-                        let long = (p.m1 as i32 - p.m0 as i32).rem_euclid(12) as f32 + 1.0;
-                        v += self.life.plant_fit[j * self.life.npl + p.plant as usize].min(1.0) * (p.per_km2 * self.k.food(p.stuff).raw * p.hand.min(4.0) / 1.0e6).sqrt() * long.sqrt();
+            for m in 0..12 {
+                let mut food = 0.0;
+                for j in std::iter::once(i).chain(self.land.near(i)) {
+                    for p in &self.k.parts {
+                        let long = (p.m1 as i32 - p.m0 as i32).rem_euclid(12) + 1;
+                        if self.k.food(p.stuff).raw > 0.0 && (m - p.m0 as i32).rem_euclid(12) < long {
+                            food += self.life.plant_fit[j * self.life.npl + p.plant as usize].min(1.0) * p.per_km2 / long as f32 * self.k.food(p.stuff).raw * p.hand.min(4.0);
+                        }
                     }
                 }
+                v += (food / 1.0e4).sqrt();
             }
-            v *= (1.0 - 0.45 * crate::ways::cold(self.land.warmth(i, 0))).max(0.05) * if s.river > 0.4 || s.coast { 1.15 } else { 1.0 };
+            v *= (1.0 - 0.45 * crate::ways::cold(self.land.warmth(i, 0))).max(0.05);
             if v > best.0 {
                 best = (v, i);
             }

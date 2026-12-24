@@ -1,4 +1,4 @@
-# Wild plants. temp: yearly mean in C that suits it (from, to). rain: mm a year (from, to). wet: 1 = only beside water or in marsh.
+# Wild plants, and other food that stays where it is (shellfish, nests). temp: yearly mean in C that suits it (from, to). rain: mm a year (from, to). wet: 1 = only beside water or in marsh, 2 = on the shore, a little of it in rivers.
 # open: 1 = needs open ground, 0 = grows in woods. sow: 1 = grows from seed to food within a year.
 # field: kg of the main part per ha when sown alone in loosened good ground, wild form (early farming trials and old farm records, rounded).
 # seed: kg of seed for one ha. back: how much it takes out of the soil (negative: gives back). src: M = middle of measured ranges, E = estimate
@@ -16,3 +16,5 @@ flax,6,18,400,1000,0,1,0,1,350,70,1.2,M
 earth nut,5,20,350,1300,0,0,0,1,3000,500,0.8,E
 bulrush,4,24,250,2500,1,1,0,0,0,0,0,M
 grass,0,24,200,1500,0,1,0,0,0,0,0,M
+shell banks,2,30,0,9999,2,0,0,0,0,0,0,E
+nests,-5,26,200,2500,0,0,0,0,0,0,0,E

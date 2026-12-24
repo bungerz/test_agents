@@ -55,7 +55,7 @@ struct Thinker<'a> {
 
 impl World {
     /// Now and then someone notices what nature does, when it happens in front of them.
-    pub(crate) fn notice(&mut self, slot: u32, h: &mut Hearth, place: &Place, m: usize, tr: &Traces, l: &mut Luck) {
+    pub(crate) fn notice(&mut self, h: &mut Hearth, place: &Place, m: usize, tr: &Traces, l: &mut Luck) {
         // Fire comes from lightning, and goes out on the way if nobody can make a new one.
         let makes_fire = has(h.facts, F::RubFire);
         if !h.has_fire {
@@ -68,7 +68,8 @@ impl World {
             h.stale = true;
         }
         let k = h.facts;
-        if k.count_ones() as usize >= FACT_COUNT {
+        // Looked at once in three months, with three times the chance.
+        if k.count_ones() as usize >= FACT_COUNT || (self.month as u32 + h.id) % 3 != 0 {
             return;
         }
         let fire = h.has_fire;
@@ -84,63 +85,73 @@ impl World {
             }
         };
         let yes = |b: bool| b as i32 as f32;
-        s(F::Sharp, 0.01 + 0.03 * yes(made(0, 4)));
-        s(F::LongSwing, 0.001 + 0.004 * yes(used(Task::Pound) > 0.0 || used(Task::Chop) > 0.0));
-        s(F::Tough, 0.006 * yes(tr.made));
-        s(F::GlassyBreaks, 0.012 * yes(near(self, "flint") || near(self, "obsidian")));
-        s(F::RoughRubs, 0.004);
-        s(F::Springs, 0.0015 + 0.004 * yes(used(Task::Chop) > 0.0));
-        s(F::Twisting, 0.002 + 0.01 * yes(made(8, 9)));
-        s(F::Crossing, 0.002 + 0.01 * yes(made(9, 9)));
+        // Seen while working with stone, wood and fibre.
+        s(F::Sharp, 0.01 + 0.02 * yes(made(0, 4)));
+        s(F::LongSwing, 0.004 * yes(used(Task::Pound) > 0.0 || used(Task::Chop) > 0.0));
+        s(F::Tough, 0.007 * yes(tr.made));
+        s(F::GlassyBreaks, 0.008 * yes(near(self, "flint") || near(self, "obsidian")));
+        s(F::RoughRubs, 0.006);
+        s(F::Springs, 0.004 * yes(used(Task::Chop) > 0.0));
+        s(F::Twisting, 0.003 + 0.007 * yes(made(8, 9)));
+        s(F::Crossing, 0.002 + 0.006 * yes(made(8, 9)));
         s(F::Hollow, 0.006);
-        s(F::Tight, 0.004);
-        s(F::Rolling, 0.0008 + 0.004 * yes(used(Task::Chop) > 3.0));
-        s(F::Turning, 0.0003 + 0.002 * yes(have(self, &|c| c.turn > 0.0) || made(4, 4)));
-        s(F::Floating, 0.008 * yes(place.water));
-        s(F::WideCatches, 0.0004 + 0.002 * yes(have(self, &|c| c.flat > 0.5) && (place.water || place.power.wind > 15.0)));
+        s(F::Tight, 0.003 + 0.004 * yes(have(self, &|c| c.dry > 0.5)));
+        s(F::Rolling, 0.003 * yes(used(Task::Chop) > 3.0));
+        s(F::Turning, 0.003 * yes(have(self, &|c| c.turn > 0.0)) + 0.0015 * yes(made(4, 4) || made(8, 8)));
+        s(F::Floating, 0.006 * yes(place.water));
+        s(F::WideCatches, 0.002 * yes(have(self, &|c| c.flat > 0.5) && (place.water || place.power.wind > 15.0)));
         s(F::FurWarms, 0.03 * yes(tr.meat) * place.warmth[m].min(12.0).max(0.0).mul_add(-0.08, 1.0));
-        s(F::CoverDry, 0.02);
+        s(F::CoverDry, 0.015);
         s(F::WideDigs, 0.004 * yes(used(Task::Dig) > 0.0));
-        s(F::RubFire, 0.0006 + 0.002 * yes(fire) + 0.002 * yes(made(2, 4)));
-        s(F::FireCooks, 0.08 * yes(fire));
-        s(F::FireHardens, 0.004 * yes(fire && near(self, "clay")));
+        // Seen at the fire.
+        s(F::RubFire, 0.003 * yes(made(2, 4)) + 0.0015 * yes(fire));
+        s(F::FireCooks, 0.05 * yes(fire));
+        s(F::FireHardens, 0.003 * yes(fire && near(self, "clay")));
         s(F::ClosedHotter, 0.0015 * yes(fire) + 0.004 * yes(made(13, 14)));
-        s(F::AirHotter, 0.0025 * yes(fire) + 0.004 * yes(made(13, 14)));
-        s(F::SmotherChar, 0.003 * yes(fire));
-        s(F::StoneChanges, yes(fire) * (0.0004 + 0.0015 * yes(near(self, "green stone") || near(self, "red iron stone") || near(self, "limestone") || near(self, "lead stone")) + 0.006 * yes(made(13, 14))));
-        s(F::Pouring, 0.0002 * yes(fire) + 0.02 * yes(made(6, 7)) + 0.01 * yes(made(14, 14)));
-        s(F::MixHarder, 0.006 * yes(made(6, 7)));
-        s(F::HammerHard, 0.015 * yes(made(6, 6)));
-        s(F::Quench, 0.008 * yes(made(6, 6)));
+        s(F::AirHotter, 0.002 * yes(fire) + 0.004 * yes(made(13, 14)));
+        s(F::SmotherChar, 0.0025 * yes(fire));
+        let ore = near(self, "green stone") || near(self, "red iron stone") || near(self, "limestone") || near(self, "lead stone");
+        s(F::StoneChanges, 0.0006 * yes(fire && ore) + 0.0015 * yes(made(13, 13) && ore) + 0.006 * yes(made(14, 14)));
+        s(F::Pouring, 0.004 * yes(fire && made(6, 6)) + 0.006 * yes(made(14, 14)));
+        s(F::MixHarder, 0.005 * yes(made(7, 7)));
+        s(F::HammerHard, 0.01 * yes(made(6, 6)));
+        s(F::Quench, 0.004 * yes(fire && made(6, 6)));
         s(F::SandMelts, 0.001 * yes(made(13, 14)));
-        s(F::LimeSets, 0.0006 * yes(fire && near(self, "limestone")) + 0.003 * yes(made(14, 14)));
-        s(F::SeedsGrow, 0.0015 * yes(tr.seeds) * (1.0 + (stays as f32 / 12.0).min(5.0)));
-        s(F::WaterGrows, 0.0015 + 0.004 * yes(tr.craft[TEND] > 0.0));
-        s(F::BareGrows, 0.001 * yes(used(Task::Dig) > 5.0) + 0.012 * yes(tr.craft[TEND] > 0.0 || tr.craft[BREAK_GROUND] > 0.0));
-        s(F::FeedSoil, 0.0003 + 0.002 * yes(tr.craft[TEND] > 0.0) + 0.004 * yes(!h.herd.is_empty() && tr.craft[TEND] > 0.0));
-        s(F::LikeParents, 0.0008 + 0.003 * yes(!h.herd.is_empty() || tr.craft[TEND] > 0.0));
-        s(F::FedStay, 0.0008 * yes(tr.meat) * (1.0 + (stays as f32 / 12.0).min(3.0)));
-        s(F::DryKeeps, 0.006 * yes(tr.seeds || tr.meat));
+        s(F::LimeSets, 0.0005 * yes(fire && near(self, "limestone")) + 0.003 * yes(made(14, 14)));
+        // Seen in plants and animals.
+        let years = stays as f32 / 12.0;
+        s(F::SeedsGrow, 0.0015 * yes(tr.seeds) * (1.0 + years.min(5.0)));
+        s(F::WaterGrows, 0.001 * yes(tr.seeds) + 0.004 * yes(tr.craft[TEND] > 0.0));
+        s(F::BareGrows, 0.0012 * yes(used(Task::Dig) > 5.0) + 0.01 * yes(tr.craft[TEND] > 0.0 || tr.craft[BREAK_GROUND] > 0.0));
+        s(F::FeedSoil, 0.002 * yes(tr.craft[TEND] > 0.0) + 0.003 * yes(!h.herd.is_empty() && tr.craft[TEND] > 0.0));
+        s(F::LikeParents, 0.003 * yes(!h.herd.is_empty() || tr.craft[TEND] > 0.0));
+        s(F::FedStay, 0.0008 * yes(tr.meat) * (1.0 + years.min(3.0)));
+        s(F::BeastsPull, 0.004 * yes(!h.herd.is_empty()));
+        // Seen with food kept for later.
+        s(F::DryKeeps, 0.005 * yes(tr.seeds || tr.meat));
         s(F::SaltSmoke, 0.003 * yes(fire && tr.meat));
-        s(F::MiceGnaw, 0.03 * yes(tr.stored > 0.0));
+        s(F::MiceGnaw, 0.02 * yes(tr.stored > 0.0));
         s(F::Souring, 0.004 * yes(have(self, &|c| c.wet > 0.5)));
-        s(F::Soaking, 0.002 * yes(place.water));
-        s(F::BarkKeepsHide, 0.0008 * yes(tr.meat));
-        s(F::BeastsPull, 0.006 * yes(!h.herd.is_empty()));
+        s(F::Soaking, 0.002 * yes(place.water && (tr.seeds || made(8, 9))));
+        s(F::BarkKeepsHide, 0.0015 * yes(tr.meat && have(self, &|c| c.wet > 0.5)));
+        // Seen in water, wind and steam.
         s(F::WaterPushes, 0.0015 * yes(place.power.water > 0.0));
-        s(F::WindPushes, 0.0008 + 0.002 * yes(have(self, &|c| c.flat > 0.5)));
-        s(F::SteamPushes, 0.0003 * yes(fire && have(self, &|c| c.wet > 0.5 && c.heat_ok > 700.0)));
+        s(F::WindPushes, 0.0025 * yes(have(self, &|c| c.flat > 0.5)));
+        s(F::SteamPushes, 0.0005 * yes(fire && have(self, &|c| c.wet > 0.5 && c.heat_ok > 700.0)));
+        // Seen by those who look back.
         s(F::SeasonsReturn, 0.012);
         s(F::Practice, 0.01);
-        s(F::CrowdSick, 0.001 * (self.mouths_at[h.sq as usize] / 50.0).min(3.0));
-        s(F::PressMoulds, 0.002 * yes(near(self, "clay")) + 0.006 * yes(made(5, 5)));
+        s(F::CrowdSick, 0.001 * (self.mouths_at[h.sq as usize] / 50.0).min(5.0));
+        s(F::PressMoulds, 0.0015 * yes(near(self, "clay")) + 0.006 * yes(made(5, 5)));
         let heads = (h.hands / 2.0).min(4.0);
         for (f, p) in seen {
-            if l.chance(p * self.knobs.notice * heads) {
+            // What is ten times harder to see comes a hundred times less often.
+            let p = 0.01 * (p / 0.01).powi(2);
+            if l.chance(p * 0.3 * self.knobs.notice * heads) {
                 // Whoever is most curious sees it first, mostly.
                 let Some(p) = self.someone(h, l) else { return };
                 if l.chance(self.people[p as usize].curious) {
-                    self.learn_fact(slot, h, p, f as u8);
+                    self.learn_fact(h, p, f as u8, false);
                 }
             }
         }
@@ -163,10 +174,10 @@ impl World {
         best
     }
 
-    fn learn_fact(&mut self, _slot: u32, h: &mut Hearth, p: u32, f: u8) {
+    fn learn_fact(&mut self, h: &mut Hearth, p: u32, f: u8, by_try: bool) {
         if h.facts >> f & 1 == 0 {
             let who = self.people[p as usize].id;
-            self.log.events.push((self.month, h.sq, Event::Noticed { fact: f, who }));
+            self.log.events.push((self.month, h.sq, Event::Noticed { fact: f, who, by_try }));
             h.stale = true;
         }
         self.people[p as usize].facts |= 1 << f;
@@ -174,25 +185,26 @@ impl World {
     }
 
     /// With time to spare, someone imagines a few things and tries the most promising one.
-    pub(crate) fn wonder(&mut self, slot: u32, h: &mut Hearth, place: &Place, left: &mut f32, tr: &mut Traces, l: &mut Luck) {
+    pub(crate) fn wonder(&mut self, h: &mut Hearth, place: &Place, left: &mut f32, tr: &mut Traces, l: &mut Luck) {
         if *left < 6.0 {
             return;
         }
         let Some(p) = self.someone(h, l) else { return };
         let curious = self.people[p as usize].curious;
-        h.tries += self.knobs.wonder * curious * (0.35 + (*left / 200.0).min(1.5)) * (h.hands / 2.0).min(3.0);
+        // A well thought-out try at something quite new is rare: about one in ten years for a grown person.
+        h.tries += 0.05 * self.knobs.wonder * curious * (0.35 + (*left / 200.0).min(1.5)) * (h.hands / 2.0).min(3.0);
         let mut times = 0;
         while h.tries >= 1.0 && times < 4 && *left > 4.0 {
             h.tries -= 1.0;
             times += 1;
             self.log.tries += 1;
-            self.one_try(slot, h, place, p, left, tr, l);
+            self.one_try(h, place, p, left, tr, l);
         }
         h.tries = h.tries.min(2.0);
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn one_try(&mut self, slot: u32, h: &mut Hearth, place: &Place, p: u32, left: &mut f32, tr: &mut Traces, l: &mut Luck) {
+    fn one_try(&mut self, h: &mut Hearth, place: &Place, p: u32, left: &mut f32, tr: &mut Traces, l: &mut Luck) {
         let know = h.facts;
         let beasts: f32 = h.herd.iter().filter(|x| self.k.beasts[x.0 as usize].pull >= 1.0).map(|x| x.1).sum();
         let settled = h.moves < 0.1;
@@ -262,7 +274,7 @@ impl World {
                 }
                 if let Some(f) = best.1 {
                     if l.chance(0.5 * self.knobs.notice.min(2.0)) {
-                        self.learn_fact(slot, h, p, f as u8);
+                        self.learn_fact(h, p, f as u8, true);
                     }
                 }
             }
@@ -414,7 +426,7 @@ impl World {
             }
             // A fact of nature told or seen.
             let new = o.facts & !h.facts;
-            if new != 0 && l.chance(0.25 * self.knobs.learn * open) {
+            if new != 0 && l.chance(0.1 * self.knobs.learn * open) {
                 let c = l.below(new.count_ones() as usize);
                 let f = (0..64).filter(|f| new >> f & 1 == 1).nth(c).unwrap() as u8;
                 if let Some(p) = self.someone(&h, &mut l) {

@@ -35,6 +35,8 @@ pub struct Plant {
     pub temp: (f32, f32),
     pub rain: (f32, f32),
     pub wet: bool,
+    /// lives on the shore
+    pub shore: bool,
     pub open: bool,
     pub tree: bool,
     pub sow: bool,
@@ -103,7 +105,7 @@ impl Kinds {
         let t = Table::new(include_str!("../data/plants.csv"));
         for r in &t.rows {
             let n = |c: &str| t.num(r, c);
-            k.plants.push(Plant { name: r[0].clone(), temp: (n("t0"), n("t1")), rain: (n("r0"), n("r1")), wet: n("wet") > 0.5, open: n("open") > 0.5, tree: n("tree") > 0.5, sow: n("sow") > 0.5, field: n("field"), seed: n("seed"), back: n("back") });
+            k.plants.push(Plant { name: r[0].clone(), temp: (n("t0"), n("t1")), rain: (n("r0"), n("r1")), wet: n("wet") == 1.0, shore: n("wet") == 2.0, open: n("open") > 0.5, tree: n("tree") > 0.5, sow: n("sow") > 0.5, field: n("field"), seed: n("seed"), back: n("back") });
         }
         let mut foods: Vec<(StuffId, Food)> = vec![];
         let mut add = |m: &mut Matter, name: &str, f: Food| -> StuffId {
@@ -245,7 +247,7 @@ impl Life {
             let s = land.sq[i];
             for p in &k.plants {
                 let mut f = if s.land { fits(s.warm, p.temp) * fits(s.rain, p.rain) } else { 0.0 };
-                f *= if p.wet { s.wet } else if p.open { s.open } else if p.tree { 1.0 - s.open * 0.9 } else { 0.4 + 0.6 * (1.0 - s.open) };
+                f *= if p.shore { if s.coast { 1.0 } else if s.river > 1.0 { 0.08 } else { 0.0 } } else if p.wet { s.wet } else if p.open { s.open } else if p.tree { 1.0 - s.open * 0.9 } else { 0.4 + 0.6 * (1.0 - s.open) };
                 // Not every kind made it to every place.
                 f *= if luck.chance(0.85) { luck.between(0.4, 1.3) } else { 0.0 };
                 l.plant_fit.push(f.min(1.2));
@@ -291,7 +293,7 @@ impl Life {
                     let year = p.per_km2 * KM2 * fit * if plant.tree { woods } else { 1.0 } * if plant.wet { 1.0 } else { wet.powf(0.8) };
                     // Most is there at the start of the season; the rest comes slowly.
                     let first = month == p.m0 as usize;
-                    *x += year * if long <= 1.0 { 1.0 } else if first { 0.5 } else { 0.5 / (long - 1.0) };
+                    *x = (*x + year * if long <= 1.0 { 1.0 } else if long >= 12.0 { 1.0 / 12.0 } else if first { 0.5 } else { 0.5 / (long - 1.0) }).min(year);
                 } else {
                     *x *= 0.25;
                 }

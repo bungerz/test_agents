@@ -15,6 +15,9 @@ lentils,wild lentil,,40,5,6,0.4,none,800,3200,0,0,24,M
 linseed,flax,,40,6,7,0.3,none,2000,4000,1,0,18,M
 earth nuts,earth nut,,260,3,10,5,dig,550,900,0,0,3,E
 bulrush roots,bulrush,,40000,8,2,5,dig,350,750,1,0,3,M
+# Shellfish: live weight with shell, about a quarter is food. A few tonnes a year for each km of good shore.
+shellfish,shell banks,,400,0,11,4,none,180,200,0,0,0.2,E
+eggs,nests,,15,3,5,0.7,none,1300,1450,0,0,0.7,M
 flax fibre,flax,flax fibre,250,6,8,0.5,soft,0,0,0,0,0,M
 bast fibre,linden and willow,bast fibre,4000,4,8,2,soft,0,0,0,0,0,E
 bark,oak,bark,9000,0,11,3,soft,0,0,0,0,0,E

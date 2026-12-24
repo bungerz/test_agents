@@ -102,7 +102,7 @@ pub struct Made {
     pub way: Try,
 }
 
-pub const FOODS: usize = 16;
+pub const FOODS: usize = 20;
 pub const SOWN: usize = 16;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
