@@ -65,7 +65,15 @@ impl World {
         for i in (1..order.len()).rev() {
             order.swap(i, l.below(i + 1));
         }
+        if self.knobs.strife {
+            let clock = std::time::Instant::now();
+            self.strife(&order);
+            self.log.time[9] += clock.elapsed().as_secs_f64();
+        }
         for &i in &order {
+            if !self.hearths[i as usize].alive {
+                continue;
+            }
             let mut h = std::mem::take(&mut self.hearths[i as usize]);
             self.live(i, &mut h, m);
             self.hearths[i as usize] = h;
@@ -309,6 +317,8 @@ impl World {
         }
 
         h.free = left;
+        h.robbed *= 0.96;
+        h.scare *= 0.85;
         // What the month leaves in body and memory.
         for t in 0..TASKS {
             h.load[t] += 0.08 * (tr.used[t] - h.load[t]);
@@ -355,7 +365,7 @@ impl World {
             if !plans_ahead {
                 return 0.0;
             }
-            let s = (-1.0 / keeps.max(0.1)).exp() * mice;
+            let s = (-1.0 / keeps.max(0.1)).exp() * mice * (1.0 - h.robbed).max(0.3);
             let (mut best, mut x) = (0.0f32, 1.0f32);
             for j in 1..12 {
                 x *= s;
@@ -802,6 +812,7 @@ impl World {
                 }
                 if ha > 0.0 {
                     let real = kg / ha / self.first_guess(h, place, j).max(1.0);
+                    self.count_crop(h, kg);
                     h.grown[j] = if h.grown[j] == 0.0 { real.clamp(0.1, 5.0) } else { h.grown[j] + 0.35 * (real - h.grown[j]) };
                 }
             }
@@ -1143,15 +1154,15 @@ impl World {
         let sown = self.fields_at[h.sq as usize].iter().filter(|&&p| { let q = &self.patches[p as usize]; q.by == h.id && (q.sown > 0.0 || q.ripe > 0.0) }).count();
         let heavy: f32 = h.gear.iter().filter(|i| self.n.t.get(i.d).can.kg > 6.0).map(|i| h.plan.cost.binary_search_by_key(&i.d, |m| m.d).map_or(5.0, |x| h.plan.cost[x].hours) * i.n).sum();
         let months_of_food = kcal / (66_000.0 * h.mouths.max(0.5));
-        let hungry = h.fed < 0.98 || h.lean[m] > 2.0;
+        let hungry = h.fed < 0.98 || h.lean[m] > 2.0 || h.scare > 0.5;
         let look = hungry || (sown == 0 && months_of_food < 0.5 && l.chance(0.35)) || l.chance(0.01);
         if look && sown == 0 || h.fed < 0.8 {
             let here = h.sq as usize;
             let cost_here = self.square_cost(h, here, next);
-            let stay_worth = heavy / 6.0 + months_of_food * 40.0 * h.mouths + sown as f32 * 150.0;
+            let stay_worth = (1.0 - h.scare) * heavy / 6.0 + months_of_food * 40.0 * h.mouths + sown as f32 * 150.0;
             let per = 66.0 * h.mouths.max(0.5);
             let walk = |w: &World, to: usize| (12.0 + 0.35 * w.land.km(here, to)) * h.hands / per;
-            let mut best = (cost_here * 0.9 - stay_worth / per, here);
+            let mut best = (cost_here * 0.9 + 0.5 * h.scare - stay_worth / per, here);
             // The squares around, sometimes some further off, and where it was good at this time of the year.
             let mut spots: Vec<usize> = place.near.iter().skip(1).map(|&x| x as usize).collect();
             if !spots.is_empty() && (hungry || l.chance(0.2)) {
@@ -1572,6 +1583,9 @@ impl World {
             h.fat = o.fat;
             h.load = o.load;
             h.safe = o.safe;
+            h.fear = o.fear;
+            h.raid = o.raid;
+            h.robbed = o.robbed;
             h.round = o.round;
             h.seen_fine = o.seen_fine;
             for t in &o.ties {

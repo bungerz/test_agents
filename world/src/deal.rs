@@ -66,6 +66,10 @@ impl Hearth {
         self.passed.iter().find(|p| p.d == d)
     }
     pub fn learn_passed(&mut self, d: DesignId, worth: f32, often: f32) {
+        debug_assert!(worth.is_finite());
+        if !(worth.is_finite() && often > 0.0) {
+            return;
+        }
         match self.passed.iter_mut().find(|p| p.d == d) {
             Some(p) => {
                 let w = often / (p.often + often).max(0.01);
@@ -111,7 +115,7 @@ impl Hearth {
         let ready = r.hours * 1000.0 / r.kcal;
         let mut best = self.lean[m] * if self.fed < 0.95 { 2.0 } else { 1.0 };
         if has(self.facts, F::DryKeeps) && has(self.facts, F::SeasonsReturn) {
-            let s = 0.93 * (-1.0 / keeps.max(0.1)).exp();
+            let s = 0.93 * (-1.0 / keeps.max(0.1)).exp() * (1.0 - self.robbed).max(0.3);
             let mut x = 1.0;
             for j in 1..10 {
                 x *= s;
@@ -314,6 +318,9 @@ impl World {
                 h.learn_passed(p.d, p.worth * same, 0.05 * p.often.min(4.0));
             }
         }
+        // How it goes with those who are caught, and with those who go out to take.
+        h.fear += 0.08 * (o.fear - h.fear);
+        h.raid += 0.05 * (o.raid - h.raid);
         // A friend in need.
         if h.fed < 0.95 && fond > 0.2 && o.months_of_food() > 1.5 {
             let want = 0.3 * 66_000.0 * h.mouths;
@@ -350,6 +357,9 @@ impl World {
     /// Goes to the one who offered it and gets `q` of these, for something in return.
     /// Gives back the hours of work this takes now, or nothing if they do not agree.
     pub(crate) fn buy(&mut self, h: &mut Hearth, what: Good, q: f32, free: f32, tr: &mut Traces) -> Option<f32> {
+        if !(q > 1e-4) {
+            return Some(0.0);
+        }
         let i = h.offers.iter().position(|x| x.what == what)?;
         let of = h.offers[i];
         let gone = |w: &World| {

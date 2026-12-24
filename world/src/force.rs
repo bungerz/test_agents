@@ -1,0 +1,488 @@
+//! Taking what others have, being seen, getting it back, going out with friends, and fighting.
+//! Nothing here says that anything belongs to anyone. People see who put a thing there,
+//! and they are angry when something they counted on is gone.
+
+use crate::deal::Good;
+use crate::luck::Luck;
+use crate::people::*;
+use crate::plan::ripe_month;
+use crate::things::*;
+use crate::world::World;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize, PartialOrd, Ord, Hash)]
+pub enum Harm {
+    /// taken when nobody was meant to look
+    Took,
+    /// taken by those who were stronger
+    Forced,
+    /// did not do what they had said
+    Failed,
+}
+/// Something done to someone this month that at least the one it was done to knows of.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Deed {
+    pub harm: Harm,
+    pub doer: (u32, u32),
+    pub to: (u32, u32),
+    /// hours it cost the one it was done to
+    pub hours: f32,
+    /// who saw it, besides the two
+    pub seen: bool,
+    /// already made good by the doer
+    pub settled: f32,
+}
+
+/// What was carried off: hours it was worth to the taker, and to the one who lost it.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Moved {
+    pub won: f32,
+    pub lost: f32,
+}
+
+impl World {
+    /// Strength of a hearth if it comes to blows: grown people, their health and what is in their hands.
+    pub fn might_of(&self, h: &Hearth) -> f32 {
+        let arms = 1.0 + 0.6 * (h.own_speed[Task::Near as usize] / 0.35).min(3.0) + 0.6 * (h.own_speed[Task::Far as usize] / 0.35).min(3.0);
+        h.who.iter().map(|&p| { let p = &self.people[p as usize]; let age = (self.month - p.born) as f32 / 12.0; if age < 13.0 { 0.0 } else { crate::body::strength(age) * p.health * if p.due >= 0 { 0.4 } else { 1.0 } } }).sum::<f32>() * arms
+    }
+    fn boldest(&self, h: &Hearth) -> f32 {
+        h.who.iter().filter(|&&p| self.month - self.people[p as usize].born > 168).map(|&p| self.people[p as usize].bold).fold(0.0, f32::max)
+    }
+    /// Those nearby who would stand by this hearth, and how strong they are together.
+    pub fn friends_at_hand(&self, slot: u32, against: u32) -> Vec<(u32, f32)> {
+        let h = &self.hearths[slot as usize];
+        let mut out = vec![];
+        for t in &h.ties {
+            if t.fond < 0.5 || t.slot == against {
+                continue;
+            }
+            let o = &self.hearths[t.slot as usize];
+            if !o.alive || o.id != t.id || self.land.km(o.sq as usize, h.sq as usize) > 7.5 {
+                continue;
+            }
+            let back = o.tie(slot, h.id).map_or(0.0, |x| x.fond);
+            let foe = o.tie(against, self.hearths[against as usize].id).map_or(0.0, |x| x.fond);
+            if back > 0.4 && back > foe {
+                out.push((t.slot, o.might * (back - foe.max(0.0)).min(1.0)));
+            }
+        }
+        out
+    }
+
+    /// Everything of the month that people do to each other against their will.
+    pub(crate) fn strife(&mut self, order: &[u32]) {
+        self.deeds.clear();
+        for &i in order {
+            if self.hearths[i as usize].alive {
+                let x = self.might_of(&self.hearths[i as usize]);
+                self.hearths[i as usize].might = x;
+            }
+        }
+        for &i in order {
+            if !self.hearths[i as usize].alive || self.hearths[i as usize].mouths <= 0.0 {
+                continue;
+            }
+            let mut l = self.luck(self.hearths[i as usize].id as u64, 9);
+            let bold = self.boldest(&self.hearths[i as usize]);
+            let hungry = self.hearths[i as usize].fed < 0.95;
+            if l.chance(0.15 + 0.5 * bold) {
+                self.pilfer(i, &mut l, bold);
+            }
+            if l.chance((0.02 + 0.1 * bold) * if hungry { 3.0 } else { 1.0 }) {
+                self.go_out_and_take(i, &mut l, bold);
+            }
+        }
+    }
+
+    /// Sees something at a neighbour's and thinks of taking it while nobody looks.
+    fn pilfer(&mut self, slot: u32, l: &mut Luck, bold: f32) {
+        let sq = self.hearths[slot as usize].sq as usize;
+        let at = if self.here[sq].len() > 1 && l.chance(0.8) { sq } else {
+            let near: Vec<usize> = self.land.near(sq).filter(|&j| !self.here[j].is_empty()).collect();
+            match l.pick(&near) { Some(&j) => j, None => return }
+        };
+        let other = self.here[at][l.below(self.here[at].len())];
+        if other == slot || !self.hearths[other as usize].alive {
+            return;
+        }
+        let h = std::mem::take(&mut self.hearths[slot as usize]);
+        let o = std::mem::take(&mut self.hearths[other as usize]);
+        let m = self.month.rem_euclid(12) as usize;
+        let fond = h.tie(other, o.id).map_or(0.0, |t| t.fond);
+        // What would be worth it, how much, and how easily one is seen.
+        let mut best: (f32, Good, f32, f32, u32) = (5.0, Good::Hands, 0.0, 0.0, NOBODY);
+        if fond < 0.5 {
+            let eyes = (0.6 + 0.08 * o.who.len() as f32).min(1.4);
+            let watch = self.pact_watch(&o);
+            // Many free hours make a saved hour worth less.
+            let need = if h.fed < 0.95 { 1.6 } else { 1.0 - 0.5 * h.spare.clamp(0.0, 1.0) };
+            let dread = h.fear * (o.might / h.might.max(0.1)).clamp(0.3, 3.0);
+            let word = self.pact_dread(&h, &o);
+            let far = if at == sq { 2.0 } else { 6.0 };
+            let mut think = |v: f32, effort: f32, p: f32, g: Good, q: f32, patch: u32| {
+                let p = (p * eyes + watch).clamp(0.08, 0.95);
+                let score = v * need * (1.0 - 1.5 * fond.max(0.0)) - effort - far - p * (dread + word);
+                if score > best.0 {
+                    best = (score, g, q, p, patch);
+                }
+            };
+            for f in 0..self.foods.len() {
+                if o.food[f] > 5.0 {
+                    let kg = (o.food[f] * 0.4).min(h.hands * 15.0);
+                    think(kg * h.dear[f], 0.5, 0.5, Good::Food(f as u8), kg, NOBODY);
+                }
+            }
+            for &p in &self.fields_at[at] {
+                let q = &self.patches[p as usize];
+                if q.by == o.id && q.ripe > 5.0 {
+                    let Some(pt) = self.k.parts.iter().find(|x| x.plant == q.line.kind && self.k.food(x.stuff).cooked > 0.0) else { continue };
+                    let f = self.food_of[pt.stuff as usize];
+                    let per = 1.0 / (pt.hand * q.reaping(q.ripe / q.ha)).max(0.1);
+                    let kg = q.ripe.min(30.0 / per).min(h.hands * 30.0);
+                    think(kg * h.dear[f as usize], kg * per * (1.0 + q.fenced), 0.3 + 0.2 * q.fenced, Good::Food(f), kg, p);
+                    break;
+                }
+            }
+            for s in &o.herd {
+                if s.n >= 2.0 {
+                    let b = &self.k.beasts[s.kind as usize];
+                    let meat = b.kg * b.meat * h.dear[self.food_of[self.k.meat as usize] as usize] * 0.6;
+                    think(meat.max(self.worth(&h, Good::Beast(s.kind), m)), 1.0, 0.35, Good::Beast(s.kind), 1.0, NOBODY);
+                }
+            }
+            for _ in 0..3 {
+                if let Some(g) = l.pick(&o.gear) {
+                    if self.n.t.get(g.d).can.kg < 40.0 && g.n >= 0.5 {
+                        let q = g.n.min(1.0);
+                        think(self.worth(&h, Good::Thing(g.d), m) * q, 0.5, 0.5, Good::Thing(g.d), q, NOBODY);
+                    }
+                }
+            }
+        }
+        self.hearths[slot as usize] = h;
+        self.hearths[other as usize] = o;
+        let (_, what, q, p, patch) = best;
+        if what == Good::Hands || !l.chance(0.3 + 0.7 * bold) {
+            return;
+        }
+        let moved = self.carry_off(slot, other, what, q, patch);
+        self.log.now.taken += 1;
+        self.log.now.taken_hours += moved.lost;
+        if !l.chance(p) {
+            // Nobody knows who it was.
+            return;
+        }
+        self.log.now.seen += 1;
+        let (hid, oid, month) = (self.hearths[slot as usize].id, self.hearths[other as usize].id, self.month);
+        self.hearths[other as usize].feel(slot, hid, -0.2 - 0.3 * (moved.lost / 100.0).min(1.0), -0.4, month);
+        self.talk_about(other, slot, 0.05, 0.12, l);
+        let mut deed = Deed { harm: Harm::Took, doer: (slot, hid), to: (other, oid), hours: moved.lost, seen: true, settled: 0.0 };
+        // Anger: will they go and get it back?
+        let anger = (moved.lost / 30.0).min(2.0) * (0.3 + self.boldest(&self.hearths[other as usize]));
+        let ours: f32 = self.hearths[other as usize].might + self.friends_at_hand(other, slot).iter().map(|x| x.1).sum::<f32>();
+        let theirs: f32 = self.hearths[slot as usize].might + self.friends_at_hand(slot, other).iter().map(|x| x.1).sum::<f32>();
+        let mut cost = 3.0;
+        if ours * anger > theirs * 0.6 {
+            let ask = moved.lost * (1.0 + 0.5 * anger);
+            let got = self.demand(other, slot, ask, ours, theirs, l);
+            deed.settled = got.1;
+            cost += got.0;
+            self.log.now.back += (got.1 > 0.0) as u32;
+        }
+        let h = &mut self.hearths[slot as usize];
+        h.fear += 0.3 * (cost - h.fear);
+        h.feel(other, oid, -0.05, -0.05, month);
+        self.deeds.push(deed);
+    }
+
+    /// Word gets round: those near think less of `about`, if they do not like them better than the one who tells.
+    pub(crate) fn talk_about(&mut self, teller: u32, about: u32, fond: f32, trust: f32, l: &mut Luck) {
+        let (sq, tid, aid, month) = (self.hearths[teller as usize].sq as usize, self.hearths[teller as usize].id, self.hearths[about as usize].id, self.month);
+        for _ in 0..4 {
+            let x = self.here[sq][l.below(self.here[sq].len().max(1)).min(self.here[sq].len() - 1)];
+            if x == teller || x == about || !self.hearths[x as usize].alive {
+                continue;
+            }
+            let h = &mut self.hearths[x as usize];
+            let (a, b) = (h.tie(teller, tid).map_or(0.0, |t| t.trust), h.tie(about, aid).map_or(0.0, |t| t.trust));
+            if a >= b {
+                h.feel(about, aid, -fond, -trust, month);
+            }
+        }
+    }
+
+    /// Moves things from one hearth to another.
+    pub(crate) fn carry_off(&mut self, to: u32, from: u32, what: Good, q: f32, patch: u32) -> Moved {
+        let m = self.month.rem_euclid(12) as usize;
+        let mut h = std::mem::take(&mut self.hearths[to as usize]);
+        let mut o = std::mem::take(&mut self.hearths[from as usize]);
+        let (won, lost) = (self.worth(&h, what, m), self.worth(&o, what, m));
+        let mut r = Moved { won: won * q, lost: lost * q };
+        match what {
+            Good::Food(f) => {
+                let f = f as usize;
+                if patch != NOBODY {
+                    let p = &mut self.patches[patch as usize];
+                    let kg = q.min(p.ripe);
+                    p.ripe -= kg;
+                    let ha = p.ha;
+                    p.tire(&self.k, kg / ha);
+                    o.crop_lost += kg;
+                    h.food[f] += kg;
+                } else {
+                    let kg = q.min(o.food[f]);
+                    let all: f32 = o.food.iter().sum();
+                    o.food[f] -= kg;
+                    h.food[f] += kg;
+                    o.robbed += 0.5 * kg / all.max(1.0);
+                }
+            }
+            Good::Beast(b) => {
+                if let Some(s) = o.herd.iter_mut().find(|s| s.kind == b) {
+                    let n = q.min(s.n);
+                    let t = Stock { n, ..*s };
+                    s.n -= n;
+                    let x = &self.k.beasts[b as usize];
+                    let meat = self.food_of[self.k.meat as usize] as usize;
+                    r.lost = r.lost.max(n * x.kg * x.meat * 0.5 * o.dear[meat]);
+                    if h.moves < 0.3 && (h.herd.len() < 3 || h.herd.iter().any(|y| y.kind == b)) && crate::facts::has(h.facts, crate::facts::F::FedStay) {
+                        h.add_stock(t);
+                        h.stale = true;
+                    } else {
+                        h.food[meat] += n * x.kg * x.meat;
+                        r.won = r.won.max(n * x.kg * x.meat * h.dear[meat]);
+                    }
+                    o.herd.retain(|s| s.n >= 1.0);
+                }
+            }
+            Good::Thing(d) => {
+                let n = q.min(o.has(d));
+                // To replace it takes what it costs.
+                r.lost = r.lost.max(o.price(d).min(300.0) * n);
+                o.take_gear(d, n);
+                h.give_gear(d, n);
+            }
+            _ => {}
+        }
+        self.hearths[to as usize] = h;
+        self.hearths[from as usize] = o;
+        r
+    }
+
+    /// Takes things worth about this many hours (to the one who gets them) from one hearth: what is easiest to carry first.
+    pub(crate) fn seize(&mut self, to: u32, from: u32, hours: f32, kg: f32) -> Moved {
+        let m = self.month.rem_euclid(12) as usize;
+        let mut all = Moved::default();
+        let mut kg = kg;
+        for _ in 0..8 {
+            let left = hours - all.won;
+            if left < 1.0 {
+                break;
+            }
+            let (h, o) = (&self.hearths[to as usize], &self.hearths[from as usize]);
+            let mut best: Option<(f32, Good, f32, f32)> = None;
+            let mut put = |v: f32, w: f32, g: Good, q: f32| {
+                // Value for its weight.
+                let x = v / (w + 2.0);
+                if v > 0.5 && q > 0.0 && best.map_or(true, |b| x > b.0) {
+                    best = Some((x, g, q, w));
+                }
+            };
+            for s in &o.herd {
+                if s.n >= 1.0 {
+                    let b = &self.k.beasts[s.kind as usize];
+                    let v = self.worth(h, Good::Beast(s.kind), m).max(b.kg * b.meat * 0.5 * h.dear[self.food_of[self.k.meat as usize] as usize]);
+                    let q = (left / v.max(1.0)).ceil().min(s.n.floor());
+                    // Animals walk by themselves.
+                    put(v * q, 3.0 * q, Good::Beast(s.kind), q);
+                }
+            }
+            for f in 0..self.foods.len() {
+                let v = h.dear[f];
+                let q = o.food[f].min(kg).min(left / v.max(1e-3));
+                put(v * q, q, Good::Food(f as u8), q);
+            }
+            for g in &o.gear {
+                let w = self.n.t.get(g.d).can.kg.max(0.1);
+                let v = self.worth(h, Good::Thing(g.d), m);
+                if w <= kg && v > 0.0 {
+                    let q = g.n.min((left / v).ceil()).min(kg / w);
+                    put(v * q, w * q, Good::Thing(g.d), q);
+                }
+            }
+            let Some((_, g, q, w)) = best else { break };
+            let r = self.carry_off(to, from, g, q, NOBODY);
+            all.won += r.won.max(0.1);
+            all.lost += r.lost;
+            kg -= w;
+        }
+        all
+    }
+
+    /// `who` comes with all their strength and asks for this much. Gives back what it cost the other in all, and what was handed over.
+    pub(crate) fn demand(&mut self, who: u32, from: u32, hours: f32, ours: f32, theirs: f32, l: &mut Luck) -> (f32, f32) {
+        let bold = self.boldest(&self.hearths[from as usize]);
+        let (a, b, month) = (self.hearths[who as usize].id, self.hearths[from as usize].id, self.month);
+        if ours > theirs * (0.4 + 1.2 * bold) {
+            // They give in.
+            let r = self.seize(who, from, hours, 100.0);
+            self.hearths[from as usize].feel(who, a, -0.1, 0.0, month);
+            (r.lost, r.won)
+        } else {
+            let friends: Vec<u32> = std::iter::once(who).chain(self.friends_at_hand(who, from).iter().map(|x| x.0)).collect();
+            let foes: Vec<u32> = std::iter::once(from).chain(self.friends_at_hand(from, who).iter().map(|x| x.0)).collect();
+            let (won, hurt_a, hurt_b) = self.clash(&friends, &foes, ours, theirs, l);
+            let _ = hurt_a;
+            self.hearths[from as usize].feel(who, a, -0.3, -0.1, month);
+            self.hearths[who as usize].feel(from, b, -0.3, -0.1, month);
+            if won && self.hearths[from as usize].alive && self.hearths[who as usize].alive {
+                let r = self.seize(who, from, hours * 1.5, 100.0);
+                (r.lost + hurt_b, r.won)
+            } else {
+                (hurt_b, 0.0)
+            }
+        }
+    }
+
+    /// A fight. Did the first side win, and hours lost through wounds on both sides.
+    pub(crate) fn clash(&mut self, a: &[u32], b: &[u32], sa: f32, sb: f32, l: &mut Luck) -> (bool, f32, f32) {
+        self.log.now.fights += 1;
+        let p = sa * sa / (sa * sa + sb * sb).max(1e-6);
+        let won = l.chance(p);
+        let mut hurt = [0.0, 0.0];
+        for (side, list) in [a, b].into_iter().enumerate() {
+            let danger = 0.10 + 0.25 * if side == 0 { 1.0 - p } else { p } * if (side == 0) == won { 0.6 } else { 1.2 };
+            for &x in list {
+                for i in self.hearths[x as usize].who.clone() {
+                    let (age, woman) = { let q = &self.people[i as usize]; ((self.month - q.born) / 12, q.woman) };
+                    if age < 14 || age > 60 || woman && !l.chance(0.3) || !l.chance(danger) {
+                        continue;
+                    }
+                    if l.chance(0.12) {
+                        hurt[side] += 400.0;
+                        self.log.now.killed += 1;
+                        self.log.now.died += 1;
+                        self.gone(i);
+                    } else {
+                        hurt[side] += 60.0;
+                        let q = &mut self.people[i as usize];
+                        q.health = (q.health - 0.35).max(0.05);
+                    }
+                }
+            }
+        }
+        (won, hurt[0], hurt[1])
+    }
+
+    /// Goes out with friends to take from someone openly.
+    fn go_out_and_take(&mut self, slot: u32, l: &mut Luck, bold: f32) {
+        let sq = self.hearths[slot as usize].sq as usize;
+        let spots: Vec<usize> = std::iter::once(sq).chain(self.land.near(sq)).filter(|&s| !self.here[s].is_empty()).collect();
+        let mut target: (f32, u32) = (0.0, NOBODY);
+        for _ in 0..4 {
+            let Some(&s) = l.pick(&spots) else { return };
+            let s = if l.chance(0.3) { let far: Vec<usize> = self.land.near(s).filter(|&j| !self.here[j].is_empty()).collect(); l.pick(&far).copied().unwrap_or(s) } else { s };
+            let t = self.here[s][l.below(self.here[s].len())];
+            let o = &self.hearths[t as usize];
+            let h = &self.hearths[slot as usize];
+            if t == slot || !o.alive || h.tie(t, o.id).map_or(0.0, |x| x.fond) > 0.15 {
+                continue;
+            }
+            // How rich do they look, and how weak?
+            let rich: f32 = (0..self.foods.len()).map(|f| o.food[f] * h.dear[f]).sum::<f32>() + o.herd.iter().map(|s| s.n * 20.0).sum::<f32>();
+            let v = rich / (1.0 + o.might);
+            if v > target.0 {
+                target = (v, t);
+            }
+        }
+        let t = target.1;
+        if t == NOBODY {
+            return;
+        }
+        // Who comes along? Those who are fond of them and have time.
+        let mut band = vec![slot];
+        let mut ours = self.hearths[slot as usize].might;
+        for (f, s) in self.friends_at_hand(slot, t) {
+            let o = &self.hearths[f as usize];
+            if band.len() < 12 && o.spare > 0.1 && l.chance(0.3 + 0.7 * self.boldest(o)) && self.hearths[t as usize].tie(f, o.id).map_or(0.0, |x| x.fond) < 0.3 {
+                band.push(f);
+                ours += s;
+            }
+        }
+        let theirs = self.hearths[t as usize].might + self.friends_at_hand(t, slot).iter().map(|x| x.1 * 0.7).sum::<f32>() + self.pact_help(t, slot);
+        let p = ours * ours / (ours * ours + theirs * theirs).max(1e-6);
+        let hands: f32 = band.iter().map(|&x| self.hearths[x as usize].hands).sum();
+        let h = &self.hearths[slot as usize];
+        let o = &self.hearths[t as usize];
+        let load = 25.0 * hands;
+        let food: f32 = o.food.iter().sum::<f32>().max(1.0);
+        let worth = (0..self.foods.len()).map(|f| o.food[f] * h.dear[f]).sum::<f32>() * (load / food).min(1.0) + o.herd.iter().map(|s| s.n * self.worth(h, Good::Beast(s.kind), 0).max(5.0)).sum::<f32>();
+        let cost = 6.0 * hands + 25.0 * hands * (1.0 - p) * (1.5 - bold) + self.pact_dread(h, o) * 0.8;
+        let need = if h.fed < 0.95 { 1.6 } else { 1.0 - 0.5 * h.spare.clamp(0.0, 1.0) };
+        if p * worth * h.raid * need < cost * 1.2 + 20.0 {
+            return;
+        }
+        self.log.now.raids += 1;
+        let month = self.month;
+        let (hid, oid) = (h.id, o.id);
+        let gives_in = p > 0.45 + 0.4 * self.boldest(o);
+        let mut hurt = 0.0;
+        let won = if gives_in { true } else {
+            let foes: Vec<u32> = std::iter::once(t).chain(self.friends_at_hand(t, slot).iter().map(|x| x.0)).collect();
+            let r = self.clash(&band, &foes, ours, theirs, l);
+            hurt = r.1;
+            r.0
+        };
+        let mut got = Moved::default();
+        if won && self.hearths[t as usize].alive {
+            for &x in &band {
+                if !self.hearths[x as usize].alive {
+                    continue;
+                }
+                let part = self.hearths[x as usize].hands / hands;
+                let r = self.seize(x, t, worth * part, load * part);
+                got.won += r.won;
+                got.lost += r.lost;
+                if !self.hearths[t as usize].alive {
+                    break;
+                }
+            }
+        }
+        self.log.now.raid_hours += got.lost;
+        for &x in &band {
+            let id = self.hearths[x as usize].id;
+            if self.hearths[t as usize].alive && self.hearths[x as usize].alive {
+                self.hearths[t as usize].feel(x, id, -0.8, -0.6, month);
+                self.hearths[x as usize].feel(t, oid, -0.2, 0.0, month);
+                for &y in &band {
+                    if x != y {
+                        let id = self.hearths[y as usize].id;
+                        self.hearths[x as usize].feel(y, id, 0.03, 0.03, month);
+                    }
+                }
+            }
+        }
+        if self.hearths[t as usize].alive {
+            self.hearths[t as usize].scare = 1.0;
+            if self.hearths[slot as usize].alive {
+                self.talk_about(t, slot, 0.15, 0.2, l);
+            }
+        }
+        // How did it turn out, against what they had hoped?
+        if self.hearths[slot as usize].alive {
+            let real = ((got.won - hurt) / (worth * p).max(20.0)).clamp(-1.0, 2.0);
+            let h = &mut self.hearths[slot as usize];
+            h.raid = (h.raid + 0.25 * (real - h.raid)).clamp(0.05, 1.5);
+        }
+        self.deeds.push(Deed { harm: Harm::Forced, doer: (slot, hid), to: (t, oid), hours: got.lost, seen: true, settled: 0.0 });
+    }
+
+    /// At harvest time they see how much of it was gone.
+    pub(crate) fn count_crop(&self, h: &mut Hearth, stood: f32) {
+        let share = (h.crop_lost / stood.max(1.0)).clamp(0.0, 1.0);
+        h.safe += 0.3 * ((1.0 - share) * 0.95 - h.safe);
+        h.crop_lost = 0.0;
+        let _ = ripe_month;
+    }
+}

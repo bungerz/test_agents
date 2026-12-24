@@ -32,6 +32,16 @@ pub struct Year {
     pub facts: u32,
     pub ways: u32,
     pub biggest: u32,
+    /// times something was taken unseen or not, times it was seen, times it was got back, hours lost by it
+    pub taken: u32,
+    pub seen: u32,
+    pub back: u32,
+    pub taken_hours: f32,
+    /// times people went out to take by force, hours lost by it, fights and people killed in them
+    pub raids: u32,
+    pub raid_hours: f32,
+    pub fights: u32,
+    pub killed: u32,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

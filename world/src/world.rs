@@ -31,10 +31,14 @@ pub struct Knobs {
     pub still: bool,
     /// people give things for other things
     pub deals: bool,
+    /// people can take what others have
+    pub strife: bool,
+    /// people can agree on something
+    pub words: bool,
 }
 impl Default for Knobs {
     fn default() -> Self {
-        Knobs { notice: 1.0, wonder: 1.0, learn: 1.0, slip: 0.04, crowd: 1.0, company: 1.0, still: false, deals: true }
+        Knobs { notice: 1.0, wonder: 1.0, learn: 1.0, slip: 0.04, crowd: 1.0, company: 1.0, still: false, deals: true, strife: true, words: true }
     }
 }
 
@@ -60,6 +64,11 @@ pub struct World {
     pub free_patches: Vec<u32>,
     pub knobs: Knobs,
     pub log: Log,
+    /// what people did to each other this month
+    pub deeds: Vec<crate::force::Deed>,
+    pub pacts: Vec<crate::pact::Pact>,
+    pub free_pacts: Vec<u32>,
+    pub next_pact: u32,
     /// rain this year compared with usual, by square
     pub wet: Vec<f32>,
 
@@ -107,7 +116,7 @@ impl World {
         let bulk = ["hard wood", "soft wood", "charcoal", "coal"].map(|x| n.bulk(x));
         World {
             seed, salt: 0, month: START as i32, life, n, k: Arc::new(k), ideas: Ideas::default(), people: vec![], free_people: vec![], next_person: 0, hearths: vec![], free_hearths: vec![], next_hearth: 0,
-            patches: vec![], free_patches: vec![], knobs, log: Log::default(), wet: vec![1.0; c], foods, food_of, here: vec![vec![]; c], fields_at: vec![vec![]; c], mouths_at: vec![0.0; c],
+            patches: vec![], free_patches: vec![], knobs, log: Log::default(), deeds: vec![], pacts: vec![], free_pacts: vec![], next_pact: 0, wet: vec![1.0; c], foods, food_of, here: vec![vec![]; c], fields_at: vec![vec![]; c], mouths_at: vec![0.0; c],
             ha_at: vec![0.0; c], grazed_at: vec![0.0; c], places: vec![None; c], notes: Notes::default(), pick: vec![0.0; c * 32], hunt: vec![0.0; c * 16], looked: vec![-1; c],
             hard_wood: bulk[0], soft_wood: bulk[1], charcoal: bulk[2], stone_coal: bulk[3], land,
         }
@@ -198,7 +207,7 @@ impl World {
     pub fn new_hearth(&mut self, sq: u16, who: Vec<u32>) -> u32 {
         let h = Hearth {
             id: self.next_hearth, alive: true, born: self.month, sq, since: self.month, who, craft: vec![0.0; BROAD], ease: vec![crate::ways::practised(0.0); BROAD], speed: HANDS, load: [2.0; TASKS],
-            lean: [0.6; 12], round: [(sq, 9.0); 12], fat: 0.4, fed: 1.0, spare: 0.3, moves: 0.3, stale: true, yields: [0.0; SOWN], safe: 0.8, margin: 0.3, own_speed: HANDS, ..Default::default()
+            lean: [0.6; 12], round: [(sq, 9.0); 12], fat: 0.4, fed: 1.0, spare: 0.3, moves: 0.3, stale: true, yields: [0.0; SOWN], safe: 0.9, fear: 15.0, raid: 0.7, margin: 0.3, own_speed: HANDS, ..Default::default()
         };
         self.next_hearth += 1;
         let slot = match self.free_hearths.pop() {

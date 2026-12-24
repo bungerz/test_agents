@@ -165,6 +165,18 @@ pub struct Hearth {
     /// how much better or worse real harvests were than a first guess, by plant (0: never saw one)
     pub grown: [f32; SOWN],
     pub safe: f32,
+    /// kg of their standing crop that others took since the last count
+    pub crop_lost: f32,
+    /// share of what lies at home that is taken in a month, as they have come to expect
+    pub robbed: f32,
+    /// hours they expect to lose if they are seen taking something
+    pub fear: f32,
+    /// what comes of going out to take by force, compared with what they hope
+    pub raid: f32,
+    /// fright, 1 = just now
+    pub scare: f32,
+    /// strength if it comes to blows
+    pub might: f32,
     pub herd: Vec<Stock>,
     /// kg of dung and ash lying by the home
     pub dung: f32,

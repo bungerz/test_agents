@@ -116,7 +116,7 @@ fn run() {
     use world::log::Event;
     use world::world::{Knobs, World};
     let size = arg("--size", 48.0) as usize;
-    let knobs = Knobs { still: flag("--still"), deals: !flag("--alone"), notice: arg("--notice", 1.0) as f32, wonder: arg("--wonder", 1.0) as f32, learn: arg("--learn", 1.0) as f32, ..Default::default() };
+    let knobs = Knobs { still: flag("--still"), deals: !flag("--alone"), strife: !flag("--peace"), words: !flag("--silent"), notice: arg("--notice", 1.0) as f32, wonder: arg("--wonder", 1.0) as f32, learn: arg("--learn", 1.0) as f32, ..Default::default() };
     let mut w = match word("--load") {
         Some(f) => World::load(&f).unwrap(),
         None => {
@@ -173,6 +173,16 @@ fn run() {
     }
     if flag("--sources") {
         sources(&mut w);
+    }
+    if flag("--strife") {
+        println!("year: taken, seen, got back, hours lost for each hearth | raids, hours lost for each hearth, fights, killed for 1,000 people");
+        for c in w.log.years.iter().rev().step_by(every.max(1) as usize).take(12).collect::<Vec<_>>().into_iter().rev() {
+            let n = c.hearths.max(1) as f32;
+            println!("  {:>5}: {:>5} {:>5} {:>5} {:>6.1} | {:>4} {:>6.1} {:>4} {:>5.2}", c.year, c.taken, c.seen, c.back, c.taken_hours / n, c.raids, c.raid_hours / n, c.fights, c.killed as f32 * 1000.0 / c.people.max(1) as f32);
+        }
+        let n = w.alive().count() as f32;
+        let mean = |f: &dyn Fn(&world::people::Hearth) -> f32| w.alive().map(|h| f(h)).sum::<f32>() / n;
+        println!("  fear {:.1}, raid {:.2}, robbed {:.3}, safe {:.2}, might {:.1}, close ties {:.1}, foes {:.1}", mean(&|h| h.fear), mean(&|h| h.raid), mean(&|h| h.robbed), mean(&|h| h.safe), mean(&|h| h.might), mean(&|h| h.ties.iter().filter(|t| t.fond > 0.5).count() as f32), mean(&|h| h.ties.iter().filter(|t| t.fond < -0.3).count() as f32));
     }
     if flag("--deals") {
         deals(&w);
