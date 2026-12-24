@@ -1,1 +1,231 @@
-//! (coming)
+//! Reads a saved world and its record, and says how high it has climbed and which names fit what people do.
+//! Only looks. The definitions are written down in docs/WHAT_COUNTS.md; change them there first.
+
+use serde::Serialize;
+use std::collections::{BTreeMap, HashSet};
+use trials::plan::{storeys, Book};
+use world::acts::Try;
+use world::ideas::ANY;
+use world::pact::{Do, Much, Pact, Rule, When, Who};
+use world::people::Hearth;
+use world::plan::BOUGHT;
+use world::things::*;
+use world::world::World;
+
+/// How high a world stands, measured five ways.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct Height {
+    pub year: i32,
+    pub people: u32,
+    /// longest chain of things in use, and the thing on top
+    pub storeys: u16,
+    pub top: String,
+    pub ways: u32,
+    pub layers: u32,
+    /// people in the largest group that keeps its word
+    pub as_one: u32,
+    /// kcal a day for each person, beyond food
+    pub energy: f32,
+}
+
+/// A name, whether it fits, and the numbers behind it.
+#[derive(Clone, Debug, Serialize)]
+pub struct Named {
+    pub name: &'static str,
+    pub fits: bool,
+    pub how: String,
+}
+
+pub fn height(w: &mut World) -> Height {
+    let mut h = Height { year: w.month / 12, ..Default::default() };
+    let y = w.log.years.last().cloned().unwrap_or_default();
+    h.people = w.alive().map(|x| x.who.len() as u32).sum();
+    h.ways = y.ways;
+    let (s, top, _) = chain(w);
+    h.storeys = s;
+    h.top = if top == NONE { String::new() } else { w.n.name(top) };
+    for p in w.pacts.iter().filter(|p| p.alive) {
+        h.layers = h.layers.max(layers(w, p));
+        let good = !p.kept.is_empty() && p.kept.iter().map(|k| k[0]).sum::<f32>() > p.kept.iter().map(|k| k[1]).sum::<f32>();
+        if good {
+            h.as_one = h.as_one.max(folk(w, p));
+        }
+    }
+    // Wood gives about 4,000 kcal a kg. An hour of a grown animal's work is about 400.
+    h.energy = (y.burned * 4000.0 + y.pulled * 400.0) / (y.people.max(1) as f32 * 365.0);
+    h
+}
+
+pub fn folk(w: &World, p: &Pact) -> u32 {
+    p.folk.iter().map(|&x| w.hearths[x as usize].who.len() as u32).sum()
+}
+pub fn layers(w: &World, p: &Pact) -> u32 {
+    1 + p.who.iter().filter(|m| m.group).map(|m| layers(w, &w.pacts[m.slot as usize])).max().unwrap_or(0)
+}
+
+/// The longest necessary chain among things in use: its length, the thing on top, and the storey of every design.
+pub fn chain(w: &mut World) -> (u16, DesignId, Vec<u16>) {
+    let mut ways: BTreeMap<(u8, u32, u32, u32, u32, u8, u8, u8, u8), Try> = BTreeMap::new();
+    let mut count: BTreeMap<DesignId, u32> = BTreeMap::new();
+    let hearths = w.alive().count() as u32;
+    for h in w.alive() {
+        let mut seen: HashSet<DesignId> = HashSet::new();
+        for g in h.gear.iter().filter(|g| g.n >= 0.34) {
+            *count.entry(g.d).or_default() += 1;
+            let mut todo = vec![g.d];
+            while let Some(d) = todo.pop() {
+                if d >= ANY || !seen.insert(d) {
+                    continue;
+                }
+                let Ok(i) = h.plan.cost.binary_search_by_key(&d, |m| m.d) else { continue };
+                let x = &h.plan.cost[i];
+                if x.idea == BOUGHT {
+                    continue;
+                }
+                let mut t = x.way;
+                todo.extend([t.on, t.also, t.with, t.fuel]);
+                if w.ideas.get(x.idea).work != 255 {
+                    t.with = NONE;
+                }
+                ways.insert((t.act as u8, t.on, t.also, t.with, t.fuel, t.form as u8, t.size, t.joint as u8, t.air), t);
+            }
+        }
+    }
+    let mut book = Book::default();
+    book.ways = ways.into_values().collect();
+    let depth = storeys(&mut w.n, &book, 0);
+    let need = (hearths / 100).max(3);
+    let best = count.iter().filter(|x| *x.1 >= need).filter_map(|x| depth.get(*x.0 as usize).filter(|d| **d < u16::MAX).map(|d| (*d, *x.0))).max();
+    let (s, d) = best.unwrap_or((0, NONE));
+    (s, d, depth)
+}
+
+/// Is there something that follows when the word is broken, done by someone other than the one who suffered?
+fn follows(r: &Rule) -> bool {
+    matches!(r.when, When::Broken | When::Harmed) && matches!(r.act, Do::Take | Do::Hit | Do::DriveOut | Do::Shun)
+}
+fn kept(p: &Pact, i: usize) -> bool {
+    p.kept[i][0] > 4.0 * p.kept[i][1] && p.kept[i][0] > 0.2
+}
+fn has_law(w: &World, p: &Pact) -> bool {
+    folk(w, p) >= 50 && w.month - p.born > 25 * 12 && p.rules.iter().enumerate().any(|(i, r)| follows(r) && r.who != Who::Sufferer && kept(p, i)) && p.rules.iter().any(|r| !follows(r))
+}
+
+/// Which names fit this year. `far`: stuffs in use that nobody can fetch from where they live.
+pub fn names(w: &mut World) -> Vec<Named> {
+    let mut out = vec![];
+    let y = w.log.years.last().cloned().unwrap_or_default();
+    let all = w.alive().count().max(1) as f32;
+    let people: u32 = w.alive().map(|h| h.who.len() as u32).sum();
+    let mut say = |name: &'static str, fits: bool, how: String| out.push(Named { name, fits, how });
+    say("storing", y.stored >= 0.10, format!("{:.0}% of food was stored", 100.0 * y.stored));
+    say("farming", y.sown >= 0.05, format!("{:.0}% of food from sown ground", 100.0 * y.sown));
+    say("herding", y.kept >= 0.05, format!("{:.0}% of food from kept animals", 100.0 * y.kept));
+    // Where many live, and what they live from.
+    let mut at: BTreeMap<u16, (u32, f32)> = BTreeMap::new();
+    for h in w.alive() {
+        let e = at.entry(h.sq).or_default();
+        e.0 += h.who.len() as u32;
+        if h.got_food > 0.5 * 792_000.0 * h.mouths {
+            e.1 += h.who.len() as f32;
+        }
+    }
+    let big = at.values().copied().max_by_key(|x| x.0).unwrap_or((0, 0.0));
+    say("village", big.0 >= 100, format!("most people in one square: {}", big.0));
+    say("town", at.values().any(|x| x.0 >= 1000 && x.1 >= 0.25 * x.0 as f32), format!("{} people, {:.0}% of them fed mostly by others", big.0, 100.0 * big.1 / big.0.max(1) as f32));
+    say("city", at.values().any(|x| x.0 >= 10_000 && x.1 >= 0.25 * x.0 as f32), String::new());
+    let fed = w.alive().filter(|h| h.got_food > 0.5 * 792_000.0 * h.mouths).count() as f32;
+    say("crafts for others", fed >= 0.02 * all, format!("{:.1}% of hearths get half their food from others for work or things; {:.1}% of all food", 100.0 * fed / all, 100.0 * y.from_others));
+    // Stone and metal from far away.
+    let far = {
+        let ids: Vec<(u16, Vec<DesignId>)> = w.alive().map(|h| (h.sq, h.gear.iter().filter(|g| g.n >= 0.34).map(|g| g.d).collect())).collect();
+        let mut near: BTreeMap<u16, HashSet<u32>> = BTreeMap::new();
+        let mut n = 0;
+        for (sq, gear) in ids {
+            let known = near.entry(sq).or_insert_with(|| w.place(sq).stuffs.iter().map(|s| *s as u32).collect());
+            let stones: HashSet<u32> = w.n.m.raw.iter().map(|r| r.stuff as u32).collect();
+            if gear.iter().any(|&d| pieces(w, d).iter().any(|s| stones.contains(s) && !known.contains(s))) {
+                n += 1;
+            }
+        }
+        n as f32
+    };
+    say("trade over distance", far >= 0.05 * all, format!("{:.1}% of hearths use a stone or metal that does not occur within 26 km", 100.0 * far / all));
+    // One thing that everyone takes.
+    let mut best = (0u32, NONE, 0usize, 0.0f32);
+    for (&d, p) in &w.log.last_pays {
+        let kinds = w.log.last_deals.keys().filter(|k| k.1 == world::deal::Good::Thing(d)).count();
+        let other = p[1] as f32 / p[0].max(1) as f32;
+        let score = if kinds >= 5 && other >= 0.5 { p[0] + 1_000_000 } else { p[0] };
+        if score > best.0 {
+            best = (score, d, kinds, other);
+        }
+    }
+    let times = best.0 % 1_000_000;
+    say("money", best.0 > 1_000_000 && times >= 50, if best.1 == NONE { "nothing is given in return".into() } else { format!("most often given in return: {} ({times} times, for {} kinds of things, {:.0}% by people who had not made it)", w.n.name(best.1), best.2, 100.0 * best.3) });
+    // Words people live by.
+    let live: Vec<Pact> = w.pacts.iter().filter(|p| p.alive).cloned().collect();
+    let within = |f: &dyn Fn(&Pact) -> bool| -> f32 {
+        let mut s: HashSet<u32> = HashSet::new();
+        for p in &live {
+            if f(p) {
+                s.extend(&p.folk);
+            }
+        }
+        s.len() as f32
+    };
+    let leave = within(&|p| p.rules.iter().enumerate().any(|(i, r)| r.act == Do::Leave && r.whom != Who::Stranger && kept(p, i)) && p.rules.iter().any(|r| follows(r) || r.who == Who::Doer));
+    let said = within(&|p| p.rules.iter().any(|r| r.act == Do::Leave && r.whom != Who::Stranger));
+    say("respect for what others have", leave >= 0.25 * all, format!("{:.0}% of hearths agreed to leave others' things alone; {:.0}% where it is kept and breaking it has a cost", 100.0 * said / all, 100.0 * leave / all));
+    let law = live.iter().filter(|p| has_law(w, p)).count();
+    say("law", law > 0, format!("{law} groups of 50 people or more, {:.0}% of hearths", 100.0 * within(&|p| has_law(w, p)) / all));
+    let trib: Vec<&Pact> = live.iter().filter(|p| p.forced && w.month - p.born > 120 && p.first.and_then(|f| p.who.get(f as usize)).map_or(false, |m| m.tally > 100.0)).collect();
+    say("tribute", !trib.is_empty(), format!("{} groups that began under threat and are 10 years old, in {} of them the first one gains 100 hours a year", live.iter().filter(|p| p.forced && w.month - p.born > 120).count(), trib.len()));
+    let works = w.works.iter().map(|x| x.iter().cloned().fold(0.0, f32::max)).fold(0.0, f32::max);
+    say("common work", y.built >= 1000.0, format!("{:.0} hours last year; the biggest work holds {works:.0} hours", y.built));
+    let come: Vec<u32> = live.iter().filter(|p| p.first.is_some() && p.rules.iter().any(|r| r.act == Do::Obey) && p.rules.iter().any(|r| r.act == Do::Come)).map(|p| grown(w, p)).collect();
+    say("army", come.iter().any(|x| *x >= 100), format!("{} groups who stand by each other under a first one, the largest with {} grown people", come.len(), come.iter().max().unwrap_or(&0)));
+    let state = live.iter().filter(|p| folk(w, p) >= 1000 && layers(w, p) >= 3 && p.first.is_some() && has_law(w, p) && p.rules.iter().enumerate().any(|(i, r)| matches!(r.when, When::Each(_)) && matches!(r.act, Do::Give | Do::Work) && matches!(r.whom, Who::First | Who::Heap) && kept(p, i))).count();
+    let largest = live.iter().map(|p| folk(w, p)).max().unwrap_or(0);
+    say("state", state > 0, format!("largest group: {largest} of {people} people; most layers: {}", live.iter().map(|p| layers(w, p)).max().unwrap_or(0)));
+    out
+}
+
+fn grown(w: &World, p: &Pact) -> u32 {
+    p.folk.iter().map(|&x| w.hearths[x as usize].who.iter().filter(|&&i| (180..720).contains(&(w.month - w.people[i as usize].born))).count() as u32).sum()
+}
+/// All stuffs in a thing.
+fn pieces(w: &World, d: DesignId) -> Vec<u32> {
+    let mut out = vec![];
+    let mut todo = vec![d];
+    while let Some(d) = todo.pop() {
+        match w.n.t.get(d).shape {
+            Shape::Piece { stuff, .. } | Shape::Hollow { stuff, .. } => out.push(stuff as u32),
+            Shape::Many { of, .. } => todo.push(of),
+            Shape::Joined { a, b, .. } => todo.extend([a, b]),
+            Shape::Shell { skin, frame, .. } => todo.extend([skin, frame].into_iter().filter(|x| *x < ANY)),
+        }
+    }
+    out
+}
+
+/// Sentences that many live by and that fit none of the names.
+pub fn unnamed(w: &World) -> Vec<(String, u32)> {
+    let mut by: BTreeMap<Rule, HashSet<u32>> = BTreeMap::new();
+    for p in w.pacts.iter().filter(|p| p.alive) {
+        for (i, r) in p.rules.iter().enumerate() {
+            let named = r.act == Do::Leave || follows(r) || matches!(r.much, Much::Same(_)) || r.act == Do::Come;
+            if !named && kept(p, i) {
+                by.entry(*r).or_default().extend(&p.folk);
+            }
+        }
+    }
+    let all = w.alive().count();
+    let mut v: Vec<(String, u32)> = by.into_iter().filter(|x| x.1.len() * 20 >= all).map(|(r, s)| (r.say(), s.len() as u32)).collect();
+    v.sort_by_key(|x| std::cmp::Reverse(x.1));
+    v
+}
+
+pub fn of_one(h: &Hearth) -> usize {
+    h.who.len()
+}

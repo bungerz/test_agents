@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 pub struct Food {
     pub raw: f32,
     pub cooked: f32,
+    /// hours to shell, husk or clean 1 kg
+    pub free: f32,
     /// gives little unless ground
     pub grind: bool,
     /// makes ill unless soaked
@@ -124,7 +126,7 @@ impl Kinds {
             let plant = k.plants.iter().position(|p| p.name == t.text(r, "of")).unwrap() as u8;
             let seed_of = if k.plants[plant as usize].sow && t.text(r, "stuff").is_empty() { plant } else { NO_KIND };
             let stuff = if t.text(r, "stuff").is_empty() {
-                add(m, &r[0], Food { raw: n("raw"), cooked: n("cooked"), grind: n("grind") > 0.5, bitter: n("bitter") > 0.5, keeps: n("keeps"), meat: false, seed_of })
+                add(m, &r[0], Food { raw: n("raw"), cooked: n("cooked"), free: n("free"), grind: n("grind") > 0.5, bitter: n("bitter") > 0.5, keeps: n("keeps"), meat: false, seed_of })
             } else {
                 m.id(t.text(r, "stuff"))
             };
@@ -403,8 +405,13 @@ impl Patch {
     }
     /// How much faster than in the wild the ripe part is taken from a full field.
     pub fn reaping(&self, kg_per_ha: f32) -> f32 {
-        (0.6 + 1.6 * (kg_per_ha / 700.0).min(3.0)) * (1.0 + 3.0 * self.line.hold)
+        reaped(kg_per_ha, self.line.hold)
     }
+}
+
+/// A dense field is cut faster than scattered plants: about 200 hours for 1 ha with 700 kg once the seeds hold on (Allen 2024).
+pub fn reaped(kg_per_ha: f32, hold: f32) -> f32 {
+    (0.8 + 1.7 * (kg_per_ha / 700.0).min(3.0)) * (1.0 + 0.6 * hold)
 }
 
 /// Selection: what people do with a line decides which young are kept.

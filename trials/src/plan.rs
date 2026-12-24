@@ -231,7 +231,7 @@ impl<'a> Planner<'a> {
         for _ in 0..7 {
             for c in 0..CRAFTS {
                 let total = out.craft[c] * self.people;
-                skill[c] = (skill[c] * practised(total.min(180.0))).sqrt();
+                skill[c] = (skill[c] * eased(c, total.min(180.0))).sqrt();
             }
             for t in 0..TASKS {
                 load.task[t] = (load.task[t] * out.load.task[t].max(3.0)).sqrt();

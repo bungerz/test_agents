@@ -46,6 +46,13 @@ fn main() {
         "run" => run(),
         "bodies" => bodies(),
         "same" => same(),
+        "watch" => {
+            // Reads one or more saved worlds.
+            for f in std::env::args().skip(2) {
+                let mut w = world::world::World::load(&f).unwrap();
+                look(&mut w);
+            }
+        }
         "stairs" => {
             let seed = arg("--seed", 1.0) as u64;
             let mut n = Nature::new();
@@ -182,6 +189,9 @@ fn run() {
     }
     if flag("--sources") {
         sources(&mut w);
+    }
+    if flag("--look") {
+        look(&mut w);
     }
     if flag("--groups") {
         groups(&w, every);
@@ -331,6 +341,17 @@ fn sources(w: &mut world::world::World) {
     println!("expected kg from 1 ha: {}", w.k.plants.iter().enumerate().filter(|x| x.1.sow).map(|(j, p)| format!("{} {:.0}", p.name, mean(&|h| h.yields[j]))).collect::<Vec<_>>().join(", "));
 }
 
+/// Height and names, as the watcher sees them.
+fn look(w: &mut world::world::World) {
+    let h = watch::height(w);
+    println!("year {}: {} people | storeys {} ({}) | ways {} | layers {} | acting as one {} | energy {:.0} kcal a day", h.year, h.people, h.storeys, h.top, h.ways, h.layers, h.as_one, h.energy);
+    for n in watch::names(w) {
+        println!("  {} {:<30} {}", if n.fits { "YES" } else { " no" }, n.name, n.how);
+    }
+    let v = watch::unnamed(w);
+    println!("  sentences without a name that 5% of hearths live by: {}", if v.is_empty() { "none".into() } else { v.iter().take(12).map(|x| format!("{} ({} hearths)", x.0, x.1)).collect::<Vec<_>>().join("; ") });
+}
+
 /// Who lives by which words.
 fn groups(w: &world::world::World, every: i32) {
     println!("year: groups agreed, joined, left, changed | hours as promised for each hearth, broken words, punished, hours built together");
@@ -461,5 +482,15 @@ fn hunger(w: &mut world::world::World) {
     let total: f32 = food.values().sum();
     let mut v: Vec<_> = food.into_iter().collect();
     v.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+    let mut b: Vec<(String, f64)> = vec![];
+    for (i, x) in w.log.last_brought.iter().enumerate() {
+        for (j, &q) in x.iter().enumerate() {
+            if q > 0.0 {
+                b.push((match j { 0 => w.k.parts[i].name.clone(), 1 => format!("hunting {}", w.k.beasts[i].name), 2 => format!("sowing {}", w.k.plants[i].name), _ => format!("keeping {}", w.k.beasts[i].name) }, q));
+            }
+        }
+    }
+    b.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+    println!("they brought home: {}", b.iter().take(14).map(|x| format!("{} {:.0}%", x.0, 100.0 * x.1 / total as f64)).collect::<Vec<_>>().join(", "));
     println!("they plan to eat: {}", v.iter().take(14).map(|x| format!("{} {:.0}%", x.0, 100.0 * x.1 / total)).collect::<Vec<_>>().join(", "));
 }

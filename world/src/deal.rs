@@ -328,7 +328,7 @@ impl World {
             let kg = (want / h.ready[f].kcal.max(100.0)).min(o.food[f] * 0.25);
             if kg > 0.5 {
                 o.food[f] -= kg;
-                h.food[f] += kg;
+                h.lay_by(f, kg, o.grew(f));
                 let v = kg * h.dear[f];
                 let me = h.id;
                 h.owe(slot, o.id, v, month);
@@ -440,8 +440,9 @@ impl World {
         match p.what {
             Good::Food(f) => {
                 h.food[f as usize] -= p.q;
-                o.food[f as usize] += p.q;
+                o.lay_by(f as usize, p.q, h.grew(f as usize));
                 h.sold_food += p.q * h.ready[f as usize].kcal;
+                o.got_food += p.q * o.ready[f as usize].kcal;
             }
             Good::Thing(d) => {
                 let ready = h.has(d) - h.plan.wish.iter().find(|w| w.d == d).map_or(0.0, |w| w.n);
@@ -452,6 +453,12 @@ impl World {
                     now = p.cost * (p.q - from) / p.q;
                 }
                 o.give_gear(d, p.q);
+                let made = h.plan.cost.binary_search_by_key(&d, |x| x.d).map_or(false, |i| h.plan.cost[i].idea != BOUGHT);
+                let use_for = o.plan.wish.iter().any(|w| w.d == d) || o.plan.parts.iter().any(|x| x.1 == d);
+                let e = self.log.pays.entry(d).or_default();
+                e[0] += 1;
+                e[1] += !made as u32;
+                e[2] += !use_for as u32;
                 // What this brought: what the other thing would have cost them.
                 let got = of.asks * q;
                 h.learn_passed(d, got / p.q, 1.0);
@@ -506,7 +513,8 @@ impl World {
                 match p.what {
                     Good::Food(f) => {
                         h.food[f as usize] -= p.q;
-                        o.food[f as usize] += p.q;
+                        o.lay_by(f as usize, p.q, h.grew(f as usize));
+                        o.got_food += p.q * o.ready[f as usize].kcal;
                     }
                     Good::Thing(d) if h.has(d) >= p.q => {
                         h.take_gear(d, p.q);
@@ -534,6 +542,7 @@ impl World {
             p.often *= 0.96;
         }
         h.sold_food *= 1.0 - 1.0 / 12.0;
+        h.got_food *= 1.0 - 1.0 / 12.0;
         if *left < 15.0 {
             return;
         }

@@ -1,0 +1,49 @@
+# What counts as what
+
+Written before the first fresh worlds (seeds from 1000) were run. The program that applies these rules (`watch/`) only reads
+saved worlds and the record. The world's own code cannot see it, and none of these words may stand in the world's code (a test checks that).
+
+**A year counts only if it holds for 20 years in a row** (looked at every 5 years), so that a lucky moment does not count.
+
+## Height, measured five ways
+
+| | How |
+|---|---|
+| Storeys | The longest chain of things in daily use where each can only be made with something from the one before, counted along the *shortest* way from bare hands. In use: at least 1 hearth in 100 has it (and at least 3) |
+| Ways | Ways of making things that lie behind what people have in their hands |
+| Layers | Groups within groups within groups. A family round one fire is layer 0 |
+| Acting as one | People in the largest group whose sentences are kept more often than broken |
+| Energy | Fuel, animals, water and wind used for each person, in kcal a day, beyond food |
+
+A world has **stalled** when none of the five has grown for 500 years beyond a world where people copy at random.
+
+## Names for what people do
+
+| Name | It is there when... |
+|---|---|
+| Storing | at least 10% of what is eaten was put aside for a month or more |
+| Farming | at least 5% of the food comes from ground people sowed. *Living from it*: at least 50% |
+| Herding | the same, for animals that live with people |
+| Village, town, city | 100, 1,000 or 10,000 people live in one square (5 km) and stay. For a town or a city, at least a quarter of them must eat mostly food that others found or grew |
+| Crafts for others | at least 2% of hearths get half their food or more from others in return for work or things |
+| Trade over distance | at least 5% of hearths use a stone or metal that does not occur within the 26 km that people know around them |
+| Money | one kind of thing is given in return at least 50 times a year, for at least 5 kinds of things, and at least half of those who give it did not make it themselves |
+| Respect for what others have ("property") | at least a quarter of all hearths have agreed to leave others' things alone, it is kept at least 4 times out of 5 (counted by thefts among members), and those who break it pay for it |
+| Law | a group of 50 people or more, older than 25 years, has a sentence, something that follows when it is broken, and someone other than the one who suffered carries it out |
+| Tribute | a group that began under threat, where the first one gets at least 100 hours of work a year from the others, for 10 years or more |
+| Common work | at least 1,000 hours a year go into walls, roads or ditches in one square |
+| Army | 100 grown people or more who said they would stand by each other, with a first one whose word goes |
+| State | a group of 1,000 people or more, with at least 2 layers of groups below it, a first one, regular gifts or work for the first one or the common heap, and law (as above) |
+| Company | a group in which most are not kin, who work together on something they give to others, and share what it brings |
+| Writing | a mark stands for a thought, and someone who was not there acts on it |
+| Science | people try things only to find out, tell others how they found out, and are fed by others for it |
+
+"Kin" and "hearth" are used as in life: born of the same parents or grandparents, and whoever sleeps round one fire.
+
+**What the names do not say.** A name says only that the pattern fits. Whether A made B possible is shown by taking A away and growing 20 futures without it.
+
+**Patterns without a name.** Any sentence that at least 5% of hearths live by for 50 years and that fits none of the names is listed as it was said.
+
+## Not possible yet in this world
+Companies (groups cannot yet make things together for others), writing (marks do not yet stand for thoughts) and science (nobody tries things only to find out).
+These need abilities of the head that are still missing. They are marked "cannot happen yet" in every report, not "did not happen".

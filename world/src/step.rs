@@ -10,7 +10,7 @@ use crate::people::*;
 use crate::place::Place;
 use crate::plan::*;
 use crate::things::*;
-use crate::ways::{cold, practised};
+use crate::ways::cold;
 use crate::world::{World, PATCH_HA};
 
 /// One way to get something to eat this month.
@@ -295,6 +295,7 @@ impl World {
         tr.craft[CARRY] += work;
         if h.has_fire {
             self.life.wood[h.sq as usize] -= (50.0 * h.mouths).min(self.life.wood[h.sq as usize]);
+            self.log.now.burned += 50.0 * h.mouths;
         }
         let layers = have[0] / (1.6 * mouths.max(0.5));
         let bare = (cold(place.warmth[m]) - layers - if h.has_fire { 0.35 } else { 0.0 } - 0.5 * roof).max(0.0);
@@ -458,6 +459,9 @@ impl World {
         }
         got = got.min(need * 0.8);
         self.log.eaten_kept += got as f64;
+        if let Some(s) = h.herd.first() {
+            self.log.bring(s.kind as usize, 3, got);
+        }
         let rest = *left * 0.04;
         let mut dearest = 0.0f32;
         let mut wanted = need * (1.0 + 0.15 * (1.0 - h.fat));
@@ -500,6 +504,9 @@ impl World {
                 }
                 let taken = self.take_bite(h, &b, kg, l, tr);
                 got += taken * b.kcal;
+                if b.kind < 3 {
+                    self.log.bring(if b.kind == 2 { self.patches[b.idx as usize].line.kind as usize } else { b.idx as usize }, b.kind as usize, taken * b.kcal);
+                }
                 *left -= kg * per_kg;
                 tr.craft[COOK] += kg * b.ready * 0.4;
                 tr.used[Task::Grind as usize] += kg * b.ready * 0.6;
@@ -507,7 +514,10 @@ impl World {
                 match b.kind {
                     1 => meat += taken * b.kcal,
                     2 => self.log.eaten_sown += (taken * b.kcal) as f64,
-                    3 => self.log.eaten_stored += (taken * b.kcal) as f64,
+                    3 => {
+                        self.log.eaten_stored += (taken * b.kcal) as f64;
+                        self.log.eaten_sown += (taken * b.kcal * h.grew(b.food as usize)) as f64;
+                    }
                     _ => {}
                 }
                 if b.kind != 3 {
@@ -517,7 +527,7 @@ impl World {
             } else {
                 // Laying by: as long as it will be worth more than the work now, and there is need of it.
                 let sold = h.sold_food;
-                let lean_need: f32 = sold + (1..11).map(|j| if h.lean[(m + j) % 12] > b.cost * 1.1 { need } else { 0.0 }).sum::<f32>();
+                let lean_need: f32 = sold + h.careful * 3.0 * need + (1..11).map(|j| if h.lean[(m + j) % 12] > b.cost * 1.1 { need } else { 0.0 }).sum::<f32>();
                 let room = (closed * 0.7 + 25.0 * h.mouths) * b.kcal;
                 let want = (lean_need * 1.1 - in_store).min(room - in_store);
                 if want < 2000.0 {
@@ -533,8 +543,9 @@ impl World {
                     continue;
                 }
                 let taken = self.take_bite(h, &b, kg, l, tr);
-                h.food[b.food as usize] += taken;
+                h.lay_by(b.food as usize, taken, (b.kind == 2) as i32 as f32);
                 in_store += taken * b.kcal;
+                self.log.bring(if b.kind == 2 { self.patches[b.idx as usize].line.kind as usize } else { b.idx as usize }, b.kind as usize, taken * b.kcal);
                 tr.stored += taken;
                 *left -= kg * b.take;
                 self.dearer(&mut bites[i], kg, part);
@@ -580,6 +591,8 @@ impl World {
             h.fat -= from_fat;
             h.fed = 1.0 - (gap - from_fat);
         }
+        // Hunger is not forgotten soon.
+        h.careful = if h.fed < 0.97 { (h.careful + 0.08).min(0.6) } else { h.careful * 0.996 };
         wanted = 0.0;
         let _ = wanted;
         // What one more meal would have cost.
@@ -970,6 +983,7 @@ impl World {
                 *n -= kill;
                 let kcal = kill * x.kg * (x.meat * h.ready[food].kcal + x.fat * 7500.0);
                 self.log.eaten_kept += kcal as f64;
+                self.log.bring(*b as usize, 3, kcal);
                 h.food[food] += kcal / h.ready[food].kcal.max(500.0);
                 for (g, part) in [x.hide, x.bone, x.sinew, x.horn, x.fat].into_iter().enumerate() {
                     h.game[g] += kill * x.kg * part;
@@ -1122,6 +1136,9 @@ impl World {
             }
             if idea.work != 255 {
                 tr.used[idea.work as usize] += hours;
+            }
+            if x.way.fuel < ANY {
+                self.log.now.burned += o.uses.iter().filter(|u| u.0 == x.way.fuel).map(|u| u.1 * runs).sum::<f32>();
             }
             for &(y, u) in &o.uses {
                 todo.push((y, u * runs));
@@ -1442,7 +1459,7 @@ impl World {
                     self.hearths[o as usize].give_gear(g.d, g.n);
                 }
                 for f in 0..FOODS {
-                    self.hearths[o as usize].food[f] += h.food[f];
+                    self.hearths[o as usize].lay_by(f, h.food[f], h.grew(f));
                 }
                 for x in &h.herd {
                     self.hearths[o as usize].add_stock(*x);
@@ -1563,7 +1580,7 @@ impl World {
             for f in 0..FOODS {
                 let q = o.food[f] * part;
                 o.food[f] -= q;
-                h.food[f] += q;
+                h.lay_by(f, q, o.grew(f));
             }
             for s in 0..SOWN {
                 let q = o.seed[s] * part;
@@ -1601,6 +1618,7 @@ impl World {
             h.fat = o.fat;
             h.load = o.load;
             h.safe = o.safe;
+            h.careful = o.careful;
             h.fear = o.fear;
             h.raid = o.raid;
             h.robbed = o.robbed;
@@ -1660,7 +1678,7 @@ impl World {
                     self.hearths[to as usize].give_gear(g.d, g.n);
                 }
                 for f in 0..FOODS {
-                    self.hearths[to as usize].food[f] += h.food[f];
+                    self.hearths[to as usize].lay_by(f, h.food[f], h.grew(f));
                 }
                 for x in &h.herd {
                     self.hearths[to as usize].add_stock(*x);
@@ -1729,6 +1747,9 @@ impl World {
         c.stored = (self.log.eaten_stored / e) as f32;
         self.log.eaten = 0.0;
         self.log.last_deals = std::mem::take(&mut self.log.deals);
+        self.log.last_brought = std::mem::take(&mut self.log.brought);
+        self.log.last_pays = std::mem::take(&mut self.log.pays);
+        c.from_others = self.hearths.iter().filter(|h| h.alive).map(|h| h.got_food).sum::<f32>() / self.hearths.iter().filter(|h| h.alive).map(|h| 792_000.0 * h.mouths).sum::<f32>().max(1.0);
         self.log.eaten_sown = 0.0;
         self.log.eaten_kept = 0.0;
         self.log.eaten_stored = 0.0;
@@ -1762,6 +1783,6 @@ impl World {
 
     /// Skill of a hearth in a craft, as a factor on the time it takes.
     pub fn ease_of(h: &Hearth, c: usize) -> f32 {
-        practised(h.craft[c])
+        crate::ways::eased(c, h.craft[c])
     }
 }

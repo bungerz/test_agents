@@ -165,6 +165,8 @@ pub struct Hearth {
     /// how much better or worse real harvests were than a first guess, by plant (0: never saw one)
     pub grown: [f32; SOWN],
     pub safe: f32,
+    /// how much more food than needed they reckon with, since they remember hunger
+    pub careful: f32,
     /// kg of their standing crop that others took since the last count
     pub crop_lost: f32,
     /// share of what lies at home that is taken in a month, as they have come to expect
@@ -223,6 +225,10 @@ pub struct Hearth {
     pub margin: f32,
     /// kcal a year that went to others for something
     pub sold_food: f32,
+    /// kcal they got from others in return for something, over about a year
+    pub got_food: f32,
+    /// by food: share of what lies in store that grew on sown ground (only written down, never used by them)
+    pub grew: Vec<f32>,
     /// kinds of work that others do for them
     pub hired: [bool; TASKS],
 }
@@ -252,6 +258,20 @@ impl Hearth {
             Some(i) => i.n += n,
             None => self.gear.push(Item { d, n }),
         }
+    }
+    /// Lays food by, and writes down how much of it grew on sown ground.
+    pub fn lay_by(&mut self, f: usize, kg: f32, grew: f32) {
+        if self.grew.len() < self.food.len() {
+            self.grew.resize(self.food.len(), 0.0);
+        }
+        let all = self.food[f].max(0.0) + kg;
+        if kg > 0.0 && all > 0.0 {
+            self.grew[f] += (grew - self.grew[f]) * kg / all;
+        }
+        self.food[f] += kg;
+    }
+    pub fn grew(&self, f: usize) -> f32 {
+        self.grew.get(f).copied().unwrap_or(0.0)
     }
     pub fn take_gear(&mut self, d: DesignId, n: f32) {
         if let Some(i) = self.gear.iter_mut().find(|i| i.d == d) {

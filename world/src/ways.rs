@@ -32,6 +32,15 @@ pub fn practised(hours: f32) -> f32 {
     ((1.0 + 1.2 * hours) / 25.0).powf(-0.32)
 }
 
+/// The same for each broad craft. Plain hard work (digging, carrying, reaping) is learned sooner, and there is less to learn.
+pub fn eased(craft: usize, hours: f32) -> f32 {
+    use crate::ideas::*;
+    match craft {
+        GATHER | ROOTS | FELL | EARTH | STONE | CARRY | GRINDING | COOK | BREAK_GROUND | TEND | REAP => practised(hours).sqrt(),
+        _ => practised(hours),
+    }
+}
+
 /// How food is made ready: what is done to it, hours of work per kg and kg of fuel per kg.
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Ready {
@@ -54,7 +63,7 @@ pub fn make_ready(k: &Kinds, s: StuffId, know: Facts, speed: &[f32; TASKS], fuel
             continue;
         }
         let kcal = k.kcal(s, cook, grind, soak);
-        let mut hours = 0.0;
+        let mut hours = f.free;
         let mut fuel = 0.0;
         if grind {
             hours += 1.0 / speed[Task::Grind as usize];

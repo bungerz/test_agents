@@ -181,10 +181,11 @@ impl World {
         KM2 * 100.0 * 0.3 * (1.0 - s.steep / 1200.0).max(0.05)
     }
     /// ha this hearth could still sow: what it works already and its part of what nobody works.
+    /// Nobody counts on fields far beyond what they have worked so far: seed, cleared ground and practice are lacking.
     pub fn ground(&self, h: &Hearth) -> f32 {
         let i = h.sq as usize;
         let mine: f32 = self.fields_at[i].iter().filter(|&&p| self.patches[p as usize].by == h.id).map(|&p| self.patches[p as usize].ha).sum();
-        mine + (self.arable(i) - self.ha_at[i]).max(0.0) / self.here[i].len().max(1) as f32
+        (mine + (self.arable(i) - self.ha_at[i]).max(0.0) / self.here[i].len().max(1) as f32).min(0.75 + 2.0 * mine)
     }
     pub fn grass(&self, h: &Hearth) -> f32 {
         let i = h.sq as usize;
@@ -209,7 +210,7 @@ impl World {
     }
     pub fn new_hearth(&mut self, sq: u16, who: Vec<u32>) -> u32 {
         let h = Hearth {
-            id: self.next_hearth, alive: true, born: self.month, sq, since: self.month, who, craft: vec![0.0; BROAD], ease: vec![crate::ways::practised(0.0); BROAD], speed: HANDS, load: [2.0; TASKS],
+            id: self.next_hearth, alive: true, born: self.month, sq, since: self.month, who, craft: vec![0.0; BROAD], ease: (0..BROAD).map(|c| crate::ways::eased(c, 0.0)).collect(), speed: HANDS, load: [2.0; TASKS],
             lean: [0.6; 12], round: [(sq, 9.0); 12], fat: 0.4, fed: 1.0, spare: 0.3, moves: 0.3, stale: true, yields: [0.0; SOWN], safe: 0.9, fear: 15.0, raid: 0.7, hurt: 20.0, band: 6.0, usual: 50.0, honest: 0.5, heard_from: NOBODY, margin: 0.3, own_speed: HANDS, ..Default::default()
         };
         self.next_hearth += 1;

@@ -279,12 +279,12 @@ impl World {
                     let ha = p.ha;
                     p.tire(&self.k, kg / ha);
                     o.crop_lost += kg;
-                    h.food[f] += kg;
+                    h.lay_by(f, kg, 1.0);
                 } else {
                     let kg = q.min(o.food[f]);
                     let all: f32 = o.food.iter().sum();
                     o.food[f] -= kg;
-                    h.food[f] += kg;
+                    h.lay_by(f, kg, o.grew(f));
                     o.robbed += 0.5 * kg / all.max(1.0);
                 }
             }

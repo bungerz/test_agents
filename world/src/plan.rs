@@ -153,7 +153,7 @@ impl<'a> Year<'a> {
     /// Hours a month that a year's food would take with these speeds. Fills `src` with the sources used and kcal from each.
     pub fn food(&self, h: &Hearth, sp: &[f32; TASKS], ready: &[Ready], src: &mut Vec<Src>, mut used: Option<&mut Vec<(From, f32)>>) -> f32 {
         let k = self.k;
-        let need = 66_000.0 * h.mouths.max(0.5) * (1.0 + 0.04 * self.place.chill);
+        let need = 66_000.0 * h.mouths.max(0.5) * (1.0 + 0.04 * self.place.chill) * (1.0 + h.careful);
         let part = (h.mouths / self.crowd.max(h.mouths)).min(1.0);
         let keep = has(self.know, F::DryKeeps) && has(self.know, F::SeasonsReturn);
         let haul = 1.5 / sp[Task::Haul as usize] * h.ease[CARRY];
@@ -197,16 +197,19 @@ impl<'a> Year<'a> {
                     continue;
                 }
                 let r = &ready[self.food_of[pt.stuff as usize] as usize];
-                let reap = kg * h.safe * (h.ease[REAP] / (pt.hand * by_tool(pt.by, sp) * 2.0) + haul * 0.5);
+                let one = h.ease[REAP] / (pt.hand * by_tool(pt.by, sp) * crate::life::reaped(kg, h.hold[j])) + haul * 0.5;
+                let reap = kg * h.safe * one;
+                // All of it is ripe at once: more than these hands can cut in that month stays on the field.
+                let can = (1.2 * crate::body::HOURS * h.hands / one - p.seed * 2.0).max(0.0);
                 let hours = work + reap + net * (r.hours + r.fuel * 0.08);
                 let months = if keep { (2.0 + k.food(pt.stuff).keeps * 0.7).min(12.0) as u8 } else { 2 };
-                src.push(Src { from: From::Field(j as u8), rate: net * r.kcal / hours, most: self.ground * net * r.kcal, start: ripe_month(k, j), months });
+                src.push(Src { from: From::Field(j as u8), rate: net * r.kcal / hours, most: (self.ground * net).min(can) * r.kcal, start: ripe_month(k, j), months });
             }
         }
         for s in &h.herd {
             let x = &k.beasts[s.kind as usize];
             let (kcal, hours) = kept(x, s.tame, h);
-            src.push(Src { from: From::Kept(s.kind), rate: kcal / hours, most: self.grass / graze(x) * kcal, start: 0, months: 12 });
+            src.push(Src { from: From::Kept(s.kind), rate: kcal / hours, most: (self.grass / graze(x)).min(s.n * 1.4) * kcal, start: 0, months: 12 });
         }
         src.sort_unstable_by(|a, b| b.rate.partial_cmp(&a.rate).unwrap());
         let mut open = [need; 12];
@@ -321,7 +324,7 @@ impl World {
         }
         let know = h.facts;
         for c in 0..BROAD {
-            h.ease[c] = practised(h.craft[c]);
+            h.ease[c] = crate::ways::eased(c, h.craft[c]);
         }
         let wood_km = self.wood_km(h.sq as usize);
         let year = Year { k: &self.k, foods: &self.foods, food_of: &self.food_of, place: &place, know, crowd: self.crowd_near(h.sq as usize), ground: self.ground(h), grass: self.grass(h) };
