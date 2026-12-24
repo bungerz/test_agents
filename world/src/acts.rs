@@ -669,7 +669,6 @@ impl Nature {
         }
         if t.with != NONE {
             let c = self.t.get(t.with).can;
-            let (heat, _) = self.fire(t.with, t.fuel, t.air);
             if c.closed < 0.5 || c.room < 0.005 {
                 return Err(Why::NothingHappens);
             }
