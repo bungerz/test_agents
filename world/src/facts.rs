@@ -2,20 +2,20 @@
 //! A person can only use, in planning something new, the ones he or she has noticed or been taught.
 //! None of them is about how people should live together.
 
-pub type Law = u8;
-pub type Laws = u64;
+pub type Fact = u8;
+pub type Facts = u64;
 
-macro_rules! laws {
+macro_rules! facts {
     ($($n:ident = $text:expr),* $(,)?) => {
         #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
         #[repr(u8)]
         #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-        pub enum L { $($n),* }
-        pub const LAW_TEXT: &[&str] = &[$($text),*];
+        pub enum F { $($n),* }
+        pub const FACT_TEXT: &[&str] = &[$($text),*];
     };
 }
 
-laws! {
+facts! {
     Sharp = "a sharper edge cuts faster",
     HardSoft = "a harder thing marks a softer one",
     Heavy = "a heavier thing hits harder",
@@ -70,14 +70,14 @@ laws! {
     PressMoulds = "a thing pressed into soft earth leaves its form",
 }
 
-pub const LAW_COUNT: usize = LAW_TEXT.len();
-pub const ALL_LAWS: Laws = !0;
+pub const FACT_COUNT: usize = FACT_TEXT.len();
+pub const ALL_FACTS: Facts = !0;
 
 #[inline]
-pub fn has(know: Laws, l: L) -> bool {
+pub fn has(know: Facts, l: F) -> bool {
     know >> (l as u8) & 1 == 1
 }
 #[inline]
-pub fn bit(l: L) -> Laws {
+pub fn bit(l: F) -> Facts {
     1u64 << (l as u8)
 }

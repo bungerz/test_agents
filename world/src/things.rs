@@ -5,7 +5,7 @@
 //! The same sums serve for imagining a thing that does not exist yet, but then only with the
 //! facts of nature that the person has grasped (`know`).
 
-use crate::laws::{has, Laws, ALL_LAWS, L};
+use crate::facts::{has, Facts, ALL_FACTS, F};
 use crate::matter::{Kind, Matter, Props, StuffId};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -46,7 +46,8 @@ pub const JOINTS: [Joint; 5] = [Joint::Tied, Joint::Socket, Joint::Glued, Joint:
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub enum Shape {
     /// `sharp` 0 to 10. `worked`: 0 as it came, 1 hammered cold, 2 dipped hot in water.
-    Piece { stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8 },
+    /// `fine` 0 to 9: how exact its form is. Hand and eye reach 2; a guided machine goes one step beyond its own parts.
+    Piece { stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8, fine: u8 },
     /// A block with the print of another form in it.
     Hollow { stuff: StuffId, of: Form, size: u8 },
     Joined { a: DesignId, b: DesignId, joint: Joint },
@@ -140,6 +141,11 @@ pub struct Can {
     pub strong: f32,
     /// how many long stiff rods are in it
     pub rods: f32,
+    /// how exact its stiff parts are, 0 to 9, taken together, and how many there are
+    pub fine: f32,
+    pub parts: f32,
+    /// 1 = nothing but a stick, so it can serve as a handle, an axle or a bow
+    pub stick: f32,
 }
 
 /// Kinds of work. The number a thing gets for one is how much of it a person does in an hour with it.
@@ -222,7 +228,7 @@ pub struct Design {
     pub speed: [f32; TASKS],
 }
 
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Things {
     pub list: Vec<Design>,
     #[serde(skip)]
@@ -248,6 +254,13 @@ impl Things {
     pub fn get(&self, id: DesignId) -> &Design {
         &self.list[id as usize]
     }
+    /// Forgets the designs added after there were `count` of them.
+    pub fn undo(&mut self, count: usize) {
+        while self.list.len() > count {
+            let d = self.list.pop().unwrap();
+            self.index.remove(&d.shape);
+        }
+    }
     pub fn find(&self, s: &Shape) -> Option<DesignId> {
         self.index.get(s).copied()
     }
@@ -255,15 +268,15 @@ impl Things {
         if let Some(&id) = self.index.get(&shape) {
             return id;
         }
-        let can = self.can(m, shape, ALL_LAWS);
-        let speed = speeds(&can, ALL_LAWS, &Power::default(), false);
+        let can = self.can(m, shape, ALL_FACTS);
+        let speed = speeds(&can, ALL_FACTS, &Power::default(), false);
         let id = self.list.len() as DesignId;
         self.list.push(Design { shape, can, speed });
         self.index.insert(shape, id);
         id
     }
     pub fn bulk(&mut self, m: &Matter, stuff: StuffId) -> DesignId {
-        self.add(m, Shape::Piece { stuff, form: Form::Bulk, size: 0, sharp: 0, worked: 0 })
+        self.add(m, Shape::Piece { stuff, form: Form::Bulk, size: 0, sharp: 0, worked: 0, fine: 0 })
     }
     /// The one stuff a simple piece is made of.
     pub fn stuff_of(&self, id: DesignId) -> Option<StuffId> {
@@ -285,8 +298,8 @@ impl Things {
         const SIZE: [&str; 13] = ["tiny", "very small", "small", "", "big", "heavy", "very heavy", "huge", "huge", "giant", "giant", "giant", "giant"];
         let sized = |s: u8, t: String| if SIZE[s.min(12) as usize].is_empty() { t } else { format!("{} {t}", SIZE[s.min(12) as usize]) };
         match self.get(id).shape {
-            Shape::Piece { stuff, form, size, sharp, worked } => {
-                let n = &m.get(stuff).name;
+            Shape::Piece { stuff, form, size, sharp, worked, fine } => {
+                let n = &if fine >= 3 { format!("{} {}", ["exact", "very exact", "finely exact", "finest"][((fine - 3) / 2).min(3) as usize], m.get(stuff).name) } else { m.get(stuff).name.clone() };
                 let w = match worked { 1 => "hammered ", 2 => "quenched ", _ => "" };
                 let s = if sharp >= 4 { match form { Form::Rod => "pointed ", _ => "sharp " } } else { "" };
                 match form {
@@ -356,41 +369,27 @@ impl Things {
     }
 
     /// Works out what a thing can do, using only the facts in `know`.
-    pub fn can(&self, m: &Matter, shape: Shape, know: Laws) -> Can {
+    pub fn can(&self, m: &Matter, shape: Shape, know: Facts) -> Can {
         match shape {
-            Shape::Piece { stuff, form, size, sharp, worked } => piece(m, stuff, form, size, sharp, worked, know),
+            Shape::Piece { stuff, form, size, sharp, worked, fine } => {
+                let mut c = piece(m, stuff, form, size, sharp, worked, know);
+                c.fine = fine as f32;
+                c.parts = if c.bendy > 0.5 || c.bind > 0.0 { 0.0 } else { 1.0 };
+                c
+            }
             Shape::Hollow { stuff, of: _, size } => {
                 let s = m.get(stuff);
                 let kg = size_kg(size) * 3.0;
                 let l = size_kg(size) / 8.0;
                 Can { kg, dry: l, wet: if s.p.wetsoft < 0.5 { l } else { 0.0 }, heat_ok: stands_heat(m, stuff), rots: s.p.rots, life: 40.0, holds: 1.0, ..Default::default() }
             }
-            Shape::Many { of, n } => {
-                let k = (1u32 << n) as f32;
-                let mut c = self.get(of).can;
-                c.kg *= k;
-                c.cover *= k;
-                c.flat *= k;
-                c.warm *= k;
-                c.dry *= k;
-                c.wet *= k;
-                c.fuel *= k;
-                c.bind *= k;
-                c.rods *= k;
-                c.handy = c.handy / k.sqrt() / (1.0 + (c.kg / 12.0).powi(2));
-                c.net *= k;
-                c.float *= k;
-                c.rough_area *= k;
-                c.spring = 0.0;
-                c.blow = 0.0;
-                c
-            }
+            Shape::Many { of, n } => many_of(&self.get(of).can, n),
             Shape::Shell { skin, frame, size } => self.shell(m, skin, frame, size, know),
             Shape::Joined { a, b, joint } => joined(&self.get(a).can, &self.get(b).can, joint, know),
         }
     }
 
-    fn shell(&self, m: &Matter, skin: DesignId, frame: DesignId, size: u8, know: Laws) -> Can {
+    pub fn shell(&self, m: &Matter, skin: DesignId, frame: DesignId, size: u8, know: Facts) -> Can {
         let room = room_m3(size);
         let (n, f) = self.shell_needs(m, skin, frame, size);
         let s = self.get(skin).can;
@@ -408,14 +407,14 @@ impl Things {
         let mut c = Can { kg: n * s.kg + f * fr.kg, long: room.cbrt(), holds: 0.9, ..Default::default() };
         c.room = room;
         c.dry = room * 600.0;
-        c.closed = if has(know, L::ClosedHotter) || has(know, L::CoverDry) { 1.0 - gaps } else { 0.0 };
-        c.cover = if has(know, L::CoverDry) { floor * if p.tight > 0.5 || is_earth || p.fibre < 0.5 { 1.0 } else { 0.7 } } else { 0.0 };
-        c.warm = if has(know, L::FurWarms) || has(know, L::CoverDry) { floor * (1.0 - gaps) } else { 0.0 };
+        c.closed = if has(know, F::ClosedHotter) || has(know, F::CoverDry) { 1.0 - gaps } else { 0.0 };
+        c.cover = if has(know, F::CoverDry) { floor * if p.tight > 0.5 || is_earth || p.fibre < 0.5 { 1.0 } else { 0.7 } } else { 0.0 };
+        c.warm = if has(know, F::FurWarms) || has(know, F::CoverDry) { floor * (1.0 - gaps) } else { 0.0 };
         c.heat_ok = if is_earth { stuff.map_or(0.0, |x| stands_heat(m, x)) } else { 330.0 };
         c.rots = if frame == NONE { p.rots.min(1500.0) } else { p.rots.min(fr.rots * 1.5).min(1500.0) } * if is_earth && p.wetsoft > 0.5 { 0.08 } else { 1.0 };
         c.life = 1e6;
         // A tight skin on a frame keeps water out: it floats.
-        if has(know, L::Floating) && s.bendy > 0.5 || s.flat > 0.0 {
+        if has(know, F::Floating) && s.bendy > 0.5 || s.flat > 0.0 {
             if p.tight > 0.6 && !is_earth {
                 c.float = (room * 1000.0 * 0.6 - c.kg).max(0.0);
             }
@@ -423,6 +422,29 @@ impl Things {
         c.shine = p.shine;
         c
     }
+}
+
+/// 2^n of the same, side by side.
+pub fn many_of(one: &Can, n: u8) -> Can {
+    let k = (1u32 << n) as f32;
+    let mut c = *one;
+    c.kg *= k;
+    c.cover *= k;
+    c.flat *= k;
+    c.warm *= k;
+    c.dry *= k;
+    c.wet *= k;
+    c.fuel *= k;
+    c.bind *= k;
+    c.rods *= k;
+    c.handy = c.handy / k.sqrt() / (1.0 + (c.kg / 12.0).powi(2));
+    c.net *= k;
+    c.float *= k;
+    c.rough_area *= k;
+    c.spring = 0.0;
+    c.blow = 0.0;
+    c.stick = 0.0;
+    c
 }
 
 /// K a stuff stands in a fire before it burns, cracks or runs.
@@ -438,17 +460,17 @@ pub fn stands_heat(m: &Matter, id: StuffId) -> f32 {
     }
 }
 
-fn piece(m: &Matter, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8, know: Laws) -> Can {
+fn piece(m: &Matter, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8, know: Facts) -> Can {
     let s = m.get(stuff);
-    let p = if worked > 0 && has(know, if worked == 2 { L::Quench } else { L::HammerHard }) { m.worked(stuff, worked == 2) } else { s.p };
+    let p = if worked > 0 && has(know, if worked == 2 { F::Quench } else { F::HammerHard }) { m.worked(stuff, worked == 2) } else { s.p };
     let kg = if form == Form::Bulk { 1.0 } else { size_kg(size) };
     let vol = kg / p.dens.max(1.0);
     let sharp = sharp as f32 / 10.0;
     let mut c = Can { kg, rots: p.rots, holds: 1.0, handy: 1.0 / (1.0 + (kg / 12.0).powi(2)), strong: p.strong, shine: p.shine, fuel: p.burn * kg, ..Default::default() };
     c.edge_hard = p.hard;
-    c.edge_tough = if has(know, L::Tough) { p.tough } else { 10.0 };
-    let swing = |kg: f32| if has(know, L::Heavy) { let v = 7.0 / (1.0 + kg / 3.0); 0.5 * kg.min(40.0) * v * v } else { 5.0 };
-    let quality = if has(know, L::Sharp) { sharp } else { sharp.min(0.3) };
+    c.edge_tough = if has(know, F::Tough) { p.tough } else { 10.0 };
+    let swing = |kg: f32| if has(know, F::Heavy) { let v = 7.0 / (1.0 + kg / 3.0); 0.5 * kg.min(40.0) * v * v } else { 5.0 };
+    let quality = if has(know, F::Sharp) { sharp } else { sharp.min(0.3) };
     let raw_clay = p.wetsoft > 0.5 && p.sets < 0.3;
     match form {
         Form::Bulk => {
@@ -473,16 +495,17 @@ fn piece(m: &Matter, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8
         Form::Rod => {
             c.long = (vol * 2037.0).cbrt();
             c.wide = c.long / 40.0;
-            c.point = if has(know, L::Sharp) { sharp } else { sharp.min(0.3) };
+            c.point = if has(know, F::Sharp) { sharp } else { sharp.min(0.3) };
             c.reach = c.long.min(4.0);
             c.blow = swing(kg.min(3.0)) * 0.8;
             c.rods = if c.long > 0.7 && p.stiff > 1.0 && p.strong > 15.0 { 1.0 } else { 0.0 };
+            c.stick = if c.long > 0.25 && p.stiff > 1.0 { 1.0 } else { 0.0 };
         }
         Form::Sheet => {
             if p.bendy > 0.5 {
                 c.flat = kg / (p.dens * 0.0018);
                 c.bendy = 1.0;
-                c.warm = if has(know, L::FurWarms) { c.flat * warmth(&p) * 0.6 } else { 0.0 };
+                c.warm = if has(know, F::FurWarms) { c.flat * warmth(&p) * 0.6 } else { 0.0 };
             } else {
                 let t = 0.02 * (kg / 5.0).cbrt() * if s.kind == Kind::Metal { 0.12 } else { 1.0 };
                 c.flat = vol / t;
@@ -490,7 +513,7 @@ fn piece(m: &Matter, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8
             }
             c.long = c.flat.sqrt() * 1.4;
             c.wide = c.flat.sqrt() * 0.7;
-            c.cover = if has(know, L::CoverDry) { c.flat * p.tight } else { 0.0 };
+            c.cover = if has(know, F::CoverDry) { c.flat * p.tight } else { 0.0 };
         }
         Form::Cord => {
             // Fine thread is a third of a millimetre thick, cords get thicker with their weight.
@@ -498,24 +521,24 @@ fn piece(m: &Matter, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8
             c.long = vol / (0.785 * d * d);
             c.wide = d;
             // Pa x m2 = N
-            let twist = if has(know, L::Twisting) { 0.35 } else { 0.05 };
+            let twist = if has(know, F::Twisting) { 0.35 } else { 0.05 };
             c.bind = p.strong * 1e6 * 0.785 * d * d * if s.kind == Kind::Metal { 1.0 } else { twist * p.fibre.max(p.bendy * 0.3) };
         }
         Form::Cloth => {
             let per_m2 = if p.fibre > 0.6 { 0.35 } else { 5.0 };
-            c.flat = if has(know, L::Crossing) { kg / per_m2 } else { 0.0 };
+            c.flat = if has(know, F::Crossing) { kg / per_m2 } else { 0.0 };
             c.bendy = p.bendy;
-            c.warm = if has(know, L::FurWarms) && p.fibre > 0.5 { c.flat * warmth(&p) } else { 0.0 };
-            c.cover = if has(know, L::CoverDry) { c.flat * if p.fibre > 0.6 { 0.35 } else { 0.6 } } else { 0.0 };
+            c.warm = if has(know, F::FurWarms) && p.fibre > 0.5 { c.flat * warmth(&p) } else { 0.0 };
+            c.cover = if has(know, F::CoverDry) { c.flat * if p.fibre > 0.6 { 0.35 } else { 0.6 } } else { 0.0 };
             c.long = c.flat.sqrt();
             c.wide = c.long;
         }
         Form::Net => {
             // About 80 g of cord for one m2 of net.
-            c.net = if has(know, L::Crossing) { kg / 0.08 } else { 0.0 };
+            c.net = if has(know, F::Crossing) { kg / 0.08 } else { 0.0 };
             c.bendy = 1.0;
             c.long = c.net.sqrt();
-            c.dry = if has(know, L::Hollow) { kg * 30.0 } else { 0.0 };
+            c.dry = if has(know, F::Hollow) { kg * 30.0 } else { 0.0 };
         }
         Form::Vessel => {
             // Wall thickness as a share of the width: thin for metal and woven stuff, thick for clay and wood.
@@ -532,13 +555,13 @@ fn piece(m: &Matter, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8
             let litres = 0.45 * d * d * d * 1000.0;
             c.long = d;
             c.wide = d;
-            c.dry = if has(know, L::Hollow) { litres } else { 0.0 };
-            c.wet = if has(know, L::Tight) && p.tight > 0.55 && !raw_clay { litres } else { 0.0 };
+            c.dry = if has(know, F::Hollow) { litres } else { 0.0 };
+            c.wet = if has(know, F::Tight) && p.tight > 0.55 && !raw_clay { litres } else { 0.0 };
             c.heat_ok = stands_heat(m, stuff);
             c.closed = 0.3;
             c.room = litres / 1000.0;
             c.bendy = p.bendy;
-            if has(know, L::Floating) && c.wet > 0.0 {
+            if has(know, F::Floating) && c.wet > 0.0 {
                 c.float = (litres * 0.6 - kg).max(0.0);
             }
         }
@@ -574,22 +597,26 @@ fn piece(m: &Matter, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8
     }
     let edged = c.edge > 0.0 || c.point > 0.0;
     let t = p.tough;
-    let last = if has(know, L::Tough) { (t / (t + 15.0)).powf(1.5) } else { 0.1 };
+    let last = if has(know, F::Tough) { (t / (t + 15.0)).powf(1.5) } else { 0.1 };
     let h = (p.hard / 1000.0).max(0.4);
     c.life = 80.0 * last * h * (1.0 + kg / 0.1).sqrt() * if edged { 1.0 } else { 6.0 };
     c
 }
 
 /// Two things put together keep what each could do. Some pairs can do something neither could.
-fn joined(a: &Can, b: &Can, joint: Joint, know: Laws) -> Can {
+fn joined(a: &Can, b: &Can, joint: Joint, know: Facts) -> Can {
+    // Where two stiff parts meet, the less exact one decides how well they fit. Soft parts always fit.
+    let exact = |x: &Can| if x.parts == 0.0 { 9.0 } else { x.fine };
+    let fine = exact(a).min(exact(b)).min(9.0);
+    let parts = a.parts + b.parts;
     let hold = match joint {
         Joint::Tied => 0.6,
-        Joint::Socket => 0.85,
+        Joint::Socket => 0.8 + 0.02 * fine,
         Joint::Glued => 0.5,
         Joint::Sewn => 0.75,
-        Joint::Pivot => 0.8,
+        Joint::Pivot => 0.8 + 0.02 * fine,
     } * a.holds.min(b.holds);
-    let mut c = Can { kg: a.kg + b.kg, holds: hold, ..Default::default() };
+    let mut c = Can { kg: a.kg + b.kg, holds: hold, parts, fine: if parts > 0.0 { (a.fine * a.parts + b.fine * b.parts) / parts } else { 0.0 }, ..Default::default() };
     macro_rules! best { ($($f:ident),*) => { $( c.$f = a.$f.max(b.$f); )* } }
     macro_rules! sum { ($($f:ident),*) => { $( c.$f = a.$f + b.$f; )* } }
     best!(long, wide, reach, spring, bind, heat_ok, closed, room, puff, roll, net, rough, pipe, shine, clear, lift, bendy);
@@ -623,13 +650,16 @@ fn joined(a: &Can, b: &Can, joint: Joint, know: Laws) -> Can {
     c.turn = a.turn.max(b.turn);
     c.turn_kg = a.turn_kg.max(b.turn_kg);
     sum!(catch, beam, mill, hammer, saw);
-    let rod = |x: &Can| x.long > 0.25 && x.wide < 0.12 * x.long && x.flat == 0.0 && x.bind == 0.0 && x.pipe == 0.0 && x.dry == 0.0 && x.turn == 0.0;
+    let rod = |x: &Can| x.stick > 0.0;
     let fast = joint != Joint::Pivot;
+    // Do the two parts do something together, or does one just hang on the other and get in the way?
+    let mut fits = false;
 
     // 1. A handle.
-    if fast && has(know, L::LongSwing) {
+    if fast && has(know, F::LongSwing) {
         for (head, stick) in [(a, b), (b, a)] {
             if rod(stick) && stick.long >= 0.3 && (head.edge > 0.0 || head.point > 0.0 || head.blow > 0.0 || head.flat > 0.0 && head.bendy < 0.5) && !(rod(head) && head.kg > 0.3 * stick.kg) {
+                fits = true;
                 let firm = (stick.strong / 60.0).min(1.0);
                 let l = stick.long.min(1.0);
                 let kg = head.kg + 0.2 * stick.kg.min(1.5);
@@ -637,7 +667,7 @@ fn joined(a: &Can, b: &Can, joint: Joint, know: Laws) -> Can {
                 c.handy = c.handy.max(head.handy.max(0.5) * firm / (1.0 + (c.kg / 9.0).powi(2)));
                 let v = 7.0 * (1.0 + 1.2 * l) / (1.0 + kg * (1.0 + l) / 5.0);
                 let e = 0.5 * kg.min(40.0) * v * v * (0.4 + 0.6 * hold);
-                c.blow = c.blow.max(e * if has(know, L::Heavy) { 1.0 } else { 0.5 });
+                c.blow = c.blow.max(e * if has(know, F::Heavy) { 1.0 } else { 0.5 });
                 c.reach = c.reach.max(stick.long.min(4.0) + head.long * 0.5);
                 if head.flat > 0.0 && head.bendy < 0.5 {
                     c.wide = c.wide.max(head.wide);
@@ -650,9 +680,10 @@ fn joined(a: &Can, b: &Can, joint: Joint, know: Laws) -> Can {
         }
     }
     // 2. A bent rod held by a cord.
-    if fast && has(know, L::Springs) {
+    if fast && has(know, F::Springs) {
         for (r, s) in [(a, b), (b, a)] {
             if rod(r) && s.bind > 200.0 && r.long > 0.8 && r.edge_hard < 600.0 {
+                fits = true;
                 // Energy a rod gives back: about 80 J per kg of good wood, limited by the cord and by the arm that draws it.
                 c.spring = c.spring.max((80.0 * r.kg).min(80.0).min(s.bind * 0.35));
             }
@@ -660,16 +691,18 @@ fn joined(a: &Can, b: &Can, joint: Joint, know: Laws) -> Can {
     }
     // 3. A wide thing on a rod catches wind and water, and pushes against water.
     // 4. A soft tight bag or box with a pipe blows air.
-    if fast && has(know, L::AirHotter) {
+    if fast && has(know, F::AirHotter) {
         for (bag, pipe) in [(a, b), (b, a)] {
             if pipe.pipe > 0.0 && pipe.pipe < 0.2 && (bag.flat > 0.3 && bag.bendy > 0.5 || bag.bendy > 0.5 && bag.dry > 5.0) {
+                fits = true;
                 let size = bag.flat.max((bag.dry / 1000.0).powf(2.0 / 3.0) * 5.0).min(4.0);
                 c.puff = c.puff.max(0.02 * size);
             }
         }
     }
     // 5. A lid closes a pot.
-    if fast && a.dry > 0.0 && (b.flat > 0.0 || b.wide > 0.0 && b.dry > 0.0) && a.room < 2.0 {
+    if fast && a.dry > 0.0 && (b.flat > 0.0 || b.wide > 0.0 && b.dry > 0.0) && a.room < 2.0 && a.closed < 0.9 {
+        fits = true;
         c.closed = c.closed.max(0.9);
         if b.dry > 0.0 && b.dry < 2.5 * a.dry && a.dry < 2.5 * b.dry {
             c.dry = a.dry.max(b.dry);
@@ -678,40 +711,59 @@ fn joined(a: &Can, b: &Can, joint: Joint, know: Laws) -> Can {
     }
     // 6. A thing that turns on a pin.
     let round = a.bendy < 0.5 && a.wide >= 0.25 * a.long;
-    if joint == Joint::Pivot && has(know, L::Turning) && round && b.bendy < 0.5 && b.strong > 8.0 {
+    let pin = b.stick > 0.0 || b.kg > 0.4 * a.kg && b.flat == 0.0 && b.dry == 0.0;
+    if joint == Joint::Pivot && has(know, F::Turning) && round && pin && b.bendy < 0.5 && b.strong > 3.0 {
+        fits = true;
         c.turn = 1.0;
         c.turn_kg = a.kg;
         put_on_turning(&mut c, a, know);
-        if a.wide > 0.1 && a.wide >= 0.3 * a.long && a.rough_area > 0.0 && has(know, L::Rolling) && b.edge == 0.0 {
+        if a.wide > 0.3 && a.wide >= 0.3 * a.long && a.rough_area > 0.0 && has(know, F::Rolling) && b.edge == 0.0 {
             c.roll = 1.0;
         }
-    } else if joint == Joint::Socket && (a.turn > 0.0) != (b.turn > 0.0) && has(know, L::Turning) {
+    } else if joint == Joint::Socket && (a.turn > 0.0) != (b.turn > 0.0) && has(know, F::Turning) {
         // Fixed on the turning part.
         let x = if a.turn > 0.0 { b } else { a };
+        fits = true;
         c.turn_kg += x.kg;
         put_on_turning(&mut c, x, know);
     }
     // 7. A small round weight on a thin rod keeps spinning.
-    if joint == Joint::Socket && has(know, L::Turning) {
+    if joint == Joint::Socket && has(know, F::Turning) {
         for (w, r) in [(a, b), (b, a)] {
             if rod(r) && r.kg < 0.3 && w.kg < 0.3 && w.kg > 0.008 && w.rough_area > 0.0 && w.edge == 0.0 && w.long < 0.15 {
+                fits = true;
                 c.turn = c.turn.max(0.5);
                 c.turn_kg = w.kg;
             }
         }
     }
+    // 8. Boards round a disc, a bed or a basket on wheels, a cord to pull or lift by, a sail on a boat, a hearth with bellows.
+    for (x, y) in [(a, b), (b, a)] {
+        if x.bind > 0.0 && x.bendy < 0.5 && x.flat == 0.0 && x.dry == 0.0 && x.edge == 0.0
+            || x.flat > 0.0 && y.wide > 0.3 && y.rough_area > 0.0 && y.edge == 0.0 && y.flat == 0.0
+            || (x.flat > 0.3 || x.dry > 5.0) && y.roll > 0.0
+            || x.flat > 0.0 && (y.stick > 0.0 || y.float > 80.0)
+            || x.puff > 0.0 && y.room > 0.0
+        {
+            fits = true;
+        }
+    }
+    if !fits {
+        c.handy *= 0.5;
+        c.holds *= 0.8;
+    }
     c
 }
 
 /// What a part gives when it goes round.
-fn put_on_turning(c: &mut Can, x: &Can, know: Laws) {
-    if has(know, L::WideCatches) && x.flat > 0.05 {
+fn put_on_turning(c: &mut Can, x: &Can, know: Facts) {
+    if has(know, F::WideCatches) && x.flat > 0.05 {
         c.catch += x.flat * 0.5;
     }
     if x.long > 1.2 && x.flat == 0.0 && x.bind == 0.0 {
         c.beam = c.beam.max(x.long.min(5.0));
     }
-    if has(know, L::RoughRubs) && x.rough > 0.0 && x.rough_area > 0.03 && x.edge == 0.0 {
+    if has(know, F::RoughRubs) && x.rough > 0.0 && x.rough_area > 0.03 && x.edge == 0.0 {
         c.mill += x.rough * (x.edge_hard / (x.edge_hard + 1500.0)) * x.rough_area;
     }
     if x.blow > 0.0 && x.kg > 1.5 && x.rough_area < 0.03 {
@@ -725,8 +777,21 @@ fn put_on_turning(c: &mut Can, x: &Can, know: Laws) {
     }
 }
 
+/// What two things would do if they were put together, as far as someone who knows these facts can tell.
+pub fn together(a: &Can, b: &Can, joint: Joint, know: Facts) -> Can {
+    joined(a, b, joint, know)
+}
+/// What a piece of this stuff in this form would do, as far as someone who knows these facts can tell.
+#[allow(clippy::too_many_arguments)]
+pub fn a_piece(m: &Matter, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8, fine: u8, know: Facts) -> Can {
+    let mut c = piece(m, stuff, form, size, sharp, worked, know);
+    c.fine = fine as f32;
+    c.parts = if c.bendy > 0.5 || c.bind > 0.0 { 0.0 } else { 1.0 };
+    c
+}
+
 /// How fast each kind of work goes. `drive`: also count power from water, wind and beasts here.
-pub fn speeds(c: &Can, know: Laws, power: &Power, drive: bool) -> [f32; TASKS] {
+pub fn speeds(c: &Can, know: Facts, power: &Power, drive: bool) -> [f32; TASKS] {
     let mut s = HANDS;
     let mut set = |t: Task, v: f32| {
         let i = t as usize;
@@ -736,8 +801,8 @@ pub fn speeds(c: &Can, know: Laws, power: &Power, drive: bool) -> [f32; TASKS] {
     };
     let hold = c.holds.powf(0.8);
     let hand = c.handy;
-    let harder = |target: f32| if has(know, L::HardSoft) { c.edge_hard / (c.edge_hard + target) } else { 0.4 };
-    let rate = |target: f32| if has(know, L::HardSoft) { (c.edge_hard / target).clamp(0.0, 1.3).powf(1.5) } else { 0.5 };
+    let harder = |target: f32| if has(know, F::HardSoft) { c.edge_hard / (c.edge_hard + target) } else { 0.4 };
+    let rate = |target: f32| if has(know, F::HardSoft) { (c.edge_hard / target).clamp(0.0, 1.3).powf(1.5) } else { 0.5 };
     let tough = |half: f32| c.edge_tough / (c.edge_tough + half);
     let handled = c.reach > 0.2 && c.reach > c.wide * 1.5;
     if c.edge > 0.0 {
@@ -756,7 +821,7 @@ pub fn speeds(c: &Can, know: Laws, power: &Power, drive: bool) -> [f32; TASKS] {
         set(Task::Near, 0.15 * (c.blow / 40.0).min(1.3) * hand);
     }
     if c.point > 0.0 || c.flat > 0.0 && c.bendy < 0.5 || c.edge > 0.0 {
-        let blade = if has(know, L::WideDigs) { if c.wide >= 0.05 { (c.wide / 0.15).min(1.0) } else { 0.25 } } else { 0.25 };
+        let blade = if has(know, F::WideDigs) { if c.wide >= 0.05 { (c.wide / 0.15).min(1.0) } else { 0.25 } } else { 0.25 };
         let lever = if c.reach > 0.6 { 1.0 } else { 0.35 };
         set(Task::Dig, 0.03 + 1.2 * blade * tough(5.0) * harder(SOIL) * lever * hold * hand);
     }
@@ -771,7 +836,7 @@ pub fn speeds(c: &Can, know: Laws, power: &Power, drive: bool) -> [f32; TASKS] {
     if c.net > 0.0 {
         set(Task::Snare, (c.net / 16.0).min(1.3) * hand);
     }
-    if c.rough_area > 0.0 && has(know, L::RoughRubs) {
+    if c.rough_area > 0.0 && has(know, F::RoughRubs) {
         let r = c.rough * (c.edge_hard / (c.edge_hard + 1500.0));
         set(Task::Grind, 1.6 * r * (c.rough_area / 0.06).min(1.0) * (c.kg / 12.0).min(1.0) * hold);
     } else if c.blow > 0.0 {
@@ -790,11 +855,11 @@ pub fn speeds(c: &Can, know: Laws, power: &Power, drive: bool) -> [f32; TASKS] {
     // A stiff frame holds the threads while weaving.
     if c.rods >= 2.0 && c.room < 1.0 && c.holds < 1.0 {
         // More rods lift many threads at once.
-        let w = (0.09 + 0.025 * (c.rods - 2.0).min(14.0)) * hold.max(0.3);
+        let w = (0.09 + 0.025 * (c.rods - 2.0).min(14.0)) * (hold + 0.3).min(1.0);
         set(Task::Weave, w);
         // A turning wheel can lift the rods and throw the thread.
         if drive && c.turn > 0.0 && c.rods >= 6.0 && c.bind > 0.0 && c.catch * power.water.max(power.wind) > 150.0 {
-            set(Task::Weave, w * (c.catch * power.water.max(power.wind) / 75.0).min(12.0));
+            set(Task::Weave, w * (c.catch * power.water.max(power.wind) / 75.0 * 2.0 * hold).min(12.0));
         }
     }
     // Carrying: a load on the back, a load dragged, a load on wheels.
@@ -806,7 +871,9 @@ pub fn speeds(c: &Can, know: Laws, power: &Power, drive: bool) -> [f32; TASKS] {
         set(Task::Haul, 45.0 * 1.5);
     }
     if c.float > 80.0 {
-        set(Task::Float, c.float.min(700.0) * 1.8 + if has(know, L::WindPushes) { (c.flat * 0.5).min(c.float / 40.0) * 60.0 } else { 0.0 });
+        // One person paddles about 700 kg. A sail of 1 m2 moves about 150 kg, and one hand tends 5 t of ship.
+        let sail = if has(know, F::WindPushes) { (c.flat * 150.0).min(c.float) * 6.0 / (c.float / 5000.0).max(1.0) } else { 0.0 };
+        set(Task::Float, (c.float.min(700.0) * 1.8).max(sail));
     }
     if c.puff > 0.0 {
         set(Task::Air, c.puff);
@@ -819,11 +886,12 @@ pub fn speeds(c: &Can, know: Laws, power: &Power, drive: bool) -> [f32; TASKS] {
         let hand = 75.0;
         let mut w: f32 = hand;
         if drive {
-            if has(know, L::WaterPushes) { w = w.max(c.catch * power.water); }
-            if has(know, L::WindPushes) { w = w.max(c.catch * power.wind); }
-            if has(know, L::BeastsPull) && c.beam > 1.5 { w = w.max(power.beasts.min(2.0) * 380.0); }
+            if has(know, F::WaterPushes) { w = w.max(c.catch * power.water); }
+            if has(know, F::WindPushes) { w = w.max(c.catch * power.wind); }
+            if has(know, F::BeastsPull) && c.beam > 1.5 { w = w.max(power.beasts.min(2.0) * 380.0); }
         }
-        let gear = 0.7 * hold.max(0.15);
+        // Parts that fit badly rub and shake: most of the power is lost.
+        let gear = (0.35 + 0.07 * c.fine.min(9.0)) * hold;
         if c.mill > 0.0 {
             // About 80 kJ of rubbing for each kg of flour.
             set(Task::Grind, (w * 3.6 / 80.0 * gear).min(c.mill * 60.0));
@@ -841,10 +909,10 @@ pub fn speeds(c: &Can, know: Laws, power: &Power, drive: bool) -> [f32; TASKS] {
             set(Task::Air, (w / 75.0).min(20.0) * c.puff);
         }
         if c.bind > 0.0 && w > hand {
-            set(Task::Spin, 300.0 * w / 75.0);
+            set(Task::Spin, 300.0 * w / 75.0 * (0.5 + 0.055 * c.fine) * hold);
         }
     }
-    if drive && power.beasts > 0.0 && has(know, L::BeastsPull) && c.bind > 800.0 {
+    if drive && power.beasts > 0.0 && has(know, F::BeastsPull) && c.bind > 800.0 {
         // A cord strong enough to pull by.
         let w = 380.0 * power.beasts.min(4.0);
         if s[Task::Dig as usize] > 0.05 && c.reach > 0.6 {
@@ -865,7 +933,7 @@ pub fn speeds(c: &Can, know: Laws, power: &Power, drive: bool) -> [f32; TASKS] {
 mod tests {
     use super::*;
     fn p(t: &mut Things, m: &Matter, stuff: &str, form: Form, size: u8, sharp: u8) -> DesignId {
-        t.add(m, Shape::Piece { stuff: m.id(stuff), form, size, sharp, worked: 0 })
+        t.add(m, Shape::Piece { stuff: m.id(stuff), form, size, sharp, worked: 0, fine: 1 })
     }
 
     #[test]
@@ -883,7 +951,7 @@ mod tests {
         let stone_head = p(&mut t, &m, "basalt", Form::Flake, 4, 7);
         let axe = t.add(&m, Shape::Joined { a: stone_head, b: handle, joint: Joint::Tied });
         let mut metal_axe = |stuff, worked| {
-            let head = t.add(&m, Shape::Piece { stuff, form: Form::Flake, size: 3, sharp: 8, worked });
+            let head = t.add(&m, Shape::Piece { stuff, form: Form::Flake, size: 3, sharp: 8, worked, fine: 1 });
             t.add(&m, Shape::Joined { a: head, b: handle, joint: Joint::Socket })
         };
         let (cu, br, fe, st) = (metal_axe(copper, 1), metal_axe(bronze, 1), metal_axe(iron, 1), metal_axe(iron, 2));
@@ -924,10 +992,11 @@ mod tests {
         let mill = t.add(&m, Shape::Joined { a: turning, b: stone, joint: Joint::Socket });
         let c = t.get(mill).can;
         let by_hand = t.get(mill).speed[Task::Grind as usize];
-        let by_water = speeds(&c, ALL_LAWS, &Power { water: 400.0, wind: 0.0, beasts: 0.0 }, true)[Task::Grind as usize];
+        let by_water = speeds(&c, ALL_FACTS, &Power { water: 400.0, wind: 0.0, beasts: 0.0 }, true)[Task::Grind as usize];
         let quern = p(&mut t, &m, "sandstone", Form::Block, 5, 0);
         println!("grain ground per hour: quern {:.1} kg, mill turned by hand {:.1}, by water {:.0}", t.get(quern).speed[Task::Grind as usize], by_hand, by_water);
-        assert!(by_water > 4.0 * by_hand && by_hand > t.get(quern).speed[Task::Grind as usize]);
+        // By hand a clumsy first mill is no better than a good quern. With water it is.
+        assert!(by_water > 3.0 * t.get(quern).speed[Task::Grind as usize]);
         let pot = p(&mut t, &m, "clay", Form::Vessel, 4, 0);
         println!("raw clay vessel: {:.1} l dry, {:.1} l wet", t.get(pot).can.dry, t.get(pot).can.wet);
         assert!(t.get(pot).can.wet == 0.0 && t.get(pot).can.dry > 2.0);

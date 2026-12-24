@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use world::acts::{Act, Nature, Try};
 use world::land::{Land, KM2};
-use world::laws::{has, Laws, L};
+use world::facts::{has, Facts, F};
 use world::life::{Kinds, Life};
 use world::matter::StuffId;
 use world::things::*;
@@ -119,11 +119,22 @@ pub fn pick_up(top: f32) -> f32 {
 #[derive(Clone, Default)]
 pub struct Book {
     pub ways: Vec<Try>,
-    pub laws: Laws,
+    pub facts: Facts,
 }
 
-/// Kinds of skill. Practice in one does not help the others.
-pub const CRAFTS: usize = 40;
+/// Kinds of skill. The first 40 are broad ones; the rest are one for each way of working, kind of stuff and form.
+/// Practice in one helps little in another, so the more different things people use, the more there is to be good at.
+pub const CRAFTS: usize = 40 + 15 * 8 * 12;
+fn special(n: &Nature, t: &Try) -> usize {
+    let k = n.t.stuff_of(t.on).map_or(7, |s| (n.m.get(s).kind as usize).min(6));
+    let f = match t.act {
+        Act::Join => t.joint as usize,
+        Act::Enclose | Act::Lay => (t.size as usize / 2).min(11),
+        Act::Heat | Act::Mix | Act::Soak => n.t.stuff_of(t.on).map_or(0, |s| s as usize % 12),
+        _ => t.form as usize,
+    };
+    40 + ((t.act as usize) * 8 + k) * 12 + f
+}
 fn craft_of(n: &Nature, t: &Try) -> usize {
     use world::matter::Kind::*;
     let k = n.t.stuff_of(t.on).map(|s| n.m.get(s).kind);
@@ -147,7 +158,7 @@ fn craft_of(n: &Nature, t: &Try) -> usize {
         (Act::Soak, _) => 17,
     }
 }
-pub const CRAFT_NAMES: [&str; CRAFTS] = [
+pub const CRAFT_NAMES: [&str; 40] = [
     "breaking stone", "cutting hides", "cutting wood and bone", "cutting stone", "grinding and pecking stone", "forming clay", "beating metal", "casting", "twisting thread",
     "weaving", "putting together", "building", "burning charcoal", "firing clay", "smelting", "other fires", "mixing", "tanning", "", "", "gathering", "digging roots", "hunting", "fishing and snaring",
     "felling", "digging earth", "digging stone", "carrying", "grinding seeds", "cooking", "breaking ground", "sowing and weeding", "reaping", "herding", "", "", "", "", "", "",
@@ -166,23 +177,38 @@ pub struct Living {
     pub each: [f32; TASKS],
     /// the best tool of really hard stuff, for work the usual one is too soft for
     pub hard: [DesignId; TASKS],
-    pub craft: [f32; CRAFTS],
+    pub craft: Vec<f32>,
     pub foods: Vec<(String, f32, f32)>,
     /// things used for living: what, how many a month for each person
     pub uses: Vec<(DesignId, f32)>,
     /// the best thing for each want, and its cost in hours a month
     pub goods: [(DesignId, f32); GOODS],
+    pub load: Load,
+}
+
+/// Hours a month that all people together use each kind of tool, and each kiln, mould and the like.
+/// A thing that stands idle costs as much as one in use, so people who share one live cheaper.
+#[derive(Clone, Default)]
+pub struct Load {
+    pub task: [f32; TASKS],
+    pub thing: HashMap<DesignId, f32>,
+}
+impl Load {
+    /// What one hour of use takes away from a thing of this life and age limit.
+    fn share(life: f32, months: f32, hours: f32) -> f32 {
+        (1.0 / life.max(0.2)).max(1.0 / (months * hours.max(0.05)))
+    }
 }
 
 pub const GOODS: usize = 5;
 pub const GOOD_NAMES: [&str; GOODS] = ["clothes", "roof", "store", "cooking pot", "fine thing"];
 /// How much of this want one such thing fills.
-pub fn good_for(c: &Can, g: usize, know: Laws) -> f32 {
+pub fn good_for(c: &Can, g: usize, know: Facts) -> f32 {
     match g {
-        0 if c.bendy > 0.5 && c.kg < 12.0 && has(know, L::FurWarms) => c.warm,
-        1 if c.room > 2.0 && has(know, L::CoverDry) => c.cover,
-        2 if (c.closed > 0.5 || c.kg < 60.0) && has(know, L::Hollow) => c.dry.min(20000.0),
-        3 if c.heat_ok > 650.0 && has(know, L::Tight) && c.wet > 0.5 => c.wet,
+        0 if c.bendy > 0.5 && c.kg < 12.0 && has(know, F::FurWarms) => c.warm,
+        1 if c.room > 2.0 && has(know, F::CoverDry) => c.cover,
+        2 if (c.closed > 0.5 || c.kg < 60.0) && has(know, F::Hollow) => c.dry.min(20000.0),
+        3 if c.heat_ok > 650.0 && has(know, F::Tight) && c.wet > 0.5 => c.wet,
         4 if c.shine > 0.6 && c.kg < 0.5 => c.kg * c.shine,
         _ => 0.0,
     }
@@ -199,20 +225,25 @@ pub struct Planner<'a> {
 impl<'a> Planner<'a> {
     /// `start`: an earlier answer to begin from, which makes it much quicker.
     pub fn live(&self, n: &mut Nature, book: &Book) -> Living {
-        let mut skill = [1.0f32; CRAFTS];
-        let mut out = self.pass(n, book, &skill);
-        for _ in 0..2 {
+        let mut skill = vec![1.0f32; CRAFTS];
+        let mut load = Load { task: [200.0; TASKS], thing: HashMap::new() };
+        let mut out = self.pass(n, book, &skill, &load);
+        for _ in 0..7 {
             for c in 0..CRAFTS {
                 let total = out.craft[c] * self.people;
-                skill[c] = practised(total.min(180.0));
+                skill[c] = (skill[c] * practised(total.min(180.0))).sqrt();
             }
-            out = self.pass(n, book, &skill);
+            for t in 0..TASKS {
+                load.task[t] = (load.task[t] * out.load.task[t].max(3.0)).sqrt();
+            }
+            load.thing = std::mem::take(&mut out.load.thing);
+            out = self.pass(n, book, &skill, &load);
         }
         out
     }
 
-    fn pass(&self, n: &mut Nature, book: &Book, skill: &[f32; CRAFTS]) -> Living {
-        let know = book.laws;
+    fn pass(&self, n: &mut Nature, book: &Book, skill: &[f32], load: &Load) -> Living {
+        let know = book.facts;
         let mut size = n.t.list.len();
         let mut cost = vec![FAR; size];
         let mut way = vec![u32::MAX; size];
@@ -222,13 +253,14 @@ impl<'a> Planner<'a> {
         let mut hard_each = [FAR; TASKS];
         let mut each: [f32; TASKS] = std::array::from_fn(|i| if HANDS[i] > 0.0 { 1.0 / HANDS[i] } else { FAR });
         let (hard, soft) = (n.bulk("hard wood"), n.bulk("soft wood"));
-        let pullers = has(know, L::FedStay) && self.k.beasts.iter().zip(&self.site.beasts).any(|(b, s)| b.pull >= 1.0 && b.calm >= 0.4 && s.0 > 0.0);
+        let pullers = has(know, F::FedStay) && self.k.beasts.iter().zip(&self.site.beasts).any(|(b, s)| b.pull >= 1.0 && b.calm >= 0.4 && s.0 > 0.0);
         let place = Power { beasts: if pullers { 2.0 } else { 0.0 }, ..self.site.power }.code();
         let power = Power::from_code(place);
         let mut fuel = [0.06f32; 1];
         for round in 0..5 {
             // Raw matter.
-            let haul = each[Task::Haul as usize] * skill[27].max(0.8);
+            let mut haul = each[Task::Haul as usize] * skill[27].max(0.8);
+            let by_land = haul;
             let mut raw = |d: DesignId, h: f32| {
                 if h < cost[d as usize] {
                     cost[d as usize] = h;
@@ -248,12 +280,16 @@ impl<'a> Planner<'a> {
             let short = (1.0 - dead / (60.0 * self.rich)).clamp(0.0, 1.0);
             fuel[0] = (0.03 + haul * 0.8) * (1.0 - short) + (chop + haul) * short;
             fuel[0] = fuel[0].min(chop + haul);
+            if self.site.power.water > 0.0 {
+                haul = haul.min(each[Task::Float as usize] * skill[27].max(0.8) + 0.2 * by_land); // by river, and to it
+            }
             for (&s, &(top, km, loose, deep)) in &self.site.stones {
                 let d = n.t.bulk(&n.m, s);
                 let dig = if loose { each[Task::Dig as usize] / 1600.0 * skill[25] } else { (each[Task::Mine as usize] * 4.0 * skill[26]).min(FAR) };
                 // What lies on top is soon picked up. Rare things in the ground mean moving much rock for little.
                 raw(d, (pick_up(top) * 3.0).min((dig + 0.02) * (1.0 + 2e6 / deep.max(1.0))) + haul * km);
             }
+            let haul = by_land;
             for (j, p) in self.k.parts.iter().enumerate() {
                 let (kg, thick) = self.site.parts[j];
                 if self.k.food(p.stuff).cooked > 0.0 || kg <= 0.0 {
@@ -265,7 +301,7 @@ impl<'a> Planner<'a> {
             // Parts of animals come with the hunt.
             // Where many people share few animals they are scarce: then it takes a hunt of their own to get them.
             let game: f32 = self.site.beasts.iter().zip(&self.k.beasts).map(|(b, x)| b.0 * x.hide / 0.08).sum::<f32>() / self.people / 12.0
-                + if has(know, L::FedStay) { self.site.km2 * 30.0 / self.people / 12.0 } else { 0.0 };
+                + if has(know, F::FedStay) { self.site.km2 * 30.0 / self.people / 12.0 } else { 0.0 };
             for (name, h, share, use_kg) in [("hide", 0.25, 0.08, 0.5 * self.rich), ("bone", 0.05, 0.13, 0.05), ("sinew", 1.0, 0.01, 0.01), ("horn", 0.1, 0.02, 0.02), ("fat", 0.1, 0.05, 0.05)] {
                 let d = n.bulk(name);
                 let scarce = (1.0 - game * share / use_kg).max(0.0);
@@ -295,7 +331,7 @@ impl<'a> Planner<'a> {
                     way.resize(size, u32::MAX);
                     depth.resize(size, 0);
                 }
-                let mut h = o.hours * skill[craft_of(n, &t)];
+                let mut h = o.hours * (skill[craft_of(n, &t)] * skill[special(n, &t)]).sqrt();
                 let mut deep = 0u16;
                 for &(d, q) in &o.uses {
                     let c = if d == t.fuel && (d == hard || d == soft) { fuel[0] } else { cost[d as usize] };
@@ -303,8 +339,11 @@ impl<'a> Planner<'a> {
                     deep = deep.max(depth[d as usize]);
                 }
                 for &(d, u) in &o.wears {
-                    let life = n.t.get(d).can.life.max(0.2);
-                    h += cost[d as usize] * u / life;
+                    let hours = match (work, d == t.with) {
+                        (Some(w), true) => load.task[w as usize],
+                        _ => load.thing.get(&d).copied().unwrap_or(20.0),
+                    };
+                    h += cost[d as usize] * u * Load::share(n.t.get(d).can.life, n.t.months(d), hours);
                     deep = deep.max(depth[d as usize]);
                 }
                 if h >= FAR {
@@ -325,10 +364,10 @@ impl<'a> Planner<'a> {
                 }
                 let x = n.t.get(d as DesignId);
                 let sp = if round > 1 { speeds(&x.can, know, &power, true) } else { x.speed };
-                let wear = 1.0 + cost[d] / x.can.life.max(0.2);
+                let months = n.t.months(d as DesignId);
                 for t in 0..TASKS {
                     if sp[t] > HANDS[t] {
-                        let e = wear / sp[t];
+                        let e = (1.0 + cost[d] * Load::share(x.can.life, months, load.task[t])) / sp[t];
                         if e < each[t] * 0.999 {
                             each[t] = e;
                             tool[t] = d as DesignId;
@@ -341,7 +380,7 @@ impl<'a> Planner<'a> {
                 }
             }
         }
-        let mut craft = [0.0f32; CRAFTS];
+        let mut craft = vec![0.0f32; CRAFTS];
         let mut uses: Vec<(DesignId, f32)> = vec![];
 
         // A good life: warm clothes, a roof, stores, pots, something fine to wear, fuel, and things carried where they are wanted.
@@ -444,13 +483,13 @@ impl<'a> Planner<'a> {
         }
         // Sowing.
         for (j, p) in self.k.plants.iter().enumerate() {
-            if !p.sow || self.site.fields[j] < 0.05 || !has(know, L::SeedsGrow) {
+            if !p.sow || self.site.fields[j] < 0.05 || !has(know, F::SeedsGrow) {
                 continue;
             }
             let Some((part, pt)) = self.k.parts.iter().enumerate().find(|x| x.1.plant as usize == j && self.k.food(x.1.stuff).cooked > 0.0) else { continue };
             let _ = part;
-            let bare = if has(know, L::BareGrows) { 1.0 } else { 0.12 };
-            let fed = if has(know, L::FeedSoil) { 1.0 } else { 0.7 };
+            let bare = if has(know, F::BareGrows) { 1.0 } else { 0.12 };
+            let fed = if has(know, F::FeedSoil) { 1.0 } else { 0.7 };
             let kg = p.field * self.site.fields[j] * self.site.soil.min(1.2) * 0.75 * bare * fed;
             let net = kg - p.seed;
             if net <= 0.0 {
@@ -467,7 +506,7 @@ impl<'a> Planner<'a> {
         }
         // Kept animals: milk and meat.
         for b in &self.k.beasts {
-            if b.calm < 0.5 || b.milk <= 0.0 || !has(know, L::FedStay) || self.site.beasts[self.k.beasts.iter().position(|x| x.name == b.name).unwrap()].0 <= 0.0 {
+            if b.calm < 0.5 || b.milk <= 0.0 || !has(know, F::FedStay) || self.site.beasts[self.k.beasts.iter().position(|x| x.name == b.name).unwrap()].0 <= 0.0 {
                 continue;
             }
             let ha_each = b.kg / 40.0 * 1.2;
@@ -505,8 +544,119 @@ impl<'a> Planner<'a> {
         craft[4] += 0.02 * hours;
         craft[2] += 0.05 * hours;
         craft[10] += 0.03 * hours;
-        Living { hours, fed, cost, way, depth, tool, each, hard: hard_tool, craft, foods, uses, goods }
+        // How long is everything used? Follow what is needed back to what it is made of and made with.
+        let mut used = Load::default();
+        let direct = [(Task::Grind, craft[28]), (Task::Dig, craft[30] + 0.5 * craft[31] + craft[21]), (Task::CutSoft, craft[32] + 0.3 * craft[20]), (Task::Haul, craft[27]), (Task::Chop, 0.7 * craft[24]), (Task::Near, craft[22]), (Task::Far, craft[22]), (Task::Snare, craft[23])];
+        let mut todo: Vec<(DesignId, f32)> = uses.iter().map(|u| (u.0, u.1 * self.people)).collect();
+        for (t, h) in direct {
+            used.task[t as usize] += h * self.people;
+            let d = tool[t as usize];
+            if d != NONE {
+                todo.push((d, h * self.people * Load::share(n.t.get(d).can.life, n.t.months(d), h * self.people)));
+            }
+        }
+        let mut steps = 0;
+        while let Some((d, q)) = todo.pop() {
+            steps += 1;
+            if steps > 4000 || q < 1e-5 || way[d as usize] == u32::MAX {
+                continue;
+            }
+            let mut t = book.ways[way[d as usize] as usize];
+            t.place = place;
+            let work = tool_work(n, &t);
+            if let Some(w) = work {
+                if t.with == NONE {
+                    t.with = tool[w as usize];
+                }
+            }
+            let mut r = n.attempt(&t);
+            if r.is_err() {
+                if let Some(w) = work {
+                    t.with = hard_tool[w as usize];
+                    r = n.attempt(&t);
+                }
+            }
+            let Ok(o) = r else { continue };
+            let runs = q / o.made[0].1.max(0.001);
+            craft[special(n, &t)] += runs * o.hours / self.people;
+            for &(x, y) in &o.uses {
+                todo.push((x, y * runs));
+            }
+            for &(x, u) in &o.wears {
+                match (work, x == t.with) {
+                    (Some(w), true) => used.task[w as usize] += u * runs,
+                    _ => *used.thing.entry(x).or_default() += u * runs,
+                }
+                todo.push((x, u * runs / n.t.get(x).can.life.max(0.2)));
+            }
+        }
+        Living { load: used, hours, fed, cost, way, depth, tool, each, hard: hard_tool, craft, foods, uses, goods }
     }
+}
+
+/// The storey of everything that is known: the length of the shortest chain that leads to it from bare hands,
+/// where each link can only be made with something from the link before.
+pub fn storeys(n: &mut Nature, book: &Book, place: u8) -> Vec<u16> {
+    const NO: u16 = u16::MAX;
+    let mut depth: Vec<u16> = vec![NO; n.t.list.len()];
+    for d in 0..depth.len() {
+        // What nature gives. A stuff made in a fire is not among them.
+        if n.t.is_bulk(d as DesignId) {
+            let s = n.t.stuff_of(d as DesignId).unwrap();
+            let x = n.m.get(s);
+            if x.kind == world::matter::Kind::Living && x.name != "leather" || n.m.raw.iter().any(|r| r.stuff == s) {
+                depth[d] = 0;
+            }
+        }
+    }
+    for round in 1..=80u16 {
+        let mut new = false;
+        // Tools that exist by now, the simplest first, for each kind of work.
+        // Of tools that would give the same result, one is enough.
+        let mut tools: Vec<Vec<DesignId>> = vec![vec![NONE]; TASKS];
+        let mut alike: std::collections::HashSet<(usize, i32, i32, i32, i32)> = Default::default();
+        for t in 0..TASKS {
+            for d in 0..n.t.list.len() {
+                if depth.get(d).map_or(false, |x| *x < round) {
+                    let x = n.t.get(d as DesignId);
+                    if x.speed[t] > HANDS[t] || x.can.rough > 0.4 && t == Task::Peck as usize {
+                        let c = &x.can;
+                        let step = |v: f32| (v.max(0.01).ln() * 2.0).round() as i32;
+                        let kind = (c.edge > 0.0) as i32 + 2 * (c.turn > 0.0 && c.turn_kg > 0.3) as i32 + 4 * (c.saw > 0.0) as i32 + 8 * (c.mill > 0.0) as i32 + 16 * (c.edge_tough > 20.0) as i32;
+                        if alike.insert((t, step(c.edge_hard), step(c.blow), c.fine as i32 * 40 + kind, step(c.rough))) {
+                            tools[t].push(d as DesignId);
+                        }
+                    }
+                }
+            }
+        }
+        for t in &book.ways {
+            let mut t = *t;
+            t.place = place;
+            let have = |d: DesignId, depth: &Vec<u16>| d == NONE || depth.get(d as usize).map_or(false, |x| *x < round);
+            if !have(t.on, &depth) || !have(t.also, &depth) || !have(t.fuel, &depth) || !have(t.with, &depth) {
+                continue;
+            }
+            let work = tool_work(n, &t);
+            let options: Vec<DesignId> = if t.with == NONE && work.is_some() { tools[work.unwrap() as usize].clone() } else { vec![t.with] };
+            for w in options {
+                t.with = w;
+                if let Ok(o) = n.attempt(&t) {
+                    depth.resize(n.t.list.len(), NO);
+                    for &(d, _) in &o.made {
+                        if depth[d as usize] == NO {
+                            depth[d as usize] = round;
+                            new = true;
+                        }
+                    }
+                }
+            }
+        }
+        if !new {
+            break;
+        }
+    }
+    depth
 }
 
 fn n_has_closed(n: &Nature, cost: &[f32]) -> bool {

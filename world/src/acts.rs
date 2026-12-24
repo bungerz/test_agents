@@ -102,7 +102,7 @@ pub struct Outcome {
     pub heat: f32,
 }
 
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Nature {
     #[serde(skip)]
     pub m: Matter,
@@ -147,15 +147,47 @@ impl Nature {
         r
     }
 
-    fn piece(&mut self, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8) -> DesignId {
-        self.t.add(&self.m, Shape::Piece { stuff, form, size, sharp, worked })
+    /// The same without remembering the answer.
+    pub fn attempt_once(&mut self, t: &Try) -> Result<Outcome, Why> {
+        let r = if t.on == NONE { Err(Why::NothingHappens) } else { self.work_out(t) };
+        if let Err(w) = r {
+            *self.refused.entry(w).or_default() += 1;
+        }
+        r
+    }
+    /// How many designs and stuffs there are now, and back to that number: for tries nobody kept.
+    pub fn mark(&self) -> (usize, usize) {
+        (self.t.list.len(), self.m.stuffs.len())
+    }
+    pub fn undo(&mut self, mark: (usize, usize)) {
+        self.t.undo(mark.0);
+        self.m.undo(mark.1);
+    }
+
+    fn piece(&mut self, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8, fine: u8) -> DesignId {
+        self.t.add(&self.m, Shape::Piece { stuff, form, size, sharp, worked, fine })
+    }
+
+    /// How exact a form this tool can give to this stuff. Hand and eye reach 1 with stone, 2 with metal.
+    /// A blade or grindstone guided by a turning machine goes one step beyond the machine's own parts,
+    /// because small errors of the parts are evened out. Soft, bending and swelling stuff never gets very exact.
+    fn exact(&self, tool: &Can, stuff: StuffId) -> u8 {
+        let p = &self.m.get(stuff).p;
+        let hand = if tool.edge_hard > 0.0 && tool.edge_tough > 20.0 { 2 } else { 1 };
+        let best = if p.stiff > 150.0 { 9 } else if p.stiff > 80.0 { 7 } else if p.stiff > 30.0 { 5 } else { 4 };
+        if tool.turn > 0.0 && tool.turn_kg > 0.3 && (tool.saw > 0.0 || tool.mill > 0.0) && tool.fine < 9.5 {
+            // Beyond level 5 only a much harder edge still bites evenly.
+            let bite = if tool.edge_hard > 1.8 * p.hard { 9 } else { 5 };
+            return ((tool.fine as u8).max(1) + 1).max(hand).min(best).min(bite);
+        }
+        hand.min(best)
     }
 
     fn work_out(&mut self, t: &Try) -> Result<Outcome, Why> {
         let kg = size_kg(t.size);
         let on_shape = self.t.get(t.on).shape;
         let stuff = self.t.stuff_of(t.on);
-        let speed = if t.with == NONE { HANDS } else if t.place == 0 { self.t.get(t.with).speed } else { speeds(&self.t.get(t.with).can, crate::laws::ALL_LAWS, &Power::from_code(t.place), true) };
+        let speed = if t.with == NONE { HANDS } else if t.place == 0 { self.t.get(t.with).speed } else { speeds(&self.t.get(t.with).can, crate::facts::ALL_FACTS, &Power::from_code(t.place), true) };
         let tool = if t.with == NONE { Can { edge_hard: 1.0, blow: 5.0, kg: 0.5, holds: 1.0, ..Default::default() } } else { self.t.get(t.with).can };
         let v = |k: Task| speed[k as usize];
         let mut o = Outcome { batch: 1.0, ..Default::default() };
@@ -181,7 +213,7 @@ impl Nature {
                 }
                 if t.form == Form::Lump && t.with == NONE && t.size <= 6 {
                     // One of the right size can be found lying there.
-                    let id = self.piece(stuff.unwrap(), Form::Lump, t.size, 0, 0);
+                    let id = self.piece(stuff.unwrap(), Form::Lump, t.size, 0, 0, 0);
                     one(&mut o, id, kg, 0.05);
                     return Ok(o);
                 }
@@ -197,11 +229,11 @@ impl Nature {
                         if sharp < 2 {
                             return Err(Why::ShattersOrTears);
                         }
-                        let id = self.piece(stuff.unwrap(), Form::Flake, t.size, sharp, 0);
+                        let id = self.piece(stuff.unwrap(), Form::Flake, t.size, sharp, 0, 0);
                         one(&mut o, id, kg * 1.8, 0.03 + 0.12 * kg);
                     }
                     Form::Lump => {
-                        let id = self.piece(stuff.unwrap(), Form::Lump, t.size, 0, 0);
+                        let id = self.piece(stuff.unwrap(), Form::Lump, t.size, 0, 0, 0);
                         one(&mut o, id, kg * 1.1, 0.03 + 0.05 * kg);
                     }
                     _ => return Err(Why::NothingHappens),
@@ -225,13 +257,17 @@ impl Nature {
                 if tool.edge > 0.0 && tool.edge_hard < 1.05 * s.p.hard {
                     return Err(Why::ToolTooSoft);
                 }
+                if s.p.fibre > 0.6 {
+                    return Err(Why::NothingHappens); // a handful of loose fibres
+                }
+                let fine = self.exact(&tool, id);
                 let soft = s.p.bendy > 0.5 && s.p.stiff < 1.0;
                 if soft {
                     // Hides and the like: cut along a line, nothing lost.
                     let hours = 0.05 + kg.powf(0.7) * 0.25 / v(Task::CutSoft);
                     let id = match t.form {
-                        Form::Sheet => self.piece(id, Form::Sheet, t.size, 0, 0),
-                        Form::Cord => self.piece(id, Form::Cord, t.size, 0, 0),
+                        Form::Sheet => self.piece(id, Form::Sheet, t.size, 0, 0, 0),
+                        Form::Cord => self.piece(id, Form::Cord, t.size, 0, 0, 0),
                         _ => return Err(Why::ShattersOrTears),
                     };
                     one(&mut o, id, kg * 1.1, hours);
@@ -239,6 +275,11 @@ impl Nature {
                 }
                 if s.p.hard > 1500.0 || s.p.stiff < 1.0 {
                     return Err(Why::ToolTooSoft);
+                }
+                // Only firm stuff keeps the form of a stick, a plate that turns, or a block.
+                let firm = s.p.strong >= 30.0 && s.p.bendy < 0.5 && s.p.tight > 0.3;
+                if !firm && matches!(t.form, Form::Rod | Form::Disc | Form::Block | Form::Flake | Form::Lump) {
+                    return Err(Why::DoesNotStand);
                 }
                 let round = s.p.split > 0.0 || s.p.fibre > 0.0;
                 let (lost, sharp) = match t.form {
@@ -257,7 +298,7 @@ impl Nature {
                 // Big pieces are roughed out with heavy strokes.
                 let rate = v(Task::Carve).max(if t.size >= 4 { v(Task::Chop) / 8.0 } else { 0.0 }).max(0.03);
                 let slow = (s.p.hard / 45.0).max(1.0).powf(0.4);
-                let id = self.piece(id, t.form, t.size, sharp, 0);
+                let id = self.piece(id, t.form, t.size, sharp, 0, fine);
                 one(&mut o, id, need, 0.05 + away / rate * slow);
             }
             Act::Rub => {
@@ -286,7 +327,8 @@ impl Nature {
                 };
                 let need = kg / (1.0 - lost);
                 let rate = v(Task::Peck) * (6500.0 / s.p.hard.max(300.0)).min(6.0);
-                let id = self.piece(id, t.form, t.size, sharp, 0);
+                let fine = self.exact(&tool, id);
+                let id = self.piece(id, t.form, t.size, sharp, 0, fine);
                 one(&mut o, id, need, 0.1 + (need - kg) / rate);
             }
             Act::Press => {
@@ -303,7 +345,7 @@ impl Nature {
                     }
                 } else {
                     match t.form {
-                        Form::Vessel | Form::Block | Form::Disc | Form::Tube | Form::Sheet | Form::Lump => self.piece(id, t.form, t.size, 0, 0),
+                        Form::Vessel | Form::Block | Form::Disc | Form::Tube | Form::Sheet | Form::Lump => self.piece(id, t.form, t.size, 0, 0, 1),
                         _ => return Err(Why::DoesNotStand),
                     }
                 };
@@ -357,7 +399,7 @@ impl Nature {
                 }
                 let used = if self.t.is_bulk(t.on) { kg * 1.08 } else { 1.0 };
                 let sharp = if t.form == Form::Flake { 6 } else if t.form == Form::Rod { 5 } else { 0 };
-                let made = self.piece(id, t.form, t.size, sharp, 1);
+                let made = self.piece(id, t.form, t.size, sharp, 1, 1);
                 let hard = (s.p.hard / 700.0).max(0.5) * if hot { 0.35 } else { 1.0 };
                 one(&mut o, made, used, 0.1 + work * 0.5 * kg * hard / v(Task::Pound).max(0.05));
                 if hot {
@@ -389,7 +431,7 @@ impl Nature {
                     return Err(Why::FireNotHotEnough);
                 }
                 let kg = size_kg(size);
-                let made = self.piece(id, form, size, if form == Form::Flake { 4 } else { 0 }, 0);
+                let made = self.piece(id, form, size, if form == Form::Flake { 4 } else { 0 }, 0, 1);
                 one(&mut o, made, kg * 1.05, 0.3 + 0.05 * kg);
                 o.wears.push((t.also, 1.5));
                 o.uses.push((t.fuel, self.fuel_for(t.with, t.fuel, kg, heat)));
@@ -405,7 +447,7 @@ impl Nature {
                 if t.size > 6 {
                     return Err(Why::PieceTooBig);
                 }
-                let made = self.piece(id, Form::Cord, t.size, 0, 0);
+                let made = self.piece(id, Form::Cord, t.size, 0, 0, 0);
                 // Thick cords are twisted from many thin threads, but thicker threads go faster by weight.
                 let c = self.t.get(made).can;
                 let hours = c.long / v(Task::Spin) * (0.85 + c.wide / 0.002).powf(0.7);
@@ -433,7 +475,7 @@ impl Nature {
                 if !ok {
                     return Err(Why::NoStrands);
                 }
-                let made = self.piece(id, t.form, t.size, 0, 0);
+                let made = self.piece(id, t.form, t.size, 0, 0, 0);
                 let c = self.t.get(made).can;
                 let used = if bulk { kg * 1.15 } else { kg * 1.05 / self.t.get(t.on).can.kg };
                 let hours = match t.form {
@@ -516,7 +558,7 @@ impl Nature {
                     let leather = self.m.id("leather");
                     let made = match on_shape {
                         Shape::Piece { form: Form::Bulk, .. } => self.t.bulk(&self.m, leather),
-                        Shape::Piece { form, size, .. } => self.piece(leather, form, size, 0, 0),
+                        Shape::Piece { form, size, .. } => self.piece(leather, form, size, 0, 0, 0),
                         _ => return Err(Why::NothingHappens),
                     };
                     let kg = self.t.get(t.on).can.kg;
@@ -529,7 +571,7 @@ impl Nature {
                 return Err(Why::NothingHappens);
             }
             Act::Dip => {
-                let Shape::Piece { stuff, form, size, sharp, .. } = on_shape else { return Err(Why::NothingHappens) };
+                let Shape::Piece { stuff, form, size, sharp, fine, .. } = on_shape else { return Err(Why::NothingHappens) };
                 let s = self.m.get(stuff).clone();
                 if s.kind != Kind::Metal || form == Form::Bulk || t.fuel == NONE {
                     return Err(Why::NothingHappens);
@@ -538,7 +580,7 @@ impl Nature {
                 if heat < 1050.0 {
                     return Err(Why::FireNotHotEnough);
                 }
-                let made = self.piece(stuff, form, size, sharp, 2);
+                let made = self.piece(stuff, form, size, sharp, 2, fine.min(6));
                 one(&mut o, made, 1.0, 0.3);
                 o.uses.push((t.fuel, 1.0 + 2.0 * size_kg(size)));
             }
@@ -548,25 +590,33 @@ impl Nature {
 
     /// Giving an edge or a point to a piece that has none, or a better one.
     fn sharpen(&mut self, t: &Try, id: StuffId, v: &dyn Fn(Task) -> f32, tool: &Can) -> Result<Outcome, Why> {
-        let Shape::Piece { form, size, sharp, worked, .. } = self.t.get(t.on).shape else { return Err(Why::NothingHappens) };
-        if !matches!(form, Form::Rod | Form::Flake | Form::Disc | Form::Sheet) {
+        let Shape::Piece { form, size, sharp, worked, fine, .. } = self.t.get(t.on).shape else { return Err(Why::NothingHappens) };
+        if matches!(form, Form::Bulk | Form::Cord | Form::Cloth | Form::Net) {
             return Err(Why::NothingHappens);
         }
+        let edged = matches!(form, Form::Rod | Form::Flake | Form::Disc | Form::Sheet);
         let s = self.m.get(id).clone();
         if s.p.bendy > 0.5 || s.p.loose > 0.5 {
             return Err(Why::NothingHappens);
         }
         let metal = s.kind == Kind::Metal;
         let best = if metal { 9 } else if s.p.hard > 3000.0 { 7 } else if s.p.hard > 150.0 { 6 } else { 5 };
-        if sharp >= best {
+        // A guided tool trues the whole piece, a hand-held one only gives it an edge.
+        let guided = tool.turn > 0.0 && tool.turn_kg > 0.3;
+        let finer = if guided { self.exact(tool, id).max(fine) } else { fine };
+        let wants_edge = edged && sharp < best && t.form != Form::Block;
+        if !wants_edge && finer == fine {
             return Err(Why::NothingHappens);
         }
+        let best = if wants_edge { best } else { sharp };
         let kg = size_kg(size);
         let hours = if t.act == Act::Cut {
             if tool.edge <= 0.0 {
                 return Err(Why::NoEdge);
             }
-            if tool.edge_hard < 1.05 * s.p.hard || s.p.hard > 1500.0 || metal {
+            // Metal can only be cut by a much harder blade held by a machine.
+            let bites = if metal { guided && tool.edge_hard > 1.5 * s.p.hard } else { tool.edge_hard > 1.05 * s.p.hard && s.p.hard <= 1500.0 };
+            if !bites {
                 return Err(Why::ToolTooSoft);
             }
             0.02 + 0.02 * kg.min(3.0).sqrt() / v(Task::Carve).max(0.03)
@@ -576,7 +626,7 @@ impl Nature {
             }
             0.1 + 0.25 * kg.min(3.0).sqrt() * (s.p.hard / 6500.0).max(0.2) / tool.rough
         };
-        let made = self.piece(id, form, size, best, worked);
+        let made = self.piece(id, form, size, best, worked, finer);
         Ok(Outcome { made: vec![(made, 1.0)], uses: vec![(t.on, 1.0)], wears: if t.with == NONE { vec![] } else { vec![(t.with, hours)] }, hours, batch: 1.0, heat: 0.0 })
     }
 
@@ -593,6 +643,10 @@ impl Nature {
         if ca.kg > 20000.0 || cb.kg > 20000.0 {
             return Err(Why::PieceTooBig);
         }
+        // A tiny part cannot carry a huge one, nor be fixed to it to any use.
+        if ca.kg.max(cb.kg) > 300.0 * ca.kg.min(cb.kg) {
+            return Err(Why::DoesNotStand);
+        }
         let mut o = Outcome { batch: 1.0, uses: vec![(a, 1.0), (b, 1.0)], ..Default::default() };
         // How long it takes grows slowly with the weight of the parts.
         let heavy = 1.0 + (ca.kg.min(cb.kg)).powf(0.6) * 0.4;
@@ -605,10 +659,15 @@ impl Nature {
             if tool.edge.max(tool.point) > 0.0 && tool.edge_hard > 1.05 * hard && hard < 1500.0 {
                 return Ok(0.1 + 0.02 * c.kg.min(20.0) / v(Task::Carve).max(0.05));
             }
+            let mut hours = f32::MAX;
             if v(Task::Peck) > 0.02 && tool.edge_hard > 0.6 * hard {
-                return Ok(0.2 + 0.05 * c.kg.min(30.0).powf(0.7) / (v(Task::Peck) * (6500.0 / hard.max(300.0)).min(6.0)));
+                hours = 0.2 + 0.05 * c.kg.min(30.0).powf(0.7) / (v(Task::Peck) * (6500.0 / hard.max(300.0)).min(6.0));
             }
-            Err(Why::CannotMakeAHole)
+            if tool.edge.max(tool.point) > 0.0 && tool.edge_hard > 0.9 * hard && c.edge_tough > 5.0 {
+                hours = hours.min(0.3 + 0.15 * c.kg.min(30.0).powf(0.7)); // punched through hot metal
+            }
+            // A stick turned in wet sand goes through anything in time.
+            Ok(hours.min(1.0 + 12.0 * c.kg.min(30.0).sqrt() * hard / 7000.0))
         };
         match t.joint {
             Joint::Tied => {
@@ -684,8 +743,10 @@ impl Nature {
     /// kg of fuel to bring `kg` of matter to this heat.
     fn fuel_for(&self, furnace: DesignId, fuel: DesignId, kg: f32, heat: f32) -> f32 {
         let burn = self.t.stuff_of(fuel).map_or(16.0, |f| self.m.get(f).p.burn).max(5.0);
-        let closed = if furnace == NONE { 0.0 } else { self.t.get(furnace).can.closed };
-        (0.3 + 4.0 * kg) * ((heat - 300.0) / 1000.0).max(0.1) * (1.5 - closed) * 18.0 / burn
+        let (closed, room) = if furnace == NONE { (0.0, 0.3) } else { let c = &self.t.get(furnace).can; (c.closed, c.room.max(0.005)) };
+        // Heat is lost through the walls, and a big oven has less wall for what it holds.
+        let loss = 0.5 + 0.5 * (0.3 / room).cbrt();
+        (0.3 + 4.0 * kg) * ((heat - 300.0) / 1000.0).max(0.1) * (1.5 - closed) * loss * 18.0 / burn
     }
 
     fn heat(&mut self, t: &Try) -> Result<Outcome, Why> {
@@ -752,7 +813,7 @@ impl Nature {
                     return Err(Why::NothingHappens);
                 }
             }
-            Shape::Piece { form, size, sharp, .. } => {
+            Shape::Piece { form, size, sharp, fine, .. } => {
                 let out = self.m.burn_together(&[(stuff, 1.0)], heat, if closed > 0.7 { 0.5 } else { closed }, 1.0);
                 let got = out.iter().find(|x| x.1 > 0.5).ok_or(Why::ItBurns)?;
                 if self.m.get(got.0).kind == Kind::Earth || !got.2 {
@@ -761,7 +822,7 @@ impl Nature {
                 if got.0 == stuff {
                     return Err(Why::NothingHappens);
                 }
-                let made = self.piece(got.0, form, size, sharp, 0);
+                let made = self.piece(got.0, form, size, sharp, 0, fine.min(1));
                 self.fired(t, &mut o, made, kg, heat);
             }
             Shape::Hollow { of, size, .. } => {
@@ -815,7 +876,7 @@ mod tests {
         let mut n = Nature::new();
         let b = |n: &mut Nature, s: &str| n.bulk(s);
         let (flint, granite, wood, bast, clay, hide, ore, iron_ore) = (b(&mut n, "flint"), b(&mut n, "granite"), b(&mut n, "hard wood"), b(&mut n, "bast fibre"), b(&mut n, "clay"), b(&mut n, "hide"), b(&mut n, "green stone"), b(&mut n, "red iron stone"));
-        let pebble = n.t.add(&n.m, Shape::Piece { stuff: n.m.id("granite"), form: Lump, size: 4, sharp: 0, worked: 0 });
+        let pebble = n.t.add(&n.m, Shape::Piece { stuff: n.m.id("granite"), form: Lump, size: 4, sharp: 0, worked: 0, fine: 0 });
         let (flake, _) = go(&mut n, Try { with: pebble, form: Flake, size: 2, ..Try::new(Act::Strike, flint) });
         let (handle, _) = go(&mut n, Try { with: flake, form: Rod, size: 3, ..Try::new(Act::Cut, wood) });
         let (cord, _) = go(&mut n, Try { size: 2, ..Try::new(Act::Twist, bast) });
@@ -834,7 +895,7 @@ mod tests {
         let (mould, _) = go(&mut n, Try { fuel: wood, ..Try::new(Act::Heat, print) });
         let (cast, _) = go(&mut n, Try { also: mould, fuel: coal, with: kiln, ..Try::new(Act::Pour, copper) });
         let sand = b(&mut n, "sandstone");
-        let rubber = n.t.add(&n.m, Shape::Piece { stuff: n.t.stuff_of(sand).unwrap(), form: Block, size: 4, sharp: 0, worked: 0 });
+        let rubber = n.t.add(&n.m, Shape::Piece { stuff: n.t.stuff_of(sand).unwrap(), form: Block, size: 4, sharp: 0, worked: 0, fine: 0 });
         let (blade, _) = go(&mut n, Try { with: rubber, ..Try::new(Act::Rub, cast) });
         let (_copper_axe, _) = go(&mut n, Try { also: handle, with: flake, joint: Joint::Socket, ..Try::new(Act::Join, blade) });
         let (sheet, _) = go(&mut n, Try { with: flake, form: Sheet, size: 4, ..Try::new(Act::Cut, hide) });

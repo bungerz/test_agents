@@ -4,7 +4,7 @@
 use crate::plan::*;
 use std::collections::HashMap;
 use world::acts::{Act, Nature, Try};
-use world::laws::{bit, L, LAW_COUNT, LAW_TEXT};
+use world::facts::{bit, F, FACT_COUNT, FACT_TEXT};
 use world::life::Kinds;
 use world::luck::Luck;
 use world::matter::{Kind, StuffId};
@@ -130,7 +130,7 @@ impl<'a> Search<'a> {
         let clay = n.bulk("clay");
         let raw = n.t.bulk(&n.m, stuff);
         let wood = n.m.id("hard wood");
-        let model = n.t.add(&n.m, Shape::Piece { stuff: wood, form, size, sharp: 0, worked: 0 });
+        let model = n.t.add(&n.m, Shape::Piece { stuff: wood, form, size, sharp: 0, worked: 0, fine: 0 });
         let t1 = Try { also: model, ..Try::new(Act::Press, clay) };
         let print = n.attempt(&t1).ok()?.made[0].0;
         let t2 = self.a_fire(n, print)?;
@@ -318,20 +318,20 @@ impl<'a> Search<'a> {
     fn worth(&self, n: &Nature, now: &Living, d: DesignId, cost: f32, best_fire: f32) -> bool {
         let x = n.t.get(d);
         let c = &x.can;
-        let sp = speeds(c, self.book.laws, &Power { beasts: 2.0, ..self.site.power }, true);
+        let sp = speeds(c, self.book.facts, &Power { beasts: 2.0, ..self.site.power }, true);
         let wear = 1.0 + cost / c.life.max(0.2);
         if (0..TASKS).any(|t| sp[t] > HANDS[t] && wear / sp[t] < now.each[t] * 0.97) {
             return true;
         }
         let wants = [4.0, 8.0, 150.0, 2.0, 0.05];
         for g in 0..GOODS {
-            let v = good_for(c, g, self.book.laws);
+            let v = good_for(c, g, self.book.facts);
             if v > 0.0 && cost / v / n.t.months(d) * wants[g] * self.rich < now.goods[g].1 * 0.97 {
                 return true;
             }
         }
         if c.closed > 0.5 && c.heat_ok > 900.0 {
-            let coal = n.t.find(&Shape::Piece { stuff: n.m.id("charcoal"), form: Form::Bulk, size: 0, sharp: 0, worked: 0 }).unwrap();
+            let coal = n.t.find(&Shape::Piece { stuff: n.m.id("charcoal"), form: Form::Bulk, size: 0, sharp: 0, worked: 0, fine: 0 }).unwrap();
             let (h, _) = n.fire(d, coal, 1);
             if h > best_fire + 15.0 {
                 return true;
@@ -403,9 +403,9 @@ impl<'a> Search<'a> {
             // Notice one more fact of nature, if it helps now.
             let mut law = None;
             for _ in 0..3 {
-                let l = self.luck.below(LAW_COUNT) as u8;
-                if self.book.laws >> l & 1 == 0 {
-                    self.book.laws |= 1 << l;
+                let l = self.luck.below(FACT_COUNT) as u8;
+                if self.book.facts >> l & 1 == 0 {
+                    self.book.facts |= 1 << l;
                     law = Some(l);
                     break;
                 }
@@ -413,7 +413,12 @@ impl<'a> Search<'a> {
             if fresh.is_empty() && law.is_none() {
                 continue;
             }
-            let next = planner.live(n, &self.book);
+            let mut next = planner.live(n, &self.book);
+            if next.hours > now.hours {
+                // Nobody has to change their ways for the worse.
+                next.hours = now.hours;
+                next.goods = now.goods;
+            }
             if next.hours < now.hours * 0.995 {
                 // What is new among the things in use?
                 let mut words = vec![];
@@ -422,19 +427,25 @@ impl<'a> Search<'a> {
                     if next.tool[t] != now.tool[t] && next.tool[t] != NONE {
                         let d = next.depth[next.tool[t] as usize];
                         deep = deep.max(d);
-                        words.push(format!("{:?}: {} (storey {d})", ALL_TASKS[t], short(&n.name(next.tool[t]))));
+                        words.push(format!("{:?}: {}", ALL_TASKS[t], short(&n.name(next.tool[t]))));
                     }
                 }
                 if let Some(l) = law {
-                    words.push(format!("noticed: {}", LAW_TEXT[l as usize]));
+                    words.push(format!("noticed: {}", FACT_TEXT[l as usize]));
                 }
                 for g in 0..GOODS {
                     let d = next.goods[g].0;
                     if d != now.goods[g].0 && d != NONE {
                         deep = deep.max(next.depth[d as usize]);
-                        words.push(format!("{}: {} (storey {})", GOOD_NAMES[g], short(&n.name(d)), next.depth[d as usize]));
+                        words.push(format!("{}: {}", GOOD_NAMES[g], short(&n.name(d))));
                     }
                 }
+                let _ = deep;
+                let place = Power { beasts: 2.0, ..self.site.power }.code();
+                let all = storeys(n, &self.book, place);
+                let top = next.tool.iter().chain(next.goods.iter().map(|g| &g.0)).filter(|d| **d != NONE).map(|d| (all.get(*d as usize).copied().unwrap_or(0), *d)).filter(|d| d.0 < 999).max().unwrap_or((0, NONE));
+                let deep = top.0;
+                words.insert(0, format!("[highest storey {deep}: {}]", short(&n.name(top.1))));
                 log.push(Step { tried: self.tried, hours: next.hours, what: words.join("; "), depth: deep });
                 if talk {
                     println!("{:>7} tries  {:>6.1} h a month  {}", self.tried, next.hours, log.last().unwrap().what);
@@ -450,9 +461,9 @@ fn short(s: &str) -> String {
     if s.len() > 70 { format!("{}...", s.chars().take(67).collect::<String>()) } else { s.into() }
 }
 
-pub fn start_laws() -> u64 {
+pub fn start_facts() -> u64 {
     // What every hand feels from childhood.
-    bit(L::Heavy) | bit(L::HardSoft)
+    bit(F::Heavy) | bit(F::HardSoft)
 }
 
 /// Is this way the same as another but for the tool?

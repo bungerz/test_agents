@@ -2,7 +2,7 @@
 
 use crate::plan::*;
 use world::acts::{Act, Nature, Try};
-use world::laws::ALL_LAWS;
+use world::facts::ALL_FACTS;
 use world::life::Kinds;
 use world::things::*;
 
@@ -36,6 +36,16 @@ impl<'a> Hands<'a> {
                 println!("      cannot: {:?} {} ({:?} {}) with {}: {w:?}", t.act, if t.on == NONE { "nothing".into() } else { self.n.name(t.on) }, t.form, t.size, self.n.name(t.with));
                 NONE
             }
+        }
+    }
+    /// Tries to make a part truer; keeps the old one if that does nothing.
+    pub fn truer(&mut self, t: Try) -> DesignId {
+        match self.n.attempt(&t) {
+            Ok(o) => {
+                self.steps.push(t);
+                o.made[0].0
+            }
+            Err(_) => t.on,
         }
     }
     pub fn b(&mut self, s: &str) -> DesignId {
@@ -100,15 +110,20 @@ impl<'a> Hands<'a> {
 
 /// Puts Earth's ladder in, rung by rung, and says how many hours a month a good life takes after each.
 pub fn ladder(n: &mut Nature, k: &Kinds, site: &Site, people: f32, rich: f32, talk: bool) -> Vec<(String, f32)> {
+    climb(n, k, site, people, rich, talk).0
+}
+pub fn climb(n: &mut Nature, k: &Kinds, site: &Site, people: f32, rich: f32, talk: bool) -> (Vec<(String, f32)>, Vec<Book>) {
+    let mut books = vec![];
     let planner = Planner { k, site, people, rich };
-    let mut book = Book { ways: vec![], laws: ALL_LAWS };
+    let mut book = Book { ways: vec![], facts: ALL_FACTS };
     let mut now = planner.live(n, &book);
     let mut out = vec![("bare hands".to_string(), now.hours)];
     let (mut x, mut y) = (std::collections::HashMap::<&str, DesignId>::new(), 0usize);
+    let place = Power { beasts: 2.0, ..site.power }.code();
     let rungs = [
         "stone flakes", "digging stick and spear", "cord, handled axe", "bow, basket, net", "grindstone, hide clothes", "huts", "baked pots", "spindle and loom",
         "kiln and charcoal", "copper axe", "bronze", "bellows and iron", "quenched iron", "cart", "plough", "potter's wheel", "turning mill", "water mill", "spinning wheel",
-        "burnt bricks and lime", "planks from a water saw", "boat with a sail", "glass", "water hammer", "spinning by water", "weaving by water", "coal",
+        "burnt bricks and lime", "planks from a water saw", "boat with a sail", "glass", "water hammer", "spinning by water", "weaving by water", "coal", "finer water wheel", "still finer water wheel", "iron water wheel", "finer iron wheel", "exact iron wheel", "very exact iron wheel",
     ];
     for r in rungs {
         let mut h = Hands { n, steps: vec![], tool: now.tool, hard: now.hard };
@@ -303,7 +318,8 @@ pub fn ladder(n: &mut Nature, k: &Kinds, site: &Site, people: f32, rich: f32, ta
                 let axle = h.cut("hard wood", Form::Rod, 6);
                 let turning = h.join(w, axle, Joint::Pivot, NONE);
                 x.insert("water wheel", turning);
-                h.join(turning, x["millstone"], Joint::Socket, NONE);
+                let m = h.join(turning, x["millstone"], Joint::Socket, NONE);
+                x.insert("water mill", m);
             }
             "spinning wheel" => {
                 let d = h.cut("hard wood", Form::Disc, 4);
@@ -322,7 +338,10 @@ pub fn ladder(n: &mut Nature, k: &Kinds, site: &Site, people: f32, rich: f32, ta
                 let coal = h.b("charcoal");
                 let s = h.beat(x["iron"], Form::Flake, 4, coal, x["bellows"]);
                 let s = h.go(Try { fuel: coal, ..Try::new(Act::Dip, s) });
-                h.join(x["water wheel"], s, Joint::Socket, NONE);
+                let s = h.hone(s, x["quern"]);
+                x.insert("saw blade", s);
+                let s = h.join(x["water wheel"], s, Joint::Socket, NONE);
+                x.insert("water saw", s);
             }
             "boat with a sail" => {
                 let plank = h.cut("hard wood", Form::Sheet, 5);
@@ -354,7 +373,50 @@ pub fn ladder(n: &mut Nature, k: &Kinds, site: &Site, people: f32, rich: f32, ta
             "weaving by water" => {
                 let rods = h.many(x["pole"], 4);
                 let f = h.join(rods, x["rope"], Joint::Tied, x["rope"]);
+                x.insert("loom frame", f);
                 h.join(x["water wheel"], f, Joint::Tied, x["rope"]);
+            }
+            "finer water wheel" | "still finer water wheel" | "iron water wheel" | "finer iron wheel" | "exact iron wheel" | "very exact iron wheel" => {
+                // Every part is made anew by the saw or grindstone that the last wheel drives, so it fits better.
+                let saw = x["water saw"];
+                let grinder = x["water mill"];
+                h.tool[Task::Carve as usize] = saw;
+                h.hard[Task::Carve as usize] = saw;
+                let iron = r.contains("iron");
+                let coal = h.b("charcoal");
+                let make = |h: &mut Hands, name: &'static str, form: Form, size: u8, old: Option<DesignId>| -> DesignId {
+                    if !iron {
+                        return h.cut("hard wood", form, size);
+                    }
+                    let raw = match old {
+                        Some(o) if r != "iron water wheel" => o,
+                        _ => h.beat(x["iron"], form, size, coal, x["bellows"]),
+                    };
+                    let _ = name;
+                    let t = h.truer(Try { with: saw, form: Form::Block, ..Try::new(Act::Cut, raw) });
+                    h.truer(Try { with: grinder, form: Form::Block, ..Try::new(Act::Rub, t) })
+                };
+                let old = |k: &str| x.get(k).copied();
+                let board = make(&mut h, "board", Form::Sheet, 5, old("i board"));
+                let disc = make(&mut h, "disc", Form::Disc, 6, old("i disc"));
+                let axle = make(&mut h, "axle", Form::Rod, 5, old("i axle"));
+                let blade = h.truer(Try { with: grinder, form: Form::Block, ..Try::new(Act::Rub, x["saw blade"]) });
+                let stone = h.truer(Try { with: grinder, form: Form::Block, ..Try::new(Act::Rub, x["millstone"]) });
+                x.insert("i board", board);
+                x.insert("i disc", disc);
+                x.insert("i axle", axle);
+                x.insert("saw blade", blade);
+                x.insert("millstone", stone);
+                let boards = h.many(board, 3);
+                let w = h.join(disc, boards, Joint::Socket, NONE);
+                let t = h.join(w, axle, Joint::Pivot, NONE);
+                x.insert("water wheel", t);
+                let s = h.join(t, blade, Joint::Socket, NONE);
+                x.insert("water saw", s);
+                let m = h.join(t, stone, Joint::Socket, NONE);
+                x.insert("water mill", m);
+                h.join(t, x["rope"], Joint::Tied, x["rope"]);
+                h.join(t, x["loom frame"], Joint::Tied, x["rope"]);
             }
             "coal" => {
                 let ring = h.beat(x["copper"], Form::Disc, 1, NONE, NONE);
@@ -388,7 +450,15 @@ pub fn ladder(n: &mut Nature, k: &Kinds, site: &Site, people: f32, rich: f32, ta
             }
             println!("{y:>3}. {r:<28}{:>8.1} h a month ({change:>5.1}% less)  better: {}", next.hours, new.join(", "));
         }
+        if talk {
+            let deep = storeys(n, &book, place);
+            let all: Vec<(u16, usize)> = (0..TASKS).filter(|&t| next.tool[t] != NONE).map(|t| (deep.get(next.tool[t] as usize).copied().unwrap_or(65535), t)).collect();
+            let top = all.iter().filter(|d| d.0 < 999).max().unwrap();
+            let lost: Vec<String> = all.iter().filter(|d| d.0 > 999).map(|d| format!("{:?} {}", ALL_TASKS[d.1], n.name(next.tool[d.1]))).collect();
+            println!("       highest storey in use {} ({}) {}", top.0, n.name(next.tool[top.1]), if lost.is_empty() { String::new() } else { format!("NO CHAIN FOR {}", lost.join("; ")) });
+        }
         out.push((r.to_string(), next.hours));
+        books.push(book.clone());
         now = next;
     }
     if talk {
@@ -417,9 +487,21 @@ pub fn ladder(n: &mut Nature, k: &Kinds, site: &Site, people: f32, rich: f32, ta
         for (f, share, rate) in now.foods.iter().take(6) {
             println!("     food: {f} {:.0}%  {rate:.0} kcal an hour", share * 100.0);
         }
-        let mut c: Vec<(f32, &str)> = now.craft.iter().zip(CRAFT_NAMES).map(|(h, n)| (*h, n)).collect();
+        let mut c: Vec<(f32, &str)> = now.craft.iter().take(40).zip(CRAFT_NAMES).map(|(h, n)| (*h, n)).collect();
         c.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
         println!("     hours: {}", c.iter().take(14).map(|x| format!("{} {:.1}", x.1, x.0)).collect::<Vec<_>>().join(", "));
     }
-    out
+    (out, books)
+}
+
+/// How well do people live who know everything up to a rung, alone and in ever larger groups, in the same kind of country?
+/// Nothing is said about how they share: this only asks how much there is to gain from being many.
+pub fn together(n: &mut Nature, k: &Kinds, site: &Site, per_km2: f32, rich: f32) {
+    let (rungs, books) = climb(n, k, &site.for_people(200.0, per_km2), 200.0, rich, false);
+    println!("hours a month for a good life, by the number of people who work for each other");
+    println!("{:<28}{:>9}{:>9}{:>9}{:>9}{:>9}   gain 1-10, 10-100, 100-1000", "knowing up to", 1, 10, 100, 1000, 10000);
+    for (i, b) in books.iter().enumerate() {
+        let h: Vec<f32> = [1.0, 10.0, 100.0, 1000.0, 10000.0].iter().map(|&p| Planner { k, site: &site.for_people(p, per_km2), people: p, rich }.live(n, b).hours).collect();
+        println!("{:<28}{:>9.1}{:>9.1}{:>9.1}{:>9.1}{:>9.1}   {:>4.0}% {:>4.0}% {:>4.0}%", rungs[i + 1].0, h[0], h[1], h[2], h[3], h[4], 100.0 * (h[0] / h[1] - 1.0), 100.0 * (h[1] / h[2] - 1.0), 100.0 * (h[2] / h[3] - 1.0));
+    }
 }

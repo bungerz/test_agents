@@ -2,7 +2,7 @@
 //! the people in the world (with what they know) and the test programs (with everything known).
 
 use crate::acts::{Act, Nature, Try};
-use crate::laws::{has, Laws, L};
+use crate::facts::{has, Facts, F};
 use crate::life::Kinds;
 use crate::matter::{Kind, StuffId};
 use crate::things::*;
@@ -44,13 +44,13 @@ pub struct Ready {
 }
 
 /// The best way to make this food ready with these tools and this knowledge. `fuel_cost`: hours per kg of fuel.
-pub fn make_ready(k: &Kinds, s: StuffId, know: Laws, speed: &[f32; TASKS], fuel_cost: f32, take: f32) -> Ready {
+pub fn make_ready(k: &Kinds, s: StuffId, know: Facts, speed: &[f32; TASKS], fuel_cost: f32, take: f32) -> Ready {
     let f = k.food(s);
     let mut best = Ready::default();
     let mut best_rate = -1.0;
     for bits in 0..8u8 {
         let (cook, grind, soak) = (bits & 1 > 0, bits & 2 > 0, bits & 4 > 0);
-        if cook && !has(know, L::FireCooks) || soak && (!f.bitter || !has(know, L::Soaking)) || grind && (!f.grind || speed[Task::Grind as usize] < 0.05) {
+        if cook && !has(know, F::FireCooks) || soak && (!f.bitter || !has(know, F::Soaking)) || grind && (!f.grind || speed[Task::Grind as usize] < 0.05) {
             continue;
         }
         let kcal = k.kcal(s, cook, grind, soak);
