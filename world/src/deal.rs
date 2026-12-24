@@ -482,7 +482,9 @@ impl World {
         let mut pay = self.best_pay(h, o, ask, m, matches!(of.what, Good::Food(_)));
         if pay.map_or(true, |p| p.cost > 1.5 * of.asks * q) {
             // A word instead, if they know and trust each other.
-            let limit = 150.0 * (tie.trust + 0.5 * tie.fond - 0.15).max(0.0) + if let Good::Food(f) = of.what { 0.3 * tie.fond.max(0.0) * q * h.dear[f as usize] } else { 0.0 };
+            // What stands there in marks that both can read is not forgotten.
+            let marked = if h.hand != 0 && h.hand == o.hand { 1.0 + crate::marks::can_say(h.signs.min(o.signs), h.facts & o.facts)[1] } else { 1.0 };
+            let limit = 150.0 * marked * (tie.trust + 0.5 * tie.fond - 0.15).max(0.0) + if let Good::Food(f) = of.what { 0.3 * tie.fond.max(0.0) * q * h.dear[f as usize] } else { 0.0 };
             pay = if ask - tie.owes < limit { Some(Pay { what: Good::Word, q: ask, cost: ask }) } else { None };
         }
         let Some(p) = pay else {

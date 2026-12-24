@@ -164,6 +164,8 @@ pub struct Pact {
     /// (what, how many, hours of work each took)
     pub goods: Vec<(DesignId, f32, f32)>,
     pub came_in: f32,
+    /// part of what they do and leave undone that anyone keeps track of
+    pub watched: f32,
     /// squares where most people belong to it
     pub land: Vec<u16>,
     /// hours of keeping watch in the last month
@@ -651,6 +653,15 @@ impl World {
         p.came_in *= 1.0 - 1.0 / 12.0;
         p.goods.retain(|g| g.1 > 0.05);
         p.most = p.most.max(p.folk.len() as u32);
+        // Nobody can keep hundreds of others in mind one by one: who gave, who did not. Marks help.
+        let (signs, know, who) = p.folk.iter().map(|&x| &self.hearths[x as usize]).map(|h| (h.signs, h.facts, h.slot)).fold((0.0f32, 0, NOBODY), |a, b| if b.0 > a.0 { b } else { a });
+        let say = crate::marks::can_say(signs, know);
+        p.watched = (60.0 * (1.0 + 2.0 * say[0] + 9.0 * say[1] + 20.0 * say[2]) / p.who.len().max(1) as f32).min(1.0);
+        if who != NOBODY && p.who.len() > 60 {
+            // Whoever keeps the marks for all has work with it.
+            let h = &mut self.hearths[who as usize];
+            h.free -= (0.1 * p.who.len() as f32).min(0.6 * h.free.max(0.0));
+        }
         // The place where most of them live.
         let mut at: std::collections::BTreeMap<u16, u32> = Default::default();
         for &x in &p.folk {
@@ -933,7 +944,7 @@ impl World {
         let me = p.who.iter().find(|m| !m.group && m.slot == x);
         let worth = me.map_or(10.0, |m| (m.tally + (m.hurt - h.hurt)).max(0.0));
         let much = (p.might / h.might.max(0.5) / 3.0).min(1.0);
-        let mut follows = 12.0 * h.honest + follows(&p.rules, &|i| p.trust_in(i), much, cost, worth);
+        let mut follows = 12.0 * h.honest + p.watched * follows(&p.rules, &|i| p.trust_in(i), much, cost, worth);
         if p.forced {
             follows += 60.0 * much;
         }
@@ -1408,8 +1419,13 @@ impl World {
 
     /// Someone did not do what was said. Those who suffer by it remember.
     fn failed(&mut self, p: &mut Pact, n: usize, x: u32, to: u32, hours: f32, wrongs: &mut Vec<(u32, u32, f32, bool)>) {
-        p.kept[n][1] += 1.0;
         self.log.now.word_broken += 1;
+        if p.watched < 1.0 && !self.luck((x as u64) << 20 ^ p.id as u64 ^ (n as u64) << 50, 41).chance(p.watched) {
+            // Among so many nobody saw.
+            p.kept[n][1] += 0.3;
+            return;
+        }
+        p.kept[n][1] += 1.0;
         // Nobody minds much when nobody does it.
         let usual = p.trust_in(n);
         if usual < 0.3 {

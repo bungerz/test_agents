@@ -23,8 +23,14 @@ pub const TRY: usize = 5;
 pub const ASK: usize = 6;
 /// How much free time goes into things that others may want.
 pub const OTHERS: usize = 7;
-pub const HABITS: usize = 8;
-pub const NAMES: [&str; HABITS] = ["sow", "store", "keep", "take", "stay", "try", "ask", "others"];
+/// How far one keeps from those who are ill.
+pub const AWAY: usize = 8;
+/// How much trouble one takes over clean water and a clean place.
+pub const CLEAN: usize = 9;
+/// How much time goes into marks that keep a thought.
+pub const SIGNS: usize = 10;
+pub const HABITS: usize = 11;
+pub const NAMES: [&str; HABITS] = ["sow", "store", "keep", "take", "stay", "try", "ask", "others", "away", "clean", "signs"];
 const MOST: f32 = 2.3;
 
 /// What a hearth saw since it last looked back.

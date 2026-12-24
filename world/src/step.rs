@@ -70,6 +70,9 @@ impl World {
         for i in (1..order.len()).rev() {
             order.swap(i, l.below(i + 1));
         }
+        if !self.knobs.hale {
+            self.sickness();
+        }
         if self.knobs.strife {
             let clock = std::time::Instant::now();
             self.strife(&order);
@@ -305,7 +308,7 @@ impl World {
             let p = &self.people[p as usize];
             let age = ((self.month - p.born).max(0) as usize).min(OLDEST - 1);
             let with_child = p.due >= 0 || self.month - p.gave_birth < 18;
-            let s = a.strength[age] * (0.3 + 0.7 * p.health) * if with_child { 0.8 } else { 1.0 };
+            let s = a.strength[age] * (0.3 + 0.7 * p.health) * if with_child { 0.8 } else { 1.0 } * if p.ill > 0 { 0.5 } else { 1.0 };
             hands += s;
             mouths += a.hunger[age] / 66_000.0 * if with_child { 1.15 } else { 1.0 };
             crew += (s > 0.5) as i32 as f32;
@@ -336,7 +339,7 @@ impl World {
         let walls = if roof > 0.0 { h.gear.iter().map(|i| &self.n.t.get(i.d).can).filter(|c| c.room > 2.0).map(|c| c.closed).fold(0.0, f32::max) * roof } else { 0.0 };
         let km = self.wood_km(h.sq as usize);
         let work = chores(h, &place, &h.speed, km, walls);
-        let work = work.min(left * 0.6);
+        let work = (work + Self::clean_hours(h)).min(left * 0.6);
         left -= work;
         self.log.hours[class][0] += work as f64;
         let mut before = left;
@@ -404,6 +407,7 @@ impl World {
         self.log.time[6] += clock.elapsed().as_secs_f64();
             let clock = std::time::Instant::now();
             self.wonder(h, &place, &mut left, &mut tr, &mut l);
+            self.marks(h, &mut left, &mut l);
         self.log.time[7] += clock.elapsed().as_secs_f64();
         }
 
@@ -1540,6 +1544,8 @@ impl World {
         let who = h.who.clone();
         let soft = h.gear.iter().any(|i| good_for(&self.n.t.get(i.d).can, 3, ALL_FACTS) > 0.0) as i32 as f32 * h.has_fire as i32 as f32;
         let mut l = self.luck(id as u64, 2);
+        // Dirt of many people in the water.
+        let dirt = if self.knobs.hale { 0.0 } else { crate::ills::dirt(self.mouths_at[h.sq as usize], self.land.sq[h.sq as usize].river) * Self::guard_dirt(h) };
         let mut born = vec![];
         let mut dead = vec![];
         for &i in &who {
@@ -1549,6 +1555,12 @@ impl World {
             let mut die = a.dying[age] * (if age < 180 { 4.5 } else { 3.5 } * weak - 0.45).exp();
             if fed < 0.75 {
                 die += (0.75 - fed) * if age < 60 || age > 660 { 0.25 } else { 0.10 };
+            }
+            if age < 60 && dirt > 0.0 && l.chance(0.006 * dirt * if age < 24 { 1.0 } else { 0.4 } * (1.0 + weak)) {
+                dead.push((i, false));
+                self.log.now.died_dirt += 1;
+                self.hearths[slot as usize].belly = self.month;
+                continue;
             }
             if l.chance(die.min(0.9)) {
                 dead.push((i, fed < 0.75));
@@ -1580,7 +1592,7 @@ impl World {
             let mut mix = |p: f32, q: f32| (0.5 * (p + q) + 0.15 * l.bell() + 0.15 * (0.5 - 0.5 * (p + q))).clamp(0.02, 0.98);
             let t = (mix(x.curious, y.curious), mix(x.bold, y.bold), mix(x.friendly, y.friendly));
             let woman = l.chance(0.49);
-            let c = self.new_person(Person { born: self.month, woman, mother: x.id, father: y.id, mate: NOBODY, hearth: slot, curious: t.0, bold: t.1, friendly: t.2, health: 0.9, due: -1, gave_birth: -999, ..Default::default() });
+            let c = self.new_person(Person { born: self.month, woman, mother: x.id, father: y.id, mate: NOBODY, hearth: slot, curious: t.0, bold: t.1, friendly: t.2, health: 0.9, due: -1, gave_birth: -999, hand: 0, signs: 0, safe: 0, ill: 0, ..Default::default() });
             self.people[ma as usize].due = -1;
             self.people[ma as usize].gave_birth = self.month;
             self.hearths[slot as usize].who.push(c);
@@ -1619,6 +1631,12 @@ impl World {
                     break;
                 }
             }
+        }
+        // They grieve.
+        self.hearths[slot as usize].seen.felt -= 3.0;
+        let ill = std::mem::take(&mut self.people[i as usize].ill);
+        if ill > 0 {
+            self.ills[ill as usize - 1].now -= 1;
         }
         self.people[i as usize].alive = false;
         self.people[i as usize].ways = vec![];
@@ -1662,6 +1680,9 @@ impl World {
                 for f in 0..FOODS {
                     self.hearths[o as usize].lay_by(f, h.food[f], h.grew(f));
                 }
+                if self.hearths[o as usize].hand == h.hand && self.hearths[o as usize].notes.len() < h.notes.len() {
+                    self.hearths[o as usize].notes = h.notes.clone();
+                }
                 for x in &h.herd {
                     self.hearths[o as usize].add_stock(*x);
                 }
@@ -1671,6 +1692,10 @@ impl World {
             }
             None => {
                 for &p in &h.who {
+                    let ill = std::mem::take(&mut self.people[p as usize].ill);
+                    if ill > 0 {
+                        self.ills[ill as usize - 1].now -= 1;
+                    }
                     self.people[p as usize].alive = false;
                     self.free_people.push(p);
                     self.log.now.died += 1;

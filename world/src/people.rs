@@ -35,6 +35,12 @@ pub struct Person {
     /// month when a child is due (-1: none), and month of the last birth
     pub due: i32,
     pub gave_birth: i32,
+    /// which sicknesses cannot take hold again (one bit each), and the one he or she has now (0: none)
+    /// the set of signs he or she uses (0: none), and how many of them
+    pub hand: u32,
+    pub signs: u16,
+    pub safe: u64,
+    pub ill: u8,
 }
 
 /// Things of one kind that a hearth has. `n` goes down with wear; below a third of one it is broken.
@@ -173,6 +179,15 @@ pub struct Hearth {
     pub safe: f32,
     /// how much, how soon, how readily they do things (see habits), as the logarithm of a factor
     pub habit: [f32; crate::habits::HABITS],
+    /// part of their strength that lies ill this month
+    pub ill: f32,
+    /// month when a small child here last died of a bad belly
+    pub belly: i32,
+    /// signs known at home (see `marks`), the most met with others who use the same, and ways put down in them
+    pub hand: u32,
+    pub signs: f32,
+    pub met_signs: f32,
+    pub notes: Vec<crate::ideas::IdeaId>,
     /// the habit they are trying otherwise this year, and by how much
     pub trying: Option<(u8, f32)>,
     pub seen: crate::habits::Seen,
@@ -330,7 +345,7 @@ impl Hearth {
                 &mut self.ties[i]
             }
             None => {
-                if self.ties.len() >= 40 {
+                if self.ties.len() >= self.most_ties() {
                     let i = (0..self.ties.len()).min_by(|&a, &b| {
                         let w = |t: &Tie| t.fond.abs() + t.trust.abs() - (month - t.last) as f32 / 240.0;
                         w(&self.ties[a]).partial_cmp(&w(&self.ties[b])).unwrap()

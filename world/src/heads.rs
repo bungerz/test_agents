@@ -142,7 +142,11 @@ impl World {
         // Seen by those who look back.
         s(F::SeasonsReturn, 0.012);
         s(F::Practice, 0.01);
-        s(F::CrowdSick, 0.001 * (self.mouths_at[h.sq as usize] / 50.0).min(5.0));
+        // Someone at home is ill, and others lay ill before.
+        s(F::CrowdSick, 0.02 * yes(h.ill > 0.0) * (self.mouths_at[h.sq as usize] / 50.0).min(5.0));
+        s(F::FoulWater, 0.006 * yes(self.month - h.belly < 3 && h.belly > 0));
+        // Someone reads out a sign for one thing and hears the name of another.
+        s(F::SignSounds, 0.0006 * yes(h.signs >= 60.0));
         s(F::PressMoulds, 0.0015 * yes(near(self, "clay")) + 0.006 * yes(made(5, 5)));
         let heads = (h.hands / 2.0).min(4.0);
         for (f, p) in seen {
@@ -159,7 +163,7 @@ impl World {
     }
 
     /// One of the grown or half-grown people of a hearth, the curious ones more often.
-    fn someone(&self, h: &Hearth, l: &mut Luck) -> Option<u32> {
+    pub(crate) fn someone(&self, h: &Hearth, l: &mut Luck) -> Option<u32> {
         let mut best = None;
         let mut v = -1.0;
         for &p in &h.who {
@@ -441,6 +445,7 @@ impl World {
             }
             self.look_and_copy(&mut h, &o, l, open);
             self.do_as_they_do(&mut h, &o, l);
+            self.see_marks(&mut h, &o, l);
         }
         if t.fond > -0.3 && self.knobs.deals {
             self.compare(&mut h, other, &mut o, l, t.fond);

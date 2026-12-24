@@ -44,6 +44,9 @@ pub struct Knobs {
     /// for tests: everyone does what was said if they can
     #[serde(skip)]
     pub willing: bool,
+    /// for tests: nobody ever catches anything
+    #[serde(default)]
+    pub hale: bool,
     /// for tests: nobody proposes anything
     #[serde(skip)]
     pub mute: bool,
@@ -53,7 +56,7 @@ pub struct Knobs {
 }
 impl Default for Knobs {
     fn default() -> Self {
-        Knobs { notice: 1.0, wonder: 1.0, learn: 1.0, slip: 0.04, crowd: 1.0, closeness: 1.0, still: false, deals: true, strife: true, words: true, proud: false, homely: false, mute: false, willing: false, rigid: false }
+        Knobs { notice: 1.0, wonder: 1.0, learn: 1.0, slip: 0.04, crowd: 1.0, closeness: 1.0, still: false, deals: true, strife: true, words: true, proud: false, homely: false, mute: false, hale: false, willing: false, rigid: false }
     }
 }
 
@@ -83,6 +86,9 @@ pub struct World {
     pub deeds: Vec<crate::force::Deed>,
     /// what was taken this month from ground that others keep for themselves
     pub crossed: Vec<crate::force::Deed>,
+    pub ills: Vec<crate::ills::Ill>,
+    pub next_ill: u32,
+    pub hands: Vec<crate::marks::Hand>,
     /// for each square: the group that keeps what grows wild there, and the one that keeps the ground
     pub claim: Vec<[u32; 2]>,
     pub pacts: Vec<crate::pact::Pact>,
@@ -141,7 +147,7 @@ impl World {
         World {
             rares: Default::default(),
             seed, salt: 0, month: START as i32, life, n, k: Arc::new(k), ideas: Ideas::default(), people: vec![], free_people: vec![], next_person: 0, hearths: vec![], free_hearths: vec![], next_hearth: 0,
-            patches: vec![], free_patches: vec![], knobs, log: Log::default(), deeds: vec![], crossed: vec![], claim: vec![[u32::MAX; 2]; c], pacts: vec![], free_pacts: vec![], next_pact: 0, group_slot: Default::default(), works: vec![[0.0; 3]; c], wet: vec![1.0; c], foods, food_of, here: vec![vec![]; c], fields_at: vec![vec![]; c], mouths_at: vec![0.0; c],
+            patches: vec![], free_patches: vec![], knobs, log: Log::default(), deeds: vec![], crossed: vec![], ills: vec![], next_ill: 0, hands: vec![], claim: vec![[u32::MAX; 2]; c], pacts: vec![], free_pacts: vec![], next_pact: 0, group_slot: Default::default(), works: vec![[0.0; 3]; c], wet: vec![1.0; c], foods, food_of, here: vec![vec![]; c], fields_at: vec![vec![]; c], mouths_at: vec![0.0; c],
             ha_at: vec![0.0; c], grazed_at: vec![0.0; c], places: vec![None; c], notes: Notes::default(), pick: vec![0.0; c * 32], hunt: vec![0.0; c * 16], looked: vec![-1; c],
             hard_wood: bulk[0], soft_wood: bulk[1], charcoal: bulk[2], stone_coal: bulk[3], land,
         }
@@ -295,7 +301,7 @@ impl World {
             let mut who = vec![];
             for woman in [true, false] {
                 let t = temper(&mut l);
-                let p = Person { born: month - (l.between(20.0, 34.0) * 12.0) as i32, woman, mother: NOBODY, father: NOBODY, mate: NOBODY, facts: start, curious: t.0, bold: t.1, friendly: t.2, health: 1.0, due: -1, gave_birth: -999, ..Default::default() };
+                let p = Person { born: month - (l.between(20.0, 34.0) * 12.0) as i32, woman, mother: NOBODY, father: NOBODY, mate: NOBODY, facts: start, curious: t.0, bold: t.1, friendly: t.2, health: 1.0, due: -1, gave_birth: -999, hand: 0, signs: 0, safe: 0, ill: 0, ..Default::default() };
                 who.push(self.new_person(p));
             }
             let (a, b) = (who[0], who[1]);
@@ -304,7 +310,7 @@ impl World {
             for _ in 0..l.count(3.2) {
                 let t = temper(&mut l);
                 let (ma, pa) = (self.people[a as usize].id, self.people[b as usize].id);
-                let p = Person { born: month - (l.between(0.5, 13.0) * 12.0) as i32, woman: l.chance(0.5), mother: ma, father: pa, mate: NOBODY, facts: start, curious: t.0, bold: t.1, friendly: t.2, health: 1.0, due: -1, gave_birth: -999, ..Default::default() };
+                let p = Person { born: month - (l.between(0.5, 13.0) * 12.0) as i32, woman: l.chance(0.5), mother: ma, father: pa, mate: NOBODY, facts: start, curious: t.0, bold: t.1, friendly: t.2, health: 1.0, due: -1, gave_birth: -999, hand: 0, signs: 0, safe: 0, ill: 0, ..Default::default() };
                 who.push(self.new_person(p));
             }
             let h = self.new_hearth(home as u16, who);
@@ -346,10 +352,22 @@ impl World {
             h.facts |= p.facts;
             h.ways.extend(p.ways.iter().map(|w| w.0));
         }
+        // Those who can read have more than their heads hold.
+        self.know_signs_in(slot);
+        let h = &mut self.hearths[slot as usize];
+        if !h.notes.is_empty() && crate::marks::can_say(h.signs, h.facts)[2] >= 1.0 {
+            h.ways.extend(h.notes.iter().copied());
+        }
         h.ways.sort_unstable();
         h.ways.dedup();
         h.has_fire |= crate::facts::has(h.facts, crate::facts::F::RubFire);
         h.stale = true;
+    }
+
+    fn know_signs_in(&mut self, slot: u32) {
+        let mut h = std::mem::take(&mut self.hearths[slot as usize]);
+        self.know_signs(&mut h);
+        self.hearths[slot as usize] = h;
     }
 
     pub fn alive(&self) -> impl Iterator<Item = &Hearth> {

@@ -196,7 +196,7 @@ fn run() {
     use world::log::Event;
     use world::world::{Knobs, World};
     let size = arg("--size", 48.0) as usize;
-    let knobs = Knobs { still: flag("--still"), deals: !flag("--alone"), strife: !flag("--peace"), words: !flag("--silent"), notice: arg("--notice", 1.0) as f32, wonder: arg("--wonder", 1.0) as f32, learn: arg("--learn", 1.0) as f32, proud: flag("--proud"), rigid: flag("--rigid"), mute: false, willing: false, homely: flag("--homely"), ..Default::default() };
+    let knobs = Knobs { still: flag("--still"), deals: !flag("--alone"), strife: !flag("--peace"), words: !flag("--silent"), notice: arg("--notice", 1.0) as f32, wonder: arg("--wonder", 1.0) as f32, learn: arg("--learn", 1.0) as f32, proud: flag("--proud"), rigid: flag("--rigid"), mute: false, hale: flag("--hale"), willing: false, homely: flag("--homely"), ..Default::default() };
     let mut w = match word("--load") {
         Some(f) => {
             let mut w = World::load(&f).unwrap();
@@ -248,6 +248,8 @@ fn run() {
                     Event::Noticed { fact, .. } => println!("      year {:>4}: noticed that {}", m / 12, FACT_TEXT[*fact as usize]),
                     Event::Agreed { group, from, who, groups, rules, forced } => println!("      year {:>4}: {who} hearths or groups ({groups} groups) agree{}, group {group} after {from}: {}", m / 12, if *forced { " under threat" } else { "" }, rules.iter().map(|r| r.say()).collect::<Vec<_>>().join("; ")),
                     Event::Changed { group, rules } => println!("      year {:>4}: group {group} changes its words: {}", m / 12, rules.iter().map(|r| r.say()).collect::<Vec<_>>().join("; ")),
+                    Event::Marks { hand, said } => println!("      year {:>4}: marks of hand {hand} can say {}", m / 12, ["", "how many", "who and what", "anything"][*said as usize]),
+                    Event::Sickness { id, beast, parent, over, cases, dead } => println!("      year {:>4}: sickness {id} (from {}) {}: {cases} fell ill, {dead} died", m / 12, if *beast == u32::MAX { format!("sickness {parent}") } else { format!("kept {}", w.k.beasts[*beast as usize].name) }, if *over { "is over" } else { "spreads" }),
                     Event::Parted { group, most, years } => println!("      year {:>4}: group {group} is no more, after {years} years, at most {most} hearths", m / 12),
                     Event::Shared { group, d, cost, folk } => println!("      year {:>4}: group {group} makes something for all of its {folk} hearths there, in {cost:.0} hours: {}", m / 12, w.n.name(*d)),
                     Event::Found { idea, .. } => println!("      year {:>4}: {}", m / 12, w.ideas.say(&w.n, *idea)),
@@ -335,7 +337,18 @@ fn run() {
     if flag("--groups") {
         groups(&w, every);
     }
-    if flag("--strife") {
+    if flag("--ills") {
+                let y = w.log.years.last().unwrap();
+                println!("      sickness: {} fell ill this year, {} died of it, {} small children died of foul water; {} kinds go round now, {} since the start; know that it jumps {:.0}%, that water can be foul {:.0}%", y.ill, y.died_ill, y.died_dirt, w.ills.iter().filter(|x| x.alive).count(), w.next_ill,
+                    100.0 * w.alive().filter(|h| world::facts::has(h.facts, world::facts::F::CrowdSick)).count() as f32 / w.alive().count().max(1) as f32, 100.0 * w.alive().filter(|h| world::facts::has(h.facts, world::facts::F::FoulWater)).count() as f32 / w.alive().count().max(1) as f32);
+            }
+            if flag("--ills") {
+                let n = w.alive().count().max(1) as f32;
+                let mut by: std::collections::BTreeMap<u32, u32> = Default::default();
+                for h in w.alive() { if h.hand > 0 { *by.entry(h.hand).or_default() += 1 } }
+                println!("      marks: {:.1}% of hearths use some, {:.1}% can say who and what, {:.1}% anything; {} sets of signs were made, {} in use, the widest by {} hearths; {} ways on marks at most", 100.0 * w.alive().filter(|h| h.signs >= 1.0).count() as f32 / n, 100.0 * w.alive().filter(|h| world::marks::can_say(h.signs, h.facts)[1] >= 0.9).count() as f32 / n, 100.0 * w.alive().filter(|h| world::marks::can_say(h.signs, h.facts)[2] >= 1.0).count() as f32 / n, w.hands.len(), by.len(), by.values().max().unwrap_or(&0), w.alive().map(|h| h.notes.len()).max().unwrap_or(0));
+            }
+            if flag("--strife") {
         use world::pact::{Do, When, Who};
         // How do hearths live by the words they agreed to?
         println!("hearths by the words they live by: share, robbed of (share of store a month), hours lost a year, store, spare, close by others in same group");

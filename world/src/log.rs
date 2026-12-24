@@ -14,6 +14,10 @@ pub enum Event {
     /// people agreed on something: how many of them, how many of these are groups themselves, and what was said
     Agreed { group: u32, from: u32, who: u16, groups: u16, rules: Vec<Rule>, forced: bool },
     Changed { group: u32, rules: Vec<Rule> },
+    /// a set of signs can say more than any time before: 1 how many, 2 who and what, 3 anything
+    Marks { hand: u32, said: u8 },
+    /// a sickness that many have caught: where it came from, and how many had it and died of it so far
+    Sickness { id: u32, beast: u32, parent: u32, over: bool, cases: u32, dead: u32 },
     Parted { group: u32, most: u32, years: u16 },
     /// a group made something for all its people: what, hours for it, hearths there
     Shared { group: u32, d: u32, cost: f32, folk: u16 },
@@ -62,6 +66,13 @@ pub struct Year {
     /// times someone was seen taking what others keep; how many came to meet; hours made and given out together
     #[serde(default)]
     pub crossed: u32,
+    /// people who fell ill of something that goes round, and who died of it; small children who died of foul water
+    #[serde(default)]
+    pub ill: u32,
+    #[serde(default)]
+    pub died_ill: u32,
+    #[serde(default)]
+    pub died_dirt: u32,
     #[serde(default)]
     pub came: u32,
     #[serde(default)]

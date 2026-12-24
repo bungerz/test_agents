@@ -69,6 +69,8 @@ facts! {
     CrowdSick = "sickness jumps between people who live close",
     PressMoulds = "a thing pressed into soft earth leaves its form",
     ThornsStop = "animals eat what grows, and thorns keep them out",
+    SignSounds = "a mark can stand for how a word sounds",
+    FoulWater = "dirt in the water makes the belly ill",
 }
 
 pub const FACT_COUNT: usize = FACT_TEXT.len();
