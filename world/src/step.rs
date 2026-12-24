@@ -2,6 +2,7 @@
 
 use crate::body::{ages, HOURS, LOAD, OLDEST};
 use crate::facts::{has, ALL_FACTS, F};
+use crate::habits::{ASK, SOW, STAY, STORE};
 use crate::ideas::*;
 use crate::life::{How, Line, Patch};
 use crate::log::Year as Count;
@@ -93,6 +94,7 @@ impl World {
                 self.meet(i);
                 if (self.hearths[i as usize].id % 12) as usize == m {
                     self.raise(i);
+                    self.look_back(i);
                 }
             }
         }
@@ -349,7 +351,15 @@ impl World {
 
         // Food.
         let need = 66_000.0 * mouths * (1.0 + 0.12 * bare);
-        if self.knobs.deals && !self.knobs.proud && has(h.facts, F::DryKeeps) && h.months_of_food() < 0.5 && (h.lean[m] > 2.0 || h.fed < 0.98) {
+        if has(h.facts, F::SeedsGrow) {
+            for &p in &self.fields_at[h.sq as usize] {
+                let q = &self.patches[p as usize];
+                if q.by == h.id && q.ripe > 0.0 && ripe_month(&self.k, q.line.kind as usize) as usize == m {
+                    h.seen.ripe += q.stood;
+                }
+            }
+        }
+        if self.knobs.deals && !self.knobs.proud && has(h.facts, F::DryKeeps) && h.months_of_food() < 0.5 * h.way_of(ASK) && (h.lean[m] > 2.0 || h.fed < 0.98) {
             left -= self.ask_for_food(h, need, 0.7 * left, m, &mut tr, &mut l);
         }
         let clock = std::time::Instant::now();
@@ -400,6 +410,8 @@ impl World {
         h.usual += (store - h.usual) / 12.0;
         h.honest = h.who.iter().map(|&p| self.people[p as usize].friendly).sum::<f32>() / h.who.len().max(1) as f32;
         h.scare *= 0.85;
+        let health = h.who.iter().map(|&p| self.people[p as usize].health).sum::<f32>() / h.who.len().max(1) as f32;
+        h.feels(health, left / total.max(1.0), m);
         // What the month leaves in body and memory.
         for t in 0..TASKS {
             h.load[t] += 0.08 * (tr.used[t] - h.load[t]);
@@ -537,7 +549,7 @@ impl World {
             let hungry = got < wanted;
             // Hours there are for each 1,000 kcal still missing: whoever cannot find enough out there in that time eats what is at home.
             let afford = (*left - rest).max(0.0) * 1000.0 / (wanted - got).max(1.0);
-            let price = |b: &Bite| if b.kind == 3 { b.cost + b.keep } else if b.cost > afford { b.cost + 100.0 } else { b.cost };
+            let costs = |b: &Bite| if b.kind == 3 { b.cost + b.keep } else if b.cost > afford { b.cost + 100.0 } else { b.cost };
             let mut best: Option<usize> = None;
             for (i, b) in bites.iter().enumerate() {
                 if b.kg <= 0.01 {
@@ -545,7 +557,7 @@ impl World {
                 }
                 if hungry {
                     // Taking from the store costs what the food would have been worth later.
-                    if best.map_or(true, |j: usize| price(b) < price(&bites[j])) {
+                    if best.map_or(true, |j: usize| costs(b) < costs(&bites[j])) {
                         best = Some(i);
                     }
                 } else if b.kind != 3 && b.keep > (b.take * 1000.0 / b.kcal) * 1.05 {
@@ -599,7 +611,7 @@ impl World {
             } else {
                 // Laying by: as long as it will be worth more than the work now, and there is need of it.
                 let sold = h.sold_food;
-                let lean_need: f32 = sold + h.careful * 3.0 * need + (1..11).map(|j| if h.lean[(m + j) % 12] > b.cost * 1.1 { need } else { 0.0 }).sum::<f32>();
+                let lean_need: f32 = sold + h.way_of(STORE) * (1..11).map(|j| if h.lean[(m + j) % 12] > b.cost * 1.1 { need } else { 0.0 }).sum::<f32>();
                 let room = (closed * 0.7 + 25.0 * h.mouths) * b.kcal;
                 let want = (lean_need * 1.1 - in_store).min(room - in_store);
                 if want < 2000.0 {
@@ -666,8 +678,6 @@ impl World {
             h.fat -= from_fat;
             h.fed = 1.0 - (gap - from_fat);
         }
-        // Hunger is not forgotten soon.
-        h.careful = if h.fed < 0.97 { (h.careful + 0.08).min(0.6) } else { h.careful * 0.996 };
         wanted = 0.0;
         let _ = wanted;
         // What would they have had to do this month without what lay at home?
@@ -787,6 +797,7 @@ impl World {
                 let p = &mut self.patches[b.idx as usize];
                 let got = kg.min(p.ripe);
                 self.log.sow[7] += got as f64;
+                h.seen.cut += got * (p.by == h.id) as i32 as f32;
                 p.ripe -= got;
                 if p.ripe < 2.0 {
                     p.ripe = 0.0;
@@ -838,7 +849,7 @@ impl World {
         let stuff = self.k.parts.iter().find(|x| x.plant as usize == j && self.k.food(x.stuff).cooked > 0.0).unwrap().stuff;
         let r = &h.ready[self.food_of[stuff as usize] as usize];
         let net = (h.yields[j] * h.safe - self.k.plants[j].seed).max(20.0) * PATCH_HA;
-        (kcal / (net * r.kcal.max(100.0))).ceil().min(80.0)
+        (h.way_of(SOW) * kcal / (net * r.kcal.max(100.0))).ceil().min(80.0)
     }
 
     fn work_fields(&mut self, h: &mut Hearth, place: &Place, m: usize, left: &mut f32, tr: &mut Traces) {
@@ -1336,7 +1347,7 @@ impl World {
             let cost_here = self.square_cost(h, here, next);
             // What lies at home is worth what it would cost to do without it.
             let store: f32 = (0..self.foods.len()).map(|f| h.food[f] * h.dear[f]).sum();
-            let stay_worth = (1.0 - h.scare) * heavy / 6.0 + store + sown as f32 * 300.0;
+            let stay_worth = h.way_of(STAY) * ((1.0 - h.scare) * heavy / 6.0 + store + sown as f32 * 300.0);
             let per = 66.0 * h.mouths.max(0.5);
             let walk = |w: &World, to: usize| (12.0 + 0.35 * w.land.km(here, to)) * h.hands / per;
             let mut best = (cost_here * 0.9 + 0.5 * h.scare - stay_worth / per, here);
@@ -1736,6 +1747,7 @@ impl World {
         who.extend(from_b.iter().filter(|x| !who.contains(x)).copied().collect::<Vec<_>>());
         let new = self.new_hearth(sq, vec![]);
         // What they take along: a fair part of the food, some tools, and what their hands have learned.
+        let mut first = true;
         for old in [ha, hb] {
             if old == hb && ha == hb {
                 break;
@@ -1784,7 +1796,8 @@ impl World {
             h.fat = o.fat;
             h.load = o.load;
             h.safe = o.safe;
-            h.careful = o.careful;
+            h.take_habits(&o, if first { 1.0 } else { 0.5 }, l);
+            first = false;
             h.fear = o.fear;
             h.raid = o.raid;
             h.robbed = o.robbed;

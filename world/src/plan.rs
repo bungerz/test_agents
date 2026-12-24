@@ -167,7 +167,7 @@ impl<'a> Year<'a> {
     /// Hours a month that a year's food would take with these speeds. Fills `src` with the sources used and kcal from each.
     pub fn food(&self, h: &Hearth, sp: &[f32; TASKS], ready: &[Ready], src: &mut Vec<Src>, mut used: Option<&mut Vec<(From, f32)>>) -> f32 {
         let k = self.k;
-        let need = 66_000.0 * h.mouths.max(0.5) * (1.0 + 0.04 * self.place.chill) * (1.0 + h.careful);
+        let need = 66_000.0 * h.mouths.max(0.5) * (1.0 + 0.04 * self.place.chill);
         let part = (h.mouths / self.crowd.max(h.mouths)).min(1.0);
         let keep = has(self.know, F::DryKeeps) && has(self.know, F::SeasonsReturn);
         let haul = 1.5 / sp[Task::Haul as usize] * h.ease[CARRY];

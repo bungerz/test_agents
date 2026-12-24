@@ -117,13 +117,25 @@ fn good_home(land: &Land, life: &Life) -> usize {
         .unwrap()
 }
 
+/// How much, how soon and how readily people do things, as factors: the middle one, and the middle half.
+fn habits(w: &world::world::World) {
+    let s: Vec<String> = world::habits::NAMES.iter().enumerate().map(|(x, name)| {
+        let mut v: Vec<f32> = w.alive().map(|h| h.way_of(x)).collect();
+        v.sort_unstable_by(|a, b| a.partial_cmp(b).unwrap());
+        let at = |p: f32| v.get((v.len() as f32 * p) as usize).copied().unwrap_or(0.0);
+        format!("{name} {:.2} ({:.2}-{:.2})", at(0.5), at(0.25), at(0.75))
+    }).collect();
+    let n = w.alive().filter(|h| h.well > -9.0).count().max(1) as f32;
+    println!("      habits in year {}: {} | how the year felt {:.3}", w.month / 12, s.join(", "), w.alive().filter(|h| h.well > -9.0).map(|h| h.well).sum::<f32>() / n);
+}
+
 /// Grows one world and prints what happens.
 fn run() {
     use world::facts::FACT_TEXT;
     use world::log::Event;
     use world::world::{Knobs, World};
     let size = arg("--size", 48.0) as usize;
-    let knobs = Knobs { still: flag("--still"), deals: !flag("--alone"), strife: !flag("--peace"), words: !flag("--silent"), notice: arg("--notice", 1.0) as f32, wonder: arg("--wonder", 1.0) as f32, learn: arg("--learn", 1.0) as f32, proud: flag("--proud"), ..Default::default() };
+    let knobs = Knobs { still: flag("--still"), deals: !flag("--alone"), strife: !flag("--peace"), words: !flag("--silent"), notice: arg("--notice", 1.0) as f32, wonder: arg("--wonder", 1.0) as f32, learn: arg("--learn", 1.0) as f32, proud: flag("--proud"), rigid: flag("--rigid"), ..Default::default() };
     let mut w = match word("--load") {
         Some(f) => {
             let mut w = World::load(&f).unwrap();
@@ -139,6 +151,13 @@ fn run() {
         }
     };
     w.salt = arg("--future", w.salt as f64) as u64;
+    // For tests: everyone starts with an absurd habit.
+    for (x, name) in world::habits::NAMES.iter().enumerate() {
+        let by = arg(&format!("--odd-{name}"), 0.0) as f32;
+        if by > 0.0 {
+            w.hearths.iter_mut().for_each(|h| h.habit[x] = by.ln());
+        }
+    }
     let years = arg("--years", 100.0) as i32;
     let every = arg("--every", (years as f64 / 20.0).max(1.0)) as i32;
     let home = w.alive().next().unwrap().sq as usize;
@@ -175,6 +194,9 @@ fn run() {
             }
         }
         seen = w.log.events.len();
+        if flag("--habits") && (y + 1) % every == 0 || flag("--habits") && y < 6 {
+            habits(&w);
+        }
         let keep = arg("--keep", 0.0) as i32;
         if keep > 0 && (w.month / 12) % keep == 0 {
             w.save(&format!("{}-{}.bin", word("--name").unwrap_or("world".into()), w.month / 12)).unwrap();
@@ -326,7 +348,7 @@ fn months(w: &world::world::World) {
         let own: Vec<&world::life::Patch> = w.fields_at[h.sq as usize].iter().map(|&p| &w.patches[p as usize]).filter(|p| p.by == h.id).collect();
         let store: Vec<String> = (0..w.foods.len().min(h.ready.len())).filter(|&f| h.food[f] * h.ready[f].kcal > 0.05 * 66_000.0 * h.mouths).map(|f| format!("{} {:.1}", w.n.m.get(w.foods[f]).name, h.food[f] * h.ready[f].kcal / (66_000.0 * h.mouths.max(0.1)))).collect();
         println!("  y{} m{:>2} hearth {:>3} at {:>4} since {:>3}: store {:>4.1} mo [{}] sown {:.1} ha ripe {:.0} kg grown {:.2} safe {:.2} herd {:.0} robbed {:.2} moves {:.2} careful {:.2} | mouths {:.1} hands {:.1} fed {:.2} fat {:.2} spare {:.2} lean {:.2} health {:.2} plan food {:.0} h | {} | {}",
-            (w.month - 1) / 12, m, h.id, h.sq, (w.month - h.since), h.months_of_food(), store.join(", "), own.iter().filter(|p| p.sown > 0.0).map(|p| p.ha).sum::<f32>(), own.iter().map(|p| p.ripe).sum::<f32>(), h.grown.iter().cloned().fold(0.0, f32::max), h.safe, h.herd.iter().map(|x| x.n).sum::<f32>(), h.robbed, h.moves, h.careful, h.mouths, h.hands, h.fed, h.fat, h.spare, h.lean[m as usize], health, h.plan.hours, ages.join(" "),
+            (w.month - 1) / 12, m, h.id, h.sq, (w.month - h.since), h.months_of_food(), store.join(", "), own.iter().filter(|p| p.sown > 0.0).map(|p| p.ha).sum::<f32>(), own.iter().map(|p| p.ripe).sum::<f32>(), h.grown.iter().cloned().fold(0.0, f32::max), h.safe, h.herd.iter().map(|x| x.n).sum::<f32>(), h.robbed, h.moves, h.way_of(world::habits::STORE), h.mouths, h.hands, h.fed, h.fat, h.spare, h.lean[m as usize], health, h.plan.hours, ages.join(" "),
             h.plan.food.iter().map(|f| format!("{:?} {:.0}k", f.0, f.1 / 1000.0)).collect::<Vec<_>>().join(", "));
     }
 }
@@ -702,7 +724,7 @@ fn hunger(w: &mut world::world::World) {
                     let e = bins.entry((n, v)).or_default();
                     e[0] += 1.0;
                     e[1] += hungry;
-                    e[2] += h.careful;
+                    e[2] += h.way_of(world::habits::STORE);
                 }
             }
             let g = &mut groups[if h.fed < 0.9 { 1 } else { 0 }];

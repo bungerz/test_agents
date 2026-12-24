@@ -38,10 +38,13 @@ pub struct Knobs {
     /// for tests: nobody asks others for food
     #[serde(skip)]
     pub proud: bool,
+    /// for tests: habits never change
+    #[serde(skip)]
+    pub rigid: bool,
 }
 impl Default for Knobs {
     fn default() -> Self {
-        Knobs { notice: 1.0, wonder: 1.0, learn: 1.0, slip: 0.04, crowd: 1.0, closeness: 1.0, still: false, deals: true, strife: true, words: true, proud: false }
+        Knobs { notice: 1.0, wonder: 1.0, learn: 1.0, slip: 0.04, crowd: 1.0, closeness: 1.0, still: false, deals: true, strife: true, words: true, proud: false, rigid: false }
     }
 }
 
@@ -217,7 +220,7 @@ impl World {
     pub fn new_hearth(&mut self, sq: u16, who: Vec<u32>) -> u32 {
         let h = Hearth {
             id: self.next_hearth, alive: true, born: self.month, sq, since: self.month, who, craft: vec![0.0; BROAD], ease: (0..BROAD).map(|c| crate::ways::eased(c, 0.0)).collect(), speed: HANDS, load: [2.0; TASKS],
-            lean: [0.6; 12], round: [(sq, 9.0); 12], fat: 0.4, fed: 1.0, spare: 0.3, moves: 0.3, stale: true, yields: [0.0; SOWN], safe: 0.9, fear: 15.0, raid: 0.7, hurt: 20.0, band: 6.0, usual: 50.0, honest: 0.5, heard_from: NOBODY, margin: 0.3, own_speed: HANDS, ..Default::default()
+            lean: [0.6; 12], round: [(sq, 9.0); 12], fat: 0.4, fed: 1.0, spare: 0.3, moves: 0.3, stale: true, yields: [0.0; SOWN], safe: 0.9, fear: 15.0, raid: 0.7, hurt: 20.0, band: 6.0, usual: 50.0, honest: 0.5, heard_from: NOBODY, margin: 0.3, own_speed: HANDS, well: -10.0, before: -10.0, ..Default::default()
         };
         self.next_hearth += 1;
         let slot = match self.free_hearths.pop() {
@@ -301,6 +304,10 @@ impl World {
                 h.lean[m] = [2.0, 2.5, 2.5, 2.0, 1.5, 1.0, 0.8, 0.6, 0.5, 0.6, 1.0, 1.5][m];
             }
             h.fat = 0.6;
+            // Nobody knows yet how much is right.
+            for x in 0..crate::habits::HABITS {
+                h.habit[x] = 0.4 * l.bell();
+            }
         }
         for i in 0..self.hearths.len() {
             self.gather_heads(i as u32);

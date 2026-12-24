@@ -7,6 +7,7 @@ pub mod deal;
 pub mod facts;
 pub mod force;
 pub mod pact;
+pub mod habits;
 pub mod heads;
 pub mod ideas;
 pub mod land;

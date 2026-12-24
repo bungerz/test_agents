@@ -169,8 +169,14 @@ pub struct Hearth {
     /// how much better or worse real harvests were than a first guess, by plant (0: never saw one)
     pub grown: [f32; SOWN],
     pub safe: f32,
-    /// how much more food than needed they reckon with, since they remember hunger
-    pub careful: f32,
+    /// how much, how soon, how readily they do things (see habits), as the logarithm of a factor
+    pub habit: [f32; crate::habits::HABITS],
+    /// the habit they are trying otherwise this year, and by how much
+    pub trying: Option<(u8, f32)>,
+    pub seen: crate::habits::Seen,
+    /// how the last year felt, and the one before
+    pub well: f32,
+    pub before: f32,
     /// kg of their standing crop that others took since the last count
     pub crop_lost: f32,
     /// share of what lies at home that is taken in a month, as they have come to expect

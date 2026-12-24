@@ -412,7 +412,7 @@ impl World {
                     if age < 14 || age > 60 || woman && !l.chance(0.3) || !l.chance(danger) {
                         continue;
                     }
-                    // Most wounds heal. With this, peoples without law lose about 5 in 1,000 a year, as measured ones do.
+                    // Most wounds heal. With this, peoples without words to bind them lose about 5 in 1,000 a year, as measured ones do.
                     if l.chance(0.04) {
                         hurt[side] += 400.0;
                         self.log.now.killed += 1;
@@ -482,7 +482,7 @@ impl World {
         let worth = worth.max(common);
         let cost = 6.0 * hands + 25.0 * hands * (1.0 - p) * (1.5 - bold) + self.pact_dread(h, o) * 0.8;
         let need = if h.fed < 0.95 { 1.6 } else { 1.0 - 0.5 * h.spare.clamp(0.0, 1.0) };
-        if p * worth * h.raid * need < cost * 1.2 + 20.0 {
+        if p * worth * h.raid * need * h.way_of(crate::habits::TAKE) < cost * 1.2 + 20.0 {
             return;
         }
         self.log.now.raids += 1;

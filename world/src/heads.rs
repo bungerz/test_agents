@@ -193,7 +193,7 @@ impl World {
         let Some(p) = self.someone(h, l) else { return };
         let curious = self.people[p as usize].curious;
         // A well thought-out try at something quite new is rare: about one in ten years for a grown person.
-        h.tries += 0.05 * self.knobs.wonder * curious * (0.35 + (*left / 200.0).min(1.5)) * (h.hands / 2.0).min(3.0);
+        h.tries += 0.05 * self.knobs.wonder * curious * (0.35 + (*left / 200.0).min(1.5)) * (h.hands / 2.0).min(3.0) * h.way_of(crate::habits::TRY);
         let mut times = 0;
         while h.tries >= 1.0 && times < 4 && *left > 4.0 {
             h.tries -= 1.0;
@@ -437,6 +437,7 @@ impl World {
                 }
             }
             self.look_and_copy(&mut h, &o, &mut l, open);
+            self.do_as_they_do(&mut h, &o, &mut l);
         }
         if t.fond > -0.3 && self.knobs.deals {
             self.compare(&mut h, other, &mut o, &mut l, t.fond);

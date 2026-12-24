@@ -367,7 +367,7 @@ impl World {
                 continue;
             }
             let mut o = std::mem::take(&mut self.hearths[slot as usize]);
-            let keep = 2.5 + 2.0 * (1.0 - self.known_as(&o, h)).clamp(0.0, 1.5);
+            let keep = 2.5 * o.way_of(crate::habits::KEEP) + 2.0 * (1.0 - self.known_as(&o, h)).clamp(0.0, 1.5);
             let over = o.months_of_food() - keep;
             if over > 0.3 {
                 // What is easiest to eat for the one and easiest to miss for the other.
@@ -378,8 +378,8 @@ impl World {
                 if let Some(f) = f {
                     let kcal = h.ready[f].kcal;
                     let kg = (open / kcal).min(o.food[f] * 0.5).min(over * 66_000.0 * o.mouths / kcal);
-                    let price = 0.8 * h.dear[f].max(0.5 * h.lean[m] * kcal / 1000.0);
-                    let of = Offer { what: Good::Food(f as u8), asks: price, slot, id: o.id, month: self.month };
+                    let cost = 0.8 * h.dear[f].max(0.5 * h.lean[m] * kcal / 1000.0);
+                    let of = Offer { what: Good::Food(f as u8), asks: cost, slot, id: o.id, month: self.month };
                     if kg > 0.5 {
                         if let Some(now) = self.agree(h, &mut o, of, kg, free - spent, m, tr) {
                             spent += now;
@@ -619,7 +619,7 @@ impl World {
             }
         }
         if best.1 != NONE {
-            let q = (*left * 0.5 / best.2).min(h.passed(best.1).unwrap().often * 1.5 + 1.0);
+            let q = (*left * (0.5 * h.way_of(crate::habits::OTHERS)).min(1.0) / best.2).min(h.passed(best.1).unwrap().often * 1.5 + 1.0);
             let q = if self.n.t.is_bulk(best.1) { q } else { q.floor() };
             if q > 0.0 && self.leaves(h, best.1, q).is_empty() {
                 *left -= q * best.2;
