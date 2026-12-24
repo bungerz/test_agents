@@ -137,6 +137,9 @@ impl World {
             if p.sown > 0.0 && m == ripe_month(&self.k, p.line.kind as usize) as usize {
                 let s = &self.land.sq[sq];
                 p.ripe = p.promise(&self.k, s.warm, s.rain * self.wet[sq]) * p.ha;
+                p.stood = p.ripe;
+                self.log.sow[5] += p.ha as f64;
+                self.log.sow[6] += p.ripe as f64;
                 p.sown = 0.0;
                 p.weeded = 0.0;
                 p.idle = 0;
@@ -402,7 +405,7 @@ impl World {
         let mut rounds = 0;
         let mut meat = 0.0f32;
         // First what is eaten now, then what is laid by.
-        while rounds < 60 {
+        while rounds < 150 {
             rounds += 1;
             let hungry = got < wanted;
             let mut best: Option<usize> = None;
@@ -426,10 +429,15 @@ impl World {
             let b = bites[i];
             if hungry {
                 let per_kg = b.take + b.ready;
-                let part = match b.kind { 0 => 0.35, 1 => 0.3, _ => 1.0 };
+                let part = match b.kind { 0 => 0.5, 1 => 0.4, _ => 1.0 };
                 let kg = ((wanted - got) / b.kcal).min(b.kg * part).min(((*left - rest) / per_kg).max(0.0));
                 if kg <= 0.02 {
-                    break;
+                    // Nothing more to be had here, or no time for it. On to the next.
+                    if *left - rest <= per_kg * 0.02 {
+                        break;
+                    }
+                    bites[i].kg = 0.0;
+                    continue;
                 }
                 let taken = self.take_bite(h, &b, kg, l, tr);
                 got += taken * b.kcal;
@@ -455,10 +463,14 @@ impl World {
                 if want < 2000.0 {
                     break;
                 }
-                let part = match b.kind { 0 => 0.35, _ => 1.0 };
+                let part = match b.kind { 0 => 0.5, _ => 1.0 };
                 let kg = (want / b.kcal).min(b.kg * part).min(((*left - rest) / b.take).max(0.0));
                 if kg <= 0.5 {
-                    break;
+                    if *left - rest <= b.take * 0.5 {
+                        break;
+                    }
+                    bites[i].kg = 0.0;
+                    continue;
                 }
                 let taken = self.take_bite(h, &b, kg, l, tr);
                 h.food[b.food as usize] += taken;
@@ -583,6 +595,7 @@ impl World {
                 let cut = h.speed[Task::CutSoft as usize] > 0.5;
                 let p = &mut self.patches[b.idx as usize];
                 let got = kg.min(p.ripe);
+                self.log.sow[7] += got as f64;
                 p.ripe -= got;
                 crate::life::select(&mut p.line, cut, true);
                 if p.ripe < 5.0 {
@@ -649,18 +662,24 @@ impl World {
                 let mine: Vec<u32> = self.fields_at[h.sq as usize].iter().copied().filter(|&p| self.patches[p as usize].by == h.id).collect();
                 let mut sown = mine.iter().filter(|&&p| self.patches[p as usize].sown > 0.0 && self.patches[p as usize].line.kind == j as u8).count();
                 let mut tries = 0;
+                self.log.sow[0] += want.saturating_sub(sown) as f64;
                 while sown < want && *left > 8.0 && tries < 60 {
                     tries += 1;
                     let seed = k.plants[j].seed * PATCH_HA;
                     if h.seed[j] < seed * 0.6 {
+                        self.log.sow[1] += 1.0;
                         break;
                     }
-                    let Some((p, clear)) = self.find_ground(h, j) else { break };
+                    let Some((p, clear)) = self.find_ground(h, j) else {
+                        self.log.sow[2] += 1.0;
+                        break;
+                    };
                     // Clearing, breaking the ground, sowing.
                     let dig = if has(h.facts, F::BareGrows) { 150.0 * PATCH_HA * (1.0 - 0.45 * self.patches[p as usize].ready) / h.speed[Task::Dig as usize] * h.ease[BREAK_GROUND] } else { 1.5 };
                     let fell = clear / h.speed[Task::Chop as usize] * h.ease[FELL];
                     let hours = dig + fell + 7.0 * PATCH_HA * h.ease[TEND];
                     if hours > *left * 1.3 {
+                        self.log.sow[3] += 1.0;
                         if clear > 0.0 {
                             self.give_up_ground(p);
                         }
@@ -684,6 +703,7 @@ impl World {
                     q.weeded = 0.0;
                     q.idle = 0;
                     sown += 1;
+                    self.log.sow[4] += 1.0;
                 }
             }
             if wait == 3 && has(h.facts, F::BareGrows) {
@@ -705,7 +725,7 @@ impl World {
                 for &p in &self.fields_at[h.sq as usize] {
                     let q = &self.patches[p as usize];
                     if q.by == h.id && q.line.kind == j as u8 && q.idle == 0 && q.sown == 0.0 {
-                        kg += q.ripe;
+                        kg += q.stood;
                         ha += q.ha;
                     }
                 }
@@ -746,7 +766,7 @@ impl World {
             return best.map(|b| (b.1, 0.0));
         }
         let new = Patch {
-            sq: h.sq, by: h.id, ha: PATCH_HA, line: Line { kind: j as u8, ..Default::default() }, sown: 0.0, sown_month: 0, ready: 0.0, soil: new_soil.min(1.3), water: 0.0, weeded: 0.0, fenced: 0.0, ripe: 0.0, idle: 0,
+            sq: h.sq, by: h.id, ha: PATCH_HA, line: Line { kind: j as u8, ..Default::default() }, sown: 0.0, sown_month: 0, ready: 0.0, soil: new_soil.min(1.3), water: 0.0, weeded: 0.0, fenced: 0.0, ripe: 0.0, stood: 0.0, idle: 0,
         };
         let i = match self.free_patches.pop() {
             Some(i) => {

@@ -124,6 +124,10 @@ impl Nature {
         }
         n
     }
+    /// After loading: files things by shape again.
+    pub fn wake(&mut self) {
+        self.t.reindex();
+    }
     pub fn bulk(&mut self, name: &str) -> DesignId {
         let s = self.m.id(name);
         self.t.bulk(&self.m, s)

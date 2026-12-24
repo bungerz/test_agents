@@ -30,6 +30,7 @@ pub enum How {
     Chop,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Plant {
     pub name: String,
     pub temp: (f32, f32),
@@ -45,6 +46,7 @@ pub struct Plant {
     pub back: f32,
 }
 /// One thing that can be taken from a wild plant.
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Part {
     pub name: String,
     pub plant: u8,
@@ -55,6 +57,7 @@ pub struct Part {
     pub hand: f32,
     pub by: How,
 }
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Beast {
     pub name: String,
     pub temp: (f32, f32),
@@ -86,6 +89,7 @@ pub struct Beast {
 }
 
 /// Fixed facts about the living kinds.
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Kinds {
     pub plants: Vec<Plant>,
     pub parts: Vec<Part>,
@@ -201,8 +205,9 @@ pub struct Patch {
     pub water: f32,
     pub weeded: f32,
     pub fenced: f32,
-    /// kg standing ripe
+    /// kg standing ripe, and how much stood there when it became ripe
     pub ripe: f32,
+    pub stood: f32,
     pub idle: u16,
 }
 

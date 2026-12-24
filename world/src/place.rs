@@ -6,8 +6,9 @@ use crate::life::{How, Kinds, Life};
 use crate::matter::StuffId;
 use crate::things::*;
 use crate::ways::cold;
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub enum Raw {
     Wood,
     Stone { top: f32, km: f32, loose: bool, deep: f32 },
@@ -17,6 +18,7 @@ pub enum Raw {
     Beast(f32, f32, usize),
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Place {
     pub made: i32,
     /// this square first, then its neighbours

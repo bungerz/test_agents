@@ -46,4 +46,6 @@ pub struct Log {
     pub plans: u64,
     /// seconds of computing by part of the month, for making the program faster
     pub time: [f64; 12],
+    /// sowing: patches wanted, no seed, no ground, no time, patches sown, ha ripened, kg ripened, kg reaped
+    pub sow: [f64; 8],
 }

@@ -36,7 +36,7 @@ impl Default for Knobs {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct World {
     pub seed: u64,
     /// changes when another future is grown from a saved moment
@@ -70,6 +70,7 @@ pub struct World {
     pub ha_at: Vec<f32>,
     pub grazed_at: Vec<f32>,
     pub places: Vec<Option<Arc<Place>>>,
+    #[serde(skip)]
     pub notes: Notes,
     pub pick: Vec<f32>,
     pub hunt: Vec<f32>,
@@ -108,6 +109,32 @@ impl World {
             ha_at: vec![0.0; c], grazed_at: vec![0.0; c], places: vec![None; c], notes: Notes::default(), pick: vec![0.0; c * 32], hunt: vec![0.0; c * 16], looked: vec![-1; c],
             hard_wood: bulk[0], soft_wood: bulk[1], charcoal: bulk[2], stone_coal: bulk[3], land,
         }
+    }
+
+    /// The whole world in a file, and back.
+    pub fn save(&self, file: &str) -> std::io::Result<()> {
+        let f = std::io::BufWriter::new(std::fs::File::create(file)?);
+        bincode::serialize_into(f, self).map_err(std::io::Error::other)
+    }
+    pub fn load(file: &str) -> std::io::Result<Self> {
+        let f = std::io::BufReader::new(std::fs::File::open(file)?);
+        let mut w: World = bincode::deserialize_from(f).map_err(std::io::Error::other)?;
+        w.n.wake();
+        w.ideas.reindex();
+        Ok(w)
+    }
+    /// A number that is the same only if everything that matters is the same.
+    pub fn stamp(&self) -> u64 {
+        let mut x = stir(self.month as u64);
+        for h in self.alive() {
+            for v in [h.id as u64, h.sq as u64, h.facts, h.ways.len() as u64, h.gear.len() as u64, h.fat.to_bits() as u64, h.lean[3].to_bits() as u64, h.food.iter().sum::<f32>().to_bits() as u64] {
+                x = stir(x ^ v);
+            }
+        }
+        for v in self.life.parts.iter().chain(&self.life.beasts) {
+            x = stir(x ^ v.to_bits() as u64);
+        }
+        stir(x ^ self.ideas.list.len() as u64)
     }
 
     pub fn luck(&self, who: u64, stream: u64) -> Luck {

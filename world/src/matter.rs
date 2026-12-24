@@ -5,7 +5,7 @@
 //! lowest free energy (H - T*S), as in nature. Which minerals can react at all depends on the heat.
 
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 pub type StuffId = u16;
 
@@ -456,7 +456,7 @@ impl Matter {
     /// `fine`: how small the pieces are, 1 = crushed. Returns what is left, and whether it ran together into a lump.
     pub fn burn_together(&mut self, put: &[(StuffId, f32)], heat: f32, closed: f32, fine: f32) -> Vec<(StuffId, f32, bool)> {
         let mut atoms = [0.0f64; E];
-        let mut still: HashMap<u8, f64> = HashMap::new(); // grams that do not react
+        let mut still: BTreeMap<u8, f64> = BTreeMap::new(); // grams that do not react
         let mut char_kg = 0.0f32;
         for &(id, kg) in put {
             let s = self.get(id).clone();
@@ -496,7 +496,7 @@ impl Matter {
         let carbon = self.compounds.iter().position(|c| c.class == Class::Carbon).unwrap();
         let coal_mol = (char_kg * 1000.0 * 0.92) as f64 / 12.011;
         let awake: f64 = atoms.iter().sum();
-        let mut grams: HashMap<u8, f64> = still;
+        let mut grams: BTreeMap<u8, f64> = still;
         let closed = closed as f64;
         // A fire is not the same everywhere. Part of the stone lies in the glowing charcoal, part meets only the gas
         // that comes off it, and the part near the outside meets fresh air.
@@ -665,7 +665,7 @@ impl Matter {
 
     /// Mixes loose or wet stuffs into one, by weight.
     pub fn stir_together(&mut self, put: &[(StuffId, f32)]) -> Option<StuffId> {
-        let mut grams: HashMap<u8, f32> = HashMap::new();
+        let mut grams: BTreeMap<u8, f32> = BTreeMap::new();
         let mut living = 0.0;
         let total: f32 = put.iter().map(|x| x.1).sum();
         let mut p = Props { rots: 9999.0, big: 1e6, ..Default::default() };

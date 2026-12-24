@@ -9,6 +9,33 @@ fn arg(name: &str, default: f64) -> f64 {
     a.iter().position(|x| x == name).and_then(|i| a.get(i + 1)).and_then(|v| v.parse().ok()).unwrap_or(default)
 }
 
+fn word(name: &str) -> Option<String> {
+    let a: Vec<String> = std::env::args().collect();
+    a.iter().position(|x| x == name).and_then(|i| a.get(i + 1)).cloned()
+}
+
+/// The same seed must give the same history, twice in a row and after saving and loading.
+fn same() {
+    use world::world::{Knobs, World};
+    let (seed, years) = (arg("--seed", 1.0) as u64, arg("--years", 100.0) as i32);
+    let start = || {
+        let mut w = World::new(seed, 24, 24, Knobs::default());
+        w.settle(8);
+        w
+    };
+    let go = |w: &mut World, y: i32| (0..y * 12).for_each(|_| w.step());
+    let mut a = start();
+    go(&mut a, years);
+    let mut b = start();
+    go(&mut b, years / 2);
+    let f = std::env::temp_dir().join(format!("same-{seed}-{}", std::process::id()));
+    b.save(f.to_str().unwrap()).unwrap();
+    let mut b = World::load(f.to_str().unwrap()).unwrap();
+    std::fs::remove_file(f).unwrap();
+    go(&mut b, years - years / 2);
+    println!("seed {seed}: {} people after {years} years, stamps {:x} and {:x}: {}", a.count(), a.stamp(), b.stamp(), if a.stamp() == b.stamp() { "the same" } else { "DIFFERENT" });
+}
+
 fn flag(name: &str) -> bool {
     std::env::args().any(|x| x == name)
 }
@@ -18,6 +45,7 @@ fn main() {
     match what.as_str() {
         "run" => run(),
         "bodies" => bodies(),
+        "same" => same(),
         "stairs" => {
             let seed = arg("--seed", 1.0) as u64;
             let mut n = Nature::new();
@@ -89,15 +117,23 @@ fn run() {
     use world::world::{Knobs, World};
     let size = arg("--size", 48.0) as usize;
     let knobs = Knobs { still: flag("--still"), notice: arg("--notice", 1.0) as f32, wonder: arg("--wonder", 1.0) as f32, learn: arg("--learn", 1.0) as f32, ..Default::default() };
-    let mut w = World::new(arg("--seed", 1.0) as u64, size, size, knobs);
-    w.settle(arg("--families", 8.0) as usize);
+    let mut w = match word("--load") {
+        Some(f) => World::load(&f).unwrap(),
+        None => {
+            let mut w = World::new(arg("--seed", 1.0) as u64, size, size, knobs);
+            w.settle(arg("--families", 8.0) as usize);
+            w
+        }
+    };
+    w.salt = arg("--future", w.salt as f64) as u64;
     let years = arg("--years", 100.0) as i32;
     let every = arg("--every", (years as f64 / 20.0).max(1.0)) as i32;
     let home = w.alive().next().unwrap().sq as usize;
     let s = w.land.sq[home];
     println!("seed {}: home {:.1} C ({:.0} to {:.0}), {:.0} mm, river {:.1}, soil {:.2}, open {:.2}", w.seed, s.warm, w.land.warmth(home, 0), w.land.warmth(home, 6), s.rain, s.river, s.soil, s.open);
     let t = std::time::Instant::now();
-    let mut seen = 0;
+    let mut seen = w.log.events.len();
+    let from = (w.month / 12).max(0);
     for y in 0..years {
         for _ in 0..12 {
             w.step();
@@ -124,6 +160,14 @@ fn run() {
         }
     }
     println!("{} designs, {} outcomes, {} ideas, {} tries, {} plans", w.n.t.list.len(), w.n.outcomes.len(), w.ideas.list.len(), w.log.tries, w.log.plans);
+    println!("reached year {} (began at {from})", w.month / 12);
+    if let Some(f) = word("--save") {
+        w.save(&f).unwrap();
+    }
+    if flag("--sowing") {
+        let s = &w.log.sow;
+        println!("sowing so far: patches wanted {:.0}, sown {:.0}; stopped for lack of seed {:.0}, of ground {:.0}, of time {:.0}; ripened {:.0} ha with {:.0} kg, of which reaped {:.0} kg", s[0], s[4], s[1], s[2], s[3], s[5], s[6], s[7]);
+    }
     if flag("--time") {
         println!("seconds: {}", ["nature", "bodies", "meet", "plan", "feed", "make", "notice", "wonder", "roam"].iter().zip(&w.log.time).map(|(n, t)| format!("{n} {t:.1}")).collect::<Vec<_>>().join(", "));
     }
@@ -231,6 +275,7 @@ fn bodies() {
 /// One more year, watching who goes hungry, when, and what they had.
 fn hunger(w: &mut world::world::World) {
     let mut by = [[0.0f32; 6]; 12];
+    let mut groups = [[0.0f32; 12]; 2];
     for _ in 0..12 {
         let m = w.month.rem_euclid(12) as usize;
         w.step();
@@ -243,11 +288,20 @@ fn hunger(w: &mut world::world::World) {
             b[3] += kcal;
             b[4] += h.lean[m];
             b[5] += h.fat;
+            let g = &mut groups[if h.fed < 0.9 { 1 } else { 0 }];
+            let grown = h.who.iter().filter(|&&p| w.month - w.people[p as usize].born > 180).count() as f32;
+            for (i, v) in [1.0, h.mouths, h.hands, grown, h.spare, kcal, h.moves, w.mouths_at[h.sq as usize], (w.month - h.born) as f32 / 12.0, (w.month - h.since) as f32 / 12.0, h.herd.iter().map(|x| x.1).sum::<f32>(), h.gear.len() as f32].into_iter().enumerate() {
+                g[i] += v;
+            }
         }
     }
     println!("month: hearths, fed, share hungry, months of food in store, hours for 1,000 kcal, reserve in the body");
     for (m, b) in by.iter().enumerate() {
         println!("  {m:>2}: {:>5} {:.3} {:.3} {:.2} {:.2} {:.2}", b[0], b[1] / b[0], b[2] / b[0], b[3] / b[0], b[4] / b[0], b[5] / b[0]);
+    }
+    println!("              months  mouths hands grown spare store moves crowd  age  here animals things");
+    for (n, g) in ["fed", "hungry"].iter().zip(&groups) {
+        println!("  {n:<8} {:>9} {}", g[0], g[1..].iter().map(|x| format!("{:>6.2}", x / g[0].max(1.0))).collect::<String>());
     }
     let has = |f: world::facts::F| w.alive().filter(|h| world::facts::has(h.facts, f)).count();
     use world::facts::F;
