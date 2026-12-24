@@ -2,7 +2,7 @@
 
 use crate::body::{ages, HOURS, LOAD, OLDEST};
 use crate::facts::{has, ALL_FACTS, F};
-use crate::habits::{ASK, SOW, STAY, STORE};
+use crate::habits::{ASK, OTHERS, SOW, STAY, STORE};
 use crate::ideas::*;
 use crate::life::{How, Line, Patch};
 use crate::log::Year as Count;
@@ -360,7 +360,10 @@ impl World {
             }
         }
         if self.knobs.deals && !self.knobs.proud && has(h.facts, F::DryKeeps) && h.months_of_food() < 0.5 * h.way_of(ASK) && (h.lean[m] > 2.0 || h.fed < 0.98) {
-            left -= self.ask_for_food(h, need, 0.7 * left, m, &mut tr, &mut l);
+            left -= self.ask_for_food(h, need, 0.7 * left, 0.8, m, &mut tr, &mut l);
+        } else if self.knobs.deals && h.by_work > 0.0 && 1150.0 / h.by_work < h.lean[m] * h.way_of(OTHERS) && h.months_of_food() < 1.0 {
+            // What others give for an hour of their work is more than an hour out there brings.
+            left -= self.ask_for_food(h, need, 0.7 * left, 1.5, m, &mut tr, &mut l);
         }
         let clock = std::time::Instant::now();
             self.feed(h, &place, m, need, crew, &mut left, &mut tr, &mut l);
@@ -454,6 +457,7 @@ impl World {
         // What a food is worth later in the year: the dearest month it could be kept for.
         let closed = h.gear.iter().map(|i| { let c = &self.n.t.get(i.d).can; if c.closed > 0.5 || c.dry > 0.0 && c.kg < 60.0 { c.dry * i.n } else { 0.0 } }).sum::<f32>();
         let mice = if closed > 50.0 * h.mouths { crate::deal::MICE_CLOSED } else { crate::deal::MICE };
+        let swap = h.by_swap();
         let later = |keeps: f32, ready: f32, h: &Hearth| -> f32 {
             if !plans_ahead {
                 return 0.0;
@@ -464,7 +468,7 @@ impl World {
                 x *= s;
                 best = best.max(h.lean[(m + j) % 12] * x);
             }
-            (best - ready).max(0.0)
+            (best.min(swap) - ready).max(0.0)
         };
         let bitten = |cost: f32| cost.is_finite() && cost < 12.0;
         for (q, &sq) in place.near.iter().enumerate() {

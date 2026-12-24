@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>A civilisation from almost nothing</title>
+<meta name="claude:search" content="An explorable record of simulated worlds in which a few food gatherers build everything themselves. Pick a world, move through the years on an island map, and see which ways of living appeared, how high inventions build on each other, what groups agreed on, and what never happened. Teal sea, green land, like an atlas with a time slider.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1d21);--ink:light-dark(#10292d,#e6f0ee);--soft:light-dark(#4d6569,#9db4b4);--line:light-dark(#dbe4e3,#22393d);--panel:light-dark(#eef4f2,#112a2f);
+--sea:light-dark(#0f5a63,#07343b);--seaink:#f1f8f6;--seasoft:#b9d5d4;--fire:light-dark(#d9400f,#ff7a45);--firemap:#ff7038;
+--a:light-dark(#1f8a3c,#0aac23);--b:light-dark(#d9548f,#e24d8b);--c:light-dark(#d99a1c,#d28e05);--d:light-dark(#257de0,#338ced)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1{font-size:clamp(32px,5.2vw,52px);line-height:1.05;font-weight:800;margin:0;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:clamp(25px,3.2vw,34px);line-height:1.1;font-weight:800;margin:0 0 10px;letter-spacing:-.015em;text-wrap:balance}
+h3{font-size:18px;line-height:1.25;margin:0 0 4px;font-weight:700}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding-block:clamp(32px,4.5vw,64px);padding-inline:max(4vw,16px)}
+.in{max-width:1200px;margin:auto}
+.soft{color:var(--soft)}
+small,.s{font-size:14px;line-height:1.45}
+#hero{background:var(--sea);color:var(--seaink);padding-block:clamp(20px,3vw,40px)}
+#hero .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(20px,3.5vw,52px);align-items:center}
+#hero p{color:var(--seasoft)}#hero #say{color:var(--seaink);font-size:18px;line-height:1.5}
+#map{width:100%;height:auto;display:block;touch-action:manipulation}
+#map .cell{cursor:pointer}#map .cell:focus-visible{outline:none;stroke:#fff;stroke-width:3}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0 4px}
+.big b{display:block;font-size:clamp(25px,3.4vw,38px);line-height:1.05;font-weight:800;letter-spacing:-.02em}
+.big span{font-size:14px;line-height:1.3;display:block;color:var(--seasoft)}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+button{font:inherit;font-size:15px;font-weight:500;min-height:44px;padding:8px 15px;border-radius:9px;border:1.5px solid currentColor;background:none;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#hero button[aria-pressed=true]{background:var(--seaink);color:#0f3d43;border-color:var(--seaink)}
+:focus-visible{outline:3px solid var(--firemap);outline-offset:2px}
+.time{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:12px}
+.time output{font-weight:800;font-size:22px;min-width:5.2em;text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:44px;accent-color:var(--firemap);margin:0}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--seasoft);margin-top:4px}
+.key i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+#spot{min-height:46px;font-size:14px;margin-top:8px;color:var(--seaink)}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;list-style:none;padding:0;margin:18px 0}
+.steps li{border-top:8px solid var(--line);padding-top:8px;font-size:15px;line-height:1.35}
+.steps li.done{border-color:var(--a)}.steps li.now{border-color:var(--fire);font-weight:700}.steps small{display:block;font-weight:400;color:var(--soft)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3.5vw,48px)}
+.row{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:4px 18px;padding:9px 0;border-top:1px solid var(--line);align-items:center}
+.row .bar{position:relative;height:16px;background:var(--panel);border-radius:4px}
+.row .bar i{position:absolute;top:0;bottom:0;background:var(--sea);border-radius:4px;min-width:4px}
+:root .row .bar i{background:light-dark(#0f5a63,#4fb0b3)}
+.row .bar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--fire)}
+.row .def{grid-column:1/-1;color:var(--soft);font-size:14px;line-height:1.4;margin:0;max-width:none}
+.row.no strong{color:var(--soft);font-weight:500}
+.charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 32px;margin-top:18px}
+svg.ch{width:100%;height:150px;display:block;overflow:visible}
+svg text{font:13px "Schibsted Grotesk",system-ui,sans-serif;fill:var(--soft)}
+svg .v{fill:var(--ink);font-weight:700;font-size:14px}
+.panel{background:var(--panel)}
+.words{list-style:none;padding:0;margin:8px 0 0}.words li{padding:7px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.4}
+.g{padding:14px 0;border-top:2px solid var(--ink)}
+select{font:inherit;font-size:16px;min-height:44px;max-width:100%;padding:6px 10px;border-radius:9px;border:1.5px solid var(--soft);background:var(--bg);color:var(--ink)}
+.tree{margin:14px 0 0;padding:0;list-style:none}.tree li{display:grid;grid-template-columns:5.6em minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.4}
+.tree b{font-variant-numeric:tabular-nums}
+.hab{display:grid;grid-template-columns:minmax(0,17em) minmax(0,1fr);gap:4px 18px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+.hab .t{position:relative;height:22px}.hab .t::before{content:"";position:absolute;left:0;right:0;top:10px;height:2px;background:var(--line)}
+.hab .t em{position:absolute;top:0;bottom:0;width:2px;background:var(--soft)}
+.hab .t i{position:absolute;top:7px;height:8px;border-radius:4px;background:light-dark(#0f5a63,#4fb0b3);min-width:8px}
+.scale{position:relative;height:22px;font-size:13px;color:var(--soft)}.scale span{position:absolute;transform:translateX(-50%)}
+details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;font-weight:700;min-height:32px}
+.lk{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--soft)}.lk i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:right;padding:5px 10px 5px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}th:first-child,td:first-child{text-align:left}.scroll{overflow-x:auto}
+@media(max-width:860px){#hero .in,.two{grid-template-columns:minmax(0,1fr)}.charts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.charts{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:minmax(0,1fr)}.row,.hab{grid-template-columns:minmax(0,1fr)}.steps li{border-top:0;border-left:8px solid var(--line);padding:2px 0 2px 12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body>
+<section id="hero" class="band"><div class="in">
+<div>
+<h1>A civilisation from almost nothing</h1>
+<p id="say" style="margin-top:14px">Loading the worlds…</p>
+<div class="big" id="big"></div>
+<div class="pick" id="pick" role="group" aria-label="World"></div>
+<p class="s" style="margin:0">Each world begins with 16 people who only gather food. Nobody tells them about farming, money, law or anything else people have to come up with. These are practice worlds, one history each.</p>
+</div>
+<div>
+<svg id="map" viewBox="0 0 640 640" role="group" aria-label="Map of the island"></svg>
+<div class="time"><button id="play" type="button">Play</button><input id="year" type="range" min="0" max="1" value="0" aria-label="Year"><output id="yr" for="year"></output></div>
+<div class="key"><span><i style="background:var(--firemap);border-radius:50%"></i>people</span><span><i style="background:#e9b93a"></i>sown ground</span><span><i style="border:2px solid #fff"></i>walls</span><span>One square is 5 km wide</span></div>
+<div id="spot" aria-live="polite"></div>
+</div></div></section>
+
+<section class="band"><div class="in">
+<h2>Where the project stands</h2>
+<ol class="steps">
+<li class="done">Nature<small>land, plants, animals, ores, heat. Built, two of its early tests are still open</small></li>
+<li class="done">One mind<small>notice, try, copy, remember. Built, two of its early tests are still open</small></li>
+<li class="now">Living together<small>swapping, taking, promises, groups, habits. We are here</small></li>
+<li class="now">Whole worlds<small>they run, and this is their first page</small></li>
+<li>Climbing<small>grow on from the best moments, find what is missing, prove each step</small></li>
+</ol>
+<p><strong>Nothing here is proven yet.</strong> The page shows what appeared, not that one thing led to the next. That proof comes in the last step: go back, take a thing away, and grow twenty other futures without it.</p>
+</div></section>
+
+<section class="band panel"><div class="in">
+<h2 id="nameshead">What they built</h2>
+<p class="soft">A bar shows the years in which a way of living was there for at least 20 years in a row. The names and their marks were written down beforehand; the people know none of these words. The red line is the year on the map.</p>
+<div id="names"></div>
+<p class="s soft" style="margin-top:14px">Companies, writing and science cannot appear yet. The people still lack the abilities these need: making things together for others, letting a mark stand for a thought, and trying things only to find out.</p>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>How high they climbed</h2>
+<p class="soft">Height is measured five ways, so that no single number can fool us. The strong line is the chosen world, the pale ones are the others.</p>
+<div class="charts" id="charts"></div>
+<details><summary>The numbers as a table</summary><div class="scroll" id="table"></div></details>
+</div></section>
+
+<section class="band panel"><div class="in two">
+<div><h2>What they eat</h2><p class="soft">Share of all food brought home in a year.</p><div id="food"></div><div class="lk" id="foodkey"></div></div>
+<div><h2>Habits nobody gave them</h2><p class="soft">How much people do of something, compared with my own first guess (1×). The bar holds the middle half of all families, the numbers on the right are the middle family.</p><div id="habits"></div></div>
+</div></section>
+
+<section class="band"><div class="in two">
+<div><h2>How one thing led to another</h2>
+<p class="soft">Pick something people use now and follow it back to bare hands. The number is the year someone first came up with it.</p>
+<select id="thing" aria-label="Thing"></select><ul class="tree" id="tree"></ul></div>
+<div><h2 id="ghead">The largest groups</h2><p class="soft">Their own sentences, put together from general words like “each”, “gives”, “whoever”. Percent: how often the sentence is kept.</p><div id="groups"></div></div>
+</div></section>
+
+<section class="band panel"><div class="in">
+<h2>What was given and what was not</h2>
+<div class="two">
+<div><h3>Given from the start</h3><p>Nature with real plants, animals and ores. Bodies that get hungry, cold and old. Heads that notice, remember, plan, try, show, copy with mistakes, promise, and can say “if” and “whoever”. Feelings: fright, anger, fondness, thanks, the wish to be admired. Two habits: gather what is here, walk on when hungry.</p></div>
+<div><h3>Never given</h3><p>Farming, property, trade, money, cities, armies, tribute, law, states, companies, science. Nor owning, leaders, ranks, jobs, marriage, prices, writing, numbers, religion or calendars. A test fails if one of these words stands in the world’s code.</p></div>
+</div></div></section>
+
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),nf=new Intl.NumberFormat('en-GB'),N=x=>nf.format(x);
+const DEF=['A tenth of what is eaten was put aside for a month or more.','A twentieth of the food comes from ground people sowed.','A twentieth of the food comes from animals that live with people.','100 people in one square of the map.','1,000 people in one square, a quarter of them fed mostly by others.','10,000 people in one square, a quarter of them fed mostly by others.','2 in 100 families get half their food from others for work or things.','1 in 20 families use a stone or metal that is not found within 26 km.','One kind of thing is often given in return, mostly by people who did not make it.','A quarter of the families agreed to leave others’ things alone, and mostly do.','A group of 50 or more has sentences, and someone other than the victim acts when they are broken.','A group that began under threat, whose first one is worked for by the others for ten years or more.','1,000 hours a year go into walls, roads or ditches in one square.','100 grown people who stand by each other, with a first one whose word goes.','A group of 1,000 with groups inside groups, a first one, regular gifts and law.'];
+const HAB=['Sow','Lay by for later','Keep before giving food away','Go out to take from others','Hold on to one’s place','Try something new','Ask for help early','Make things for others'];
+const M=[['Longest chain of inventions','levels'],['Ways of making things in use','ways'],['Groups inside groups','layers'],['Most people acting as one','one'],['Energy for each person beyond food, kcal a day','energy'],['People','p']];
+let W={},cur,at=0,timer,list=[],picked=null,grp=null;
+const S=(t,a,k='')=>`<${t} ${Object.entries(a).map(([x,y])=>`${x}="${y}"`).join(' ')}>${k}</${t}>`;
+function ground(q){const [land,h,warm,rain,riv,open]=q;if(!land)return null;
+ const f=(a,b,t)=>a.map((x,i)=>Math.round(x+(b[i]-x)*t));let c=f([47,107,74],[164,190,108],Math.min(1,open*1.15));if(h>500)c=f(c,[188,184,170],Math.min(1,(h-500)/900));return `rgb(${c})`}
+function map(){const w=W[cur],Y=w.years[at],k=w.land.w,z=640/k,L=new Map(Y.land.map(s=>[s[0],s]));let o='';
+ w.land.squares.forEach((q,i)=>{const x=i%k*z,y=Math.floor(i/k)*z,c=ground(q);if(!c)return;const s=L.get(i);
+  const dim=grp!=null&&!(s&&s[7]===grp);
+  o+=S('rect',{class:'cell',x,y,width:z+.6,height:z+.6,fill:c,'data-i':i,tabindex:s?0:-1,opacity:dim?.45:1});
+  if(q[4]>8)o+=S('path',{d:`M${x+4} ${y+z*.8}q${z*.2} -5 ${z*.4} 0t${z*.4} 0`,fill:'none',stroke:'#8fd3dd','stroke-width':Math.min(5,1.5+q[4]/40),'pointer-events':'none'});});
+ Y.land.forEach(s=>{const x=s[0]%k*z,y=Math.floor(s[0]/k)*z,dim=grp!=null&&s[7]!==grp?.3:1;
+  if(s[2]>0){const e=Math.min(z-4,Math.sqrt(s[2]/2500)*z*3.2);o+=S('rect',{x:x+2,y:y+2,width:e,height:e,fill:'#e9b93a',opacity:dim,'pointer-events':'none'})}
+  const r=Math.max(2,Math.sqrt(s[1])*.92);
+  o+=S('circle',{cx:x+z/2,cy:y+z/2,r,fill:'#ff7038',stroke:s[4]>2e4?'#fff':'#5b1c05','stroke-width':s[4]>2e4?Math.min(4,1.5+s[4]/2e5):.8,opacity:dim,'pointer-events':'none'})});
+ $('map').innerHTML=o}
+function spot(){const w=W[cur],Y=w.years[at];if(picked==null){$('spot').textContent='Choose a square to see who lives there.';return}
+ const q=w.land.squares[picked],s=Y.land.find(x=>x[0]===picked),st=w.land.stones.filter(x=>x[1].includes(picked)).map(x=>x[0]);
+ $('spot').textContent=`${q[1]} m high, ${q[2]} °C on average, ${N(q[3])} mm of rain${st.length?'; '+st.join(', '):''}. `+(s?`${N(s[1])} people, ${N(s[2])} ha sown, ${N(s[3])} animals${s[4]>1e3?`, ${N(s[4])} hours of work in walls`:''}${s[5]>1e3?`, ${N(s[5])} in roads`:''}${s[6]>1e3?`, ${N(s[6])} in ditches`:''}.`:'Nobody lives here.')}
+function say(){const w=W[cur],Y=w.years[at],on=i=>Y.names[i][0],yes=[];
+ if(on(1))yes.push(Y.food[2]>=50?'live from farming':'sow some of their food');if(on(2))yes.push('keep animals');if(on(9))yes.push('respect what others have');if(on(8))yes.push('use something like money');if(on(10))yes.push('have groups with law');
+ const no=[[3,'villages'],[4,'a town'],[13,'an army'],[14,'a state']].filter(x=>!on(x[0])).map(x=>x[1]);
+ const j=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
+ $('say').textContent=`World ${w.seed}, year ${Y.y}: ${yes.length?`people ${j(yes)}.`:'people gather and hunt.'}${no.length?` Not there: ${no.length<2?no[0]:no.slice(0,-1).join(', ')+' or '+no.at(-1)}.`:''}`;
+ $('big').innerHTML=[[N(Y.p),'people'],[N(Y.one),'in the largest group that acts as one'],[Y.levels,'inventions built on top of each other']].map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}
+function names(){const w=W[cur],Y=w.years,last=Y.at(-1).y,step=Y.length>1?Y[1].y-Y[0].y:10,pct=y=>100*y/last;
+ const rows=w.names.map((n,i)=>{const runs=[];let from=null;Y.forEach((y,t)=>{if(y.names[i][0]){if(from==null)from=y.y-2*step}else if(from!=null){runs.push([from,Y[t-1].y]);from=null}});if(from!=null)runs.push([from,last]);return{n,i,runs}}).sort((a,b)=>(a.runs[0]?.[0]??1e9)-(b.runs[0]?.[0]??1e9)||a.i-b.i);
+ const got=rows.filter(r=>r.runs.length).length;$('nameshead').textContent=`${got} of ${rows.length} ways of living appeared in world ${w.seed}`;
+ $('names').innerHTML=rows.map(r=>`<div class="row${r.runs.length?'':' no'}"><strong>${esc(r.n)}${r.runs.length?`<span class="soft s" style="font-weight:400"> ${r.runs.at(-1)[1]===last?'since year '+Math.max(0,r.runs.at(-1)[0]):`until year ${r.runs.at(-1)[1]}`}</span>`:'<span class="s"> did not happen</span>'}</strong><div class="bar">${r.runs.map(x=>`<i style="left:${pct(Math.max(0,x[0]))}%;width:${pct(x[1]-Math.max(0,x[0]))}%"></i>`).join('')}<u style="left:${pct(Y[at].y)}%"></u></div><p class="def">${DEF[r.i]}${Y[at].names[r.i][1]?` <span style="color:var(--ink)">Year ${Y[at].y}: ${esc(Y[at].names[r.i][1])}.</span>`:''}</p></div>`).join('')}
+function nice(m){const p=10**Math.floor(Math.log10(m)),q=m/p;return(q<=1?1:q<=2?2:q<=5?5:10)*p}
+function charts(){const all=Object.values(W),last=Math.max(...all.map(w=>w.years.at(-1).y));
+ M.forEach(([t,f],c)=>{const el=$('c'+c),w=el.clientWidth||300,h=150,l=44,r=52,b=20,top=nice(Math.max(...all.flatMap(x=>x.years.map(y=>y[f])),1)),X=y=>l+(w-l-r)*y/last,Y=v=>h-b-(h-b-8)*v/top;
+  const ln=(x,a)=>S('path',{d:x.years.map((y,i)=>(i?'L':'M')+X(y.y).toFixed(1)+' '+Y(y[f]).toFixed(1)).join(''),fill:'none','stroke-linejoin':'round',...a});
+  const cw=W[cur],p=cw.years[at],k=v=>v>=1e4?Math.round(v/1e3)+'K':N(v);
+  el.innerHTML=[0,top/2,top].map(v=>S('line',{x1:l,x2:w-r,y1:Y(v),y2:Y(v),stroke:'var(--line)'})+S('text',{x:l-8,y:Y(v)+4,'text-anchor':'end'},v%1?'':k(v))).join('')+S('text',{x:l,y:h-2},'0')+S('text',{x:w-r,y:h-2,'text-anchor':'end'},'year '+last)
+  +all.filter(x=>x!==cw).map(x=>ln(x,{stroke:'var(--soft)','stroke-width':1.5,opacity:.4})).join('')+ln(cw,{stroke:'light-dark(#0f5a63,#4fb0b3)','stroke-width':2.5})
+  +S('line',{x1:X(p.y),x2:X(p.y),y1:4,y2:h-b,stroke:'var(--fire)'})+S('circle',{cx:X(p.y),cy:Y(p[f]),r:4.5,fill:'var(--fire)',stroke:'var(--bg)','stroke-width':2})+S('text',{x:X(p.y)+(X(p.y)>w-r-40?8:8),y:Math.max(14,Y(p[f])-8),class:'v'},N(p[f]))});
+ $('table').innerHTML='<table><thead><tr><th>Year</th>'+M.map(m=>`<th>${m[0]}</th>`).join('')+'</tr></thead><tbody>'+W[cur].years.filter((y,i,a)=>y.y%50===0||i===a.length-1).map(y=>`<tr><td>${y.y}</td>`+M.map(m=>`<td>${N(y[m[1]])}</td>`).join('')+'</tr>').join('')+'</tbody></table>'}
+const FC=['var(--a)','var(--b)','var(--c)','var(--d)'],FN=['wild plants','wild animals, fish and eggs','plants they sowed','animals they keep'];
+function food(){const w=W[cur],ys=w.years,step=Math.max(1,Math.ceil(ys.length/20)),pick=ys.filter((y,i)=>i%step===step-1||i===ys.length-1);
+ $('food').innerHTML=`<div style="display:flex;gap:3px;height:230px;align-items:stretch">${pick.map(y=>`<div title="Year ${y.y}: ${FN.map((n,i)=>n+' '+y.food[i]+'%').join(', ')}" style="flex:1;display:flex;flex-direction:column-reverse;gap:2px;${y===ys[at]?'outline:2px solid var(--fire);outline-offset:1px':''}">${[0,1,2,3].map(i=>y.food[i]>.4?`<i style="flex:${y.food[i]} 0 0;background:${FC[i]};border-radius:2px"></i>`:'').join('')}</div>`).join('')}</div><div style="display:flex;justify-content:space-between" class="s soft"><span>year ${pick[0].y}</span><span>year ${pick.at(-1).y}</span></div>`;
+ const Y=ys[at];$('foodkey').innerHTML=FN.map((n,i)=>`<span><i style="background:${FC[i]}"></i>${n} ${Y.food[i]}%</span>`).join('')+`<span>In year ${Y.y}, ${Y.food[4]}% of what was eaten came from stores and ${Y.food[5]}% from other families.</span>`}
+function habits(){const Y=W[cur].years[at],x=v=>100*(Math.log(Math.max(.1,Math.min(10,v)))+2.303)/4.606;
+ $('habits').innerHTML=HAB.map((n,i)=>{const[a,b,c]=Y.habits[i];return`<div class="hab"><span>${n} <span class="soft">${b.toFixed(b<1?2:1)}×</span></span><div class="t" title="${n}: a quarter of the families below ${a}×, half below ${b}×, a quarter above ${c}×"><em style="left:50%"></em><i style="left:${x(a)}%;width:${x(c)-x(a)}%"></i></div></div>`}).join('')+`<div class="hab"><span></span><div class="scale"><span style="left:6%">a tenth</span><span style="left:50%">1×</span><span style="left:95%">10×</span></div></div>`}
+function clean(s){return s.replace(/^\((.*)\)$/,'$1')}
+function tree(){const w=W[cur],by=new Map(w.ideas.map(i=>[i.id,i])),t=w.tops[+$('thing').value];if(!t)return;const seen=new Set,todo=[t[1]],out=[];while(todo.length&&out.length<40){const i=todo.shift();if(seen.has(i)||!by.has(i))continue;seen.add(i);out.push(by.get(i));todo.push(...by.get(i).from)}
+ out.sort((a,b)=>b.year-a.year);$('tree').innerHTML=out.map(i=>`<li><b>year ${i.year}</b><span>${esc(i.text)}<span class="soft s"><br>${i.by==='tried'?'someone tried it':'copied with a mistake that worked'}; known to ${N(i.peak)} at most</span></span></li>`).join('')}
+function groups(){const Y=W[cur].years[at];$('ghead').textContent=Y.groups.length?`The largest groups in year ${Y.y}`:`No groups in year ${Y.y}`;
+ $('groups').innerHTML=(Y.groups.length?`<p class="s">${N(Y.count[0])} groups in all, ${N(Y.count[1])} made of smaller groups, ${N(Y.count[2])} begun under threat. ${Y.count[3]}% of families belong to one.</p>`:'<p>Nobody has agreed on anything that lasted.</p>')+Y.groups.slice(0,4).map(g=>`<div class="g"><h3>${N(g.people)} people, since year ${g.born}</h3><p class="s soft" style="margin:0">${g.inside?`made of ${g.inside} smaller group${g.inside>1?'s':''} or more`:'no groups inside'}${g.forced?', begun under threat':''}</p><ul class="words">${g.words.slice(0,5).map(x=>`<li>“${esc(x[0])}” <span class="soft">${x[1]<0?'never came up':'kept '+x[1]+'%'}</span></li>`).join('')}</ul><button type="button" data-g="${g.id}" aria-pressed="${grp===g.id}" style="margin-top:8px">${grp===g.id?'Show everyone again':'Show on the map'}</button></div>`).join('')}
+function year(){const Y=W[cur].years[at];$('yr').textContent='Year '+Y.y;$('year').value=at;map();spot();say();names();charts();food();habits();groups()}
+function world(s){cur=s;const w=W[s];at=w.years.length-1;grp=null;picked=null;$('year').max=at;$('thing').innerHTML=w.tops.map((t,i)=>`<option value="${i}">${esc(clean(t[0]))}</option>`).join('');
+ const by=new Map(w.ideas.map(i=>[i.id,i])),deep=(i,d=0)=>d>25||!by.has(i)?0:1+Math.max(0,...by.get(i).from.map(x=>deep(x,d+1)));let b=0;w.tops.forEach((t,i)=>{if(deep(t[1])>deep(w.tops[b][1]))b=i});$('thing').value=b;
+ document.querySelectorAll('#pick button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.w==s));year();tree()}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Play'}
+$('charts').innerHTML=M.map((m,i)=>`<div><h3>${m[0]}</h3><svg class="ch" id="c${i}" role="img" aria-label="${m[0]} over the years"></svg></div>`).join('');
+$('year').addEventListener('input',e=>{stop();at=+e.target.value;year()});
+$('play').addEventListener('click',()=>{if(timer)return stop();if(at>=W[cur].years.length-1)at=0;$('play').textContent='Pause';timer=setInterval(()=>{if(at>=W[cur].years.length-1)return stop();at++;year()},450)});
+$('pick').addEventListener('click',e=>{const s=e.target.dataset.w;if(s){stop();world(s)}});
+$('thing').addEventListener('change',tree);
+const cell=e=>{const i=e.target.dataset?.i;if(i!=null){picked=+i;spot()}};$('map').addEventListener('click',cell);$('map').addEventListener('mouseover',cell);$('map').addEventListener('focusin',cell);
+$('groups').addEventListener('click',e=>{const g=e.target.dataset.g;if(g){grp=grp===+g?null:+g;groups();map();if(grp!=null)$('hero').scrollIntoView({behavior:'smooth'})}});
+const ro=new ResizeObserver(()=>cur&&charts());ro.observe($('charts'));
+(async()=>{try{list=await(await fetch('data/worlds.json')).json();$('pick').innerHTML=list.map(x=>`<button type="button" data-w="${+x.seed}" aria-pressed="false">World ${+x.seed}</button>`).join('');
+ const best=list.slice().sort((a,b)=>b.people-a.people)[0].seed;const get=async s=>{W[s]=await(await fetch(`data/world-${s}.json`)).json()};await get(best);world(String(best));
+ for(const x of list)if(x.seed!==best){document.querySelector(`[data-w="${+x.seed}"]`).disabled=true}
+ await Promise.all(list.filter(x=>x.seed!==best).map(async x=>{await get(x.seed);document.querySelector(`[data-w="${+x.seed}"]`).disabled=false}));charts()}
+ catch(e){$('say').textContent='The worlds could not be loaded. Reload the page to try again.';console.error(e)}})();
+}
+</script></body></html>

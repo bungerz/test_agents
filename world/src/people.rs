@@ -84,6 +84,8 @@ pub enum From {
     Beast(u8),
     Field(u8),
     Kept(u8),
+    /// what others give for one's own work and things
+    Others,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -238,6 +240,9 @@ pub struct Hearth {
     pub margin: f32,
     /// kcal a year that went to others for something
     pub sold_food: f32,
+    /// kcal that an hour of their own work brought from others, as they remember it, and how much came that way over about a year
+    pub by_work: f32,
+    pub got_for: f32,
     /// kcal they got from others in return for something, over about a year
     pub got_food: f32,
     /// by food: share of what lies in store that grew on sown ground (only written down, never used by them)

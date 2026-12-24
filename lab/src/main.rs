@@ -117,6 +117,21 @@ fn good_home(land: &Land, life: &Life) -> usize {
         .unwrap()
 }
 
+/// Who lives from what others give for their work, and what do they give?
+fn crafts(w: &world::world::World) {
+    let share = |h: &world::people::Hearth| h.got_for / (792_000.0 * h.mouths.max(0.5));
+    let all = w.alive().count().max(1) as f32;
+    let over = |x: f32| 100.0 * w.alive().filter(|h| share(h) > x).count() as f32 / all;
+    let kcal: f32 = w.alive().map(|h| h.got_for).sum::<f32>() / w.alive().map(|h| 792_000.0 * h.mouths).sum::<f32>();
+    let mut top: Vec<&world::people::Hearth> = w.alive().collect();
+    top.sort_by(|a, b| share(b).partial_cmp(&share(a)).unwrap());
+    let say = |h: &world::people::Hearth| {
+        let p = h.passed.iter().max_by(|a, b| (a.often * a.worth).partial_cmp(&(b.often * b.worth)).unwrap());
+        format!("{:.0}% ({})", 100.0 * share(h), p.map_or("work".into(), |p| format!("{:.0} x {}", p.often, w.n.name(p.d))))
+    };
+    println!("      year {}: {:.1}% of all food is given for work or things; hearths that get more than a tenth of their food so {:.1}%, a quarter {:.1}%, half {:.1}%; most: {}", w.month / 12, 100.0 * kcal, over(0.1), over(0.25), over(0.5), top.iter().take(4).map(|h| say(h)).collect::<Vec<_>>().join(", "));
+}
+
 /// How much, how soon and how readily people do things, as factors: the middle one, and the middle half.
 fn habits(w: &world::world::World) {
     let s: Vec<String> = world::habits::NAMES.iter().enumerate().map(|(x, name)| {
@@ -135,7 +150,7 @@ fn run() {
     use world::log::Event;
     use world::world::{Knobs, World};
     let size = arg("--size", 48.0) as usize;
-    let knobs = Knobs { still: flag("--still"), deals: !flag("--alone"), strife: !flag("--peace"), words: !flag("--silent"), notice: arg("--notice", 1.0) as f32, wonder: arg("--wonder", 1.0) as f32, learn: arg("--learn", 1.0) as f32, proud: flag("--proud"), rigid: flag("--rigid"), ..Default::default() };
+    let knobs = Knobs { still: flag("--still"), deals: !flag("--alone"), strife: !flag("--peace"), words: !flag("--silent"), notice: arg("--notice", 1.0) as f32, wonder: arg("--wonder", 1.0) as f32, learn: arg("--learn", 1.0) as f32, proud: flag("--proud"), rigid: flag("--rigid"), homely: flag("--homely"), ..Default::default() };
     let mut w = match word("--load") {
         Some(f) => {
             let mut w = World::load(&f).unwrap();
@@ -194,6 +209,9 @@ fn run() {
             }
         }
         seen = w.log.events.len();
+        if flag("--crafts") && (y + 1) % every == 0 {
+            crafts(&w);
+        }
         if flag("--habits") && (y + 1) % every == 0 || flag("--habits") && y < 6 {
             habits(&w);
         }
@@ -201,9 +219,14 @@ fn run() {
         if keep > 0 && (w.month / 12) % keep == 0 {
             w.save(&format!("{}-{}.bin", word("--name").unwrap_or("world".into()), w.month / 12)).unwrap();
         }
-        if let Some(_) = word("--record") {
+        if let Some(f) = word("--record") {
             if (w.month / 12) % arg("--each", 10.0) as i32 == 0 {
                 shots.push(watch::record::snapshot(&mut w));
+            }
+            // Written now and then, so that a run that is cut short is not lost.
+            if (w.month / 12) % 100 == 0 {
+                let r = watch::record::finish(&mut w, shots.clone());
+                watch::record::write(&r, &f);
             }
         }
         use std::io::Write;
@@ -410,7 +433,7 @@ fn sources(w: &mut world::world::World) {
         n += 1.0;
         let need = 792_000.0 * w.hearths[i as usize].mouths.max(0.5);
         for s in w.sources(i) {
-            let name = match s.from { From::Part(i) => w.k.parts[i as usize].name.clone(), From::Beast(i) => format!("hunting {}", w.k.beasts[i as usize].name), From::Field(i) => format!("sowing {}", w.k.plants[i as usize].name), From::Kept(i) => format!("keeping {}", w.k.beasts[i as usize].name) };
+            let name = match s.from { From::Others => "others".to_string(), From::Part(i) => w.k.parts[i as usize].name.clone(), From::Beast(i) => format!("hunting {}", w.k.beasts[i as usize].name), From::Field(i) => format!("sowing {}", w.k.plants[i as usize].name), From::Kept(i) => format!("keeping {}", w.k.beasts[i as usize].name) };
             let e = sum.entry(name).or_default();
             e[0] += 1.0;
             e[1] += s.rate;
@@ -523,7 +546,7 @@ fn planned(w: &world::world::World) {
         need += own;
         let mut sum = 0.0;
         for &(f, kcal) in &h.plan.food {
-            let (i, k) = match f { From::Part(i) => (i, 0), From::Beast(i) => (i, 1), From::Field(i) => (i, 2), From::Kept(i) => (i, 3) };
+            let (i, k) = match f { From::Others => continue, From::Part(i) => (i, 0), From::Beast(i) => (i, 1), From::Field(i) => (i, 2), From::Kept(i) => (i, 3) };
             plan[i as usize][k] += kcal as f64;
             sum += kcal as f64;
         }
@@ -758,7 +781,7 @@ fn hunger(w: &mut world::world::World) {
     let mut food: std::collections::BTreeMap<String, f32> = Default::default();
     for h in w.alive() {
         for f in &h.plan.food {
-            let n = match f.0 { world::people::From::Part(i) => w.k.parts[i as usize].name.clone(), world::people::From::Beast(i) => format!("hunting {}", w.k.beasts[i as usize].name), world::people::From::Field(i) => format!("sowing {}", w.k.plants[i as usize].name), world::people::From::Kept(i) => format!("keeping {}", w.k.beasts[i as usize].name) };
+            let n = match f.0 { world::people::From::Others => "others".to_string(), world::people::From::Part(i) => w.k.parts[i as usize].name.clone(), world::people::From::Beast(i) => format!("hunting {}", w.k.beasts[i as usize].name), world::people::From::Field(i) => format!("sowing {}", w.k.plants[i as usize].name), world::people::From::Kept(i) => format!("keeping {}", w.k.beasts[i as usize].name) };
             *food.entry(n).or_default() += f.1;
         }
     }

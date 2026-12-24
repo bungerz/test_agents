@@ -167,7 +167,8 @@ impl<'a> Year<'a> {
     /// Hours a month that a year's food would take with these speeds. Fills `src` with the sources used and kcal from each.
     pub fn food(&self, h: &Hearth, sp: &[f32; TASKS], ready: &[Ready], src: &mut Vec<Src>, mut used: Option<&mut Vec<(From, f32)>>) -> f32 {
         let k = self.k;
-        let need = 66_000.0 * h.mouths.max(0.5) * (1.0 + 0.04 * self.place.chill);
+        // What goes to others has to be found as well.
+        let need = 66_000.0 * h.mouths.max(0.5) * (1.0 + 0.04 * self.place.chill) + h.sold_food / 12.0;
         let part = (h.mouths / self.crowd.max(h.mouths)).min(1.0);
         let keep = has(self.know, F::DryKeeps) && has(self.know, F::SeasonsReturn);
         let haul = 1.5 / sp[Task::Haul as usize] * h.ease[CARRY];
@@ -224,6 +225,10 @@ impl<'a> Year<'a> {
             let x = &k.beasts[s.kind as usize];
             let (kcal, hours) = kept(x, s.tame, h);
             src.push(Src { from: From::Kept(s.kind), rate: kcal / hours, most: (self.grass / graze(x)).min(s.n * 1.4) * kcal, start: 0, months: 12 });
+        }
+        // What others gave for their work, they count on again, and on a little more.
+        if h.by_work > 0.0 && h.got_for > 5_000.0 {
+            src.push(Src { from: From::Others, rate: 0.9 * h.by_work, most: 1.3 * h.got_for, start: 0, months: 12 });
         }
         src.sort_unstable_by(|a, b| b.rate.partial_cmp(&a.rate).unwrap());
         let mut open = [need; 12];

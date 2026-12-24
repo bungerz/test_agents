@@ -44,6 +44,10 @@ pub struct Snapshot {
     pub groups: Vec<Group>,
     pub group_count: [u32; 4],
     pub unnamed: Vec<(String, u32)>,
+    /// habits, as factors: a quarter of the hearths do less, half do less, three quarters do less
+    pub habits: Vec<[f32; 3]>,
+    /// percent of hearths that get half their food from others for work or things
+    pub fed_by_others: f32,
 }
 
 /// Names as someone today would say them.
@@ -146,6 +150,12 @@ pub fn snapshot(w: &mut World) -> Snapshot {
     }
     s.group_count = [live.len() as u32, live.iter().filter(|p| p.who.iter().any(|m| m.group)).count() as u32, live.iter().filter(|p| p.forced).count() as u32, 100 * sworn.len() as u32 / hearths];
     s.unnamed = unnamed(w).into_iter().take(8).collect();
+    s.habits = (0..world::habits::HABITS).map(|x| {
+        let mut v: Vec<f32> = w.alive().map(|h| h.way_of(x)).collect();
+        v.sort_unstable_by(|a, b| a.partial_cmp(b).unwrap());
+        [0.25, 0.5, 0.75].map(|p: f32| (v.get((v.len() as f32 * p) as usize).copied().unwrap_or(1.0) * 100.0).round() / 100.0)
+    }).collect();
+    s.fed_by_others = (1000.0 * w.alive().filter(|h| h.got_food > 0.5 * 792_000.0 * h.mouths).count() as f32 / hearths as f32).round() / 10.0;
     s
 }
 

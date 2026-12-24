@@ -117,6 +117,7 @@ impl Hearth {
         }
         let ready = r.hours * 1000.0 / r.kcal;
         let mut best = self.lean[m] * if self.fed < 0.95 { 2.0 } else { 1.0 };
+        let swap = self.by_swap();
         if has(self.facts, F::DryKeeps) && has(self.facts, F::SeasonsReturn) {
             let s = MICE * (-1.0 / keeps.max(0.1)).exp() * (1.0 - self.robbed).max(0.3);
             let mut x = 1.0;
@@ -125,7 +126,22 @@ impl Hearth {
                 best = best.max(self.lean[(m + j) % 12] * x);
             }
         }
-        (best - ready).max(0.0) * r.kcal / 1000.0
+        (best.min(swap) - ready).max(0.0) * r.kcal / 1000.0
+    }
+    /// An hour of their own work brought this much food from others. They remember it, the last times most.
+    fn worked_for(&mut self, kcal: f32, hours: f32) {
+        if hours > 0.05 {
+            let r = (kcal / hours).clamp(50.0, 30_000.0);
+            self.by_work = if self.by_work == 0.0 { r } else { self.by_work + 0.15 * (r - self.by_work) };
+            self.got_for += kcal;
+        }
+    }
+    /// Hours of their own work for 1,000 kcal from others, dearer in their eyes the less they are used to it.
+    pub fn by_swap(&self) -> f32 {
+        if self.by_work <= 0.0 {
+            return 99.0;
+        }
+        1000.0 / self.by_work / (self.got_for / (792_000.0 * self.mouths.max(0.5))).clamp(0.02, 1.0)
     }
     /// The more lies in store, the less one more basket matters.
     pub fn plenty(&self) -> f32 {
@@ -348,9 +364,9 @@ impl World {
 
     /// Little at home and food hard to find: they go round and ask those who have plenty.
     /// Gives back the hours of work that takes now.
-    pub(crate) fn ask_for_food(&mut self, h: &mut Hearth, need: f32, free: f32, m: usize, tr: &mut Traces, l: &mut Luck) -> f32 {
+    pub(crate) fn ask_for_food(&mut self, h: &mut Hearth, need: f32, free: f32, months: f32, m: usize, tr: &mut Traces, l: &mut Luck) -> f32 {
         let mut spent = 0.0;
-        let mut open = need * (0.8 - h.months_of_food()).max(0.0);
+        let mut open = need * (months - h.months_of_food()).max(0.0);
         let mut asked: [u32; 8] = [NOBODY; 8];
         for i in 0..8 {
             if open < 0.1 * need || free - spent < 5.0 {
@@ -482,6 +498,9 @@ impl World {
                     o.sold_food += q * o.ready[f as usize].kcal;
                     h.lay_by(f as usize, q, o.grew(f as usize));
                     h.got_food += q * h.ready[f as usize].kcal;
+                    if matches!(p.what, Good::Thing(_) | Good::Hands) && !self.knobs.homely {
+                        h.worked_for(q * h.ready[f as usize].kcal, p.cost);
+                    }
                 }
                 _ => {}
             }
@@ -507,6 +526,9 @@ impl World {
                 o.lay_by(f as usize, p.q, h.grew(f as usize));
                 h.sold_food += p.q * h.ready[f as usize].kcal;
                 o.got_food += p.q * o.ready[f as usize].kcal;
+                if !self.knobs.homely {
+                    o.worked_for(p.q * o.ready[f as usize].kcal, hours);
+                }
             }
             Good::Thing(d) => {
                 let ready = h.has(d) - h.plan.wish.iter().find(|w| w.d == d).map_or(0.0, |w| w.n);
@@ -607,6 +629,7 @@ impl World {
         }
         h.sold_food *= 1.0 - 1.0 / 12.0;
         h.got_food *= 1.0 - 1.0 / 12.0;
+        h.got_for *= 1.0 - 1.0 / 12.0;
         if *left < 15.0 {
             return;
         }
