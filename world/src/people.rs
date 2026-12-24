@@ -177,6 +177,23 @@ pub struct Hearth {
     pub scare: f32,
     /// strength if it comes to blows
     pub might: f32,
+    /// hours a year they expect to lose to others, and to win from others
+    pub hurt: f32,
+    pub loot: f32,
+    /// strength of the bands that go about
+    pub band: f32,
+    /// share of the months in which they went hungry
+    pub lack: f32,
+    /// what usually lies in store, in their hours
+    pub usual: f32,
+    /// how much they mind breaking their word, 0 to 1
+    pub honest: f32,
+    /// hours others worked for them since last month
+    pub helped: f32,
+    /// what they have agreed to with others, and words they have heard from people who live well
+    pub pacts: Vec<u32>,
+    pub heard: Vec<crate::pact::Rule>,
+    pub heard_from: u32,
     pub herd: Vec<Stock>,
     /// kg of dung and ash lying by the home
     pub dung: f32,
@@ -212,7 +229,7 @@ pub struct Hearth {
 
 impl Hearth {
     /// What one of these (or 1 kg) would cost this hearth, in hours.
-    pub fn price(&self, d: DesignId) -> f32 {
+    pub fn cost_of(&self, d: DesignId) -> f32 {
         if let Ok(i) = self.plan.cost.binary_search_by_key(&d, |m| m.d) {
             return self.plan.cost[i].hours;
         }

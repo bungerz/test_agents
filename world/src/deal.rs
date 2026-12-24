@@ -32,7 +32,7 @@ pub enum Good {
 pub struct Offer {
     pub what: Good,
     /// own hours for one unit
-    pub price: f32,
+    pub asks: f32,
     pub slot: u32,
     pub id: u32,
     pub month: i32,
@@ -89,8 +89,8 @@ impl Hearth {
     fn remember_offer(&mut self, o: Offer, saves: f32) {
         match self.offers.iter_mut().find(|x| x.what == o.what) {
             Some(x) => {
-                if x.id == o.id || o.price < x.price || o.month - x.month > 24 {
-                    if (o.price - x.price).abs() > 0.3 * x.price && saves > 15.0 {
+                if x.id == o.id || o.asks < x.asks || o.month - x.month > 24 {
+                    if (o.asks - x.asks).abs() > 0.3 * x.asks && saves > 15.0 {
                         self.news = true;
                     }
                     *x = o;
@@ -260,7 +260,7 @@ impl World {
         let far = if h.sq == o.sq { 0.3 } else { 3.0 };
         let ask = |x: f32| x * (1.0 + o.margin) * rate;
         let month = self.month;
-        let offer = |what: Good, price: f32| Offer { what, price, slot, id: o.id, month };
+        let offer = |what: Good, asks: f32| Offer { what, asks, slot, id: o.id, month };
         for i in 0..h.plan.wish.len() {
             let w = h.plan.wish[i];
             let c = self.has_for(o, w.d).0;
@@ -277,7 +277,7 @@ impl World {
             let t = self.ideas.get(i).way;
             for d in [t.on, t.also] {
                 if d < ANY && self.n.t.is_bulk(d) {
-                    let (mine, c) = (h.price(d), self.has_for(o, d).0);
+                    let (mine, c) = (h.cost_of(d), self.has_for(o, d).0);
                     let p = ask(c) + self.n.t.get(d).can.kg * 0.02 * far;
                     if c < FAR && p < 0.7 * mine && p < 100.0 {
                         h.remember_offer(offer(Good::Thing(d), p), (mine.min(100.0) - p) * 0.5);
@@ -289,7 +289,7 @@ impl World {
         if !o.gear.is_empty() {
             let g = o.gear[l.below(o.gear.len())].d;
             let c = self.has_for(o, g).0;
-            if c < FAR && h.price(g) > 2.0 * ask(c) && !self.n.t.is_bulk(g) {
+            if c < FAR && h.cost_of(g) > 2.0 * ask(c) && !self.n.t.is_bulk(g) {
                 let place = self.place(h.sq);
                 let settled = h.moves < 0.1;
                 let power = if settled { place.power } else { Power::default() };
@@ -378,8 +378,8 @@ impl World {
         match r {
             Some(_) => h.offers[i].month = self.month,
             None => {
-                h.offers[i].price *= 1.25;
-                if h.offers[i].price > 1.6 * of.price || self.month - of.month > 6 {
+                h.offers[i].asks *= 1.25;
+                if h.offers[i].asks > 1.6 * of.asks || self.month - of.month > 6 {
                     h.offers.swap_remove(i);
                     h.news = true;
                 }
@@ -406,7 +406,7 @@ impl World {
         h.free = free;
         let tie = o.tie(h.slot, h.id).copied().unwrap_or_default();
         let mut pay = self.best_pay(h, o, ask, m);
-        if pay.map_or(true, |p| p.cost > 1.5 * of.price * q) {
+        if pay.map_or(true, |p| p.cost > 1.5 * of.asks * q) {
             // A word instead, if they know and trust each other.
             let limit = 150.0 * (tie.trust + 0.5 * tie.fond - 0.15).max(0.0);
             pay = if ask - tie.owes < limit { Some(Pay { what: Good::Word, q: ask, cost: ask }) } else { None };
@@ -453,7 +453,7 @@ impl World {
                 }
                 o.give_gear(d, p.q);
                 // What this brought: what the other thing would have cost them.
-                let got = of.price * q;
+                let got = of.asks * q;
                 h.learn_passed(d, got / p.q, 1.0);
                 let v = ask / p.q;
                 o.learn_passed(d, v, 0.3);

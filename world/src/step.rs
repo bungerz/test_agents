@@ -93,6 +93,16 @@ impl World {
             }
         }
         self.log.time[2] += clock.elapsed().as_secs_f64();
+        if self.knobs.words {
+            let clock = std::time::Instant::now();
+            self.groups(m);
+            for &i in &order {
+                if self.hearths[i as usize].alive && ((self.hearths[i as usize].id + 5) % 12) as usize == m {
+                    self.speak(i);
+                }
+            }
+            self.log.time[10] += clock.elapsed().as_secs_f64();
+        }
         if m == 5 {
             self.pair_up();
         }
@@ -224,6 +234,7 @@ impl World {
                 h.speed[t] = h.speed[t].max(sp[t]);
             }
         }
+        h.speed[Task::Haul as usize] *= crate::pact::road_help(self.works[h.sq as usize][1]);
         if power.beasts >= 1.0 {
             // Loads on the backs of quiet beasts.
             h.speed[Task::Haul as usize] = h.speed[Task::Haul as usize].max(120.0);
@@ -232,7 +243,7 @@ impl World {
         h.hired = [false; TASKS];
         for o in &h.offers {
             if let crate::deal::Good::Work(t) = o.what {
-                let v = 1.0 / o.price.max(1e-4);
+                let v = 1.0 / o.asks.max(1e-4);
                 if v > h.speed[t as usize] * 1.2 {
                     h.speed[t as usize] = v;
                     h.hired[t as usize] = true;
@@ -263,10 +274,11 @@ impl World {
             self.grip(h, &place);
             let clock = std::time::Instant::now();
             self.replan(h);
-        self.log.time[3] += clock.elapsed().as_secs_f64();
+            self.log.time[3] += clock.elapsed().as_secs_f64();
             self.log.plans += 1;
         }
-        let total = hands * HOURS;
+        let total = hands * HOURS + h.helped;
+        h.helped = 0.0;
         let mut left = total;
         let mut tr = Traces::default();
 
@@ -318,6 +330,12 @@ impl World {
 
         h.free = left;
         h.robbed *= 0.96;
+        h.hurt *= 1.0 - 0.3 / 12.0;
+        h.loot *= 1.0 - 0.3 / 12.0;
+        h.lack += ((h.fed < 0.97) as i32 as f32 - h.lack) / 60.0;
+        let store: f32 = (0..self.foods.len()).map(|f| h.food[f] * h.dear[f]).sum();
+        h.usual += (store - h.usual) / 12.0;
+        h.honest = h.who.iter().map(|&p| self.people[p as usize].friendly).sum::<f32>() / h.who.len().max(1) as f32;
         h.scare *= 0.85;
         // What the month leaves in body and memory.
         for t in 0..TASKS {
@@ -992,7 +1010,7 @@ impl World {
                         continue;
                     }
                     let q = if self.n.t.is_bulk(d) { q - have } else { (q - have).ceil() };
-                    let guess = h.price(d) * q;
+                    let guess = h.cost_of(d) * q;
                     match self.buy(h, crate::deal::Good::Thing(d), q, *left, tr) {
                         Some(now) => {
                             *left -= now;
@@ -1005,7 +1023,7 @@ impl World {
                     }
                 }
                 changed |= ok;
-                if !ok || h.price(w.d) >= FAR || h.plan.cost.binary_search_by_key(&w.d, |x| x.d).map_or(true, |i| h.plan.cost[i].idea == BOUGHT) {
+                if !ok || h.cost_of(w.d) >= FAR || h.plan.cost.binary_search_by_key(&w.d, |x| x.d).map_or(true, |i| h.plan.cost[i].idea == BOUGHT) {
                     continue;
                 }
             }
@@ -1016,13 +1034,13 @@ impl World {
                 if can > 5.0 && h.doing.map_or(true, |x| x.0 == w.d) {
                     h.doing = Some((w.d, done + can));
                     *left -= can;
-                    self.made_by(h, w.d, missing * can / hours, tr);
+                    self.made_by(h, w.d, missing * can / hours.max(0.01), tr);
                     break;
                 }
                 continue;
             }
             *left -= hours - done;
-            self.made_by(h, w.d, missing * (1.0 - done / hours), tr);
+            self.made_by(h, w.d, missing * (1.0 - done / hours.max(0.01)).max(0.0), tr);
             if h.doing.map_or(false, |x| x.0 == w.d) {
                 h.doing = None;
             }
@@ -1202,8 +1220,8 @@ impl World {
                 if !self.land.sq[s].land || self.land.km(here, s) > 80.0 {
                     continue;
                 }
-                let company = self.company(h, s) - self.company(h, here);
-                let c = self.square_cost(h, s, next) + walk(self, s) - company + 0.02 * l.bell();
+                let closeness = self.closeness(h, s) - self.closeness(h, here);
+                let c = self.square_cost(h, s, next) + walk(self, s) - closeness + 0.02 * l.bell();
                 if c < best.0 {
                     best = (c, s);
                 }
@@ -1258,7 +1276,7 @@ impl World {
     }
 
     /// How glad this hearth would be of those who live there: friends draw, enemies push away.
-    fn company(&self, h: &Hearth, sq: usize) -> f32 {
+    fn closeness(&self, h: &Hearth, sq: usize) -> f32 {
         let mut v = 0.0;
         for &o in self.here[sq].iter().take(30) {
             let x = &self.hearths[o as usize];
@@ -1267,7 +1285,7 @@ impl World {
             }
             v += h.tie(o, x.id).map_or(0.01, |t| t.fond * 0.12);
         }
-        self.knobs.company * v.clamp(-0.5, 0.2)
+        self.knobs.closeness * v.clamp(-0.5, 0.2)
     }
 
     /// They pack what they can carry and walk.
@@ -1586,6 +1604,12 @@ impl World {
             h.fear = o.fear;
             h.raid = o.raid;
             h.robbed = o.robbed;
+            h.hurt = o.hurt;
+            h.loot = o.loot;
+            h.band = o.band;
+            h.lack = o.lack;
+            h.heard = o.heard.clone();
+            h.heard_from = o.heard_from;
             h.round = o.round;
             h.seen_fine = o.seen_fine;
             for t in &o.ties {
@@ -1710,6 +1734,11 @@ impl World {
         self.log.eaten_stored = 0.0;
         self.log.years.push(c);
         self.log.now = Count::default();
+        for w in &mut self.works {
+            for x in w.iter_mut() {
+                *x *= 0.97;
+            }
+        }
         self.n.tidy(3_000_000);
     }
 

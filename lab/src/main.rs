@@ -145,11 +145,20 @@ fn run() {
             for (m, _, e) in &w.log.events[seen..] {
                 match e {
                     Event::Noticed { fact, .. } => println!("      year {:>4}: noticed that {}", m / 12, FACT_TEXT[*fact as usize]),
+                    Event::Agreed { group, from, who, groups, rules, forced } => println!("      year {:>4}: {who} hearths or groups ({groups} groups) agree{}, group {group} after {from}: {}", m / 12, if *forced { " under threat" } else { "" }, rules.iter().map(|r| r.say()).collect::<Vec<_>>().join("; ")),
+                    Event::Changed { group, rules } => println!("      year {:>4}: group {group} changes its words: {}", m / 12, rules.iter().map(|r| r.say()).collect::<Vec<_>>().join("; ")),
+                    Event::Parted { group, most, years } => println!("      year {:>4}: group {group} is no more, after {years} years, at most {most} hearths", m / 12),
                     Event::Found { idea, .. } => println!("      year {:>4}: {}", m / 12, w.ideas.say(&w.n, *idea)),
                 }
             }
         }
         seen = w.log.events.len();
+        let keep = arg("--keep", 0.0) as i32;
+        if keep > 0 && (w.month / 12) % keep == 0 {
+            w.save(&format!("{}-{}.bin", word("--name").unwrap_or("world".into()), w.month / 12)).unwrap();
+        }
+        use std::io::Write;
+        std::io::stdout().flush().unwrap();
         let c = w.log.years.last().unwrap();
         if y % every == every - 1 || c.people == 0 {
             println!("{:>5}: {:>5} people {:>4} hearths {:>3} squares (most {:>3}) | born {:>3} died {:>3} hungry {:>3} | fed {:.2} spare {:.2} moves {:.2} | sown {:.2} kept {:.2} stored {:.2} | {:>2} facts {:>3} ways | {:.0} s",
@@ -173,6 +182,9 @@ fn run() {
     }
     if flag("--sources") {
         sources(&mut w);
+    }
+    if flag("--groups") {
+        groups(&w, every);
     }
     if flag("--strife") {
         println!("year: taken, seen, got back, hours lost for each hearth | raids, hours lost for each hearth, fights, killed for 1,000 people");
@@ -317,6 +329,41 @@ fn sources(w: &mut world::world::World) {
     let mean = |f: &dyn Fn(&world::people::Hearth) -> f32| w.alive().map(|x| f(x)).sum::<f32>() / h;
     println!("speeds: dig {:.2}, cut soft {:.2}, grind {:.2}, haul {:.0}, chop {:.0}; harder than usual: breaking ground {:.2}, sowing {:.2}, reaping {:.2}", mean(&|h| h.speed[4]), mean(&|h| h.speed[0]), mean(&|h| h.speed[6]), mean(&|h| h.speed[10]), mean(&|h| h.speed[1]), mean(&|h| h.ease[30]), mean(&|h| h.ease[31]), mean(&|h| h.ease[32]));
     println!("expected kg from 1 ha: {}", w.k.plants.iter().enumerate().filter(|x| x.1.sow).map(|(j, p)| format!("{} {:.0}", p.name, mean(&|h| h.yields[j]))).collect::<Vec<_>>().join(", "));
+}
+
+/// Who lives by which words.
+fn groups(w: &world::world::World, every: i32) {
+    println!("year: groups agreed, joined, left, changed | hours as promised for each hearth, broken words, punished, hours built together");
+    for c in w.log.years.iter().rev().step_by(every.max(1) as usize).take(12).collect::<Vec<_>>().into_iter().rev() {
+        let n = c.hearths.max(1) as f32;
+        println!("  {:>5}: {:>4} {:>4} {:>4} {:>4} | {:>6.1} {:>5} {:>4} {:>6.0}", c.year, c.founded, c.joined, c.left, c.changed, c.word_hours / n, c.word_broken, c.punished, c.built);
+    }
+    let n = w.alive().count() as f32;
+    let live: Vec<_> = w.pacts.iter().filter(|p| p.alive).collect();
+    let within = w.alive().filter(|h| !h.pacts.is_empty()).count() as f32;
+    println!("{} groups, {:.0}% of hearths in one, {} made of groups, {} under threat", live.len(), 100.0 * within / n, live.iter().filter(|p| p.who.iter().any(|m| m.group)).count(), live.iter().filter(|p| p.forced).count());
+    let mut by: std::collections::BTreeMap<world::pact::Rule, (u32, u32)> = Default::default();
+    for p in &live {
+        for r in &p.rules {
+            let e = by.entry(*r).or_default();
+            e.0 += 1;
+            e.1 += p.folk.len() as u32;
+        }
+    }
+    let mut v: Vec<_> = by.into_iter().collect();
+    v.sort_by_key(|x| std::cmp::Reverse(x.1 .1));
+    for (r, (a, b)) in v.iter().take(14) {
+        println!("  {b:>5} hearths in {a:>4} groups: {}", r.say());
+    }
+    let mut big = live.clone();
+    big.sort_by_key(|p| std::cmp::Reverse(p.folk.len()));
+    for p in big.iter().take(3).chain(big.iter().filter(|p| p.forced).take(3)) {
+        if p.forced {
+            println!("  (under threat)");
+        }
+        println!("  group {} of {} hearths ({} members, {} of them groups), {} years old, from group {}: {}", p.id, p.folk.len(), p.who.len(), p.who.iter().filter(|m| m.group).count(), (w.month - p.born) / 12, p.from[0], p.text());
+        println!("      kept: {}", p.kept.iter().map(|k| format!("{:.0}/{:.0}", k[0], k[1])).collect::<Vec<_>>().join(", "));
+    }
 }
 
 /// What was given for what in the last year.

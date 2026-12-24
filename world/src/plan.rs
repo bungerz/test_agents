@@ -367,14 +367,14 @@ impl World {
             }
             for o in &h.offers {
                 if let crate::deal::Good::Thing(d) = o.what {
-                    s.better(d, o.price, BOUGHT, &idle);
+                    s.better(d, o.asks, BOUGHT, &idle);
                 }
             }
             let dead_wood = 0.03 + haul * 0.8 * wood_km;
             for (wi, &w) in h.ways.iter().enumerate() {
                 let x = ideas.get(w);
                 let mut t = x.way;
-                let price = |n: &Nature, s: &Notes, t: &Try, o: u32| -> (f32, DesignId) {
+                let asks = |n: &Nature, s: &Notes, t: &Try, o: u32| -> (f32, DesignId) {
                     let o = n.outcome(o);
                     let mut c = o.hours * (h.ease[x.craft as usize] * s.special[x.special as usize]).sqrt();
                     for &(d, q) in &o.uses {
@@ -397,7 +397,7 @@ impl World {
                     t.with = tool[Task::Pound as usize];
                     t.also = tool[Task::Air as usize];
                     if let Ok(o) = n.look(&t) {
-                        let (c, d) = price(n, s, &t, o);
+                        let (c, d) = asks(n, s, &t, o);
                         best = (c, d, t);
                     }
                 } else if by_fire(&t) {
@@ -414,7 +414,7 @@ impl World {
                                 t.with = *f;
                                 t.fuel = fuel;
                                 if let Ok(o) = n.look(&t) {
-                                    let (c, d) = price(n, s, &t, o);
+                                    let (c, d) = asks(n, s, &t, o);
                                     if c < best.0 {
                                         best = (c, d, t);
                                     }
@@ -427,7 +427,7 @@ impl World {
                         t.with = s.chosen[wi].0;
                         t.fuel = s.chosen[wi].1;
                         if let Ok(o) = n.look(&t) {
-                            let (c, d) = price(n, s, &t, o);
+                            let (c, d) = asks(n, s, &t, o);
                             best = (c, d, t);
                         }
                     }
@@ -445,7 +445,7 @@ impl World {
                         r = n.look(&t);
                     }
                     if let Ok(o) = r {
-                        let (c, d) = price(n, s, &t, o);
+                        let (c, d) = asks(n, s, &t, o);
                         best = (c, d, t);
                     }
                 }

@@ -340,7 +340,7 @@ impl<'a> Search<'a> {
         false
     }
 
-    fn price(&self, n: &mut Nature, now: &Living, steps: &[Try]) -> f32 {
+    fn cost_of(&self, n: &mut Nature, now: &Living, steps: &[Try]) -> f32 {
         let mut local: HashMap<DesignId, f32> = HashMap::new();
         let mut last = FAR;
         for t in steps {
@@ -371,7 +371,7 @@ impl<'a> Search<'a> {
             for _ in 0..400 {
                 self.tried += 1;
                 if let Some((d, steps)) = self.think(n, &now) {
-                    let cost = self.price(n, &now, &steps);
+                    let cost = self.cost_of(n, &now, &steps);
                     if cost >= FAR {
                         continue;
                     }

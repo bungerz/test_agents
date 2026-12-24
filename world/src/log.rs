@@ -2,6 +2,7 @@
 
 use crate::deal::Good;
 use crate::ideas::IdeaId;
+use crate::pact::Rule;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -10,6 +11,10 @@ pub enum Event {
     Noticed { fact: u8, who: u32, by_try: bool },
     /// someone found a new way of making something
     Found { idea: IdeaId, who: u32 },
+    /// people agreed on something: how many of them, how many of these are groups themselves, and what was said
+    Agreed { group: u32, from: u32, who: u16, groups: u16, rules: Vec<Rule>, forced: bool },
+    Changed { group: u32, rules: Vec<Rule> },
+    Parted { group: u32, most: u32, years: u16 },
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -42,6 +47,15 @@ pub struct Year {
     pub raid_hours: f32,
     pub fights: u32,
     pub killed: u32,
+    /// groups agreed on, joined, left, words changed, hours done as promised, promises broken, people punished, hours built together
+    pub founded: u32,
+    pub joined: u32,
+    pub left: u32,
+    pub changed: u32,
+    pub word_hours: f32,
+    pub word_broken: u32,
+    pub punished: u32,
+    pub built: f32,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

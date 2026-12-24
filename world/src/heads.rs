@@ -243,7 +243,7 @@ impl World {
             return;
         };
         // What it cost, with the tools they have.
-        let (cost, _) = self.price_steps(h, &steps);
+        let (cost, _) = self.cost_steps(h, &steps);
         let cost = cost.min(FAR);
         let spent = cost.min(*left * 0.7) + 0.3;
         *left -= spent;
@@ -310,14 +310,14 @@ impl World {
     }
 
     /// Hours for a chain of steps, with this hearth's tools and skill, and the last thing made.
-    fn price_steps(&mut self, h: &Hearth, steps: &[Try]) -> (f32, DesignId) {
+    fn cost_steps(&mut self, h: &Hearth, steps: &[Try]) -> (f32, DesignId) {
         let mut new: Vec<(DesignId, f32)> = vec![];
         let mut last = (FAR, NONE);
         let special = |x: u16| h.special.iter().find(|s| s.0 == x).map_or(practised(0.0), |s| practised(s.1));
         for t in steps {
             let Ok(o) = self.n.look(t) else { return (FAR, NONE) };
             let o = self.n.outcome(o);
-            let get = |d: DesignId| new.iter().find(|x| x.0 == d).map_or(FAR, |x| x.1).min(h.price(d)).min(if h.has(d) > 0.3 { 2.0 } else { FAR });
+            let get = |d: DesignId| new.iter().find(|x| x.0 == d).map_or(FAR, |x| x.1).min(h.cost_of(d)).min(if h.has(d) > 0.3 { 2.0 } else { FAR });
             let mut c = o.hours * (h.ease[craft_of(&self.n, t)] * special(special_of(&self.n, t) as u16)).sqrt();
             for &(d, q) in &o.uses {
                 c += q * if d == t.fuel && self.n.t.stuff_of(d).map_or(false, |s| self.n.m.get(s).kind == Kind::Living) { get(d).min(0.1) } else { get(d) };
@@ -361,7 +361,7 @@ impl World {
         }
         // A hotter fire than any they know.
         if c.closed >= 0.5 && c.heat_ok >= 700.0 && c.room >= 0.005 && h.has_fire {
-            let fuel = if h.price(self.charcoal) < FAR { self.charcoal } else { self.hard_wood };
+            let fuel = if h.cost_of(self.charcoal) < FAR { self.charcoal } else { self.hard_wood };
             let heat = self.n.fire(d, fuel, 1).0;
             let known = h.plan.cost.iter().filter(|m| { let c = &self.n.t.get(m.d).can; c.closed >= 0.5 && c.heat_ok >= 700.0 && c.room >= 0.005 }).map(|m| self.n.fire(m.d, fuel, 1).0).fold(self.n.fire(NONE, fuel, 1).0, f32::max);
             if heat > known + 15.0 {
@@ -369,7 +369,7 @@ impl World {
             }
         }
         // A new stuff that beats all others they have in something.
-        if self.n.t.is_bulk(d) && h.price(d) >= FAR {
+        if self.n.t.is_bulk(d) && h.cost_of(d) >= FAR {
             let s = self.n.t.stuff_of(d).unwrap();
             let p = self.n.m.get(s).p;
             let kind = self.n.m.get(s).kind;
@@ -442,13 +442,16 @@ impl World {
             self.compare(&mut h, other, &mut o, &mut l, t.fond);
             self.give_back(&mut h, other, &mut o, month.rem_euclid(12) as usize);
         }
+        if self.knobs.words {
+            self.hear_of(&mut h, &o, &mut l);
+        }
         h.seen_fine += 0.08 * (fine(&self.n, &o) - h.seen_fine);
         self.hearths[slot as usize] = h;
         self.hearths[other as usize] = o;
     }
 
     /// Sees what the other uses and tries to do the same.
-    fn look_and_copy(&mut self, h: &mut Hearth, o: &Hearth, l: &mut Luck, open: f32) {
+    pub(crate) fn look_and_copy(&mut self, h: &mut Hearth, o: &Hearth, l: &mut Luck, open: f32) {
         if !l.chance(0.5 * self.knobs.learn * open) || o.gear.is_empty() {
             return;
         }
@@ -462,7 +465,7 @@ impl World {
             if h.plan.cost.binary_search_by_key(&g.d, |m| m.d).is_ok() || g.d as usize >= self.n.t.list.len() {
                 continue;
             }
-            let cost = o.price(g.d) * 1.2;
+            let cost = o.cost_of(g.d) * 1.2;
             if cost >= FAR {
                 continue;
             }
