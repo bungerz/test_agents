@@ -15,6 +15,8 @@ pub enum Event {
     Agreed { group: u32, from: u32, who: u16, groups: u16, rules: Vec<Rule>, forced: bool },
     Changed { group: u32, rules: Vec<Rule> },
     Parted { group: u32, most: u32, years: u16 },
+    /// a group made something for all its people: what, hours for it, hearths there
+    Shared { group: u32, d: u32, cost: f32, folk: u16 },
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -56,6 +58,7 @@ pub struct Year {
     pub word_broken: u32,
     pub punished: u32,
     pub built: f32,
+    pub shared: u32,
     /// kg of wood and coal burned, hours of work done by animals, share of the food that came from others in return for something
     pub burned: f32,
     pub pulled: f32,
@@ -83,6 +86,9 @@ pub struct Log {
     pub last_pays: std::collections::BTreeMap<u32, [u32; 3]>,
     /// sowing: patches wanted, no seed, no ground, no time, patches sown, ha ripened, kg ripened, kg reaped
     pub sow: [f64; 8],
+    /// why people stopped laying food by, for each month: nothing worth it, enough for the lean time, no room, no time
+    #[serde(skip)]
+    pub stop: [[f64; 4]; 12],
     /// kcal brought home this year and last: from each part of a wild plant, each kind of hunted animal, each sown plant, each kind of kept animal
     pub brought: Vec<[f64; 4]>,
     pub last_brought: Vec<[f64; 4]>,

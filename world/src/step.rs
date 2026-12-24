@@ -60,6 +60,9 @@ impl World {
         self.wet = wet;
         self.fields_grow(m);
         self.look_around();
+        if m % 6 == 0 {
+            self.count_what_is_seen();
+        }
         self.log.time[0] += clock.elapsed().as_secs_f64();
         let mut order: Vec<u32> = (0..self.hearths.len() as u32).filter(|&i| self.hearths[i as usize].alive).collect();
         let mut l = self.luck(0, 3);
@@ -241,6 +244,7 @@ impl World {
             h.speed[Task::Haul as usize] = h.speed[Task::Haul as usize].max(120.0);
         }
         h.own_speed = h.speed;
+        self.use_shared(h, &power);
         h.hired = [false; TASKS];
         for o in &h.offers {
             if let crate::deal::Good::Work(t) = o.what {
@@ -249,6 +253,43 @@ impl World {
                     h.speed[t as usize] = v;
                     h.hired[t as usize] = true;
                 }
+            }
+        }
+    }
+
+    /// What their groups keep in this place for all to use.
+    fn use_shared(&mut self, h: &mut Hearth, power: &Power) {
+        h.shared.clear();
+        h.from_shared = 0.0;
+        if h.pacts.is_empty() || h.moves > 0.3 {
+            return;
+        }
+        for g in self.all_pacts(h) {
+            let p = &self.pacts[g as usize];
+            if p.sq != h.sq || p.gear.is_empty() {
+                continue;
+            }
+            for it in p.gear.iter().filter(|x| x.n >= 0.34) {
+                let d = self.n.t.get(it.d);
+                let sp = if driven(&d.can, power) { speeds(&d.can, ALL_FACTS, power, true) } else { d.speed };
+                // Where many want it, there is waiting.
+                let wait = (HOURS / it.used.max(1.0)).min(1.0);
+                let mut helps = d.can.closed >= 0.5 && d.can.heat_ok >= 700.0;
+                for t in 0..TASKS {
+                    let v = sp[t] * wait * if t == Task::Haul as usize { crate::pact::road_help(self.works[h.sq as usize][1]) } else { 1.0 };
+                    if v > h.speed[t] * 1.02 {
+                        h.speed[t] = v;
+                        helps = true;
+                    }
+                }
+                if helps {
+                    h.shared.push((g, it.d));
+                }
+            }
+        }
+        for t in 0..TASKS {
+            if h.speed[t] > h.own_speed[t] {
+                h.from_shared += 12.0 * h.load[t] * (h.speed[t] / h.own_speed[t].max(1e-3) - 1.0).min(6.0);
             }
         }
     }
@@ -315,7 +356,9 @@ impl World {
             self.pay_hired(h, &mut left, &mut tr);
             self.make_things(h, &place, &mut left, &mut tr);
             if self.knobs.deals {
+                let clock = std::time::Instant::now();
                 self.make_to_pass_on(h, &mut left, &mut tr);
+                self.log.time[9] += clock.elapsed().as_secs_f64();
             }
         self.log.time[5] += clock.elapsed().as_secs_f64();
         self.wear(h, &place, &tr);
@@ -489,7 +532,10 @@ impl World {
                     }
                 }
             }
-            let Some(i) = best else { break };
+            let Some(i) = best else {
+                self.log.stop[m][0] += !hungry as i32 as f64;
+                break;
+            };
             let b = bites[i];
             if hungry {
                 let per_kg = b.take + b.ready;
@@ -532,12 +578,14 @@ impl World {
                 let room = (closed * 0.7 + 25.0 * h.mouths) * b.kcal;
                 let want = (lean_need * 1.1 - in_store).min(room - in_store);
                 if want < 2000.0 {
+                    self.log.stop[m][if room < lean_need * 1.1 { 2 } else { 1 }] += 1.0;
                     break;
                 }
                 let part = match b.kind { 0 => 0.5, _ => 1.0 };
                 let kg = (want / b.kcal).min(b.kg * part).min(((*left - rest) / b.take).max(0.0));
                 if kg <= 0.5 {
                     if *left - rest <= b.take * 0.5 {
+                        self.log.stop[m][3] += 1.0;
                         break;
                     }
                     bites[i].kg = 0.0;
@@ -1176,6 +1224,14 @@ impl World {
     /// Things wear out, tear and rot.
     fn wear(&mut self, h: &mut Hearth, place: &Place, tr: &Traces) {
         let mut broke = false;
+        for i in 0..h.shared.len() {
+            let (g, d) = h.shared[i];
+            let sp = self.n.t.get(d).speed;
+            let hours: f32 = (0..TASKS).filter(|&t| h.speed[t] > h.own_speed[t] * 1.01 && sp[t] > HANDS[t] * 1.02).map(|t| tr.used[t]).sum();
+            if let Some(it) = self.pacts[g as usize].gear.iter_mut().find(|x| x.d == d) {
+                it.now += hours;
+            }
+        }
         for it in &mut h.gear {
             let g = self.n.t.get(it.d);
             let mut hours = 0.0;

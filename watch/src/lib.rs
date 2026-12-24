@@ -1,13 +1,14 @@
 //! Reads a saved world and its record, and says how high it has climbed and which names fit what people do.
 //! Only looks. The definitions are written down in docs/WHAT_COUNTS.md; change them there first.
 
+pub mod record;
+
 use serde::Serialize;
 use std::collections::{BTreeMap, HashSet};
 use trials::plan::{storeys, Book};
 use world::acts::Try;
 use world::ideas::ANY;
 use world::pact::{Do, Much, Pact, Rule, When, Who};
-use world::people::Hearth;
 use world::plan::BOUGHT;
 use world::things::*;
 use world::world::World;
@@ -70,9 +71,9 @@ pub fn chain(w: &mut World) -> (u16, DesignId, Vec<u16>) {
     let hearths = w.alive().count() as u32;
     for h in w.alive() {
         let mut seen: HashSet<DesignId> = HashSet::new();
-        for g in h.gear.iter().filter(|g| g.n >= 0.34) {
-            *count.entry(g.d).or_default() += 1;
-            let mut todo = vec![g.d];
+        for g in h.gear.iter().filter(|g| g.n >= 0.34).map(|g| g.d).chain(h.shared.iter().map(|x| x.1)) {
+            *count.entry(g).or_default() += 1;
+            let mut todo = vec![g];
             while let Some(d) = todo.pop() {
                 if d >= ANY || !seen.insert(d) {
                     continue;
@@ -224,8 +225,4 @@ pub fn unnamed(w: &World) -> Vec<(String, u32)> {
     let mut v: Vec<(String, u32)> = by.into_iter().filter(|x| x.1.len() * 20 >= all).map(|(r, s)| (r.say(), s.len() as u32)).collect();
     v.sort_by_key(|x| std::cmp::Reverse(x.1));
     v
-}
-
-pub fn of_one(h: &Hearth) -> usize {
-    h.who.len()
 }

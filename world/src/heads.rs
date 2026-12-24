@@ -350,9 +350,9 @@ impl World {
             }
         }
         for (g, (units, trouble)) in wants(h, place).into_iter().enumerate() {
-            let v = good_for(&c, g, ALL_FACTS);
-            if v > 0.0 {
-                let count = (units / v).ceil().max(1.0);
+            let (v, units) = if g == FINE { (good_for(&c, g, ALL_FACTS) * self.rare(h.sq as usize, d), units - self.finery(h)) } else { (good_for(&c, g, ALL_FACTS), units) };
+            if v > 0.0 && units > 0.02 {
+                let count = (units / v).ceil().max(1.0).min(if g == FINE { 2.0 } else { 1e9 });
                 let month = cost * count / months + trouble * (1.0 - (v * count / units).min(1.0));
                 if month < h.plan.want[g] * 0.96 {
                     best = best.max(h.plan.want[g] - month);
@@ -445,7 +445,13 @@ impl World {
         if self.knobs.words {
             self.hear_of(&mut h, &o, &mut l);
         }
-        h.seen_fine += 0.08 * (fine(&self.n, &o) - h.seen_fine);
+        // Who has fine things that few have is looked up to, and people like to be near them.
+        let (theirs, ours) = (self.finery(&o), self.finery(&h));
+        h.seen_fine += 0.08 * (theirs - h.seen_fine);
+        if theirs > 1.3 * ours + 0.3 {
+            let (oid, up) = (o.id, 0.03 * (theirs / (ours + 0.5) - 1.0).min(1.5));
+            h.feel(other, oid, up, 0.3 * up, month);
+        }
         self.hearths[slot as usize] = h;
         self.hearths[other as usize] = o;
     }
@@ -594,8 +600,34 @@ fn last_pair(x: (f32, DesignId)) -> (DesignId, f32) {
 }
 
 /// How fine a hearth looks: kg of shining things for each mouth.
-pub fn fine(n: &Nature, h: &Hearth) -> f32 {
-    h.gear.iter().map(|i| good_for(&n.t.get(i.d).can, 4, ALL_FACTS) * i.n).sum::<f32>() / h.mouths.max(0.5)
+impl World {
+    /// Parts of the land that are small enough for people to know what others there have.
+    #[inline]
+    pub fn region(&self, sq: usize) -> u16 {
+        ((sq / self.land.w / 4) * (self.land.w / 4 + 1) + sq % self.land.w / 4) as u16
+    }
+    /// How much is made of a thing here: what everybody has catches nobody's eye.
+    #[inline]
+    pub fn rare(&self, sq: usize, d: DesignId) -> f32 {
+        self.rares.get(&(self.region(sq), d)).copied().unwrap_or(NEW)
+    }
+    /// How fine this hearth looks to others.
+    pub fn finery(&self, h: &Hearth) -> f32 {
+        h.gear.iter().filter(|i| i.n >= 0.34 && !self.n.t.is_bulk(i.d)).map(|i| { let b = beauty(&self.n.t.get(i.d).can); if b > 0.0 { b * self.rare(h.sq as usize, i.d) * i.n.min(9.0).sqrt() } else { 0.0 } }).sum()
+    }
+    /// Twice a year: what has become common, and what is seldom seen?
+    pub(crate) fn count_what_is_seen(&mut self) {
+        let mut all: std::collections::BTreeMap<u16, f32> = Default::default();
+        let mut count: std::collections::BTreeMap<(u16, DesignId), f32> = Default::default();
+        for h in self.hearths.iter().filter(|h| h.alive) {
+            let r = self.region(h.sq as usize);
+            *all.entry(r).or_default() += 1.0;
+            for g in h.gear.iter().filter(|g| g.n >= 0.34 && !self.n.t.is_bulk(g.d) && beauty(&self.n.t.get(g.d).can) > 0.0) {
+                *count.entry((r, g.d)).or_default() += 1.0;
+            }
+        }
+        self.rares = count.into_iter().map(|(k, n)| (k, (0.1 / (n / all[&k.0] + 0.01)).powf(0.4).clamp(0.35, NEW))).collect();
+    }
 }
 
 pub fn learn_way(p: &mut Person, i: IdeaId) {
@@ -611,7 +643,7 @@ pub fn learn_way(p: &mut Person, i: IdeaId) {
 }
 
 /// The way as it is remembered: "with the best tool there is", "in whatever fire is hot enough".
-fn general(n: &Nature, t: &Try) -> Try {
+pub fn general(n: &Nature, t: &Try) -> Try {
     let mut t = *t;
     t.place = 0;
     match t.act {
@@ -803,7 +835,7 @@ impl<'a> Thinker<'a> {
                 let s = speeds(&c, self.know, &self.power, self.settled)[t];
                 ((s / h.speed[t].max(1e-6)).ln().max(0.0) * h.plan.hope[t].max(0.3) / effort.sqrt(), s)
             } else if let Some(g) = want {
-                let v = good_for(&c, g, self.know);
+                let v = good_for(&c, g, self.know) * if g == FINE { NEW } else { 1.0 };
                 (if v > 0.0 { h.plan.want[g].max(0.1) * (v / units.unwrap_or(1.0)).min(1.5).sqrt() * (c.rots / 24.0).min(1.0).max(0.05).sqrt() / effort.sqrt() } else { 0.0 }, v)
             } else {
                 (if c.closed > 0.4 && c.heat_ok > 700.0 { 1.0 / effort.sqrt() + 0.5 * self.l.unit() + c.puff * 20.0 } else { 0.0 }, 0.0)

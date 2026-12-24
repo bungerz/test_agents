@@ -285,7 +285,8 @@ impl World {
                     let all: f32 = o.food.iter().sum();
                     o.food[f] -= kg;
                     h.lay_by(f, kg, o.grew(f));
-                    o.robbed += 0.5 * kg / all.max(1.0);
+                    // What is gone counts as a share of one month's store, remembered over about two years (see `robbed`).
+                    o.robbed += 0.04 * kg / all.max(1.0);
                 }
             }
             Good::Beast(b) => {

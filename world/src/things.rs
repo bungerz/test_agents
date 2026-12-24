@@ -442,7 +442,7 @@ pub fn many_of(one: &Can, n: u8) -> Can {
     c.handy = c.handy / k.sqrt() / (1.0 + (c.kg / 12.0).powi(2));
     c.net *= k;
     c.float *= k;
-    c.rough_area *= k;
+    // Stones side by side do not make one bigger rubbing face.
     c.spring = 0.0;
     c.blow = 0.0;
     c.stick = 0.0;
@@ -625,6 +625,10 @@ fn joined(a: &Can, b: &Can, joint: Joint, know: Facts) -> Can {
     best!(long, wide, reach, spring, bind, heat_ok, closed, room, puff, roll, net, rough, pipe, shine, clear, lift, bendy);
     sum!(dry, wet, warm, cover, flat, fuel, rough_area, float);
     c.float = c.float.max(0.0);
+    if a.room > 0.5 || b.room > 0.5 {
+        // A pot tied to a house makes neither of them bigger.
+        best!(dry, wet, cover, rough_area);
+    }
     c.rots = a.rots.min(b.rots);
     c.frail = a.frail.min(b.frail);
     let life = |x: &Can| if x.life <= 0.0 { 1e6 } else { x.life };
@@ -717,7 +721,8 @@ fn joined(a: &Can, b: &Can, joint: Joint, know: Facts) -> Can {
     // 6. A thing that turns on a pin.
     let round = a.bendy < 0.5 && a.wide >= 0.25 * a.long;
     let pin = b.stick > 0.0 || b.kg > 0.4 * a.kg && b.flat == 0.0 && b.dry == 0.0;
-    if joint == Joint::Pivot && has(know, F::Turning) && round && pin && b.bendy < 0.5 && b.strong > 3.0 {
+    let house = a.room > 0.5 || b.room > 0.5;
+    if joint == Joint::Pivot && has(know, F::Turning) && !house && round && pin && b.bendy < 0.5 && b.strong > 3.0 {
         fits = true;
         c.turn = 1.0;
         c.turn_kg = a.kg;
@@ -725,7 +730,7 @@ fn joined(a: &Can, b: &Can, joint: Joint, know: Facts) -> Can {
         if a.wide > 0.3 && a.wide >= 0.3 * a.long && a.rough_area > 0.0 && has(know, F::Rolling) && b.edge == 0.0 {
             c.roll = 1.0;
         }
-    } else if joint == Joint::Socket && (a.turn > 0.0) != (b.turn > 0.0) && has(know, F::Turning) {
+    } else if joint == Joint::Socket && !house && (a.turn > 0.0) != (b.turn > 0.0) && has(know, F::Turning) {
         // Fixed on the turning part.
         let x = if a.turn > 0.0 { b } else { a };
         fits = true;
@@ -768,7 +773,8 @@ fn put_on_turning(c: &mut Can, x: &Can, know: Facts) {
     if x.long > 1.2 && x.flat == 0.0 && x.bind == 0.0 {
         c.beam = c.beam.max(x.long.min(5.0));
     }
-    if has(know, F::RoughRubs) && x.rough > 0.0 && x.rough_area > 0.03 && x.edge == 0.0 {
+    // Only something solid rubs well: grain falls into a hollow one.
+    if has(know, F::RoughRubs) && x.rough > 0.0 && x.rough_area > 0.03 && x.edge == 0.0 && x.dry == 0.0 {
         c.mill += x.rough * (x.edge_hard / (x.edge_hard + 1500.0)) * x.rough_area;
     }
     if x.blow > 0.0 && x.kg > 1.5 && x.rough_area < 0.03 {

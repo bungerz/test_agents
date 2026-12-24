@@ -108,6 +108,8 @@ pub struct Plan {
     pub food: Vec<(From, f32)>,
     /// hours a month that food would take, and everything
     pub hours: f32,
+    /// costly things: hours to make one, and hours a year it would save this hearth if it were there to use
+    pub together: Vec<(f32, f32)>,
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct Made {
@@ -210,6 +212,9 @@ pub struct Hearth {
     pub doing: Option<(DesignId, f32)>,
     /// how fine others look, in kg x shine for each mouth
     pub seen_fine: f32,
+    /// things their groups keep here for all: which group, and which thing; and hours a year they save by them
+    pub shared: Vec<(u32, DesignId)>,
+    pub from_shared: f32,
     pub mouths: f32,
     pub hands: f32,
     pub tries: f32,

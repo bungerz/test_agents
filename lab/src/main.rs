@@ -146,7 +146,9 @@ fn run() {
     println!("seed {}: home {:.1} C ({:.0} to {:.0}), {:.0} mm, river {:.1}, soil {:.2}, open {:.2}", w.seed, s.warm, w.land.warmth(home, 0), w.land.warmth(home, 6), s.rain, s.river, s.soil, s.open);
     let t = std::time::Instant::now();
     let mut seen = w.log.events.len();
+    let mut shots = vec![];
     let from = (w.month / 12).max(0);
+    let taught = if arg("--teach", 0.0) > 0.0 { teach(&mut w, arg("--teach", 0.0) as u64) } else { vec![] };
     for y in 0..years {
         for _ in 0..12 {
             w.step();
@@ -161,6 +163,7 @@ fn run() {
                     Event::Agreed { group, from, who, groups, rules, forced } => println!("      year {:>4}: {who} hearths or groups ({groups} groups) agree{}, group {group} after {from}: {}", m / 12, if *forced { " under threat" } else { "" }, rules.iter().map(|r| r.say()).collect::<Vec<_>>().join("; ")),
                     Event::Changed { group, rules } => println!("      year {:>4}: group {group} changes its words: {}", m / 12, rules.iter().map(|r| r.say()).collect::<Vec<_>>().join("; ")),
                     Event::Parted { group, most, years } => println!("      year {:>4}: group {group} is no more, after {years} years, at most {most} hearths", m / 12),
+                    Event::Shared { group, d, cost, folk } => println!("      year {:>4}: group {group} makes something for all of its {folk} hearths there, in {cost:.0} hours: {}", m / 12, w.n.name(*d)),
                     Event::Found { idea, .. } => println!("      year {:>4}: {}", m / 12, w.ideas.say(&w.n, *idea)),
                 }
             }
@@ -170,12 +173,25 @@ fn run() {
         if keep > 0 && (w.month / 12) % keep == 0 {
             w.save(&format!("{}-{}.bin", word("--name").unwrap_or("world".into()), w.month / 12)).unwrap();
         }
+        if let Some(_) = word("--record") {
+            if (w.month / 12) % arg("--each", 10.0) as i32 == 0 {
+                shots.push(watch::record::snapshot(&mut w));
+            }
+        }
         use std::io::Write;
         std::io::stdout().flush().unwrap();
-        let c = w.log.years.last().unwrap();
+        let c = w.log.years.last().unwrap().clone();
         if y % every == every - 1 || c.people == 0 {
             println!("{:>5}: {:>5} people {:>4} hearths {:>3} squares (most {:>3}) | born {:>3} died {:>3} hungry {:>3} | fed {:.2} spare {:.2} moves {:.2} | sown {:.2} kept {:.2} stored {:.2} | {:>2} facts {:>3} ways | {:.0} s",
                 c.year, c.people, c.hearths, c.squares, c.biggest, c.born, c.died, c.starved, c.fed, c.spare, c.moves, c.sown, c.kept, c.stored, c.facts, c.ways, t.elapsed().as_secs_f32());
+        }
+        if !taught.is_empty() && y % every == every - 1 {
+            let know = |i: u32| w.people.iter().filter(|p| p.alive && p.ways.iter().any(|x| x.0 == i)).count();
+            let grown = w.people.iter().filter(|p| p.alive && w.month - p.born > 180).count().max(1);
+            let kept = taught.iter().filter(|&&i| know(i) * 10 > grown).count();
+            let used = taught.iter().filter(|&&i| w.ideas.get(i).users * 50 > c.hearths).count();
+            let h = watch::height(&mut w);
+            println!("        of {} ways taught, {kept} are still known to one grown person in ten, {used} used by one hearth in fifty; storeys {} ({}), ways {}", taught.len(), h.storeys, h.top, h.ways);
         }
         if c.people == 0 {
             break;
@@ -183,6 +199,10 @@ fn run() {
     }
     println!("{} designs, {} outcomes, {} ideas, {} tries, {} plans", w.n.t.list.len(), w.n.outcomes.len(), w.ideas.list.len(), w.log.tries, w.log.plans);
     println!("reached year {} (began at {from})", w.month / 12);
+    if let Some(f) = word("--record") {
+        let r = watch::record::finish(&mut w, shots);
+        watch::record::write(&r, &f);
+    }
     if let Some(f) = word("--save") {
         w.save(&f).unwrap();
     }
@@ -191,7 +211,7 @@ fn run() {
         println!("sowing so far: patches wanted {:.0}, sown {:.0}; stopped for lack of seed {:.0}, of ground {:.0}, of time {:.0}; ripened {:.0} ha with {:.0} kg, of which reaped {:.0} kg", s[0], s[4], s[1], s[2], s[3], s[5], s[6], s[7]);
     }
     if flag("--time") {
-        println!("seconds: {}", ["nature", "bodies", "meet", "plan", "feed", "make", "notice", "wonder", "roam"].iter().zip(&w.log.time).map(|(n, t)| format!("{n} {t:.1}")).collect::<Vec<_>>().join(", "));
+        println!("seconds: {}", ["nature", "bodies", "meet", "plan", "feed", "make", "notice", "wonder", "roam", "(pass on)", "(parts)", "(other)"].iter().zip(&w.log.time).map(|(n, t)| format!("{n} {t:.1}")).collect::<Vec<_>>().join(", "));
     }
     if flag("--sources") {
         sources(&mut w);
@@ -203,6 +223,27 @@ fn run() {
         groups(&w, every);
     }
     if flag("--strife") {
+        use world::pact::{Do, When, Who};
+        // How do hearths live by the words they agreed to?
+        println!("hearths by the words they live by: share, robbed of (share of store a month), hours lost a year, store, spare, close by others in same group");
+        let all = w.alive().count() as f32;
+        let mut rows: std::collections::BTreeMap<&str, [f32; 6]> = Default::default();
+        for h in w.alive() {
+            let ps: Vec<&world::pact::Pact> = h.pacts.iter().map(|&p| &w.pacts[p as usize]).collect();
+            let has = |f: &dyn Fn(&world::pact::Rule) -> bool| ps.iter().any(|p| p.rules.iter().any(|r| f(r)));
+            let leave = has(&|r| r.act == Do::Leave && r.whom != Who::Stranger);
+            let bite = has(&|r| matches!(r.when, When::Harmed | When::Broken) && matches!(r.act, Do::Take | Do::Hit | Do::DriveOut | Do::Shun));
+            let watch = has(&|r| r.act == Do::Watch);
+            let come = has(&|r| r.act == Do::Come);
+            let near = { let n = w.here[h.sq as usize].len() as f32 - 1.0; if n < 1.0 { 1.0 } else { w.here[h.sq as usize].iter().filter(|&&x| x != h.slot && ps.iter().any(|p| p.folk.contains(&x))).count() as f32 / n } };
+            for (n, y) in [("in no group", ps.is_empty()), ("in a group", !ps.is_empty()), ("leave alone, nothing follows", leave && !bite), ("leave alone, something follows", leave && bite), ("only something follows", !leave && bite), ("keep watch", watch), ("stand by each other", come), ("many near in same group", near > 0.5), ("few near in same group", near <= 0.5 && !ps.is_empty())] {
+                if y {
+                    let e = rows.entry(n).or_default();
+                    for (i, v) in [1.0, h.robbed, h.hurt, h.usual, h.spare, near].into_iter().enumerate() { e[i] += v; }
+                }
+            }
+        }
+        for (n, e) in rows { println!("  {n:<32}{:>5.2} {:>6.3} {:>6.0} {:>6.0} {:>5.2} {:>5.2}", e[0] / all, e[1] / e[0], e[2] / e[0], e[3] / e[0], e[4] / e[0], e[5] / e[0]); }
         println!("year: taken, seen, got back, hours lost for each hearth | raids, hours lost for each hearth, fights, killed for 1,000 people");
         for c in w.log.years.iter().rev().step_by(every.max(1) as usize).take(12).collect::<Vec<_>>().into_iter().rev() {
             let n = c.hearths.max(1) as f32;
@@ -263,8 +304,10 @@ fn months(w: &world::world::World) {
         }
         let health: f32 = h.who.iter().map(|&p| w.people[p as usize].health).sum::<f32>() / h.who.len().max(1) as f32;
         let ages: Vec<String> = h.who.iter().map(|&p| format!("{}{}", if w.people[p as usize].woman { "w" } else { "m" }, (w.month - w.people[p as usize].born) / 12)).collect();
-        println!("  y{} m{:>2} hearth {:>3} at {:>4}: mouths {:.1} hands {:.1} fed {:.2} fat {:.2} spare {:.2} lean {:.2} health {:.2} plan food {:.0} h | {} | {}",
-            (w.month - 1) / 12, m, h.id, h.sq, h.mouths, h.hands, h.fed, h.fat, h.spare, h.lean[m as usize], health, h.plan.hours, ages.join(" "),
+        let own: Vec<&world::life::Patch> = w.fields_at[h.sq as usize].iter().map(|&p| &w.patches[p as usize]).filter(|p| p.by == h.id).collect();
+        let store: Vec<String> = (0..w.foods.len().min(h.ready.len())).filter(|&f| h.food[f] * h.ready[f].kcal > 0.05 * 66_000.0 * h.mouths).map(|f| format!("{} {:.1}", w.n.m.get(w.foods[f]).name, h.food[f] * h.ready[f].kcal / (66_000.0 * h.mouths.max(0.1)))).collect();
+        println!("  y{} m{:>2} hearth {:>3} at {:>4} since {:>3}: store {:>4.1} mo [{}] sown {:.1} ha ripe {:.0} kg grown {:.2} safe {:.2} herd {:.0} robbed {:.2} moves {:.2} careful {:.2} | mouths {:.1} hands {:.1} fed {:.2} fat {:.2} spare {:.2} lean {:.2} health {:.2} plan food {:.0} h | {} | {}",
+            (w.month - 1) / 12, m, h.id, h.sq, (w.month - h.since), h.months_of_food(), store.join(", "), own.iter().filter(|p| p.sown > 0.0).map(|p| p.ha).sum::<f32>(), own.iter().map(|p| p.ripe).sum::<f32>(), h.grown.iter().cloned().fold(0.0, f32::max), h.safe, h.herd.iter().map(|x| x.n).sum::<f32>(), h.robbed, h.moves, h.careful, h.mouths, h.hands, h.fed, h.fat, h.spare, h.lean[m as usize], health, h.plan.hours, ages.join(" "),
             h.plan.food.iter().map(|f| format!("{:?} {:.0}k", f.0, f.1 / 1000.0)).collect::<Vec<_>>().join(", "));
     }
 }
@@ -354,6 +397,18 @@ fn look(w: &mut world::world::World) {
     for n in watch::names(w) {
         println!("  {} {:<30} {}", if n.fits { "YES" } else { " no" }, n.name, n.how);
     }
+    let mut common: std::collections::BTreeMap<u32, (u32, f32)> = Default::default();
+    for p in w.pacts.iter().filter(|p| p.alive) {
+        for g in &p.gear {
+            let e = common.entry(g.d).or_default();
+            e.0 += 1;
+            e.1 += g.used;
+        }
+    }
+    let mut v: Vec<_> = common.into_iter().collect();
+    v.sort_by(|a, b| b.1 .1.partial_cmp(&a.1 .1).unwrap());
+    println!("  kept in common (groups, hours of use last month; made since the start of the last year: {}): {}", w.log.years.last().map_or(0, |y| y.shared), v.iter().take(12).map(|x| format!("{} ({}, {:.0} h)", w.n.name(x.0), x.1 .0, x.1 .1)).collect::<Vec<_>>().join("; "));
+    println!("  finery {:.2} a hearth, others' as they see it {:.2}", w.alive().map(|h| w.finery(h)).sum::<f32>() / w.alive().count().max(1) as f32, w.alive().map(|h| h.seen_fine).sum::<f32>() / w.alive().count().max(1) as f32);
     let v = watch::unnamed(w);
     println!("  sentences without a name that 5% of hearths live by: {}", if v.is_empty() { "none".into() } else { v.iter().take(12).map(|x| format!("{} ({} hearths)", x.0, x.1)).collect::<Vec<_>>().join("; ") });
 }
@@ -444,10 +499,59 @@ fn deals(w: &world::world::World) {
     println!("  hearths with 60 hours a month in one craft: {}", craft.iter().enumerate().filter(|x| *x.1 > 0).map(|(c, n)| format!("{} {n}", world::ideas::CRAFT_NAMES[c])).collect::<Vec<_>>().join(", "));
 }
 
+/// Test only: a tireless searcher looks for the best life at the most crowded place, and everyone in the world is taught what it found.
+/// Whether they keep it shows whether such things pay in a world like theirs.
+fn teach(w: &mut world::world::World, tries: u64) -> Vec<u32> {
+    use trials::{plan::Site, stairs::Search};
+    let home = (0..w.mouths_at.len()).max_by(|&a, &b| w.mouths_at[a].partial_cmp(&w.mouths_at[b]).unwrap()).unwrap();
+    let people = arg("--people", 200.0) as f32;
+    let site = Site::from_map(&w.n, &w.k, &w.land, &w.life, home, 2).for_people(people, arg("--per-km2", 3.0) as f32);
+    let k = w.k.clone();
+    let mut s = Search::new(&mut w.n, &k, &site, people, 1.0, 77);
+    s.book.facts = !0;
+    let (log, now) = s.run(&mut w.n, tries, false);
+    let last = log.last().unwrap();
+    println!("the searcher at square {home}: {:.1} hours a month at first, {:.1} at the end, {}", log[0].hours, last.hours, last.what.split(';').next().unwrap());
+    // Everything that the best life is made with.
+    let mut todo: Vec<u32> = now.tool.iter().copied().chain(now.goods.iter().map(|g| g.0)).chain(now.uses.iter().map(|u| u.0)).collect();
+    let mut seen = std::collections::HashSet::new();
+    let mut ways = vec![];
+    while let Some(d) = todo.pop() {
+        if d == u32::MAX || !seen.insert(d) {
+            continue;
+        }
+        let Some(&i) = now.way.get(d as usize) else { continue };
+        let Some(t) = s.book.ways.get(i as usize) else { continue };
+        todo.extend([t.on, t.also, t.with, t.fuel]);
+        ways.push((*t, d));
+    }
+    ways.reverse();
+    let ids: Vec<u32> = ways.iter().map(|(t, d)| { let g = world::heads::general(&w.n, t); w.ideas.add(&w.n, g, *d, [u32::MAX; 2], 0, w.month, home as u16, world::ideas::Origin::Tried) }).collect();
+    for &i in &ids {
+        println!("   taught: {}", w.ideas.say(&w.n, i));
+    }
+    let everyone: Vec<u32> = w.alive().flat_map(|h| h.who.clone()).collect();
+    for p in everyone {
+        if w.month - w.people[p as usize].born > 144 {
+            for &i in &ids {
+                world::heads::learn_way(&mut w.people[p as usize], i);
+            }
+            w.people[p as usize].facts = !0;
+        }
+    }
+    for h in &mut w.hearths {
+        h.news = true;
+        h.stale = true;
+    }
+    ids
+}
+
+
 /// One more year, watching who goes hungry, when, and what they had.
 fn hunger(w: &mut world::world::World) {
     let mut by = [[0.0f32; 6]; 12];
     let mut groups = [[0.0f32; 12]; 2];
+    let mut bins: std::collections::BTreeMap<(&str, String), [f32; 3]> = Default::default();
     for _ in 0..12 {
         let m = w.month.rem_euclid(12) as usize;
         w.step();
@@ -460,12 +564,28 @@ fn hunger(w: &mut world::world::World) {
             b[3] += kcal;
             b[4] += h.lean[m];
             b[5] += h.fat;
+            if m < 4 {
+                let cut = |x: f32, at: &[f32]| { let i = at.iter().filter(|a| x >= **a).count(); if i == 0 { format!("under {}", at[0]) } else { format!("{} and more", at[i - 1]) } };
+                let own = w.fields_at[h.sq as usize].iter().filter(|&&p| w.patches[p as usize].by == h.id && w.patches[p as usize].idle < 24).count() as f32;
+                let hungry = (h.fed < 0.9) as i32 as f32;
+                for (n, v) in [("years here", cut((w.month - h.since) as f32 / 12.0, &[1.0, 3.0, 10.0])), ("patches", cut(own, &[1.0, 4.0, 8.0, 16.0])), ("age of hearth", cut((w.month - h.born) as f32 / 12.0, &[2.0, 5.0, 15.0, 40.0])), ("robbed", cut(h.robbed, &[0.02, 0.1, 0.3])), ("animals", cut(h.herd.iter().map(|x| x.n).sum(), &[1.0, 5.0, 15.0])), ("mouths for a pair of hands", cut(h.mouths / h.hands.max(0.1), &[1.0, 1.5, 2.0, 3.0])), ("groups", cut(h.pacts.len() as f32, &[1.0, 2.0])), ("months of store", cut(kcal, &[0.1, 0.5, 1.0, 3.0]))] {
+                    let e = bins.entry((n, v)).or_default();
+                    e[0] += 1.0;
+                    e[1] += hungry;
+                    e[2] += h.careful;
+                }
+            }
             let g = &mut groups[if h.fed < 0.9 { 1 } else { 0 }];
             let grown = h.who.iter().filter(|&&p| w.month - w.people[p as usize].born > 180).count() as f32;
             for (i, v) in [1.0, h.mouths, h.hands, grown, h.spare, kcal, h.moves, w.mouths_at[h.sq as usize], (w.month - h.born) as f32 / 12.0, (w.month - h.since) as f32 / 12.0, h.herd.iter().map(|x| x.n).sum::<f32>(), h.gear.len() as f32].into_iter().enumerate() {
                 g[i] += v;
             }
         }
+    }
+    println!("month: why they stopped laying by: nothing worth it, enough, no room, no time");
+    for (m, s) in w.log.stop.iter().enumerate() {
+        let all: f64 = s.iter().sum::<f64>().max(1.0);
+        println!("  {m:>2}: {:.2} {:.2} {:.2} {:.2}", s[0] / all, s[1] / all, s[2] / all, s[3] / all);
     }
     println!("month: hearths, fed, share hungry, months of food in store, hours for 1,000 kcal, reserve in the body");
     for (m, b) in by.iter().enumerate() {
@@ -474,6 +594,11 @@ fn hunger(w: &mut world::world::World) {
     println!("              months  mouths hands grown spare store moves crowd  age  here animals things");
     for (n, g) in ["fed", "hungry"].iter().zip(&groups) {
         println!("  {n:<8} {:>9} {}", g[0], g[1..].iter().map(|x| format!("{:>6.2}", x / g[0].max(1.0))).collect::<String>());
+    }
+    println!("January to April: share of all hearth months, share of them hungry, food reckoned with beyond need");
+    let all: f32 = bins.iter().filter(|x| x.0 .0 == "groups").map(|x| x.1[0]).sum();
+    for ((n, v), e) in &bins {
+        println!("  {n:<28}{v:<16}{:>5.2} {:>5.2} {:>5.2}", e[0] / all, e[1] / e[0], e[2] / e[0]);
     }
     let has = |f: world::facts::F| w.alive().filter(|h| world::facts::has(h.facts, f)).count();
     use world::facts::F;

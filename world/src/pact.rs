@@ -6,6 +6,7 @@
 use crate::log::Event;
 use crate::luck::Luck;
 use crate::people::*;
+use crate::plan::BOUGHT;
 use crate::things::*;
 use crate::world::World;
 use serde::{Deserialize, Serialize};
@@ -96,6 +97,15 @@ pub struct Member {
     /// hours a year lost to others when they joined
     pub hurt: f32,
 }
+/// A thing that a group keeps for all its people.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Shared {
+    pub d: DesignId,
+    pub n: f32,
+    /// hours of use last month, and so far in this one
+    pub used: f32,
+    pub now: f32,
+}
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Pact {
     pub id: u32,
@@ -113,7 +123,7 @@ pub struct Pact {
     /// agreed to because the other side was stronger
     pub forced: bool,
     pub food: [f32; FOODS],
-    pub gear: Vec<Item>,
+    pub gear: Vec<Shared>,
     /// hours of work put in and not used yet
     pub hours: f32,
     /// hours of keeping watch in the last month
@@ -516,6 +526,10 @@ impl World {
             *at.entry(self.hearths[x as usize].sq).or_default() += 1;
         }
         if let Some((&s, _)) = at.iter().max_by_key(|x| (*x.1, std::cmp::Reverse(*x.0))) {
+            if p.sq != s {
+                // What is heavy stays where it was.
+                p.gear.retain(|g| self.n.t.get(g.d).can.kg < 30.0);
+            }
             p.sq = s;
         }
         // Stores rot here as anywhere.
@@ -524,6 +538,13 @@ impl World {
                 p.food[f] *= (-1.0 / self.k.food(self.foods[f]).keeps.max(0.1)).exp() * 0.96;
             }
         }
+        for g in &mut p.gear {
+            let c = &self.n.t.get(g.d).can;
+            g.n -= (g.now / if c.life <= 0.0 { 1e6 } else { c.life }).max(1.0 / self.n.t.months(g.d).max(1.0));
+            g.used = g.now;
+            g.now = 0.0;
+        }
+        p.gear.retain(|g| g.n >= 0.34);
         for k in &mut p.kept {
             k[0] *= 0.98;
             k[1] *= 0.98;
@@ -965,7 +986,7 @@ impl World {
     /// Work put in together goes where they think it does most good: a wall, a road, water for the fields.
     fn build(&mut self, i: u32, _m: usize) {
         let p = &self.pacts[i as usize];
-        if p.hours < 50.0 || !p.alive {
+        if p.hours < 50.0 || !p.alive || (self.month + p.id as i32) % 6 != 0 {
             return;
         }
         let sq = p.sq as usize;
@@ -983,6 +1004,29 @@ impl World {
         let ditch = if near.iter().any(|h| crate::facts::has(h.facts, crate::facts::F::WaterGrows)) && land.river > 0.3 { crops / (120.0 * self.ha_at[sq].max(1.0)) * (1.2 - land.rain / 900.0).max(0.0) } else { 0.0 };
         let _ = n;
         let best = if wall >= road && wall >= ditch { 0 } else if road >= ditch { 1 } else { 2 };
+        // Or something that all of them can use?
+        let slots: Vec<u32> = near.iter().map(|h| h.slot).collect();
+        if let Some((d, maker, cost, good)) = self.best_for_all(&slots, sq, q * 12.0, i) {
+            if good > [wall, road, ditch][best] {
+                if q < cost {
+                    // They go on putting work into it.
+                    return;
+                }
+                self.pacts[i as usize].hours -= cost;
+                let mut h = std::mem::take(&mut self.hearths[maker as usize]);
+                let mut tr = crate::step::Traces::default();
+                self.made_by(&mut h, d, 1.0, &mut tr);
+                self.hearths[maker as usize] = h;
+                self.pacts[i as usize].gear.push(Shared { d, n: 1.0, used: 0.0, now: 0.0 });
+                self.log.now.built += cost;
+                self.log.now.shared += 1;
+                self.log.events.push((self.month, sq as u16, Event::Shared { group: self.pacts[i as usize].id, d, cost, folk: slots.len() as u16 }));
+                for s in slots {
+                    self.hearths[s as usize].news = true;
+                }
+                return;
+            }
+        }
         self.pacts[i as usize].hours = 0.0;
         if [wall, road, ditch][best] <= 1e-6 {
             return;
@@ -996,6 +1040,53 @@ impl World {
         }
         self.works[sq][best] += q;
         self.log.now.built += q;
+    }
+
+    /// Among the things a few of them know how to make: which would save them all most for the work it takes?
+    /// Gives back the thing, who would make it, hours for it, and hours saved in a year for each hour put in.
+    fn best_for_all(&self, near: &[u32], sq: usize, most: f32, group: u32) -> Option<(DesignId, u32, f32, f32)> {
+        if near.len() < 2 {
+            return None;
+        }
+        let step = (near.len() / 24).max(1);
+        let some: Vec<&Hearth> = near.iter().step_by(step).map(|&x| &self.hearths[x as usize]).collect();
+        let many = near.len() as f32 / some.len() as f32;
+        let beasts = some.iter().map(|h| crate::plan::pulling(&self.k, h)).fold(0.0, f32::max);
+        let power = Power { beasts, ..self.places[sq].as_ref()?.power };
+        let have: Vec<DesignId> = self.pacts[group as usize].gear.iter().filter(|g| g.n > 0.5 && g.used < 180.0).map(|g| g.d).collect();
+        let mut best: Option<(DesignId, u32, f32, f32)> = None;
+        let turn = (self.month / 6) as usize;
+        for j in 0..some.len().min(3) {
+            let h = some[(turn + j * 5) % some.len()];
+            for c in &h.plan.cost {
+                if c.idea >= BOUGHT || c.hours < 10.0 || c.hours > most || self.n.t.is_bulk(c.d) || have.contains(&c.d) {
+                    continue;
+                }
+                let g = self.n.t.get(c.d);
+                let sp = if driven(&g.can, &power) { speeds(&g.can, crate::facts::ALL_FACTS, &power, true) } else { g.speed };
+                let (mut saved, mut used) = (0.0f32, 0.0f32);
+                for t in 0..TASKS {
+                    if sp[t] > HANDS[t] * 1.5 {
+                        for x in &some {
+                            if sp[t] > x.speed[t] * 1.05 {
+                                let new = x.load[t] * x.speed[t] / sp[t];
+                                saved += x.load[t] - new;
+                                used += new;
+                            }
+                        }
+                    }
+                }
+                let (saved, used) = (saved * many * 12.0, used * many);
+                // One thing serves one pair of hands at a time.
+                let part = (crate::body::HOURS / used.max(1.0)).min(1.0);
+                let keep = c.hours * crate::plan::share(g.can.life, self.n.t.months(c.d), used * part) * used * part * 12.0;
+                let good = (saved * part - keep) / c.hours;
+                if good > 0.0 && best.map_or(true, |b| good > b.3) {
+                    best = Some((c.d, h.slot, c.hours, good));
+                }
+            }
+        }
+        best
     }
 
     // ---------- how it comes about ----------
@@ -1154,7 +1245,9 @@ impl World {
         // It lasts for some years.
         let wall = h.hurt * (1.0 - (wall_help(w[0]) / wall_help(w[0] + 4.0 * hours)).powi(2)) * 0.8;
         let road = h.load[Task::Haul as usize] * 12.0 * (1.0 - road_help(w[1]) / road_help(w[1] + 4.0 * hours));
-        wall.max(road)
+        // Something they could all use: they put it off until enough work has gone into it.
+        let thing = h.plan.together.iter().filter(|x| x.0 < 4.0 * hours).map(|x| x.1 * 0.7).fold(0.0, f32::max);
+        wall.max(road).max(thing) + h.from_shared
     }
 
     fn picture(&self, h: &Hearth, folk: &[u32], first: Option<u32>) -> Picture {

@@ -567,6 +567,12 @@ impl World {
 
     /// Which parts of this thing would have to come from others, and how much of each?
     pub(crate) fn leaves(&mut self, h: &Hearth, d: DesignId, q: f32) -> Vec<(DesignId, f32)> {
+        let clock = std::time::Instant::now();
+        let r = self.leaves_(h, d, q);
+        self.log.time[10] += clock.elapsed().as_secs_f64();
+        r
+    }
+    fn leaves_(&mut self, h: &Hearth, d: DesignId, q: f32) -> Vec<(DesignId, f32)> {
         let mut out: Vec<(DesignId, f32)> = vec![];
         let mut todo = vec![(d, q)];
         let mut steps = 0;

@@ -83,6 +83,12 @@ pub fn share(life: f32, months: f32, hours: f32) -> f32 {
 }
 
 pub const WANTS: usize = 5;
+/// the wish to look as fine as others
+pub const FINE: usize = 4;
+/// how much is made of a thing nobody around here has
+pub const NEW: f32 = 2.4;
+const BIG: usize = 4;
+const COSTLY: [f32; BIG] = [100.0, 400.0, 1600.0, 8000.0];
 pub const WANT_NAMES: [&str; WANTS] = ["clothes", "roof", "store", "cooking pot", "fine thing"];
 /// How much of this want one such thing fills.
 pub fn good_for(c: &Can, g: usize, know: Facts) -> f32 {
@@ -91,9 +97,17 @@ pub fn good_for(c: &Can, g: usize, know: Facts) -> f32 {
         1 if c.room > 2.0 && has(know, F::CoverDry) => c.cover,
         2 if (c.closed > 0.5 || c.kg < 60.0) && has(know, F::Hollow) => c.dry.min(20000.0),
         3 if c.heat_ok > 650.0 && has(know, F::Tight) && c.wet > 0.5 => c.wet,
-        4 if c.shine > 0.6 && c.kg < 0.5 => c.kg * c.shine,
+        4 => beauty(c),
         _ => 0.0,
     }
+}
+
+/// What strikes the eye: things that shine, that light goes through, that are made very exactly. Bigger ones do so more.
+/// How much people make of it also depends on how seldom they see such a thing (see `World::rare`).
+#[inline]
+pub fn beauty(c: &Can) -> f32 {
+    let look = c.shine.max(c.clear) + if c.parts > 0.0 { 0.05 * c.fine.min(9.0) } else { 0.0 };
+    if look < 0.55 || c.kg < 0.002 { 0.0 } else { (look - 0.4) * 1.5 * (c.kg / 0.1).powf(0.3).clamp(0.3, 3.0) }
 }
 
 /// How many units of each want a hearth has use for, and the trouble of going without, in hours a month.
@@ -106,7 +120,7 @@ pub fn wants(h: &Hearth, p: &Place) -> [(f32, f32); WANTS] {
         (4.0 * m, (3.0 + 5.0 * (p.rain / 800.0).min(2.0) + 4.0 * p.worst) * m),
         (150.0 * m, if keeps { 4.0 * m } else if h.has_fire { 0.5 * m } else { 0.2 * m }),
         (2.0 * m, if h.has_fire { 4.0 * m } else { 0.3 * m }),
-        ((0.01 + 1.2 * h.seen_fine) * m, (0.6 + if h.seen_fine > 0.0 { 2.0 } else { 0.0 }) * m),
+        (0.3 + 1.2 * h.seen_fine, (0.6 + 4.0 * h.seen_fine / (h.seen_fine + 1.0)) * m),
     ]
 }
 
@@ -327,8 +341,11 @@ impl World {
             h.ease[c] = crate::ways::eased(c, h.craft[c]);
         }
         let wood_km = self.wood_km(h.sq as usize);
+        let finery = self.finery(h);
+        let shared: Vec<DesignId> = h.shared.iter().map(|x| x.1).collect();
         let year = Year { k: &self.k, foods: &self.foods, food_of: &self.food_of, place: &place, know, crowd: self.crowd_near(h.sq as usize), ground: self.ground(h), grass: self.grass(h) };
-        let (n, ideas, s) = (&mut self.n, &self.ideas, &mut self.notes);
+        let region = self.region(h.sq as usize);
+        let (n, ideas, s, rares) = (&mut self.n, &self.ideas, &mut self.notes, &self.rares);
         s.begin(n.t.list.len());
         for &(c, x) in &h.special {
             s.special[c as usize] = practised(x);
@@ -350,6 +367,23 @@ impl World {
             if n.t.get(d).can.kg > 6.0 { m.min(stay) } else { m }
         };
         s.chosen.resize(h.ways.len(), (NONE, NONE));
+        // What the group keeps for all of them.
+        for &d in &shared {
+            let g = n.t.get(d);
+            let sp = if driven(&g.can, &power) { speeds(&g.can, ALL_FACTS, &power, settled) } else { g.speed };
+            for t in 0..TASKS {
+                if sp[t] > HANDS[t] * 1.02 && h.speed[t] >= sp[t] * 0.8 && 1.0 / h.speed[t] < each[t] {
+                    each[t] = 1.0 / h.speed[t];
+                    tool[t] = d;
+                    if g.can.edge_hard > 2500.0 {
+                        hard_each[t] = each[t];
+                        hard[t] = d;
+                    }
+                }
+            }
+        }
+        // For later, when they talk about working together: what would a costly thing save them, if they did not have to pay for it alone?
+        let mut together = [(0.0f32, 0.0f32); BIG];
         for round in 0..3 {
             let haul = each[Task::Haul as usize] * h.ease[CARRY];
             let chop = each[Task::Chop as usize] * h.ease[FELL];
@@ -390,6 +424,9 @@ impl World {
                         c += q * if d == t.fuel && (d == hard_wood || d == soft_wood) { dead_wood } else { s.cost[d as usize] };
                     }
                     for &(d, u) in &o.wears {
+                        if shared.contains(&d) {
+                            continue;
+                        }
                         let hours = if x.work != 255 && d == t.with { load[x.work as usize] } else { 3.0 };
                         c += s.cost[d as usize] * u * share(n.t.get(d).can.life, lasts(n, d), hours);
                     }
@@ -465,6 +502,7 @@ impl World {
             }
             // The best tool for each kind of work, counting what it costs to make and how soon it is gone.
             s.fires.clear();
+            s.fires.extend(shared.iter().filter(|&&d| { let c = &n.t.get(d).can; c.closed >= 0.5 && c.heat_ok >= 700.0 && c.room >= 0.005 }));
             for i in 0..s.seen.len() {
                 let d = s.seen[i];
                 let c = s.cost[d as usize];
@@ -478,6 +516,14 @@ impl World {
                 let machine = driven(&g.can, &power);
                 let sp = if machine { speeds(&g.can, ALL_FACTS, &power, settled) } else { g.speed };
                 let (life, months) = (g.can.life, lasts(n, d));
+                if round == 2 && c > 15.0 && !shared.contains(&d) {
+                    if let Some(b) = COSTLY.iter().position(|x| c <= *x) {
+                        let saves: f32 = 12.0 * (0..TASKS).filter(|&t| sp[t] > h.speed[t] * 1.05).map(|t| h.load[t] * (1.0 - h.speed[t] / sp[t])).sum::<f32>();
+                        if saves > together[b].1 {
+                            together[b] = (c, saves);
+                        }
+                    }
+                }
                 for t in 0..TASKS {
                     if sp[t] > HANDS[t] * 1.02 {
                         let e = (1.0 + c * share(life, months, load[t])) / sp[t];
@@ -513,12 +559,17 @@ impl World {
         wish.clear();
         let mut want = [0.0; WANTS];
         for (g, (units, trouble)) in wants(h, &place).into_iter().enumerate() {
+            let units = if g == FINE { units - finery } else { units };
+            if units <= 0.02 {
+                want[g] = 0.1;
+                continue;
+            }
             let mut best = (trouble * 0.95, NONE, 0.0, 0.0);
             for &d in &s.seen {
-                let v = good_for(&n.t.get(d).can, g, ALL_FACTS);
+                let v = good_for(&n.t.get(d).can, g, ALL_FACTS) * if g == FINE { rares.get(&(region, d)).copied().unwrap_or(NEW) } else { 1.0 };
                 if v > 0.0 && !n.t.is_bulk(d) {
                     let c = s.cost[d as usize];
-                    let count = (units / v).ceil().max(1.0);
+                    let count = (units / v).ceil().max(1.0).min(if g == FINE { 2.0 } else { 1e9 });
                     let month = c * count / lasts(n, d);
                     let filled = (v * count / units).min(1.0);
                     if month + trouble * (1.0 - filled) < best.0 {
@@ -528,7 +579,8 @@ impl World {
             }
             want[g] = best.0;
             if best.1 != NONE {
-                wish.push(Wish { d: best.1, n: best.2, gain: trouble - best.0, cost: best.3 });
+                let have = if g == FINE { h.has(best.1) } else { 0.0 };
+                wish.push(Wish { d: best.1, n: best.2 + have, gain: trouble - best.0, cost: best.3 * (best.2 + have) / best.2 });
             }
         }
         // Tools: how much easier would life be with them?
@@ -604,7 +656,7 @@ impl World {
         for &(c, _) in &h.special {
             s.special[c as usize] = practised(0.0);
         }
-        h.plan = Plan { month: self.month, sq: h.sq, tool, each, wish, cost, raw, hope, want, food, hours, parts: vec![] };
+        h.plan = Plan { month: self.month, sq: h.sq, tool, each, wish, cost, raw, hope, want, food, hours, parts: vec![], together: together.into_iter().filter(|x| x.1 > 1.0).collect() };
         h.stale = false;
         h.news = false;
         if h.plan.cost.iter().any(|c| c.idea == BOUGHT) {

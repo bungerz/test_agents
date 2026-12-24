@@ -89,6 +89,8 @@ pub struct World {
     pub pick: Vec<f32>,
     pub hunt: Vec<f32>,
     pub looked: Vec<i32>,
+    /// how much is made of each fine thing, by part of the land
+    pub rares: std::collections::BTreeMap<(u16, DesignId), f32>,
     pub hard_wood: DesignId,
     pub soft_wood: DesignId,
     pub charcoal: DesignId,
@@ -118,6 +120,7 @@ impl World {
         let c = land.sq.len();
         let bulk = ["hard wood", "soft wood", "charcoal", "coal"].map(|x| n.bulk(x));
         World {
+            rares: Default::default(),
             seed, salt: 0, month: START as i32, life, n, k: Arc::new(k), ideas: Ideas::default(), people: vec![], free_people: vec![], next_person: 0, hearths: vec![], free_hearths: vec![], next_hearth: 0,
             patches: vec![], free_patches: vec![], knobs, log: Log::default(), deeds: vec![], pacts: vec![], free_pacts: vec![], next_pact: 0, group_slot: Default::default(), works: vec![[0.0; 3]; c], wet: vec![1.0; c], foods, food_of, here: vec![vec![]; c], fields_at: vec![vec![]; c], mouths_at: vec![0.0; c],
             ha_at: vec![0.0; c], grazed_at: vec![0.0; c], places: vec![None; c], notes: Notes::default(), pick: vec![0.0; c * 32], hunt: vec![0.0; c * 16], looked: vec![-1; c],
