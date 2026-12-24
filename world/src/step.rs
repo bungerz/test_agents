@@ -324,6 +324,9 @@ impl World {
         let mut left = total;
         let mut tr = Traces::default();
 
+        let class = { let kcal: f32 = (0..self.foods.len()).map(|f| h.food[f] * h.ready.get(f).map_or(0.0, |r| r.kcal)).sum(); let x = kcal / (66_000.0 * mouths.max(0.5)); if x < 1.0 { 0 } else if x < 5.0 { 1 } else { 2 } };
+        self.log.hours[class][11] += 1.0;
+        self.log.hours[class][10] += total as f64;
         // Water, wood, carrying; keeping warm.
         let want = wants(h, &place);
         let have: [f32; WANTS] = std::array::from_fn(|g| h.gear.iter().map(|i| good_for(&self.n.t.get(i.d).can, g, ALL_FACTS) * i.n.min(1e6)).sum::<f32>());
@@ -333,6 +336,8 @@ impl World {
         let work = chores(h, &place, &h.speed, km, walls);
         let work = work.min(left * 0.6);
         left -= work;
+        self.log.hours[class][0] += work as f64;
+        let mut before = left;
         tr.used[Task::Haul as usize] += work;
         tr.craft[CARRY] += work;
         if h.has_fire {
@@ -344,12 +349,21 @@ impl World {
 
         // Food.
         let need = 66_000.0 * mouths * (1.0 + 0.12 * bare);
+        if self.knobs.deals && !self.knobs.proud && has(h.facts, F::DryKeeps) && h.months_of_food() < 0.5 && (h.lean[m] > 2.0 || h.fed < 0.98) {
+            left -= self.ask_for_food(h, need, 0.7 * left, m, &mut tr, &mut l);
+        }
         let clock = std::time::Instant::now();
             self.feed(h, &place, m, need, crew, &mut left, &mut tr, &mut l);
         self.log.time[4] += clock.elapsed().as_secs_f64();
+        self.log.hours[class][1] += (before - left) as f64;
+        before = left;
         self.herd(h, m, &mut left, &mut tr, &mut l);
+        self.log.hours[class][2] += (before - left) as f64;
+        before = left;
         h.dung = h.dung * 0.95 + 15.0 * h.mouths;
         self.work_fields(h, &place, m, &mut left, &mut tr);
+        self.log.hours[class][3] += (before - left) as f64;
+        before = left;
 
         // Things.
         let clock = std::time::Instant::now();
@@ -361,6 +375,8 @@ impl World {
                 self.log.time[9] += clock.elapsed().as_secs_f64();
             }
         self.log.time[5] += clock.elapsed().as_secs_f64();
+        self.log.hours[class][4] += (before - left) as f64;
+        before = left;
         self.wear(h, &place, &tr);
 
         // Thoughts.
@@ -373,6 +389,8 @@ impl World {
         self.log.time[7] += clock.elapsed().as_secs_f64();
         }
 
+        self.log.hours[class][5] += (before - left) as f64;
+        self.log.hours[class][6] += left as f64;
         h.free = left;
         h.robbed *= 0.96;
         h.hurt *= 1.0 - 0.3 / 12.0;
@@ -423,7 +441,7 @@ impl World {
         let fuel = 0.03 + carry * 0.8;
         // What a food is worth later in the year: the dearest month it could be kept for.
         let closed = h.gear.iter().map(|i| { let c = &self.n.t.get(i.d).can; if c.closed > 0.5 || c.dry > 0.0 && c.kg < 60.0 { c.dry * i.n } else { 0.0 } }).sum::<f32>();
-        let mice = if closed > 50.0 * h.mouths { 0.99 } else { 0.93f32 };
+        let mice = if closed > 50.0 * h.mouths { crate::deal::MICE_CLOSED } else { crate::deal::MICE };
         let later = |keeps: f32, ready: f32, h: &Hearth| -> f32 {
             if !plans_ahead {
                 return 0.0;
@@ -507,6 +525,8 @@ impl World {
             self.log.bring(s.kind as usize, 3, got);
         }
         let rest = *left * 0.04;
+        let month_hours = *left;
+        let mut from_store = 0.0f32;
         let mut dearest = 0.0f32;
         let mut wanted = need * (1.0 + 0.15 * (1.0 - h.fat));
         let mut rounds = 0;
@@ -515,6 +535,9 @@ impl World {
         while rounds < 150 {
             rounds += 1;
             let hungry = got < wanted;
+            // Hours there are for each 1,000 kcal still missing: whoever cannot find enough out there in that time eats what is at home.
+            let afford = (*left - rest).max(0.0) * 1000.0 / (wanted - got).max(1.0);
+            let price = |b: &Bite| if b.kind == 3 { b.cost + b.keep } else if b.cost > afford { b.cost + 100.0 } else { b.cost };
             let mut best: Option<usize> = None;
             for (i, b) in bites.iter().enumerate() {
                 if b.kg <= 0.01 {
@@ -522,8 +545,7 @@ impl World {
                 }
                 if hungry {
                     // Taking from the store costs what the food would have been worth later.
-                    let c = if b.kind == 3 { b.cost + b.keep } else { b.cost };
-                    if best.map_or(true, |j: usize| c < bites[j].cost + if bites[j].kind == 3 { bites[j].keep } else { 0.0 }) {
+                    if best.map_or(true, |j: usize| price(b) < price(&bites[j])) {
                         best = Some(i);
                     }
                 } else if b.kind != 3 && b.keep > (b.take * 1000.0 / b.kcal) * 1.05 {
@@ -555,6 +577,8 @@ impl World {
                     self.log.bring(if b.kind == 2 { self.patches[b.idx as usize].line.kind as usize } else { b.idx as usize }, b.kind as usize, taken * b.kcal);
                 }
                 *left -= kg * per_kg;
+                self.log.hours[0][7 + (b.kind == 3) as usize] += (kg * b.ready) as f64;
+                self.log.hours[1][7 + (b.kind == 2) as usize + 2 * (b.kind == 1) as usize] += (kg * b.take) as f64;
                 tr.craft[COOK] += kg * b.ready * 0.4;
                 tr.used[Task::Grind as usize] += kg * b.ready * 0.6;
                 tr.craft[GRINDING] += kg * b.ready * 0.6;
@@ -562,6 +586,7 @@ impl World {
                     1 => meat += taken * b.kcal,
                     2 => self.log.eaten_sown += (taken * b.kcal) as f64,
                     3 => {
+                        from_store += taken * b.kcal;
                         self.log.eaten_stored += (taken * b.kcal) as f64;
                         self.log.eaten_sown += (taken * b.kcal * h.grew(b.food as usize)) as f64;
                     }
@@ -597,6 +622,7 @@ impl World {
                 self.log.bring(if b.kind == 2 { self.patches[b.idx as usize].line.kind as usize } else { b.idx as usize }, b.kind as usize, taken * b.kcal);
                 tr.stored += taken;
                 *left -= kg * b.take;
+                self.log.hours[2][7 + (b.kind == 2) as usize] += (kg * b.take) as f64;
                 self.dearer(&mut bites[i], kg, part);
             }
         }
@@ -644,9 +670,23 @@ impl World {
         h.careful = if h.fed < 0.97 { (h.careful + 0.08).min(0.6) } else { h.careful * 0.996 };
         wanted = 0.0;
         let _ = wanted;
-        // What one more meal would have cost.
-        let next = bites.iter().filter(|b| b.kind != 3 && b.kg > 1.0).map(|b| b.cost).fold(8.0f32, f32::min).max(dearest * 0.9);
-        let next = if full < 0.97 { 8.0 } else { next };
+        // What would they have had to do this month without what lay at home?
+        bites.retain(|b| b.kind != 3 && b.kg > 1.0);
+        bites.sort_unstable_by(|a, b| a.cost.partial_cmp(&b.cost).unwrap());
+        let (mut open, mut hours, mut next) = (from_store.max(0.02 * need), 0.0, 8.0f32);
+        for b in &bites {
+            let q = open.min(b.kg * b.kcal * 0.5);
+            open -= q;
+            hours += 1.2 * q * b.cost / 1000.0;
+            if hours > 0.9 * month_hours {
+                break;
+            }
+            if open <= 0.0 {
+                next = b.cost * 1.1;
+                break;
+            }
+        }
+        let next = if full < 0.97 { 8.0 } else { next.max(dearest * 0.9) };
         h.lean[m] += 0.35 * (next.clamp(0.02, 8.0) - h.lean[m]);
         for f in 0..self.foods.len() {
             h.dear[f] = h.food_worth(f, k.food(self.foods[f]).keeps, m);
@@ -794,7 +834,7 @@ impl World {
     }
 
     /// How many patches of this plant would give what the plan asks of it?
-    fn patches_wanted(&self, h: &Hearth, j: usize, kcal: f32) -> f32 {
+    pub fn patches_wanted(&self, h: &Hearth, j: usize, kcal: f32) -> f32 {
         let stuff = self.k.parts.iter().find(|x| x.plant as usize == j && self.k.food(x.stuff).cooked > 0.0).unwrap().stuff;
         let r = &h.ready[self.food_of[stuff as usize] as usize];
         let net = (h.yields[j] * h.safe - self.k.plants[j].seed).max(20.0) * PATCH_HA;
@@ -1294,7 +1334,9 @@ impl World {
         if look && sown == 0 || h.fed < 0.8 {
             let here = h.sq as usize;
             let cost_here = self.square_cost(h, here, next);
-            let stay_worth = (1.0 - h.scare) * heavy / 6.0 + months_of_food * 40.0 * h.mouths + sown as f32 * 150.0;
+            // What lies at home is worth what it would cost to do without it.
+            let store: f32 = (0..self.foods.len()).map(|f| h.food[f] * h.dear[f]).sum();
+            let stay_worth = (1.0 - h.scare) * heavy / 6.0 + store + sown as f32 * 300.0;
             let per = 66.0 * h.mouths.max(0.5);
             let walk = |w: &World, to: usize| (12.0 + 0.35 * w.land.km(here, to)) * h.hands / per;
             let mut best = (cost_here * 0.9 + 0.5 * h.scare - stay_worth / per, here);
@@ -1475,7 +1517,8 @@ impl World {
                 let since = (self.month - p.gave_birth) as f32;
                 if since > crate::body::nursing(0.5 * soft) {
                     let well = if fed < 0.95 { 0.1 } else { 0.35 + 0.65 * fat } * if spare < 0.05 { 0.6 } else { 1.0 };
-                    if l.chance(a.conceive[age] * well) {
+                    // One in twenty-five never conceives.
+                    if p.id % 25 != 7 && l.chance(a.conceive[age] * well) {
                         self.people[i as usize].due = self.month + 9;
                     }
                 }
@@ -1507,8 +1550,16 @@ impl World {
         if !self.people[i as usize].alive {
             return;
         }
-        if mate != NOBODY {
-            self.people[mate as usize].mate = NOBODY;
+        if !self.people[i as usize].woman {
+            // Every woman who lived with him is alone now.
+            for p in &mut self.people {
+                if p.mate == i {
+                    p.mate = NOBODY;
+                }
+            }
+        } else if mate != NOBODY && self.people[mate as usize].mate == i {
+            let other = self.people.iter().position(|p| p.alive && p.woman && p.mate == mate && p.id != self.people[i as usize].id);
+            self.people[mate as usize].mate = other.map_or(NOBODY, |x| x as u32);
         }
         // A mother who loses her small child stops nursing.
         let (ma, born) = (self.people[i as usize].mother, self.people[i as usize].born);
@@ -1578,14 +1629,19 @@ impl World {
         }
     }
 
-    /// Single people find a partner, and mostly light a fire of their own.
+    /// Women without a man choose one, and mostly light a fire of their own with him. Someone who already lives with
+    /// another is less attractive, not impossible. (What people agree about it, if anything, is up to them.)
     fn pair_up(&mut self) {
         let mut l = self.luck(0, 6);
+        let mut taken = vec![0u8; self.people.len()];
+        for p in self.people.iter().filter(|p| p.alive && p.woman && p.mate != NOBODY) {
+            taken[p.mate as usize] += 1;
+        }
         let (w, hgt) = (self.land.w as i32, self.land.h as i32);
         let mut men: Vec<Vec<u32>> = vec![vec![]; self.land.sq.len()];
         let mut women = vec![];
         for (i, p) in self.people.iter().enumerate() {
-            if p.alive && p.mate == NOBODY {
+            if p.alive && (p.mate == NOBODY || !p.woman) {
                 let age = (self.month - p.born) as f32 / 12.0;
                 let sq = self.hearths[p.hearth as usize].sq as usize;
                 if p.woman && (16.0..43.0).contains(&age) {
@@ -1595,6 +1651,8 @@ impl World {
                 }
             }
         }
+        // What can be seen of how well someone lives: a year's food at home, fine things.
+        let means: Vec<f32> = self.hearths.iter().map(|h| if h.alive { 0.3 * (h.usual / 2000.0).min(1.5) + 0.1 * self.finery(h).min(4.0) } else { 0.0 }).collect();
         for i in (1..women.len()).rev() {
             women.swap(i, l.below(i + 1));
         }
@@ -1616,7 +1674,8 @@ impl World {
                             if kin {
                                 continue;
                             }
-                            let v = -((x.born - y.born) as f32 / 12.0 - 3.0).abs() * 0.08 - 0.1 * (dx * dx + dy * dy) as f32 / 4.0 + 0.5 * y.health + 0.4 * l.unit() + 0.3 * self.hearths[y.hearth as usize].spare;
+                            let v = -((x.born - y.born) as f32 / 12.0 - 3.0).abs() * 0.08 - 0.1 * (dx * dx + dy * dy) as f32 / 4.0
+                                + 0.5 * y.health + 0.4 * l.unit() + 0.3 * self.hearths[y.hearth as usize].spare + means.get(y.hearth as usize).copied().unwrap_or(0.0) - 1.1 * taken[b as usize] as f32;
                             if best.map_or(true, |t| v > t.0) {
                                 best = Some((v, b, s));
                             }
@@ -1628,15 +1687,19 @@ impl World {
                 }
             }
             let Some((_, b, s)) = best else { continue };
-            men[s].retain(|&q| q != b);
+            let _ = s;
+            taken[b as usize] += 1;
+            let more = taken[b as usize] > 1;
             self.people[a as usize].mate = b;
-            self.people[b as usize].mate = a;
-            self.new_home(a, b, &mut l);
+            if self.people[b as usize].mate == NOBODY {
+                self.people[b as usize].mate = a;
+            }
+            self.new_home(a, b, more, &mut l);
         }
     }
 
     /// Where will a new pair live? With his people, with hers, or at a fire of their own.
-    fn new_home(&mut self, a: u32, b: u32, l: &mut Luck) {
+    fn new_home(&mut self, a: u32, b: u32, more: bool, l: &mut Luck) {
         let (ha, hb) = (self.people[a as usize].hearth, self.people[b as usize].hearth);
         let grown = |w: &World, h: u32| w.hearths[h as usize].who.iter().filter(|&&p| w.month - w.people[p as usize].born > 15 * 12).count();
         let (ga, gb) = (grown(self, ha), grown(self, hb));
@@ -1650,7 +1713,10 @@ impl World {
         from_a.push(a);
         from_b.push(b);
         // Someone who lives alone already has a fire.
-        if gb == 1 && ha != hb {
+        if ha == hb && more {
+            return;
+        }
+        if (gb == 1 || more) && ha != hb {
             self.go_live_with(&from_a, hb);
             return;
         }

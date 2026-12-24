@@ -59,6 +59,8 @@ pub struct Year {
     pub punished: u32,
     pub built: f32,
     pub shared: u32,
+    /// times food was got by asking for it
+    pub asked: u32,
     /// kg of wood and coal burned, hours of work done by animals, share of the food that came from others in return for something
     pub burned: f32,
     pub pulled: f32,
@@ -89,6 +91,9 @@ pub struct Log {
     /// why people stopped laying food by, for each month: nothing worth it, enough for the lean time, no room, no time
     #[serde(skip)]
     pub stop: [[f64; 4]; 12],
+    /// hours by what they went into, for hearths with little and with much at home, and hearth months
+    #[serde(skip)]
+    pub hours: [[f64; 12]; 3],
     /// kcal brought home this year and last: from each part of a wild plant, each kind of hunted animal, each sown plant, each kind of kept animal
     pub brought: Vec<[f64; 4]>,
     pub last_brought: Vec<[f64; 4]>,

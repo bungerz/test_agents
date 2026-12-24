@@ -412,7 +412,8 @@ impl World {
                     if age < 14 || age > 60 || woman && !l.chance(0.3) || !l.chance(danger) {
                         continue;
                     }
-                    if l.chance(0.1) {
+                    // Most wounds heal. With this, peoples without law lose about 5 in 1,000 a year, as measured ones do.
+                    if l.chance(0.04) {
                         hurt[side] += 400.0;
                         self.log.now.killed += 1;
                         self.log.now.died += 1;

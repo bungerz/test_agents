@@ -123,7 +123,7 @@ fn run() {
     use world::log::Event;
     use world::world::{Knobs, World};
     let size = arg("--size", 48.0) as usize;
-    let knobs = Knobs { still: flag("--still"), deals: !flag("--alone"), strife: !flag("--peace"), words: !flag("--silent"), notice: arg("--notice", 1.0) as f32, wonder: arg("--wonder", 1.0) as f32, learn: arg("--learn", 1.0) as f32, ..Default::default() };
+    let knobs = Knobs { still: flag("--still"), deals: !flag("--alone"), strife: !flag("--peace"), words: !flag("--silent"), notice: arg("--notice", 1.0) as f32, wonder: arg("--wonder", 1.0) as f32, learn: arg("--learn", 1.0) as f32, proud: flag("--proud"), ..Default::default() };
     let mut w = match word("--load") {
         Some(f) => {
             let mut w = World::load(&f).unwrap();
@@ -145,6 +145,8 @@ fn run() {
     let s = w.land.sq[home];
     println!("seed {}: home {:.1} C ({:.0} to {:.0}), {:.0} mm, river {:.1}, soil {:.2}, open {:.2}", w.seed, s.warm, w.land.warmth(home, 0), w.land.warmth(home, 6), s.rain, s.river, s.soil, s.open);
     let t = std::time::Instant::now();
+    let sow0 = w.log.sow;
+    let mut need_fields = 0.0f64;
     let mut seen = w.log.events.len();
     let mut shots = vec![];
     let from = (w.month / 12).max(0);
@@ -152,6 +154,10 @@ fn run() {
     for y in 0..years {
         for _ in 0..12 {
             w.step();
+            if flag("--sowing") && w.month % 12 == 9 {
+                // Just before the main sowing: how much grain do their plans count on, and how many patches is that?
+                need_fields += w.alive().map(|h| h.plan.food.iter().map(|f| if let world::people::From::Field(j) = f.0 { w.patches_wanted(h, j as usize, f.1) as f64 } else { 0.0 }).sum::<f64>()).sum::<f64>();
+            }
             if (y as f64) < arg("--months", 0.0) {
                 months(&w);
             }
@@ -207,14 +213,27 @@ fn run() {
         w.save(&f).unwrap();
     }
     if flag("--sowing") {
-        let s = &w.log.sow;
-        println!("sowing so far: patches wanted {:.0}, sown {:.0}; stopped for lack of seed {:.0}, of ground {:.0}, of time {:.0}; ripened {:.0} ha with {:.0} kg, of which reaped {:.0} kg", s[0], s[4], s[1], s[2], s[3], s[5], s[6], s[7]);
+        let s: [f64; 8] = std::array::from_fn(|i| (w.log.sow[i] - sow0[i]) / years as f64);
+        let n = w.alive().count() as f64;
+        let need: f64 = w.alive().map(|h| h.mouths as f64).sum::<f64>() * 66.0 * 12.0 / 3.2;
+        println!("a year, by hearth: patches the plans ask for {:.1}, sown {:.1}; kg ripe {:.0}, reaped {:.0}; a year's food is {:.0} kg of grain", need_fields / years as f64 / n, s[4] / n, s[6] / n, s[7] / n, need / n);
+        println!("sowing a year: patches wanted (month by month) {:.0}, sown {:.0}; stopped for lack of seed {:.0}, of ground {:.0}, of time {:.0}; ripened {:.0} ha with {:.0} kg, of which reaped {:.0} kg", s[0], s[4], s[1], s[2], s[3], s[5], s[6], s[7]);
     }
     if flag("--time") {
         println!("seconds: {}", ["nature", "bodies", "meet", "plan", "feed", "make", "notice", "wonder", "roam", "(pass on)", "(parts)", "(other)"].iter().zip(&w.log.time).map(|(n, t)| format!("{n} {t:.1}")).collect::<Vec<_>>().join(", "));
     }
     if flag("--sources") {
         sources(&mut w);
+    }
+    if flag("--hours") {
+        hours(&w);
+    }
+    if flag("--planned") {
+        planned(&w);
+        println!("  food asked for and got last year: {} times; {:.1}% of all food came from others", w.log.years.last().map_or(0, |y| y.asked), 100.0 * w.log.years.last().map_or(0.0, |y| y.from_others));
+    }
+    if flag("--numbers") {
+        numbers(&w);
     }
     if flag("--look") {
         look(&mut w);
@@ -411,6 +430,117 @@ fn look(w: &mut world::world::World) {
     println!("  finery {:.2} a hearth, others' as they see it {:.2}", w.alive().map(|h| w.finery(h)).sum::<f32>() / w.alive().count().max(1) as f32, w.alive().map(|h| h.seen_fine).sum::<f32>() / w.alive().count().max(1) as f32);
     let v = watch::unnamed(w);
     println!("  sentences without a name that 5% of hearths live by: {}", if v.is_empty() { "none".into() } else { v.iter().take(12).map(|x| format!("{} ({} hearths)", x.0, x.1)).collect::<Vec<_>>().join("; ") });
+}
+
+/// Who is born and who dies: what holds the number of people down?
+fn numbers(w: &world::world::World) {
+    let (mut women, mut wed, mut nursing, mut carrying, mut ready, mut fat, mut fed, mut tired) = (0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
+    let (mut n, mut health, mut kids) = (0.0f32, 0.0f32, 0.0f32);
+    let mut by = [[0.0f32; 3]; 4];
+    for h in w.alive() {
+        for &p in &h.who {
+            let p = &w.people[p as usize];
+            let age = (w.month - p.born) as f32 / 12.0;
+            n += 1.0;
+            health += p.health;
+            kids += (age < 15.0) as i32 as f32;
+            let g = if age < 5.0 { 0 } else if age < 15.0 { 1 } else if age < 45.0 { 2 } else { 3 };
+            by[g][0] += 1.0;
+            by[g][1] += p.health;
+            by[g][2] += world::body::dying(age) * (if age < 15.0 { 4.5 } else { 3.5 } * (1.0 - p.health) - 0.45).exp();
+            if p.woman && (15.5..46.0).contains(&age) {
+                women += 1.0;
+                if p.mate != u32::MAX && w.people[p.mate as usize].alive {
+                    wed += 1.0;
+                    if p.due >= 0 { carrying += 1.0 } else if w.month - p.gave_birth < 20 { nursing += 1.0 } else {
+                        ready += 1.0;
+                        fat += h.fat;
+                        fed += h.fed;
+                        tired += (h.spare < 0.05) as i32 as f32;
+                    }
+                }
+            }
+        }
+    }
+    println!("numbers: {n} people, {:.0}% under 15, health {:.2}; women of 15 to 45: {:.0} ({:.1} children each at last year's pace), {:.0}% with a man, of those {:.0}% carrying, {:.0}% nursing, the rest have fat {:.2}, fed {:.2}, worn out {:.0}%", 100.0 * kids / n, health / n, women, w.log.years.last().map_or(0.0, |y| y.born as f32 / women * 30.5), 100.0 * wed / women, 100.0 * carrying / wed, 100.0 * nursing / wed, fat / ready, fed / ready, 100.0 * tired / ready);
+    let mut alone = [[0u32; 4]; 7];
+    for h in w.alive() {
+        for &i in &h.who {
+            let p = &w.people[i as usize];
+            let age = (w.month - p.born) as f32 / 12.0;
+            if age >= 15.0 {
+                let g = (((age - 15.0) / 5.0) as usize).min(6);
+                let k = if p.woman { 0 } else { 2 };
+                alone[g][k] += 1;
+                alone[g][k + 1] += (p.mate == u32::MAX) as u32;
+            }
+        }
+    }
+    println!("  by age from 15, in steps of 5 years: women (alone), men (alone): {}", alone.iter().map(|x| format!("{} ({}) {} ({})", x[0], x[1], x[2], x[3])).collect::<Vec<_>>().join(" | "));
+    let mut shared: std::collections::BTreeMap<u32, u32> = Default::default();
+    for h in w.alive() {
+        for p in h.who.iter().map(|&p| &w.people[p as usize]).filter(|p| p.woman && p.mate != u32::MAX) {
+            *shared.entry(p.mate).or_default() += 1;
+        }
+    }
+    let y = w.log.years.last().cloned().unwrap_or_default();
+    println!("  men living with 1, 2, 3 or more women: {}, {}, {}; killed for 100,000 people last year: {:.0}", shared.values().filter(|x| **x == 1).count(), shared.values().filter(|x| **x == 2).count(), shared.values().filter(|x| **x > 2).count(), y.killed as f32 / n * 1e5);
+    for (g, x) in by.iter().enumerate() {
+        println!("  {:<9} {:>5} people, health {:.2}, dying {:.1} in 100 a year", ["under 5", "5 to 14", "15 to 44", "45 and up"][g], x[0], x[1] / x[0].max(1.0), 100.0 * x[2] / x[0].max(1.0));
+    }
+}
+
+/// What hearths count on for a year, and what they brought home last year.
+fn planned(w: &world::world::World) {
+    use world::people::From;
+    let mut plan = [[0.0f64; 4]; 48];
+    let mut need = 0.0f64;
+    let (mut short, mut n) = (0.0f64, 0.0f64);
+    for h in w.alive() {
+        let own = 66_000.0 * 12.0 * h.mouths as f64;
+        need += own;
+        let mut sum = 0.0;
+        for &(f, kcal) in &h.plan.food {
+            let (i, k) = match f { From::Part(i) => (i, 0), From::Beast(i) => (i, 1), From::Field(i) => (i, 2), From::Kept(i) => (i, 3) };
+            plan[i as usize][k] += kcal as f64;
+            sum += kcal as f64;
+        }
+        n += 1.0;
+        short += (sum < 0.98 * own) as i32 as f64;
+    }
+    println!("food for a year, as a share of all need: counted on | brought home last year ({:.0}% of hearths count on less than they need)", 100.0 * short / n);
+    let mut rows = vec![];
+    for i in 0..48 {
+        for k in 0..4 {
+            let got = w.log.last_brought.get(i).map_or(0.0, |x| x[k]);
+            if plan[i][k].max(got) > 0.005 * need {
+                let name = match k {
+                    0 => w.n.m.get(w.k.parts[i].stuff).name.clone(),
+                    1 => format!("hunting {}", w.k.beasts[i].name),
+                    2 => format!("sowing {}", w.k.plants[i].name),
+                    _ => format!("keeping {}", w.k.beasts[i].name),
+                };
+                rows.push((plan[i][k] / need, got / need, name));
+            }
+        }
+    }
+    rows.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+    for r in &rows {
+        println!("  {:<24} {:.3} | {:.3}", r.2, r.0, r.1);
+    }
+    println!("  {:<24} {:.3} | {:.3}", "all", rows.iter().map(|r| r.0).sum::<f64>(), rows.iter().map(|r| r.1).sum::<f64>());
+}
+
+/// Where the hours of a month go.
+fn hours(w: &world::world::World) {
+    let x = &w.log.hours;
+    println!("hours a month by hearth, with this much food at home: wood and water, food, animals, fields, things, trying, free, all | share of hearths");
+    let all: f64 = x.iter().map(|r| r[11]).sum();
+    for (i, n) in ["under 1 month", "1 to 5 months", "5 and more"].iter().enumerate() {
+        let r = &x[i];
+        println!("  {n:<14} {} {:>5.0} | {:.2}", r[..7].iter().map(|v| format!("{:>5.0}", v / r[11].max(1.0))).collect::<Vec<_>>().join(" "), r[10] / r[11].max(1.0), r[11] / all);
+    }
+    println!("  food hours by hearth: making fresh food ready {:.0}, from the store {:.0}; gathering to eat {:.0}, reaping to eat {:.0}, hunting {:.0}; gathering for the store {:.0}, reaping for the store {:.0}", x[0][7] / all, x[0][8] / all, x[1][7] / all, x[1][8] / all, x[1][9] / all, x[2][7] / all, x[2][8] / all);
 }
 
 /// Who lives by which words.

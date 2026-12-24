@@ -35,10 +35,13 @@ pub struct Knobs {
     pub strife: bool,
     /// people can agree on something
     pub words: bool,
+    /// for tests: nobody asks others for food
+    #[serde(skip)]
+    pub proud: bool,
 }
 impl Default for Knobs {
     fn default() -> Self {
-        Knobs { notice: 1.0, wonder: 1.0, learn: 1.0, slip: 0.04, crowd: 1.0, closeness: 1.0, still: false, deals: true, strife: true, words: true }
+        Knobs { notice: 1.0, wonder: 1.0, learn: 1.0, slip: 0.04, crowd: 1.0, closeness: 1.0, still: false, deals: true, strife: true, words: true, proud: false }
     }
 }
 

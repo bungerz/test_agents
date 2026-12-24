@@ -1,5 +1,5 @@
 //! Bodies: what they need, what they can do at each age, how they are born, fall ill and die.
-//! Death rates by age: average of living gatherers (Gurven and Kaplan 2007). Food needs: tables of the FAO, rounded.
+//! Death rates by age: average of living gatherers (Gurven and Kaplan 2007), less the part that people do to each other, which happens in the world itself. Food needs: tables of the FAO, rounded.
 
 /// Years, from the month of birth.
 #[inline]
@@ -36,7 +36,7 @@ pub fn hunger(age: f32) -> f32 {
 /// Chance of dying within a year at this age, in ordinary times.
 #[inline]
 pub fn dying(age: f32) -> f32 {
-    0.422 * (-1.131 * age).exp() + 0.011 + 1.47e-4 * (0.086 * age).exp()
+    0.422 * (-1.131 * age).exp() + 0.009 + 1.47e-4 * (0.086 * age).exp()
 }
 
 /// Hours a grown healthy person can work in a month before it wears them out.
@@ -56,10 +56,11 @@ pub fn conceive(age: f32) -> f32 {
         0.0
     } else if age < 20.0 {
         0.05
-    } else if age < 35.0 {
-        0.085
+    } else if age < 30.0 {
+        0.072
     } else {
-        0.085 * (46.0 - age) / 11.0
+        // Falls slowly at first: last births come around 40.
+        0.072 * (1.0 - ((age - 30.0) / 16.0).powf(1.3))
     }
 }
 
