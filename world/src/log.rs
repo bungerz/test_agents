@@ -78,7 +78,7 @@ pub struct Log {
     /// this year's deals: what was given for what, how often, and hours of the giver
     pub deals: std::collections::BTreeMap<(Good, Good), (u32, f32)>,
     pub last_deals: std::collections::BTreeMap<(Good, Good), (u32, f32)>,
-    /// things given in return this year: times, times the giver had not made it, times the taker had no use for it
+    /// things given in return this year: times, times the giver had it from others, times the taker had no use for it
     pub pays: std::collections::BTreeMap<u32, [u32; 3]>,
     pub last_pays: std::collections::BTreeMap<u32, [u32; 3]>,
     /// sowing: patches wanted, no seed, no ground, no time, patches sown, ha ripened, kg ripened, kg reaped

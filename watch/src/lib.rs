@@ -152,17 +152,17 @@ pub fn names(w: &mut World) -> Vec<Named> {
     };
     say("trade over distance", far >= 0.05 * all, format!("{:.1}% of hearths use a stone or metal that does not occur within 26 km", 100.0 * far / all));
     // One thing that everyone takes.
-    let mut best = (0u32, NONE, 0usize, 0.0f32);
+    let mut best = (0u32, NONE, 0usize, 0.0f32, 0.0f32);
     for (&d, p) in &w.log.last_pays {
         let kinds = w.log.last_deals.keys().filter(|k| k.1 == world::deal::Good::Thing(d)).count();
         let other = p[1] as f32 / p[0].max(1) as f32;
         let score = if kinds >= 5 && other >= 0.5 { p[0] + 1_000_000 } else { p[0] };
         if score > best.0 {
-            best = (score, d, kinds, other);
+            best = (score, d, kinds, other, p[2] as f32 / p[0].max(1) as f32);
         }
     }
     let times = best.0 % 1_000_000;
-    say("money", best.0 > 1_000_000 && times >= 50, if best.1 == NONE { "nothing is given in return".into() } else { format!("most often given in return: {} ({times} times, for {} kinds of things, {:.0}% by people who had not made it)", w.n.name(best.1), best.2, 100.0 * best.3) });
+    say("money", best.0 > 1_000_000 && times >= 50, if best.1 == NONE { "nothing is given in return".into() } else { format!("most often given in return: {} ({times} times, for {} kinds of things, {:.0}% by people who had it from others, {:.0}% to people who had no use for it themselves)", w.n.name(best.1), best.2, 100.0 * best.3, 100.0 * best.4) });
     // Words people live by.
     let live: Vec<Pact> = w.pacts.iter().filter(|p| p.alive).cloned().collect();
     let within = |f: &dyn Fn(&Pact) -> bool| -> f32 {

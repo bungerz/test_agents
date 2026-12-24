@@ -2,7 +2,7 @@
 # grain: how glassy and even it breaks (1 = like flint). rough: how well it scrapes other things. loose: 1 = already sand or earth.
 # hard, tough, strong override the average of the mix because the way grains hold together matters (measured ranges for the rock).
 # rock: which kind of ground it is found in. near_top: typical kg that can be picked up from the surface of one 5 km square where it occurs.
-# deep: kg that can be dug. share: how often a square of that ground has it. src: S = typical measured range for the rock, E = estimate
+# deep: kg that can be dug. Both are used up by what people take. share: how often a square of that ground has it. src: S = typical measured range for the rock, E = estimate
 name,mix,grain,rough,loose,wetsoft,hard,tough,strong,rock,near_top,deep,share,shine,big,src
 flint,quartz 98 calcite 2,1.0,0.2,0,0,10500,1.6,60,chalk,2e6,1e9,0.5,0.2,10,S
 obsidian,quartz 66 alumina 13 soda silicate 10 potash silicate 9 red iron oxide 2,1.0,0.1,0,0,5500,0.8,50,lava,1e6,1e8,0.25,0.7,20,S
@@ -13,7 +13,7 @@ limestone,calcite 95 quartz 3 kaolinite 2,0.2,0.2,0,0,1350,1.0,8,chalk,1e8,1e12,
 clay,kaolinite 48 quartz 34 potash silicate 6 red iron oxide 6 calcite 6,0.0,0.1,1,1.0,20,0.1,0.3,mud,1e8,1e11,1.0,0.1,20000,S
 sand,quartz 97 calcite 3,0.0,0.8,1,0,11000,0.1,0,sand,1e9,1e12,1.0,0.1,20000,S
 green stone,malachite 62 quartz 38,0.1,0.4,0,0,2500,0.7,10,granite,2e4,2e7,0.10,0.6,30,S
-native copper,copper 97 quartz 3,0.0,0.0,0,0,500,120,210,lava,300,2e4,0.06,0.8,8,E
+native copper,copper 97 quartz 3,0.0,0.0,0,0,500,120,210,lava,40,2e3,0.05,0.8,8,E
 fools gold copper stone,chalcopyrite 45 quartz 45 pyrite 10,0.1,0.3,0,0,3000,0.7,10,granite,5e3,2e8,0.12,0.7,50,S
 heavy black tin stone,tin oxide 68 quartz 32,0.1,0.6,0,0,9000,1.0,20,granite,3e3,5e6,0.05,0.3,20,S
 red iron stone,red iron oxide 68 quartz 20 kaolinite 12,0.1,0.4,0,0,6000,0.9,15,sand,1e6,1e10,0.35,0.3,20000,S

@@ -5,9 +5,10 @@ use crate::facts::{has, ALL_FACTS, F};
 use crate::ideas::*;
 use crate::life::{How, Line, Patch};
 use crate::log::Year as Count;
+use crate::matter::Kind;
 use crate::luck::Luck;
 use crate::people::*;
-use crate::place::Place;
+use crate::place::{Place, Raw};
 use crate::plan::*;
 use crate::things::*;
 use crate::ways::cold;
@@ -1032,6 +1033,7 @@ impl World {
                         }
                         None => {
                             ok = false;
+                            h.news = true;
                             break;
                         }
                     }
@@ -1113,6 +1115,13 @@ impl World {
                     self.life.wood[h.sq as usize] -= kg;
                     tr.used[Task::Chop as usize] += q / h.speed[Task::Chop as usize];
                     tr.craft[FELL] += q / h.speed[Task::Chop as usize];
+                } else {
+                    // Leftovers and scrap first, then from the ground.
+                    let old = h.has(d).min(q);
+                    if old > 0.0 {
+                        h.take_gear(d, old);
+                    }
+                    self.dig_out(h.sq, d, q - old);
                 }
                 continue;
             };
@@ -1146,6 +1155,24 @@ impl World {
         }
     }
 
+    /// What is taken from the ground is gone: first what lies about, then what has to be dug.
+    fn dig_out(&mut self, sq: u16, d: DesignId, kg: f32) {
+        let Some(p) = self.places[sq as usize].clone() else { return };
+        let Some(&(_, Raw::Stone { top, deep, at, .. })) = p.raws.iter().find(|r| r.0 == d) else { return };
+        let Some(s) = self.n.t.stuff_of(d) else { return };
+        let Some(raw) = self.n.m.raw.iter().position(|r| r.stuff == s) else { return };
+        let Some(x) = self.land.stones[at as usize].iter_mut().find(|x| x.raw == raw as u16) else { return };
+        let lying = crate::plan::pick_up(top) * 3.0 < 0.3 * (1.0 + 2e6 / deep.max(1.0));
+        let (a, b) = if lying { (&mut x.top, &mut x.deep) } else { (&mut x.deep, &mut x.top) };
+        let q = kg.min(*a);
+        *a -= q;
+        *b = (*b - (kg - q)).max(0.0);
+        // Where little is left, people notice it soon.
+        if x.top + x.deep < 2.0 * kg || (lying && x.top < 0.5 * top) {
+            self.places[sq as usize] = None;
+        }
+    }
+
     /// Things wear out, tear and rot.
     fn wear(&mut self, h: &mut Hearth, place: &Place, tr: &Traces) {
         let mut broke = false;
@@ -1164,7 +1191,24 @@ impl World {
             }
         }
         if broke {
+            // Metal does not vanish: what broke can be hammered or melted again.
+            let mut scrap: Vec<(DesignId, f32)> = vec![];
+            for it in h.gear.iter().filter(|i| i.n < 0.34 && !self.n.t.is_bulk(i.d)) {
+                let mut todo = vec![it.d];
+                while let Some(d) = todo.pop() {
+                    match self.n.t.get(d).shape {
+                        Shape::Piece { stuff, .. } if self.n.m.get(stuff).kind == Kind::Metal => scrap.push((d, 0.7 * self.n.t.get(d).can.kg)),
+                        Shape::Joined { a, b, .. } => todo.extend([a, b]),
+                        _ => {}
+                    }
+                }
+            }
             h.gear.retain(|i| i.n >= 0.34);
+            for (d, kg) in scrap {
+                let s = self.n.t.stuff_of(d).unwrap();
+                let d = self.n.t.bulk(&self.n.m, s);
+                h.give_gear(d, kg);
+            }
             self.grip(h, place);
             self.ready_again(h);
         }

@@ -111,7 +111,7 @@ pub fn wants(h: &Hearth, p: &Place) -> [(f32, f32); WANTS] {
 }
 
 /// Hours to find and pick up 1 kg when this much lies about in one square.
-fn pick_up(top: f32) -> f32 {
+pub fn pick_up(top: f32) -> f32 {
     0.02 + 3000.0 / top.max(1.0)
 }
 
@@ -356,7 +356,7 @@ impl World {
             for (d, r) in &place.raws {
                 let c = match *r {
                     Raw::Wood => chop + haul * wood_km,
-                    Raw::Stone { top, km, loose, deep } => {
+                    Raw::Stone { top, km, loose, deep, .. } => {
                         let dig = if loose { each[Task::Dig as usize] / 1600.0 * h.ease[EARTH] } else { (each[Task::Mine as usize] * 4.0 * h.ease[STONE]).min(FAR) };
                         (pick_up(top) * 3.0).min((dig + 0.02) * (1.0 + 2e6 / deep.max(1.0))) + haul * km
                     }
@@ -371,6 +371,12 @@ impl World {
             for o in &h.offers {
                 if let crate::deal::Good::Thing(d) = o.what {
                     s.better(d, o.asks, BOUGHT, &idle);
+                }
+            }
+            // What lies ready at home.
+            for g in &h.gear {
+                if g.n >= 0.6 && n.t.is_bulk(g.d) {
+                    s.better(g.d, 0.05, BOUGHT, &idle);
                 }
             }
             let dead_wood = 0.03 + haul * 0.8 * wood_km;

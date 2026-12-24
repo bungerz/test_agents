@@ -125,7 +125,13 @@ fn run() {
     let size = arg("--size", 48.0) as usize;
     let knobs = Knobs { still: flag("--still"), deals: !flag("--alone"), strife: !flag("--peace"), words: !flag("--silent"), notice: arg("--notice", 1.0) as f32, wonder: arg("--wonder", 1.0) as f32, learn: arg("--learn", 1.0) as f32, ..Default::default() };
     let mut w = match word("--load") {
-        Some(f) => World::load(&f).unwrap(),
+        Some(f) => {
+            let mut w = World::load(&f).unwrap();
+            if flag("--knobs") {
+                w.knobs = knobs;
+            }
+            w
+        }
         None => {
             let mut w = World::new(arg("--seed", 1.0) as u64, size, size, knobs);
             w.settle(arg("--families", 8.0) as usize);

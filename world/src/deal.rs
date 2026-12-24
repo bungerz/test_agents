@@ -433,7 +433,7 @@ impl World {
             }
         }
         if let Good::Thing(d) = of.what {
-            h.give_gear(d, q);
+            h.put_gear(d, q, 1.0);
         }
         // And what is given for it.
         let mut now = 0.0;
@@ -447,13 +447,13 @@ impl World {
             Good::Thing(d) => {
                 let ready = h.has(d) - h.plan.wish.iter().find(|w| w.d == d).map_or(0.0, |w| w.n);
                 let from = ready.max(0.0).min(p.q);
+                let made = h.got(d) * from / p.q < 0.5;
                 h.take_gear(d, from);
                 if p.q > from {
                     self.made_by(h, d, p.q - from, tr);
                     now = p.cost * (p.q - from) / p.q;
                 }
-                o.give_gear(d, p.q);
-                let made = h.plan.cost.binary_search_by_key(&d, |x| x.d).map_or(false, |i| h.plan.cost[i].idea != BOUGHT);
+                o.put_gear(d, p.q, 1.0);
                 let use_for = o.plan.wish.iter().any(|w| w.d == d) || o.plan.parts.iter().any(|x| x.1 == d);
                 let e = self.log.pays.entry(d).or_default();
                 e[0] += 1;

@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub enum Raw {
     Wood,
-    Stone { top: f32, km: f32, loose: bool, deep: f32 },
+    /// kg lying about and kg to be dug in the best spot within reach, how far that is, and which square it is
+    Stone { top: f32, km: f32, loose: bool, deep: f32, at: u16 },
     /// hours to pick 1 kg
     Plant(f32),
     /// hours to clean 1 kg, and its share of the animal; which of the five
@@ -79,7 +80,7 @@ impl Place {
             }
         }
         for (r, raw) in n.m.raw.clone().iter().enumerate() {
-            let mut best: Option<(f32, f32, f32)> = None;
+            let mut best: Option<(f32, f32, f32, f32, u16)> = None;
             let reach = (KNOWN / crate::land::SIDE) as i32;
             let (x, y) = ((home % land.w) as i32, (home / land.w) as i32);
             for b in (y - reach).max(0)..=(y + reach).min(land.h as i32 - 1) {
@@ -88,16 +89,18 @@ impl Place {
                     for d in &land.stones[i] {
                         if d.raw == r as u16 && d.top + d.deep > 1.0 {
                             let km = land.km(home, i).max(1.0);
-                            if best.map_or(true, |z| km < z.0) {
-                                best = Some((km, d.top, d.deep));
+                            // Near and plenty is best; what is nearly used up is hard to find.
+                            let hard = (crate::plan::pick_up(d.top) * 3.0).min(0.3 * (1.0 + 2e6 / d.deep.max(1.0))) + 0.05 * km;
+                            if best.map_or(true, |z| hard < z.0) {
+                                best = Some((hard, km, d.top, d.deep, i as u16));
                             }
                         }
                     }
                 }
             }
-            if let Some((km, top, deep)) = best {
+            if let Some((_, km, top, deep, at)) = best {
                 let d = n.t.bulk(&n.m, raw.stuff);
-                raws.push((d, Raw::Stone { top, km, loose: n.m.get(raw.stuff).p.loose > 0.5, deep }));
+                raws.push((d, Raw::Stone { top, km, loose: n.m.get(raw.stuff).p.loose > 0.5, deep, at }));
             }
         }
         for (j, p) in k.parts.iter().enumerate() {

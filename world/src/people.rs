@@ -42,6 +42,8 @@ pub struct Person {
 pub struct Item {
     pub d: DesignId,
     pub n: f32,
+    /// share of these that came from others in return for something (only written down)
+    pub got: f32,
 }
 
 /// What someone remembers of another hearth.
@@ -254,10 +256,19 @@ impl Hearth {
         self.gear.iter().find(|i| i.d == d).map_or(0.0, |i| i.n)
     }
     pub fn give_gear(&mut self, d: DesignId, n: f32) {
+        self.put_gear(d, n, 0.0);
+    }
+    pub fn put_gear(&mut self, d: DesignId, n: f32, got: f32) {
         match self.gear.iter_mut().find(|i| i.d == d) {
-            Some(i) => i.n += n,
-            None => self.gear.push(Item { d, n }),
+            Some(i) => {
+                i.n += n;
+                i.got += (got - i.got) * (n / i.n.max(1e-6)).clamp(0.0, 1.0);
+            }
+            None => self.gear.push(Item { d, n, got }),
         }
+    }
+    pub fn got(&self, d: DesignId) -> f32 {
+        self.gear.iter().find(|i| i.d == d).map_or(0.0, |i| i.got)
     }
     /// Lays food by, and writes down how much of it grew on sown ground.
     pub fn lay_by(&mut self, f: usize, kg: f32, grew: f32) {
