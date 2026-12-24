@@ -208,6 +208,8 @@ pub struct Hearth {
     /// how the last year felt, and the one before
     pub well: f32,
     pub before: f32,
+    /// how much sowing and how much storing they once needed, as far as they remember (see `habits.rs`)
+    pub needed: [Option<f32>; 2],
     /// kg of their standing crop that others took since the last count
     pub crop_lost: f32,
     /// share of what lies at home that is taken in a month, as they have come to expect

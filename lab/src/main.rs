@@ -66,6 +66,8 @@ fn main() {
         }
         "why" => why(),
         "deep" => deep(),
+        "lessons" => lessons(),
+        "balance" => balance(),
         "spread" => spread(),
         "kept" => kept::kept(),
         "record" => many::record(),
@@ -259,6 +261,16 @@ fn run() {
         }
     };
     w.salt = arg("--future", w.salt as f64) as u64;
+    // Test only: everyone gets this habit, for example --habit sow=1
+    if let Some(x) = word("--habit") {
+        for y in x.split(',') {
+            let (name, v) = y.split_once('=').expect("--habit name=number");
+            let i = world::habits::NAMES.iter().position(|n| *n == name).expect("no such habit");
+            for h in &mut w.hearths {
+                h.habit[i] = v.parse::<f32>().unwrap().ln();
+            }
+        }
+    }
     // For tests: everyone starts with an absurd habit.
     for (x, name) in world::habits::NAMES.iter().enumerate() {
         let by = arg(&format!("--odd-{name}"), 0.0) as f32;
@@ -1158,4 +1170,54 @@ fn spread() {
 /// Who makes this themselves with the least work: hours and home.
 fn makes(w: &world::world::World, homes: &[u32], d: u32) -> Option<(f32, u32)> {
     homes.iter().filter_map(|&i| w.hearths[i as usize].plan.cost.iter().find(|m| m.d == d && m.idea != world::plan::BOUGHT && m.hours < 5000.0).map(|m| (m.hours, i))).min_by(|a, b| a.0.total_cmp(&b.0))
+}
+
+/// What keeps people few? Births and deaths for each 1,000 people a year, by cause, and how full the land is.
+fn balance() {
+    let file = std::env::args().skip_while(|a| a != "--load").nth(1).expect("--load FILE");
+    let w = world::world::World::load(&file).unwrap();
+    let step = arg("--step", 50.0) as usize;
+    println!("for each 1,000 people a year    born | died:  sickness that goes round  foul water  hunger  killed  the rest | food each year: wild, sown, kept, stored | hours free");
+    for y in w.log.years.chunks(step) {
+        let n = y.iter().map(|x| x.people as f64).sum::<f64>() / 1000.0;
+        if n < 1.0 {
+            continue;
+        }
+        let f = |g: &dyn Fn(&world::log::Year) -> f64| y.iter().map(|x| g(x)).sum::<f64>();
+        let (ill, dirt, hunger, killed, died) = (f(&|x| x.died_ill as f64) / n, f(&|x| x.died_dirt as f64) / n, f(&|x| x.starved as f64) / n, f(&|x| x.killed as f64) / n, f(&|x| x.died as f64) / n);
+        let k = y.len() as f64;
+        println!("years {:>4} to {:>4}: {:>6.0} people  {:>5.1} | {died:>5.1}: {ill:>5.1} {dirt:>5.1} {hunger:>5.1} {killed:>5.1} {:>5.1} | sown {:>3.0}% kept {:>3.0}% stored {:>3.0}% | {:.2}", y[0].year, y[y.len() - 1].year, n * 1000.0 / k, f(&|x| x.born as f64) / n, died - ill - dirt - hunger - killed,
+            100.0 * f(&|x| x.sown as f64) / k, 100.0 * f(&|x| x.kept as f64) / k, 100.0 * f(&|x| x.stored as f64) / k, f(&|x| x.spare as f64) / k);
+    }
+    let lived: Vec<usize> = (0..w.mouths_at.len()).filter(|&i| w.mouths_at[i] > 0.5).collect();
+    let land = w.land.sq.iter().filter(|s| s.land).count();
+    println!("people live on {} of {} squares of land ({:.0} km2 each); {:.1} people for each km2 of land, {:.1} where they live", lived.len(), land, 25.0, w.count() as f32 / land as f32 / 25.0, w.count() as f32 / lived.len().max(1) as f32 / 25.0);
+    // Who is badly fed, and how many women could have a child but cannot now?
+    let hs: Vec<_> = w.alive().collect();
+    let m = hs.len() as f32;
+    println!("homes that eat less than they need: {:.0}% (below three quarters: {:.0}%); fat reserve {:.2} on average; homes with no hour to spare: {:.0}%",
+        100.0 * hs.iter().filter(|h| h.fed < 0.95).count() as f32 / m, 100.0 * hs.iter().filter(|h| h.fed < 0.75).count() as f32 / m, hs.iter().map(|h| h.fat).sum::<f32>() / m, 100.0 * hs.iter().filter(|h| h.spare < 0.05).count() as f32 / m);
+    let ages: Vec<f32> = hs.iter().flat_map(|h| h.who.iter()).map(|&p| (w.month - w.people[p as usize].born) as f32 / 12.0).collect();
+    let health = hs.iter().flat_map(|h| h.who.iter()).map(|&p| w.people[p as usize].health).sum::<f32>() / ages.len() as f32;
+    println!("under 15: {:.0}%, over 50: {:.0}%; health {health:.2}", 100.0 * ages.iter().filter(|a| **a < 15.0).count() as f32 / ages.len() as f32, 100.0 * ages.iter().filter(|a| **a > 50.0).count() as f32 / ages.len() as f32);
+}
+
+/// What a year teaches each home about sowing and storing.
+fn lessons() {
+    let file = std::env::args().skip_while(|a| a != "--load").nth(1).expect("--load FILE");
+    let mut w = world::world::World::load(&file).unwrap();
+    let mut all: Vec<[f32; 7]> = vec![];
+    for _ in 0..12 {
+        w.step();
+        for h in w.alive().filter(|h| h.seen.months >= 10.5 && h.seen.months < 11.5) {
+            let s = h.seen;
+            all.push([if s.ripe > 20.0 { s.cut / s.ripe } else { -1.0 }, s.short, s.empty, s.least, s.most, h.way_of(world::habits::SOW), h.way_of(world::habits::STORE)]);
+        }
+    }
+    let q = |v: &mut Vec<f32>| { v.sort_by(f32::total_cmp); let n = v.len().max(1); [0.1, 0.25, 0.5, 0.75, 0.9].map(|p| v.get((p * n as f32) as usize).copied().unwrap_or(-1.0)) };
+    println!("{} homes looked at their year; {:.0}% had a crop. A tenth below, a quarter below, middle, a quarter above, a tenth above:", all.len(), 100.0 * all.iter().filter(|x| x[0] >= 0.0).count() as f32 / all.len().max(1) as f32);
+    for (i, n) in ["share of the crop brought in", "months short", "months with an empty store", "least months of food in store", "most months of food in store", "habit of sowing", "habit of storing"].iter().enumerate() {
+        let mut v: Vec<f32> = all.iter().map(|x| x[i]).filter(|x| *x >= 0.0).collect();
+        println!("  {n:<32} {}", q(&mut v).map(|x| format!("{x:>6.2}")).join(" "));
+    }
 }

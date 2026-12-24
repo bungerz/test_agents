@@ -105,6 +105,26 @@ The code said no without anyone noticing, in four ways:
 
 What people can do now: have in mind what wears them out, and look at who gets it done faster; go and see the next village once or twice a year; ask "who makes these?". They still learn step by step, with mistakes, and can look at the wrong thing.
 
-From the same moment (world 1, year 400) 15 years later, one future each: the mill of year 365 had come to 122 homes. Homes that do not know how to make a better mill, though it would pay: 21 in 100 instead of 26. Whether worlds climb higher with it is being tried from year 0.
+From the same moment (world 1, year 400) 15 years later, one future each: the mill of year 365 had come to 122 homes instead of 53. Homes that do not know how to make a better mill, though it would pay: 21 in 100 instead of 26. From year 0 it did not lift the height: three worlds stood at 6, 7 and 8 storeys between years 450 and 475 (without it 6, 7 and 7 between 425 and 450).
 
 The record now counts real firewood and the work of oxen, streams and wind.
+
+**Why 7 storeys? Because more do not pay while people are few.** The tireless search, which only looks for an easier life, shows what each storey is worth. Hours a month that a person's living takes, by highest storey in use (1,000 people, seed 1):
+
+| People on each km2 | storey 5 | 7 | 8 | 9 | 10 | 12 | 14 |
+|---|---|---|---|---|---|---|---|
+| 2 | 56 | 26 | 23 | 21 | | | |
+| 10 | 353 | 89 | 73 | 70 | 34 | 26 | |
+| 30 | 500 | 466 | 416 | 229 | 43 | 44 | 33 |
+
+With 60 people or more the search finds no way to feed everyone. The worlds had stopped at about 18,000 people, 2 on each km2, and at 6 to 8 storeys. That is just where climbing stops paying.
+
+**What kept people few?** Not sickness: without it there were no more people after 30 years. Not fights: without them there were about 15 in 100 more, and hunger took the rest. People starved in a land that could feed far more, with a third of their hours free and ten months of food in the average store.
+
+**They had learned the wrong thing.** The habit of sowing had sunk to a seventh of what people's own plans asked for. As a test only, everyone was made to sow and store as planned: after 40 years 22,900 people and rising, instead of 16,800 and falling (after 30), and hunger down from 14.5 to 3.4 deaths a year in 1,000 people. The learning had three faults:
+
+- One good year wiped out the lesson of a hard one.
+- Grain that others took counted as sown too much.
+- Families without any crop, often the hungriest, never thought of sowing more.
+
+Now a family remembers the most it ever needed, and that memory fades over about ten years. Families that found one another tell each other of hard years. The number for how much is sown is still theirs: from a seventh it rose to 0.29 in 24 years, from five times too much it fell to 2.65. Neither had settled by then.

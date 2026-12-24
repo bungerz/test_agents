@@ -14,7 +14,7 @@ Everything people start with is on this page. If something is in the world's cod
 - Everyone can drink milk.
 
 ## Heads
-- Notice what nature does (from a list of 55 facts, when the occasion is there), remember, plan a year with what they know, try, show, tell, copy with mistakes.
+- Notice what nature does (from a list of 55 facts, when the occasion is there), remember, plan a year with what they know, try, show, tell, copy with mistakes. Half of the time they look at whoever does faster the work that wears them out most, and ask who makes the tool.
 - **Picture something new:** a whole of up to four parts, turned over in the mind before a hand moves. Useless parts are left out. Most pictures come to nothing. Work on something new can go on for up to three years.
 - **Marks:** a scratch can stand for a thought. The first ones cost little and say little. To say more takes more signs, and years to learn them. Only those who know the same signs can read them.
 - **Keeping others in mind:** about 40 others one by one, and about 60 in a group. In bigger groups much goes unseen, unless marks help.
@@ -28,7 +28,7 @@ Everything people start with is on this page. If something is in the world's cod
 ## Habits: how much, how soon, how readily
 How much to sow, to lay by and to keep before giving; how readily to take from others, to stay, to try something new, to ask for help, to make things for others, to count on others for food, to stay away from the ill, to fetch clean water, to spend time on marks.
 - The first people get random habits.
-- Once a year a hearth looks back. What lay about unused was too much, what ran out was too little.
+- Once a year a hearth looks back. What lay about unused was too much, what ran out was too little. They go by the most they ever needed, and that memory fades over about ten years.
 - Other habits are tried for a year and kept if the year felt better than the neighbours' did.
 - People copy a little from those who live better. Children take over their parents' habits, not quite the same.
 - **How a year feels:** health, free time, hunger, fright. This is given, and it is the only judge.

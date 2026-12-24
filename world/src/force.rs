@@ -283,6 +283,8 @@ impl World {
                     let ha = p.ha;
                     p.tire(&self.k, kg / ha);
                     o.crop_lost += kg;
+                    // What others took was not too much.
+                    o.seen.ripe = (o.seen.ripe - kg).max(0.0);
                     h.lay_by(f, kg, 1.0);
                 } else {
                     let kg = q.min(o.food[f]);
