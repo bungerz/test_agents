@@ -29,10 +29,12 @@ pub struct Knobs {
     pub company: f32,
     /// ways of the head switched off, for tests: nothing new is noticed or tried
     pub still: bool,
+    /// people give things for other things
+    pub deals: bool,
 }
 impl Default for Knobs {
     fn default() -> Self {
-        Knobs { notice: 1.0, wonder: 1.0, learn: 1.0, slip: 0.04, crowd: 1.0, company: 1.0, still: false }
+        Knobs { notice: 1.0, wonder: 1.0, learn: 1.0, slip: 0.04, crowd: 1.0, company: 1.0, still: false, deals: true }
     }
 }
 
@@ -196,7 +198,7 @@ impl World {
     pub fn new_hearth(&mut self, sq: u16, who: Vec<u32>) -> u32 {
         let h = Hearth {
             id: self.next_hearth, alive: true, born: self.month, sq, since: self.month, who, craft: vec![0.0; BROAD], ease: vec![crate::ways::practised(0.0); BROAD], speed: HANDS, load: [2.0; TASKS],
-            lean: [0.6; 12], round: [(sq, 9.0); 12], fat: 0.4, fed: 1.0, spare: 0.3, moves: 0.3, stale: true, yields: [0.0; SOWN], safe: 0.8, ..Default::default()
+            lean: [0.6; 12], round: [(sq, 9.0); 12], fat: 0.4, fed: 1.0, spare: 0.3, moves: 0.3, stale: true, yields: [0.0; SOWN], safe: 0.8, margin: 0.3, own_speed: HANDS, ..Default::default()
         };
         self.next_hearth += 1;
         let slot = match self.free_hearths.pop() {
@@ -209,6 +211,7 @@ impl World {
                 self.hearths.len() as u32 - 1
             }
         };
+        self.hearths[slot as usize].slot = slot;
         for i in self.hearths[slot as usize].who.clone() {
             self.people[i as usize].hearth = slot;
         }

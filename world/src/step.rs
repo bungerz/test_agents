@@ -220,6 +220,17 @@ impl World {
             // Loads on the backs of quiet beasts.
             h.speed[Task::Haul as usize] = h.speed[Task::Haul as usize].max(120.0);
         }
+        h.own_speed = h.speed;
+        h.hired = [false; TASKS];
+        for o in &h.offers {
+            if let crate::deal::Good::Work(t) = o.what {
+                let v = 1.0 / o.price.max(1e-4);
+                if v > h.speed[t as usize] * 1.2 {
+                    h.speed[t as usize] = v;
+                    h.hired[t as usize] = true;
+                }
+            }
+        }
     }
 
     fn live(&mut self, slot: u32, h: &mut Hearth, m: usize) {
@@ -240,7 +251,7 @@ impl World {
         h.hands = hands;
         let place = self.place(h.sq);
         let since = self.month - h.plan.month;
-        if h.stale && since >= 3 || h.plan.sq != h.sq || since >= 12 || h.plan.raw.is_empty() {
+        if h.stale && since >= 3 || h.news && since >= 6 || h.plan.sq != h.sq || since >= 12 || h.plan.raw.is_empty() {
             self.grip(h, &place);
             let clock = std::time::Instant::now();
             self.replan(h);
@@ -279,7 +290,11 @@ impl World {
 
         // Things.
         let clock = std::time::Instant::now();
+            self.pay_hired(h, &mut left, &mut tr);
             self.make_things(h, &place, &mut left, &mut tr);
+            if self.knobs.deals {
+                self.make_to_pass_on(h, &mut left, &mut tr);
+            }
         self.log.time[5] += clock.elapsed().as_secs_f64();
         self.wear(h, &place, &tr);
 
@@ -293,6 +308,7 @@ impl World {
         self.log.time[7] += clock.elapsed().as_secs_f64();
         }
 
+        h.free = left;
         // What the month leaves in body and memory.
         for t in 0..TASKS {
             h.load[t] += 0.08 * (tr.used[t] - h.load[t]);
@@ -472,7 +488,8 @@ impl World {
                 self.dearer(&mut bites[i], kg, part);
             } else {
                 // Laying by: as long as it will be worth more than the work now, and there is need of it.
-                let lean_need: f32 = (1..11).map(|j| if h.lean[(m + j) % 12] > b.cost * 1.1 { need } else { 0.0 }).sum();
+                let sold = h.sold_food;
+                let lean_need: f32 = sold + (1..11).map(|j| if h.lean[(m + j) % 12] > b.cost * 1.1 { need } else { 0.0 }).sum::<f32>();
                 let room = (closed * 0.7 + 25.0 * h.mouths) * b.kcal;
                 let want = (lean_need * 1.1 - in_store).min(room - in_store);
                 if want < 2000.0 {
@@ -541,6 +558,9 @@ impl World {
         let next = bites.iter().filter(|b| b.kind != 3 && b.kg > 1.0).map(|b| b.cost).fold(8.0f32, f32::min).max(dearest * 0.9);
         let next = if full < 0.97 { 8.0 } else { next };
         h.lean[m] += 0.35 * (next.clamp(0.02, 8.0) - h.lean[m]);
+        for f in 0..self.foods.len() {
+            h.dear[f] = h.food_worth(f, k.food(self.foods[f]).keeps, m);
+        }
         // Stores rot, damp gets in, mice come.
         for f in 0..self.foods.len() {
             if h.food[f] > 0.0 {
@@ -696,13 +716,6 @@ impl World {
             return;
         }
         let k = self.k.clone();
-        // What they expect of ground they never sowed.
-        for (j, p) in k.plants.iter().enumerate() {
-            if p.sow && h.yields[j] == 0.0 && place.fields[j] > 0.0 {
-                let ready = if has(h.facts, F::BareGrows) { 0.6 } else { 0.12 };
-                h.yields[j] = p.field * place.fields[j] * ready * place.soil.min(1.2);
-            }
-        }
         let plan: Vec<(usize, f32)> = h.plan.food.iter().filter_map(|f| if let From::Field(j) = f.0 { Some((j as usize, f.1)) } else { None }).collect();
         for (j, kcal) in plan {
             let ripe = ripe_month(&k, j) as usize;
@@ -788,7 +801,8 @@ impl World {
                     }
                 }
                 if ha > 0.0 {
-                    h.yields[j] += 0.35 * (kg / ha - h.yields[j]);
+                    let real = kg / ha / self.first_guess(h, place, j).max(1.0);
+                    h.grown[j] = if h.grown[j] == 0.0 { real.clamp(0.1, 5.0) } else { h.grown[j] + 0.35 * (real - h.grown[j]) };
                 }
             }
         }
@@ -956,6 +970,34 @@ impl World {
             if w.gain * months < hours {
                 continue;
             }
+            // Parts that come from others are fetched first.
+            let mut hours = hours;
+            let parts: Vec<(DesignId, f32)> = if self.knobs.deals { h.plan.parts.iter().filter(|p| p.0 == w.d).map(|p| (p.1, p.2 * missing)).collect() } else { vec![] };
+            if !parts.is_empty() {
+                let mut ok = true;
+                for (d, q) in parts {
+                    let have = if d == w.d { 0.0 } else { h.has(d) };
+                    if have >= q {
+                        continue;
+                    }
+                    let q = if self.n.t.is_bulk(d) { q - have } else { (q - have).ceil() };
+                    let guess = h.price(d) * q;
+                    match self.buy(h, crate::deal::Good::Thing(d), q, *left, tr) {
+                        Some(now) => {
+                            *left -= now;
+                            hours = (hours - guess).max(0.0);
+                        }
+                        None => {
+                            ok = false;
+                            break;
+                        }
+                    }
+                }
+                changed |= ok;
+                if !ok || h.price(w.d) >= FAR || h.plan.cost.binary_search_by_key(&w.d, |x| x.d).map_or(true, |i| h.plan.cost[i].idea == BOUGHT) {
+                    continue;
+                }
+            }
             let done = match h.doing { Some((d, x)) if d == w.d => x, _ => 0.0 };
             let can = (*left * 0.8).max(0.0);
             if hours - done > can {
@@ -985,6 +1027,29 @@ impl World {
             self.ready_again(h);
         }
     }
+    /// Work done with someone else's mill, plough or cart has to be made good.
+    fn pay_hired(&mut self, h: &mut Hearth, left: &mut f32, tr: &mut Traces) {
+        for t in 0..TASKS {
+            if !h.hired[t] || tr.used[t] < 0.5 {
+                continue;
+            }
+            let hours = tr.used[t];
+            let units = hours * h.speed[t];
+            tr.used[t] = 0.0;
+            match self.buy(h, crate::deal::Good::Work(t as u8), units, *left + hours, tr) {
+                // Their own hours went into what they gave for it.
+                Some(now) => *left += hours - now,
+                None => {
+                    // Then it has to be done the slow way after all.
+                    let slow = units / h.own_speed[t].max(1e-3);
+                    *left = (*left - (slow - hours)).max(0.0);
+                    tr.used[t] = slow.min(*left + hours);
+                    h.speed[t] = h.own_speed[t];
+                    h.hired[t] = false;
+                }
+            }
+        }
+    }
     fn ready_again(&mut self, h: &mut Hearth) {
         let fuel = 0.03 + 0.8 * h.ease[CARRY] / h.speed[Task::Haul as usize];
         h.ready = all_ready(&self.k, &self.foods, h.facts, h.has_fire, &h.speed, fuel);
@@ -1009,6 +1074,10 @@ impl World {
                 continue;
             };
             let x = h.plan.cost[i];
+            if x.idea == BOUGHT {
+                h.take_gear(d, q);
+                continue;
+            }
             let Ok(o) = self.n.look(&x.way) else { continue };
             let o = self.n.outcome(o);
             let Some(made) = o.made.iter().find(|m| m.0 == d).or(o.made.first()) else { continue };
@@ -1471,7 +1540,7 @@ impl World {
                 let q = o.seed[s] * part;
                 o.seed[s] -= q;
                 self.put_aside(&mut h, s, q, o.big[s], o.hold[s]);
-                h.yields[s] = h.yields[s].max(o.yields[s]);
+                h.grown[s] = h.grown[s].max(o.grown[s]);
             }
             for g in &mut o.gear {
                 if g.n >= 2.0 {
@@ -1621,6 +1690,7 @@ impl World {
         c.kept = (self.log.eaten_kept / e) as f32;
         c.stored = (self.log.eaten_stored / e) as f32;
         self.log.eaten = 0.0;
+        self.log.last_deals = std::mem::take(&mut self.log.deals);
         self.log.eaten_sown = 0.0;
         self.log.eaten_kept = 0.0;
         self.log.eaten_stored = 0.0;
@@ -1635,7 +1705,7 @@ impl World {
         while let Some(d) = todo.pop() {
             let Ok(i) = h.plan.cost.binary_search_by_key(&d, |m| m.d) else { continue };
             let x = &h.plan.cost[i];
-            if !out.insert(x.idea) {
+            if x.idea == BOUGHT || !out.insert(x.idea) {
                 continue;
             }
             let t = &x.way;

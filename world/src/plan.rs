@@ -15,6 +15,8 @@ use crate::world::World;
 
 pub const FAR: f32 = 1e9;
 pub const NO_IDEA: IdeaId = u32::MAX;
+/// Not made at home: someone else gives it for something.
+pub const BOUGHT: IdeaId = u32::MAX - 1;
 
 /// Notepad for sums, used again and again.
 #[derive(Clone, Default)]
@@ -66,7 +68,7 @@ impl Notes {
             }
             self.cost[i] = c;
             self.idea[i] = idea;
-            if idea != NO_IDEA {
+            if idea < BOUGHT {
                 self.way[i] = *way;
             }
         }
@@ -293,8 +295,30 @@ pub fn chores(h: &Hearth, p: &Place, sp: &[f32; TASKS], wood_km: f32, walls: f32
 }
 
 impl World {
+    /// Where this hearth could get its food, as it sees it now: for the reports only.
+    pub fn sources(&mut self, slot: u32) -> Vec<Src> {
+        let h = std::mem::take(&mut self.hearths[slot as usize]);
+        let place = self.place(h.sq);
+        let year = Year { k: &self.k, foods: &self.foods, food_of: &self.food_of, place: &place, know: h.facts, crowd: self.crowd_near(h.sq as usize), ground: self.ground(&h), grass: self.grass(&h) };
+        let mut src = vec![];
+        year.food(&h, &h.speed, &h.ready, &mut src, None);
+        self.hearths[slot as usize] = h;
+        src
+    }
+    /// What someone who knows what they know would expect of 1 ha here, before ever seeing a harvest.
+    pub fn first_guess(&self, h: &Hearth, place: &Place, j: usize) -> f32 {
+        let p = &self.k.plants[j];
+        if !p.sow {
+            return 0.0;
+        }
+        let care = if has(h.facts, F::BareGrows) { 0.5 } else { 0.1 };
+        p.field * place.fields[j] * care * place.soil.min(1.2)
+    }
     pub fn replan(&mut self, h: &mut Hearth) {
         let place = self.place(h.sq);
+        for j in 0..self.k.plants.len().min(SOWN) {
+            h.yields[j] = self.first_guess(h, &place, j) * if h.grown[j] > 0.0 { h.grown[j] } else { 1.0 };
+        }
         let know = h.facts;
         for c in 0..BROAD {
             h.ease[c] = practised(h.craft[c]);
@@ -340,6 +364,11 @@ impl World {
                     }
                 };
                 s.better(*d, c, NO_IDEA, &idle);
+            }
+            for o in &h.offers {
+                if let crate::deal::Good::Thing(d) = o.what {
+                    s.better(d, o.price, BOUGHT, &idle);
+                }
             }
             let dead_wood = 0.03 + haul * 0.8 * wood_km;
             for (wi, &w) in h.ways.iter().enumerate() {
@@ -566,8 +595,16 @@ impl World {
         for &(c, _) in &h.special {
             s.special[c as usize] = practised(0.0);
         }
-        h.plan = Plan { month: self.month, sq: h.sq, tool, each, wish, cost, raw, hope, want, food, hours };
+        h.plan = Plan { month: self.month, sq: h.sq, tool, each, wish, cost, raw, hope, want, food, hours, parts: vec![] };
         h.stale = false;
+        h.news = false;
+        if h.plan.cost.iter().any(|c| c.idea == BOUGHT) {
+            for i in 0..h.plan.wish.len() {
+                let w = h.plan.wish[i];
+                let parts = self.leaves(h, w.d, w.n);
+                h.plan.parts.extend(parts.into_iter().map(|p| (w.d, p.0, p.1 / w.n)));
+            }
+        }
     }
 }
 

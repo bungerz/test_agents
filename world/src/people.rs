@@ -52,6 +52,8 @@ pub struct Tie {
     /// -1 hate, 0 stranger, 1 as close as a brother
     pub fond: f32,
     pub trust: f32,
+    /// hours I feel I owe them (less than 0: they owe me)
+    pub owes: f32,
     pub last: i32,
 }
 
@@ -98,6 +100,8 @@ pub struct Plan {
     pub hope: [f32; TASKS],
     /// hours a month that each want costs now, or the trouble of going without
     pub want: [f32; crate::plan::WANTS],
+    /// for wishes that need something from others: the wish, the thing, and how much of it for one
+    pub parts: Vec<(DesignId, DesignId, f32)>,
     /// kcal a year by source
     pub food: Vec<(From, f32)>,
     /// hours a month that food would take, and everything
@@ -150,12 +154,16 @@ pub struct Hearth {
     pub moves: f32,
     pub plan: Plan,
     pub stale: bool,
+    /// something changed in what others offer
+    pub news: bool,
     pub has_fire: bool,
     pub facts: Facts,
     pub ways: Vec<IdeaId>,
     pub ties: Vec<Tie>,
     /// what they think a hectare gives, by plant, and the share of it they really get
     pub yields: [f32; SOWN],
+    /// how much better or worse real harvests were than a first guess, by plant (0: never saw one)
+    pub grown: [f32; SOWN],
     pub safe: f32,
     pub herd: Vec<Stock>,
     /// kg of dung and ash lying by the home
@@ -172,6 +180,22 @@ pub struct Hearth {
     pub mouths: f32,
     pub hands: f32,
     pub tries: f32,
+    /// where this hearth is filed
+    pub slot: u32,
+    /// what 1 kg of each food is worth to them this month, in their hours
+    pub dear: [f32; FOODS],
+    /// hours left over this month
+    pub free: f32,
+    /// how fast work goes with their own things only
+    pub own_speed: [f32; TASKS],
+    pub offers: Vec<crate::deal::Offer>,
+    pub passed: Vec<crate::deal::Passed>,
+    /// how much more than their own trouble they ask, as a share
+    pub margin: f32,
+    /// kcal a year that went to others for something
+    pub sold_food: f32,
+    /// kinds of work that others do for them
+    pub hired: [bool; TASKS],
 }
 
 impl Hearth {
@@ -198,6 +222,21 @@ impl Hearth {
         match self.gear.iter_mut().find(|i| i.d == d) {
             Some(i) => i.n += n,
             None => self.gear.push(Item { d, n }),
+        }
+    }
+    pub fn take_gear(&mut self, d: DesignId, n: f32) {
+        if let Some(i) = self.gear.iter_mut().find(|i| i.d == d) {
+            i.n -= n;
+        }
+        self.gear.retain(|i| i.n > 0.05);
+    }
+    pub fn ease_carry(&self) -> f32 {
+        self.ease[crate::ideas::CARRY]
+    }
+    pub fn owe(&mut self, slot: u32, id: u32, hours: f32, month: i32) {
+        self.feel(slot, id, 0.0, 0.0, month);
+        if let Some(t) = self.ties.iter_mut().find(|t| t.slot == slot) {
+            t.owes += hours;
         }
     }
     pub fn tie(&self, slot: u32, id: u32) -> Option<&Tie> {

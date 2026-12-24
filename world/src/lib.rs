@@ -3,6 +3,7 @@
 
 pub mod acts;
 pub mod body;
+pub mod deal;
 pub mod facts;
 pub mod heads;
 pub mod ideas;

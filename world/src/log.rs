@@ -1,5 +1,6 @@
 //! The record of what happened. Only written here, never read by anyone in the world.
 
+use crate::deal::Good;
 use crate::ideas::IdeaId;
 use serde::{Deserialize, Serialize};
 
@@ -46,6 +47,17 @@ pub struct Log {
     pub plans: u64,
     /// seconds of computing by part of the month, for making the program faster
     pub time: [f64; 12],
+    /// this year's deals: what was given for what, how often, and hours of the giver
+    pub deals: std::collections::BTreeMap<(Good, Good), (u32, f32)>,
+    pub last_deals: std::collections::BTreeMap<(Good, Good), (u32, f32)>,
     /// sowing: patches wanted, no seed, no ground, no time, patches sown, ha ripened, kg ripened, kg reaped
     pub sow: [f64; 8],
+}
+
+impl Log {
+    pub fn deal(&mut self, what: Good, back: Good, hours: f32) {
+        let e = self.deals.entry((what, back)).or_default();
+        e.0 += 1;
+        e.1 += hours;
+    }
 }

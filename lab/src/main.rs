@@ -116,7 +116,7 @@ fn run() {
     use world::log::Event;
     use world::world::{Knobs, World};
     let size = arg("--size", 48.0) as usize;
-    let knobs = Knobs { still: flag("--still"), notice: arg("--notice", 1.0) as f32, wonder: arg("--wonder", 1.0) as f32, learn: arg("--learn", 1.0) as f32, ..Default::default() };
+    let knobs = Knobs { still: flag("--still"), deals: !flag("--alone"), notice: arg("--notice", 1.0) as f32, wonder: arg("--wonder", 1.0) as f32, learn: arg("--learn", 1.0) as f32, ..Default::default() };
     let mut w = match word("--load") {
         Some(f) => World::load(&f).unwrap(),
         None => {
@@ -170,6 +170,12 @@ fn run() {
     }
     if flag("--time") {
         println!("seconds: {}", ["nature", "bodies", "meet", "plan", "feed", "make", "notice", "wonder", "roam"].iter().zip(&w.log.time).map(|(n, t)| format!("{n} {t:.1}")).collect::<Vec<_>>().join(", "));
+    }
+    if flag("--sources") {
+        sources(&mut w);
+    }
+    if flag("--deals") {
+        deals(&w);
     }
     if flag("--hunger") {
         hunger(&mut w);
@@ -270,6 +276,88 @@ fn bodies() {
     for (name, v) in [("health", health), ("reserve", fat), ("fed", fed)] {
         println!("{name:<9}{}", v.iter().map(|x| format!("{:>5.2}", x / per)).collect::<String>());
     }
+}
+
+/// How families see their ways of getting food.
+fn sources(w: &mut world::world::World) {
+    use world::people::From;
+    let all: Vec<u32> = (0..w.hearths.len() as u32).filter(|&i| w.hearths[i as usize].alive).collect();
+    let mut sum: std::collections::BTreeMap<String, [f32; 5]> = Default::default();
+    let mut n = 0.0;
+    for &i in all.iter().step_by((all.len() / 300).max(1)) {
+        n += 1.0;
+        let need = 792_000.0 * w.hearths[i as usize].mouths.max(0.5);
+        for s in w.sources(i) {
+            let name = match s.from { From::Part(i) => w.k.parts[i as usize].name.clone(), From::Beast(i) => format!("hunting {}", w.k.beasts[i as usize].name), From::Field(i) => format!("sowing {}", w.k.plants[i as usize].name), From::Kept(i) => format!("keeping {}", w.k.beasts[i as usize].name) };
+            let e = sum.entry(name).or_default();
+            e[0] += 1.0;
+            e[1] += s.rate;
+            e[2] += s.most / need;
+            e[3] += s.start as f32;
+            e[4] += s.months as f32;
+        }
+    }
+    let mut v: Vec<_> = sum.into_iter().collect();
+    v.sort_by(|a, b| (b.1[1] / b.1[0]).partial_cmp(&(a.1[1] / a.1[0])).unwrap());
+    println!("source: share of families, kcal an hour, share of a year's need it could give, from month, for months");
+    for (name, e) in v {
+        println!("  {name:<28} {:.2} {:>6.0} {:>6.2} {:>5.1} {:>4.1}", e[0] / n, e[1] / e[0], e[2] / e[0], e[3] / e[0], e[4] / e[0]);
+    }
+    let h = w.alive().count() as f32;
+    let mean = |f: &dyn Fn(&world::people::Hearth) -> f32| w.alive().map(|x| f(x)).sum::<f32>() / h;
+    println!("speeds: dig {:.2}, cut soft {:.2}, grind {:.2}, haul {:.0}, chop {:.0}; harder than usual: breaking ground {:.2}, sowing {:.2}, reaping {:.2}", mean(&|h| h.speed[4]), mean(&|h| h.speed[0]), mean(&|h| h.speed[6]), mean(&|h| h.speed[10]), mean(&|h| h.speed[1]), mean(&|h| h.ease[30]), mean(&|h| h.ease[31]), mean(&|h| h.ease[32]));
+    println!("expected kg from 1 ha: {}", w.k.plants.iter().enumerate().filter(|x| x.1.sow).map(|(j, p)| format!("{} {:.0}", p.name, mean(&|h| h.yields[j]))).collect::<Vec<_>>().join(", "));
+}
+
+/// What was given for what in the last year.
+fn deals(w: &world::world::World) {
+    use world::deal::Good;
+    let say = |g: Good| match g {
+        Good::Thing(d) => w.n.name(d),
+        Good::Food(f) => w.n.m.get(w.foods[f as usize]).name.clone(),
+        Good::Beast(b) => w.k.beasts[b as usize].name.clone(),
+        Good::Work(t) => format!("work: {:?}", world::things::ALL_TASKS[t as usize]),
+        Good::Hands => "helping hands".into(),
+        Good::Word => "a word".into(),
+    };
+    let all: u32 = w.log.last_deals.values().map(|x| x.0).sum();
+    let hours: f32 = w.log.last_deals.values().map(|x| x.1).sum();
+    let hearths = w.alive().count() as f32;
+    println!("{all} deals last year, {:.1} a hearth, {:.1} hours a hearth", all as f32 / hearths, hours / hearths);
+    for side in 0..2 {
+        let mut sum: std::collections::BTreeMap<Good, (u32, f32)> = Default::default();
+        for ((a, b), x) in &w.log.last_deals {
+            let e = sum.entry(if side == 0 { *a } else { *b }).or_default();
+            e.0 += x.0;
+            e.1 += x.1;
+        }
+        let mut v: Vec<_> = sum.into_iter().collect();
+        v.sort_by(|a, b| b.1 .1.partial_cmp(&a.1 .1).unwrap());
+        println!("  {}: {}", if side == 0 { "given" } else { "for" }, v.iter().take(10).map(|x| format!("{} ({}, {:.0} h)", say(x.0), x.1 .0, x.1 .1)).collect::<Vec<_>>().join("; "));
+    }
+    let mut p: std::collections::BTreeMap<u32, (u32, f32)> = Default::default();
+    for h in w.alive() {
+        for x in &h.passed {
+            if x.often > 0.3 {
+                let e = p.entry(x.d).or_default();
+                e.0 += 1;
+                e.1 += x.often;
+            }
+        }
+    }
+    let mut v: Vec<_> = p.into_iter().collect();
+    v.sort_by_key(|x| std::cmp::Reverse(x.1 .0));
+    println!("  known to bring something: {}", v.iter().take(8).map(|x| format!("{} ({} hearths)", w.n.name(x.0), x.1 .0)).collect::<Vec<_>>().join("; "));
+    // Who lives from what they make for others?
+    let mut craft = vec![0u32; world::ideas::BROAD];
+    for h in w.alive() {
+        for (c, x) in h.craft.iter().enumerate() {
+            if *x > 60.0 {
+                craft[c] += 1;
+            }
+        }
+    }
+    println!("  hearths with 60 hours a month in one craft: {}", craft.iter().enumerate().filter(|x| *x.1 > 0).map(|(c, n)| format!("{} {n}", world::ideas::CRAFT_NAMES[c])).collect::<Vec<_>>().join(", "));
 }
 
 /// One more year, watching who goes hungry, when, and what they had.

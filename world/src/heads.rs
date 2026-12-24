@@ -287,7 +287,7 @@ impl World {
         let who = self.people[p as usize].id;
         let mut last = [NO_IDEA; 2];
         // What gave rise to it: the ways behind the parts it was built from.
-        let known: Vec<IdeaId> = steps.iter().flat_map(|s| [s.on, s.also]).filter_map(|x| h.plan.cost.binary_search_by_key(&x, |m| m.d).ok().map(|i| h.plan.cost[i].idea)).take(2).collect();
+        let known: Vec<IdeaId> = steps.iter().flat_map(|s| [s.on, s.also]).filter_map(|x| h.plan.cost.binary_search_by_key(&x, |m| m.d).ok().map(|i| h.plan.cost[i].idea)).filter(|i| *i < BOUGHT).take(2).collect();
         for (i, x) in known.iter().enumerate() {
             last[i] = *x;
         }
@@ -333,7 +333,7 @@ impl World {
     }
 
     /// Hours a month this thing would save the hearth. Zero or less: not worth keeping in mind.
-    fn gain(&mut self, h: &Hearth, place: &Place, d: DesignId, cost: f32, power: &Power, settled: bool) -> f32 {
+    pub(crate) fn gain(&mut self, h: &Hearth, place: &Place, d: DesignId, cost: f32, power: &Power, settled: bool) -> f32 {
         let x = self.n.t.get(d);
         let c = x.can;
         let sp = speeds(&c, ALL_FACTS, power, settled);
@@ -405,7 +405,7 @@ impl World {
         }
         let month = self.month;
         let mut h = std::mem::take(&mut self.hearths[slot as usize]);
-        let o = std::mem::take(&mut self.hearths[other as usize]);
+        let mut o = std::mem::take(&mut self.hearths[other as usize]);
         // Being together without harm makes people a little fonder, up to a point.
         let t = h.tie(other, o.id).copied().unwrap_or_default();
         if t.fond > -0.1 && t.fond < 0.4 {
@@ -437,6 +437,10 @@ impl World {
                 }
             }
             self.look_and_copy(&mut h, &o, &mut l, open);
+        }
+        if t.fond > -0.3 && self.knobs.deals {
+            self.compare(&mut h, other, &mut o, &mut l, t.fond);
+            self.give_back(&mut h, other, &mut o, month.rem_euclid(12) as usize);
         }
         h.seen_fine += 0.08 * (fine(&self.n, &o) - h.seen_fine);
         self.hearths[slot as usize] = h;
