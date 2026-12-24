@@ -133,6 +133,8 @@ pub struct Can {
     /// months it lasts lying about, and hours of hard use
     pub rots: f32,
     pub life: f32,
+    /// how well its weakest part stands knocks
+    pub frail: f32,
     /// how well the parts hold together
     pub holds: f32,
     /// how well it lies in the hand: 1 = good, 0 = cannot be wielded
@@ -336,7 +338,7 @@ impl Things {
     /// Months a thing lasts in daily use before it breaks, tears or rots.
     pub fn months(&self, id: DesignId) -> f32 {
         let c = &self.get(id).can;
-        let tough = c.edge_tough.max(0.3);
+        let tough = c.frail.max(0.3);
         if c.room > 1.0 { c.rots.min(1200.0) } else if c.bendy > 0.5 { c.rots.min(24.0) } else { (20.0 * tough.powf(0.6)).min(c.rots).min(300.0) }
     }
 
@@ -469,6 +471,7 @@ fn piece(m: &Matter, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8
     let mut c = Can { kg, rots: p.rots, holds: 1.0, handy: 1.0 / (1.0 + (kg / 12.0).powi(2)), strong: p.strong, shine: p.shine, fuel: p.burn * kg, ..Default::default() };
     c.edge_hard = p.hard;
     c.edge_tough = if has(know, F::Tough) { p.tough } else { 10.0 };
+    c.frail = c.edge_tough;
     let swing = |kg: f32| if has(know, F::Heavy) { let v = 7.0 / (1.0 + kg / 3.0); 0.5 * kg.min(40.0) * v * v } else { 5.0 };
     let quality = if has(know, F::Sharp) { sharp } else { sharp.min(0.3) };
     let raw_clay = p.wetsoft > 0.5 && p.sets < 0.3;
@@ -623,6 +626,7 @@ fn joined(a: &Can, b: &Can, joint: Joint, know: Facts) -> Can {
     sum!(dry, wet, warm, cover, flat, fuel, rough_area, float);
     c.float = c.float.max(0.0);
     c.rots = a.rots.min(b.rots);
+    c.frail = a.frail.min(b.frail);
     let life = |x: &Can| if x.life <= 0.0 { 1e6 } else { x.life };
     c.life = life(a).min(life(b) * 4.0).min(life(b).max(life(a) * 0.25) * 4.0) * (0.4 + 0.6 * hold);
     // Things hung on a tool make it clumsy, unless one of them is its handle (see below).
@@ -701,7 +705,8 @@ fn joined(a: &Can, b: &Can, joint: Joint, know: Facts) -> Can {
         }
     }
     // 5. A lid closes a pot.
-    if fast && a.dry > 0.0 && (b.flat > 0.0 || b.wide > 0.0 && b.dry > 0.0) && a.room < 2.0 && a.closed < 0.9 {
+    let covers = b.flat > 0.55 * a.wide * a.wide || b.dry > 0.0 && b.wide > 0.8 * a.wide;
+    if fast && a.dry > 0.0 && a.wide > 0.0 && covers && a.room < 2.0 && a.closed < 0.9 {
         fits = true;
         c.closed = c.closed.max(0.9);
         if b.dry > 0.0 && b.dry < 2.5 * a.dry && a.dry < 2.5 * b.dry {
@@ -790,6 +795,17 @@ pub fn a_piece(m: &Matter, stuff: StuffId, form: Form, size: u8, sharp: u8, work
     c
 }
 
+/// A long stiff thing with a point or blade that beasts can drag through the ground.
+#[inline]
+pub fn drawn(c: &Can, power: &Power) -> bool {
+    power.beasts >= 1.0 && c.turn == 0.0 && c.reach > 1.2 && c.point.max(c.edge) > 0.0 && c.kg > 1.0
+}
+/// Does it do more here than by hand alone, because of water, wind or beasts?
+#[inline]
+pub fn driven(c: &Can, power: &Power) -> bool {
+    c.turn > 0.0 && (c.turn_kg > 1.0 || c.rods >= 6.0) || drawn(c, power) || power.beasts >= 1.0 && c.roll > 0.0
+}
+
 /// How fast each kind of work goes. `drive`: also count power from water, wind and beasts here.
 pub fn speeds(c: &Can, know: Facts, power: &Power, drive: bool) -> [f32; TASKS] {
     let mut s = HANDS;
@@ -824,6 +840,10 @@ pub fn speeds(c: &Can, know: Facts, power: &Power, drive: bool) -> [f32; TASKS] 
         let blade = if has(know, F::WideDigs) { if c.wide >= 0.05 { (c.wide / 0.15).min(1.0) } else { 0.25 } } else { 0.25 };
         let lever = if c.reach > 0.6 { 1.0 } else { 0.35 };
         set(Task::Dig, 0.03 + 1.2 * blade * tough(5.0) * harder(SOIL) * lever * hold * hand);
+        // Dragged through the ground by strong beasts.
+        if drive && drawn(c, power) && has(know, F::BeastsPull) {
+            set(Task::Dig, 4.0 * blade * tough(5.0) * harder(SOIL) * hold);
+        }
     }
     if c.point > 0.0 {
         set(Task::Near, c.point * harder(15.0) * (c.reach / 2.0).min(1.0) * (0.5 + 0.5 * tough(3.0)) * hold.max(0.7) * hand);
@@ -867,6 +887,9 @@ pub fn speeds(c: &Can, know: Facts, power: &Power, drive: bool) -> [f32; TASKS] 
     set(Task::Haul, carry.min(25.0) * 2.0);
     if c.roll > 0.0 && (c.flat > 0.3 || c.dry > 60.0) && c.kg < 400.0 {
         set(Task::Haul, 120.0 * 1.6);
+        if drive && power.beasts >= 1.0 && has(know, F::BeastsPull) {
+            set(Task::Haul, 400.0 * 2.5 * hold);
+        }
     } else if c.bind > 500.0 && (c.flat > 0.5 && c.bendy < 0.5 || c.dry > 60.0) {
         set(Task::Haul, 45.0 * 1.5);
     }

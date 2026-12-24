@@ -68,6 +68,7 @@ facts! {
     Practice = "doing a thing often makes it quicker",
     CrowdSick = "sickness jumps between people who live close",
     PressMoulds = "a thing pressed into soft earth leaves its form",
+    ThornsStop = "animals eat what grows, and thorns keep them out",
 }
 
 pub const FACT_COUNT: usize = FACT_TEXT.len();

@@ -116,14 +116,22 @@ impl World {
         }
         self.mouths_at.iter_mut().for_each(|x| *x = 0.0);
         self.grazed_at.iter_mut().for_each(|x| *x = 0.0);
+        let mut nuts = vec![0.0f32; self.grazed_at.len()];
         for (i, h) in self.hearths.iter().enumerate() {
             if h.alive {
                 self.here[h.sq as usize].push(i as u32);
                 self.mouths_at[h.sq as usize] += h.mouths;
-                for &(b, n) in &h.herd {
-                    self.grazed_at[h.sq as usize] += n * graze(&self.k.beasts[b as usize]);
+                for s in &h.herd {
+                    let b = &self.k.beasts[s.kind as usize];
+                    self.grazed_at[h.sq as usize] += s.n * graze(b);
+                    nuts[h.sq as usize] += s.n * graze(b) * b.seeds;
                 }
             }
+        }
+        for i in 0..self.here.len() {
+            let all = crate::land::KM2 * 100.0;
+            let grass = (all * (0.2 + 0.6 * self.land.sq[i].open) - self.ha_at[i]).max(1.0);
+            self.life.wild[i] = [1.0 - self.ha_at[i] / all, (1.0 - self.grazed_at[i] / grass).max(0.1), (1.0 - 0.8 * nuts[i] / grass).max(0.2)];
         }
     }
 
@@ -153,6 +161,8 @@ impl World {
                 p.idle += (p.sown <= 0.0) as u16;
             }
             p.ready *= 0.95;
+            p.water *= 0.985;
+            p.fenced *= if p.sown > 0.0 { 0.98 } else { 0.85 };
             if p.sown <= 0.0 {
                 p.soil += 0.0016 * (1.0 - p.soil).max(0.0);
             }
@@ -193,18 +203,22 @@ impl World {
     /// How fast each kind of work goes with the things they have.
     pub fn grip(&mut self, h: &mut Hearth, p: &Place) {
         h.speed = HANDS;
-        let beasts: f32 = h.herd.iter().filter(|x| self.k.beasts[x.0 as usize].pull >= 1.0).map(|x| x.1).sum();
+        let beasts = pulling(&self.k, h);
         let power = Power { beasts: if has(h.facts, F::BeastsPull) { beasts } else { 0.0 }, ..p.power };
         for it in &h.gear {
             if it.n < 0.34 {
                 continue;
             }
             let g = self.n.t.get(it.d);
-            let machine = g.can.turn > 0.0 && (g.can.turn_kg > 1.0 || g.can.rods >= 6.0);
+            let machine = driven(&g.can, &power);
             let sp = if machine { speeds(&g.can, ALL_FACTS, &power, true) } else { g.speed };
             for t in 0..TASKS {
                 h.speed[t] = h.speed[t].max(sp[t]);
             }
+        }
+        if power.beasts >= 1.0 {
+            // Loads on the backs of quiet beasts.
+            h.speed[Task::Haul as usize] = h.speed[Task::Haul as usize].max(120.0);
         }
     }
 
@@ -260,6 +274,7 @@ impl World {
             self.feed(h, &place, m, need, crew, &mut left, &mut tr, &mut l);
         self.log.time[4] += clock.elapsed().as_secs_f64();
         self.herd(h, m, &mut left, &mut tr, &mut l);
+        h.dung = h.dung * 0.95 + 15.0 * h.mouths;
         self.work_fields(h, &place, m, &mut left, &mut tr);
 
         // Things.
@@ -393,9 +408,9 @@ impl World {
         }
         // Milk comes by itself.
         let mut got = 0.0;
-        for &(b, n) in &h.herd {
-            let x = &k.beasts[b as usize];
-            got += n * x.milk * 100.0 / 12.0 * 650.0 * (x.kg / 40.0).powf(0.7);
+        for s in &h.herd {
+            let x = &k.beasts[s.kind as usize];
+            got += s.n * x.milk * 100.0 / 12.0 * 650.0 * (x.kg / 40.0).powf(0.7) * quiet(x, s.tame).powi(2);
         }
         got = got.min(need * 0.8);
         self.log.eaten_kept += got as f64;
@@ -480,6 +495,25 @@ impl World {
                 self.dearer(&mut bites[i], kg, part);
             }
         }
+        // Those who mean to sow go out for seed.
+        if has(h.facts, F::SeedsGrow) {
+            for i in 0..h.plan.food.len() {
+                let (From::Field(j), kcal) = h.plan.food[i] else { continue };
+                let want = self.patches_wanted(h, j as usize, kcal) * PATCH_HA * k.plants[j as usize].seed * 1.1 - h.seed[j as usize];
+                if want <= 0.5 {
+                    continue;
+                }
+                let Some(n) = bites.iter().position(|b| b.kind == 0 && b.kg > 1.0 && b.take < 4.0 && k.parts[b.idx as usize].plant == j && k.food(self.foods[b.food as usize]).seed_of == j) else { continue };
+                let b = bites[n];
+                let kg = want.min(b.kg * 0.4).min((*left - rest).max(0.0) * 0.5 / b.take);
+                if kg > 0.5 {
+                    let taken = self.take_wild(h, &b, kg, tr);
+                    self.put_aside(h, j as usize, taken, 0.0, 0.0);
+                    *left -= kg * b.take;
+                    self.dearer(&mut bites[n], kg, 1.0);
+                }
+            }
+        }
         self.log.eaten += got.min(wanted) as f64;
         // Meat that nobody here can eat before it spoils: some is dried if they know how.
         if got > wanted * 1.02 {
@@ -532,29 +566,36 @@ impl World {
         let _ = part;
     }
 
+    fn take_wild(&mut self, h: &Hearth, b: &Bite, kg: f32, tr: &mut Traces) -> f32 {
+        let _ = h;
+        let hours = kg * b.take;
+        let k = self.k.clone();
+        let p = &k.parts[b.idx as usize];
+        match p.by {
+            How::Dig => {
+                tr.used[Task::Dig as usize] += hours;
+                tr.craft[ROOTS] += hours;
+            }
+            _ => {
+                tr.used[Task::CutSoft as usize] += hours * if p.by == How::Soft { 0.6 } else { 0.05 };
+                tr.craft[GATHER] += hours;
+            }
+        }
+        let seeds = k.food(p.stuff).seed_of;
+        if seeds != crate::life::NO_KIND {
+            tr.seeds = true;
+        }
+        self.life.take_part(b.sq as usize, b.idx as usize, kg)
+    }
+
     /// Really takes it from nature. Returns the kg brought home.
     fn take_bite(&mut self, h: &mut Hearth, b: &Bite, kg: f32, l: &mut Luck, tr: &mut Traces) -> f32 {
         let hours = kg * b.take;
         match b.kind {
             0 => {
-                let k = self.k.clone();
-                let p = &k.parts[b.idx as usize];
-                match p.by {
-                    How::Dig => {
-                        tr.used[Task::Dig as usize] += hours;
-                        tr.craft[ROOTS] += hours;
-                    }
-                    _ => {
-                        tr.used[Task::CutSoft as usize] += hours * if p.by == How::Soft { 0.6 } else { 0.05 };
-                        tr.craft[GATHER] += hours;
-                    }
-                }
-                let seeds = k.food(p.stuff).seed_of;
-                if seeds != crate::life::NO_KIND {
-                    tr.seeds = true;
-                }
-                let got = self.life.take_part(b.sq as usize, b.idx as usize, kg);
-                self.keep_seed(h, b.food, got)
+                let _ = hours;
+                let got = self.take_wild(h, b, kg, tr);
+                self.keep_seed(h, b.food, got, 0.0, 0.0)
             }
             1 => {
                 let k = self.k.clone();
@@ -582,8 +623,8 @@ impl World {
                     h.game[g] += got * part * 0.6;
                 }
                 // Young ones are sometimes brought home alive.
-                if has(h.facts, F::FedStay) && x.calm > 0.3 && got > 0.0 && h.moves < 0.3 && !h.herd.iter().any(|y| y.0 == b.idx as u8) && h.herd.len() < 3 && l.chance(0.15 * x.calm) {
-                    h.herd.push((b.idx as u8, 2.0));
+                if has(h.facts, F::FedStay) && x.calm > 0.3 && got > 0.0 && h.moves < 0.3 && !h.herd.iter().any(|y| y.kind == b.idx as u8) && h.herd.len() < 3 && l.chance(0.15 * x.calm) {
+                    h.herd.push(Stock { kind: b.idx as u8, n: 2.0, tame: 0.0 });
                     h.stale = true;
                 }
                 got
@@ -597,14 +638,15 @@ impl World {
                 let got = kg.min(p.ripe);
                 self.log.sow[7] += got as f64;
                 p.ripe -= got;
-                crate::life::select(&mut p.line, cut, true);
-                if p.ripe < 5.0 {
+                if p.ripe < 2.0 {
                     p.ripe = 0.0;
                 }
-                let (ha, big) = (p.ha, p.line.big);
+                let ha = p.ha;
+                // The next seed comes from the best and from what still hung on the stalk.
+                let mut line = p.line;
+                crate::life::select(&mut line, cut, true);
                 p.tire(&self.k, got / ha);
-                let _ = big;
-                self.keep_seed(h, b.food, got)
+                self.keep_seed(h, b.food, got, line.big, line.hold)
             }
             _ => {
                 h.food[b.food as usize] -= kg;
@@ -614,7 +656,7 @@ impl World {
     }
 
     /// Those who mean to sow put seed aside first.
-    fn keep_seed(&mut self, h: &mut Hearth, food: u8, got: f32) -> f32 {
+    fn keep_seed(&mut self, h: &mut Hearth, food: u8, got: f32, big: f32, hold: f32) -> f32 {
         if !has(h.facts, F::SeedsGrow) {
             return got;
         }
@@ -628,8 +670,17 @@ impl World {
         }
         let want = self.patches_wanted(h, kind as usize, kcal) * PATCH_HA * self.k.plants[kind as usize].seed * 1.1;
         let aside = (want - h.seed[kind as usize]).clamp(0.0, got * 0.5);
-        h.seed[kind as usize] += aside;
+        self.put_aside(h, kind as usize, aside, big, hold);
         got - aside
+    }
+    /// Seed of this sort goes to the rest of the seed.
+    fn put_aside(&self, h: &mut Hearth, j: usize, kg: f32, big: f32, hold: f32) {
+        if kg > 0.0 {
+            let part = kg / (h.seed[j] + kg);
+            h.big[j] += part * (big - h.big[j]);
+            h.hold[j] += part * (hold - h.hold[j]);
+            h.seed[j] += kg;
+        }
     }
 
     /// How many patches of this plant would give what the plan asks of it?
@@ -637,7 +688,7 @@ impl World {
         let stuff = self.k.parts.iter().find(|x| x.plant as usize == j && self.k.food(x.stuff).cooked > 0.0).unwrap().stuff;
         let r = &h.ready[self.food_of[stuff as usize] as usize];
         let net = (h.yields[j] * h.safe - self.k.plants[j].seed).max(20.0) * PATCH_HA;
-        (kcal / (net * r.kcal.max(100.0))).ceil().min(40.0)
+        (kcal / (net * r.kcal.max(100.0))).ceil().min(80.0)
     }
 
     fn work_fields(&mut self, h: &mut Hearth, place: &Place, m: usize, left: &mut f32, tr: &mut Traces) {
@@ -663,9 +714,17 @@ impl World {
                 let mut sown = mine.iter().filter(|&&p| self.patches[p as usize].sown > 0.0 && self.patches[p as usize].line.kind == j as u8).count();
                 let mut tries = 0;
                 self.log.sow[0] += want.saturating_sub(sown) as f64;
-                while sown < want && *left > 8.0 && tries < 60 {
+                while sown < want && *left > 8.0 && tries < 90 {
                     tries += 1;
                     let seed = k.plants[j].seed * PATCH_HA;
+                    if h.seed[j] < seed {
+                        // Grain from the store can be sown as well as eaten.
+                        if let Some(f) = (0..self.foods.len()).find(|&f| k.food(self.foods[f]).seed_of == j as u8) {
+                            let q = (seed - h.seed[j]).min(h.food[f] * 0.5);
+                            h.food[f] -= q;
+                            h.seed[j] += q;
+                        }
+                    }
                     if h.seed[j] < seed * 0.6 {
                         self.log.sow[1] += 1.0;
                         break;
@@ -694,15 +753,14 @@ impl World {
                     h.seed[j] -= s;
                     let q = &mut self.patches[p as usize];
                     q.by = h.id;
-                    if q.line.kind != j as u8 {
-                        q.line = Line { kind: j as u8, ..Default::default() };
-                    }
+                    q.line = Line { kind: j as u8, big: h.big[j], hold: h.hold[j], ..Default::default() };
                     q.sown = s;
                     q.sown_month = m as u8;
                     q.ready = if has(h.facts, F::BareGrows) { 1.0 } else { 0.1 };
                     q.weeded = 0.0;
                     q.idle = 0;
                     sown += 1;
+                    self.better_ground(h, j, p, left, tr);
                     self.log.sow[4] += 1.0;
                 }
             }
@@ -747,7 +805,7 @@ impl World {
             }
             let mine = q.by == h.id;
             if mine || q.idle > 60 {
-                let v = q.soil + if mine { 0.05 } else { 0.0 } + 0.1 * q.ready + if q.line.kind == j as u8 { 0.2 * q.line.big } else { 0.0 };
+                let v = q.soil + if mine { 0.05 } else { 0.0 } + 0.1 * q.ready ;
                 if best.map_or(true, |b| v > b.0) {
                     best = Some((v, p));
                 }
@@ -782,6 +840,51 @@ impl World {
         self.ha_at[sq] += PATCH_HA;
         Some((i, trees.max(1.0)))
     }
+    /// Dung, water and thorns, where people know what they do and think them worth the work.
+    fn better_ground(&mut self, h: &mut Hearth, j: usize, p: u32, left: &mut f32, tr: &mut Traces) {
+        let sq = h.sq as usize;
+        let k = self.k.clone();
+        let q = self.patches[p as usize];
+        let kcal = k.parts.iter().find(|x| x.plant as usize == j && k.food(x.stuff).cooked > 0.0).map_or(0.0, |x| h.ready[self.food_of[x.stuff as usize] as usize].kcal);
+        // Hours of finding food that this harvest is expected to save.
+        let dear = h.lean.iter().sum::<f32>() / 12.0;
+        let worth = h.yields[j] * PATCH_HA * kcal / 1000.0 * dear * 0.7;
+        let carry = h.ease[CARRY] / h.speed[Task::Haul as usize];
+        if has(h.facts, F::FeedSoil) && h.dung > 100.0 && q.soil < 1.2 {
+            let kg = h.dung.min(10_000.0 * PATCH_HA);
+            let hours = kg * (0.5 * carry + 0.004);
+            let more = 0.08 * kg / (10_000.0 * PATCH_HA);
+            // It lasts for a few harvests.
+            if hours < *left * 0.5 && worth * more / q.soil.max(0.2) * 4.0 > hours {
+                h.dung -= kg;
+                *left -= hours;
+                tr.used[Task::Haul as usize] += hours;
+                tr.craft[TEND] += hours;
+                self.patches[p as usize].soil += more;
+            }
+        }
+        if has(h.facts, F::WaterGrows) && q.water < 0.7 && self.land.sq[sq].river > 0.3 {
+            let s = &self.land.sq[sq];
+            let (now, then) = (crate::life::grows(&k.plants[j], s.warm, s.rain, q.water), crate::life::grows(&k.plants[j], s.warm, s.rain, 1.0));
+            let hours = 120.0 * PATCH_HA * (1.0 - q.water) / h.speed[Task::Dig as usize] * h.ease[EARTH];
+            let wet: f32 = self.fields_at[sq].iter().map(|&x| self.patches[x as usize].water * PATCH_HA).sum();
+            if then > now * 1.1 && worth * (then / now.max(0.1) - 1.0) * 6.0 > hours && hours < *left && wet < s.river * 150.0 {
+                *left -= hours;
+                tr.used[Task::Dig as usize] += hours;
+                tr.craft[EARTH] += hours;
+                self.patches[p as usize].water = 1.0;
+            }
+        }
+        if has(h.facts, F::ThornsStop) && q.fenced < 0.5 {
+            let hours = 40.0 * PATCH_HA * (10.0 / h.speed[Task::Chop as usize]).sqrt().min(1.6) * h.ease[BUILD];
+            if worth * 0.3 > hours && hours < *left {
+                *left -= hours;
+                tr.used[Task::Chop as usize] += hours * 0.5;
+                tr.craft[BUILD] += hours;
+                self.patches[p as usize].fenced = 1.0;
+            }
+        }
+    }
     fn give_up_ground(&mut self, p: u32) {
         let sq = self.patches[p as usize].sq as usize;
         if self.patches[p as usize].idle == 0 && self.patches[p as usize].sown == 0.0 && self.patches[p as usize].ready == 0.0 {
@@ -802,16 +905,22 @@ impl World {
         let fed = (grass * self.wet[sq] / self.grazed_at[sq].max(0.1)).min(1.0);
         let food = self.food_of[k.meat as usize] as usize;
         let mut herd = std::mem::take(&mut h.herd);
-        for (b, n) in &mut herd {
+        for Stock { kind: b, n, tame } in &mut herd {
             let x = &k.beasts[*b as usize];
-            let care = kept(x, h).1 / 12.0 * *n;
+            let care = kept(x, *tame, h).1 / 12.0 * *n;
+            let q = quiet(x, *tame);
+            h.dung += *n * x.kg * 0.75;
             let part = (*left / care.max(0.01)).min(1.0);
             *left -= care * part;
             tr.craft[HERDING] += care * part;
-            *n += *n * (x.young / 12.0 * (2.0 * fed - 1.0) * part - 0.004 - 0.05 * (1.0 - part));
+            // Wild ones run off when they can.
+            *n += *n * (breeds(x, *tame) / 12.0 * (2.0 * fed - 1.0) * part - 0.004 - 0.05 * (1.0 - part) - 0.02 * (1.0 - q));
+            // The ones that fight or flee are eaten first, so the young are a little quieter each time.
+            let pick = if has(h.facts, F::LikeParents) { 0.03 } else { 0.01 };
+            *tame += pick / 12.0 * (x.young / 0.3).min(1.5) * (1.0 - *tame);
             // As many as they have hands, grass and use for.
             let plan = h.plan.food.iter().find(|f| f.0 == From::Kept(*b)).map_or(0.0, |f| f.1);
-            let aim = (plan / kept(x, h).0).max(if h.moves < 0.3 { 3.0 } else { 0.0 });
+            let aim = (plan / kept(x, *tame, h).0).max(if h.moves < 0.3 { 3.0 } else { 0.0 });
             let kill = if h.fed < 0.95 { (*n * 0.3).max(1.0).min(*n) } else if *n > aim * 1.15 + 1.0 { *n - aim } else { *n * 0.2 * x.young / 12.0 };
             let kill = if kill < 1.0 { l.count(kill) as f32 } else { kill.floor() }.min(*n);
             if kill >= 1.0 {
@@ -824,7 +933,7 @@ impl World {
                 }
             }
         }
-        herd.retain(|x| x.1 >= 1.0);
+        herd.retain(|x| x.n >= 1.0);
         h.herd = herd;
     }
 
@@ -925,8 +1034,6 @@ impl World {
     /// Things wear out, tear and rot.
     fn wear(&mut self, h: &mut Hearth, place: &Place, tr: &Traces) {
         let mut broke = false;
-        let beasts: f32 = h.herd.iter().map(|x| x.1).sum();
-        let _ = beasts;
         for it in &mut h.gear {
             let g = self.n.t.get(it.d);
             let mut hours = 0.0;
@@ -1085,7 +1192,7 @@ impl World {
 
     /// They pack what they can carry and walk.
     pub fn walk_to(&mut self, h: &mut Hearth, sq: u16) {
-        let mut can = h.hands * LOAD * 1.3 + h.herd.iter().map(|x| x.1 * self.k.beasts[x.0 as usize].pull * 60.0).sum::<f32>() * has(h.facts, F::BeastsPull) as i32 as f32;
+        let mut can = h.hands * LOAD * 1.3 + h.herd.iter().map(|x| x.n * self.k.beasts[x.kind as usize].pull * 60.0).sum::<f32>() * has(h.facts, F::BeastsPull) as i32 as f32;
         // Light things first.
         let mut gear = std::mem::take(&mut h.gear);
         gear.sort_unstable_by(|a, b| self.n.t.get(a.d).can.kg.partial_cmp(&self.n.t.get(b.d).can.kg).unwrap());
@@ -1106,6 +1213,7 @@ impl World {
         }
         self.mouths_at[h.sq as usize] -= h.mouths;
         self.mouths_at[sq as usize] += h.mouths;
+        h.dung = 0.0;
         h.sq = sq;
         h.since = self.month;
         h.doing = None;
@@ -1238,6 +1346,9 @@ impl World {
                 for f in 0..FOODS {
                     self.hearths[o as usize].food[f] += h.food[f];
                 }
+                for x in &h.herd {
+                    self.hearths[o as usize].add_stock(*x);
+                }
                 if !h.who.is_empty() {
                     self.gather_heads(o);
                 }
@@ -1359,7 +1470,7 @@ impl World {
             for s in 0..SOWN {
                 let q = o.seed[s] * part;
                 o.seed[s] -= q;
-                h.seed[s] += q;
+                self.put_aside(&mut h, s, q, o.big[s], o.hold[s]);
                 h.yields[s] = h.yields[s].max(o.yields[s]);
             }
             for g in &mut o.gear {
@@ -1380,11 +1491,11 @@ impl World {
             for i in 0..12 {
                 h.lean[i] = o.lean[i];
             }
-            for (b, n) in &mut o.herd {
-                let q = (*n * part).floor();
+            for s in &mut o.herd {
+                let q = (s.n * part).floor();
                 if q >= 1.0 {
-                    *n -= q;
-                    match h.herd.iter_mut().find(|y| y.0 == *b) { Some(y) => y.1 += q, None => h.herd.push((*b, q)) }
+                    s.n -= q;
+                    h.add_stock(Stock { n: q, ..*s });
                 }
             }
             h.has_fire |= o.has_fire;
@@ -1443,6 +1554,14 @@ impl World {
                 }
                 for f in 0..FOODS {
                     self.hearths[to as usize].food[f] += h.food[f];
+                }
+                for x in &h.herd {
+                    self.hearths[to as usize].add_stock(*x);
+                }
+                for j in 0..SOWN {
+                    let mut t = std::mem::take(&mut self.hearths[to as usize]);
+                    self.put_aside(&mut t, j, h.seed[j], h.big[j], h.hold[j]);
+                    self.hearths[to as usize] = t;
                 }
                 for c in 0..BROAD {
                     let x = &mut self.hearths[to as usize].craft[c];

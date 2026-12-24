@@ -201,10 +201,10 @@ impl<'a> Year<'a> {
                 src.push(Src { from: From::Field(j as u8), rate: net * r.kcal / hours, most: self.ground * net * r.kcal, start: ripe_month(k, j), months });
             }
         }
-        for &(b, _) in &h.herd {
-            let x = &k.beasts[b as usize];
-            let (kcal, hours) = kept(x, h);
-            src.push(Src { from: From::Kept(b), rate: kcal / hours, most: self.grass / graze(x) * kcal, start: 0, months: 12 });
+        for s in &h.herd {
+            let x = &k.beasts[s.kind as usize];
+            let (kcal, hours) = kept(x, s.tame, h);
+            src.push(Src { from: From::Kept(s.kind), rate: kcal / hours, most: self.grass / graze(x) * kcal, start: 0, months: 12 });
         }
         src.sort_unstable_by(|a, b| b.rate.partial_cmp(&a.rate).unwrap());
         let mut open = [need; 12];
@@ -255,15 +255,30 @@ pub fn by_tool(by: How, sp: &[f32; TASKS]) -> f32 {
 pub fn weapon(b: &crate::life::Beast, sp: &[f32; TASKS]) -> f32 {
     (b.near * sp[Task::Near as usize]).max(b.far * sp[Task::Far as usize]).max(b.snare * sp[Task::Snare as usize])
 }
+/// How quiet an animal is among people: some kinds are by nature, all can become so over many generations.
+#[inline]
+pub fn quiet(b: &crate::life::Beast, tame: f32) -> f32 {
+    b.calm + (1.0 - b.calm) * tame
+}
+/// Young a year. Wild ones breed badly behind thorns.
+#[inline]
+pub fn breeds(b: &crate::life::Beast, tame: f32) -> f32 {
+    b.young * (0.25 + 0.75 * quiet(b, tame))
+}
 /// kcal a year from one kept animal, and hours of care.
-pub fn kept(b: &crate::life::Beast, h: &Hearth) -> (f32, f32) {
-    let kcal = b.milk * 100.0 * 650.0 * (b.kg / 40.0).powf(0.7) + 0.3 * b.young.min(0.6) / 0.35 * b.kg * (b.meat * 1300.0 + b.fat * 7500.0);
-    (kcal, (30.0 * (b.kg / 40.0).powf(0.4) + 8.0) * h.ease[HERDING])
+pub fn kept(b: &crate::life::Beast, tame: f32, h: &Hearth) -> (f32, f32) {
+    let q = quiet(b, tame);
+    let kcal = b.milk * 100.0 * 650.0 * (b.kg / 40.0).powf(0.7) * q * q + 0.3 * breeds(b, tame).min(0.6) / 0.35 * b.kg * (b.meat * 1300.0 + b.fat * 7500.0);
+    (kcal, (30.0 * (b.kg / 40.0).powf(0.4) + 8.0) * (1.0 + 2.0 * (1.0 - q)) * h.ease[HERDING])
+}
+/// How many beasts strong and quiet enough to pull there are.
+pub fn pulling(k: &Kinds, h: &Hearth) -> f32 {
+    h.herd.iter().filter(|s| k.beasts[s.kind as usize].pull >= 1.0 && quiet(&k.beasts[s.kind as usize], s.tame) > 0.6).map(|s| s.n).sum()
 }
 /// ha of grass one animal needs.
 #[inline]
 pub fn graze(b: &crate::life::Beast) -> f32 {
-    b.kg / 40.0 * 1.2 * b.grass.max(0.2)
+    b.kg / 40.0 * 1.2 * (b.grass + b.seeds).max(0.2)
 }
 
 /// Hours a month for water, wood and carrying, with these speeds. `walls`: how well the home keeps its warmth.
@@ -291,7 +306,7 @@ impl World {
         for &(c, x) in &h.special {
             s.special[c as usize] = practised(x);
         }
-        let beasts: f32 = h.herd.iter().filter(|x| year.k.beasts[x.0 as usize].pull >= 1.0).map(|x| x.1).sum();
+        let beasts = pulling(year.k, h);
         let settled = h.moves < 0.1;
         let power = if settled && has(know, F::BeastsPull) { Power { beasts, ..place.power } } else if settled { place.power } else { Power::default() };
         let code = power.code();
@@ -422,7 +437,7 @@ impl World {
                 if g.can.parts == 0.0 && g.can.bind == 0.0 && g.can.net == 0.0 && g.can.dry == 0.0 && g.can.puff == 0.0 && g.can.room == 0.0 {
                     continue;
                 }
-                let machine = g.can.turn > 0.0 && (g.can.turn_kg > 1.0 || g.can.rods >= 6.0);
+                let machine = driven(&g.can, &power);
                 let sp = if machine { speeds(&g.can, ALL_FACTS, &power, settled) } else { g.speed };
                 let (life, months) = (g.can.life, lasts(n, d));
                 for t in 0..TASKS {
@@ -504,7 +519,7 @@ impl World {
                 continue;
             }
             let g = n.t.get(d);
-            let machine = g.can.turn > 0.0 && (g.can.turn_kg > 1.0 || g.can.rods >= 6.0);
+            let machine = driven(&g.can, &power);
             let sp = if machine { speeds(&g.can, ALL_FACTS, &power, settled) } else { g.speed };
             if sp[t] <= h.speed[t] * 1.03 {
                 continue;

@@ -55,6 +55,15 @@ pub struct Tie {
     pub last: i32,
 }
 
+/// Animals of one kind that live with a hearth.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+pub struct Stock {
+    pub kind: u8,
+    pub n: f32,
+    /// 0 = as wild as those outside, 1 = born and bred with people for a hundred generations
+    pub tame: f32,
+}
+
 /// Something worth making or getting: how many, what it saves in hours a month, what it costs in hours.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct Wish {
@@ -148,8 +157,12 @@ pub struct Hearth {
     /// what they think a hectare gives, by plant, and the share of it they really get
     pub yields: [f32; SOWN],
     pub safe: f32,
-    /// kept animals: kind, number
-    pub herd: Vec<(u8, f32)>,
+    pub herd: Vec<Stock>,
+    /// kg of dung and ash lying by the home
+    pub dung: f32,
+    /// how much bigger the seeds they keep are than wild ones, and how well the ears hold them, by plant
+    pub big: [f32; SOWN],
+    pub hold: [f32; SOWN],
     /// kg a year of hide, bone, sinew, horn, fat that came with the hunt
     pub game: [f32; 5],
     /// the thing they are busy with and the hours still to go
@@ -168,6 +181,15 @@ impl Hearth {
             return self.plan.cost[i].hours;
         }
         self.plan.raw.iter().find(|r| r.0 == d).map_or(crate::plan::FAR, |r| r.1)
+    }
+    pub fn add_stock(&mut self, s: Stock) {
+        match self.herd.iter_mut().find(|x| x.kind == s.kind) {
+            Some(x) => {
+                x.tame = (x.tame * x.n + s.tame * s.n) / (x.n + s.n);
+                x.n += s.n;
+            }
+            None => self.herd.push(s),
+        }
     }
     pub fn has(&self, d: DesignId) -> f32 {
         self.gear.iter().find(|i| i.d == d).map_or(0.0, |i| i.n)

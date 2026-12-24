@@ -211,20 +211,6 @@ pub struct Patch {
     pub idle: u16,
 }
 
-/// Animals someone feeds or guards.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
-pub struct Herd {
-    pub sq: u16,
-    pub by: u32,
-    pub line: Line,
-    /// number of grown animals
-    pub n: f32,
-    /// how well fed, 0 to 1
-    pub fed: f32,
-    /// hours of care they got this month per head
-    pub care: f32,
-}
-
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Life {
     /// by square, then part or animal: kg there now
@@ -241,6 +227,8 @@ pub struct Life {
     pub plant_fit: Vec<f32>,
     pub beast_full: Vec<f32>,
     pub npl: usize,
+    /// share of each square that fields leave to wild plants, of the pasture that kept animals leave to wild ones, and of the nuts that kept pigs leave
+    pub wild: Vec<[f32; 3]>,
 }
 
 impl Life {
@@ -276,6 +264,7 @@ impl Life {
         l.beasts = l.beast_full.clone();
         l.shy = vec![0.0; n * l.nb];
         l.wood = l.wood_full.clone();
+        l.wild = vec![[1.0; 3]; n];
         l
     }
 
@@ -287,6 +276,7 @@ impl Life {
                 continue;
             }
             let wet = wet_year(i);
+            let [free, pasture, nuts] = self.wild[i];
             let woods = if self.wood_full[i] > 0.0 { (self.wood[i] / self.wood_full[i]).min(1.0) } else { 0.0 };
             for (j, p) in k.parts.iter().enumerate() {
                 let x = &mut self.parts[i * self.np + j];
@@ -295,7 +285,7 @@ impl Life {
                 let long = ((p.m1 as i32 - p.m0 as i32).rem_euclid(12) + 1) as f32;
                 let on = (month as i32 - p.m0 as i32).rem_euclid(12) < long as i32;
                 if on && fit > 0.0 {
-                    let year = p.per_km2 * KM2 * fit * if plant.tree { woods } else { 1.0 } * if plant.wet { 1.0 } else { wet.powf(0.8) };
+                    let year = p.per_km2 * KM2 * fit * if plant.tree { woods } else { 1.0 } * if plant.wet { 1.0 } else { wet.powf(0.8) } * free * if plant.tree { nuts } else { 1.0 };
                     // Most is there at the start of the season; the rest comes slowly.
                     let first = month == p.m0 as usize;
                     *x = (*x + year * if long <= 1.0 { 1.0 } else if long >= 12.0 { 1.0 / 12.0 } else if first { 0.5 } else { 0.5 / (long - 1.0) }).min(year);
@@ -305,7 +295,7 @@ impl Life {
             }
             for (j, b) in k.beasts.iter().enumerate() {
                 let c = i * self.nb + j;
-                let full = self.beast_full[c] * if b.place == 2 { 1.0 } else { (0.4 + 0.6 * wet).min(1.2) } * if b.open < 0.5 && b.place == 0 { 0.3 + 0.7 * woods } else { 1.0 };
+                let full = self.beast_full[c] * if b.place == 2 { 1.0 } else { (0.4 + 0.6 * wet).min(1.2) } * if b.open < 0.5 && b.place == 0 { 0.3 + 0.7 * woods } else { 1.0 } * if b.place == 0 { pasture } else { 1.0 };
                 let x = self.beasts[c];
                 if full > 0.0 {
                     self.beasts[c] = (x + b.young / 12.0 * x * (1.0 - x / full)).max(0.0);
@@ -389,12 +379,16 @@ impl Part {
     }
 }
 
+/// How well a sown plant does with this warmth and rain, and with this much water brought to it (0 to 1).
+pub fn grows(p: &Plant, warm: f32, rain: f32, water: f32) -> f32 {
+    fits(warm, p.temp) * fits((rain + 500.0 * water).min(rain.max(0.5 * (p.rain.0 + p.rain.1))), p.rain)
+}
+
 impl Patch {
     /// What this ground gives in kg per ha if all goes on as it is, for a year with this much rain.
     pub fn promise(&self, k: &Kinds, warm: f32, rain: f32) -> f32 {
         let p = &k.plants[self.line.kind as usize];
-        let water = (rain + 500.0 * self.water).min(p.rain.1);
-        let grow = fits(warm, p.temp) * fits(water, p.rain).max(0.0);
+        let grow = grows(p, warm, rain, self.water);
         // Seeds thrown on unbroken ground mostly fail.
         let ground = 0.08 + 0.92 * self.ready;
         let clean = 0.55 + 0.45 * self.weeded;

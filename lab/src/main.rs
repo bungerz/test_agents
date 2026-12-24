@@ -290,7 +290,7 @@ fn hunger(w: &mut world::world::World) {
             b[5] += h.fat;
             let g = &mut groups[if h.fed < 0.9 { 1 } else { 0 }];
             let grown = h.who.iter().filter(|&&p| w.month - w.people[p as usize].born > 180).count() as f32;
-            for (i, v) in [1.0, h.mouths, h.hands, grown, h.spare, kcal, h.moves, w.mouths_at[h.sq as usize], (w.month - h.born) as f32 / 12.0, (w.month - h.since) as f32 / 12.0, h.herd.iter().map(|x| x.1).sum::<f32>(), h.gear.len() as f32].into_iter().enumerate() {
+            for (i, v) in [1.0, h.mouths, h.hands, grown, h.spare, kcal, h.moves, w.mouths_at[h.sq as usize], (w.month - h.born) as f32 / 12.0, (w.month - h.since) as f32 / 12.0, h.herd.iter().map(|x| x.n).sum::<f32>(), h.gear.len() as f32].into_iter().enumerate() {
                 g[i] += v;
             }
         }

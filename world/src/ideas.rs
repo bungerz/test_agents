@@ -54,6 +54,7 @@ pub struct Ideas {
 /// Practice in one helps little in another, so the more different things people use, the more there is to be good at.
 pub const BROAD: usize = 40;
 pub const CRAFTS: usize = BROAD + 15 * 8 * 12;
+pub const BUILD: usize = 11;
 pub const GATHER: usize = 20;
 pub const ROOTS: usize = 21;
 pub const HUNT: usize = 22;

@@ -127,6 +127,7 @@ impl World {
         s(F::LikeParents, 0.003 * yes(!h.herd.is_empty() || tr.craft[TEND] > 0.0));
         s(F::FedStay, 0.0008 * yes(tr.meat) * (1.0 + years.min(3.0)));
         s(F::BeastsPull, 0.004 * yes(!h.herd.is_empty()));
+        s(F::ThornsStop, 0.005 * yes(tr.craft[TEND] > 0.0 || tr.craft[HERDING] > 0.0));
         // Seen with food kept for later.
         s(F::DryKeeps, 0.005 * yes(tr.seeds || tr.meat));
         s(F::SaltSmoke, 0.003 * yes(fire && tr.meat));
@@ -206,7 +207,7 @@ impl World {
     #[allow(clippy::too_many_arguments)]
     fn one_try(&mut self, h: &mut Hearth, place: &Place, p: u32, left: &mut f32, tr: &mut Traces, l: &mut Luck) {
         let know = h.facts;
-        let beasts: f32 = h.herd.iter().filter(|x| self.k.beasts[x.0 as usize].pull >= 1.0).map(|x| x.1).sum();
+        let beasts = pulling(&self.k, h);
         let settled = h.moves < 0.1;
         let power = if settled { Power { beasts: if has(know, F::BeastsPull) { beasts } else { 0.0 }, ..place.power } } else { Power::default() };
         let mut stuffs: Vec<DesignId> = h.plan.raw.iter().filter(|r| r.1 < 60.0).map(|r| r.0).collect();

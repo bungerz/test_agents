@@ -81,7 +81,7 @@ pub struct World {
     pub stone_coal: DesignId,
 }
 
-pub const PATCH_HA: f32 = 0.5;
+pub const PATCH_HA: f32 = 0.25;
 /// The month of the year in which the first people arrive.
 pub const START: usize = 5;
 
