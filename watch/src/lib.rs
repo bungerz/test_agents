@@ -94,7 +94,11 @@ pub fn chain(w: &mut World) -> (u16, DesignId, Vec<u16>) {
     }
     let mut book = Book::default();
     book.ways = ways.into_values().collect();
-    let depth = storeys(&mut w.n, &book, 0);
+    // Going through the chain makes things in thought. None of them may stay behind in the world.
+    let mark = w.n.mark();
+    let mut depth = storeys(&mut w.n, &book, 0);
+    w.n.undo(mark);
+    depth.truncate(w.n.t.list.len());
     let need = (hearths / 100).max(3);
     let best = count.iter().filter(|x| *x.1 >= need).filter_map(|x| depth.get(*x.0 as usize).filter(|d| **d < u16::MAX).map(|d| (*d, *x.0))).max();
     let (s, d) = best.unwrap_or((0, NONE));
@@ -114,6 +118,8 @@ fn has_law(w: &World, p: &Pact) -> bool {
 
 /// Which names fit this year. `far`: stuffs in use that nobody can fetch from where they live.
 pub fn names(w: &mut World) -> Vec<Named> {
+    // Looking round a square makes people's picture of it new. Watching must not do that, so it is put back below.
+    let before = w.places.clone();
     let mut out = vec![];
     let y = w.log.years.last().cloned().unwrap_or_default();
     let all = w.alive().count().max(1) as f32;
@@ -189,6 +195,7 @@ pub fn names(w: &mut World) -> Vec<Named> {
     let state = live.iter().filter(|p| folk(w, p) >= 1000 && layers(w, p) >= 3 && p.first.is_some() && has_law(w, p) && p.rules.iter().enumerate().any(|(i, r)| matches!(r.when, When::Each(_)) && matches!(r.act, Do::Give | Do::Work) && matches!(r.whom, Who::First | Who::Heap) && kept(p, i))).count();
     let largest = live.iter().map(|p| folk(w, p)).max().unwrap_or(0);
     say("state", state > 0, format!("largest group: {largest} of {people} people; most layers: {}", live.iter().map(|p| layers(w, p)).max().unwrap_or(0)));
+    w.places = before;
     out
 }
 

@@ -87,14 +87,20 @@ fn came(w: &World, b: &World) -> (bool, String) {
     (x(w) > x(b), format!("{} came", x(w) - x(b)))
 }
 
-pub struct Room {
-    pub all: usize,
-    pub said: usize,
-    pub works: usize,
-    pub own: usize,
+/// One way of living together in one scene: can it be said, does it work when people are willing, do they keep it up by themselves?
+#[derive(Clone)]
+pub struct Shown {
+    pub name: String,
+    pub said: bool,
+    pub works: bool,
+    pub own: bool,
+    /// the occasion for it never came up
+    pub never: bool,
 }
 struct Lived {
     ok: bool,
+    /// some sentence never had an occasion
+    never: bool,
     /// a sentence about wrongs, and nobody did wrong
     calm: bool,
     how: String,
@@ -102,14 +108,14 @@ struct Lived {
 
 /// Sets each of them up in the fullest square and lets five years pass, twice: once with people who do what was said
 /// whenever they can (does it work at all?), once with people as they are (do they keep it up?).
-pub fn room(start: &World, talk: bool) -> Room {
+pub fn room(start: &World, talk: bool) -> Vec<Shown> {
     let mut start = start.clone();
     let thing = start.alive().flat_map(|h| h.passed.iter().map(|p| p.d)).fold(std::collections::BTreeMap::new(), |mut m: std::collections::BTreeMap<u32, u32>, d| { *m.entry(d).or_default() += 1; m }).into_iter().max_by_key(|x| x.1).map_or(0, |x| x.0);
     // No other groups, and nobody speaks up: only the staged one is there.
     start.disband();
     start.knobs.mute = true;
     let all = ways(thing);
-    let mut sum = Room { all: all.len(), said: 0, works: 0, own: 0 };
+    let mut sum = vec![];
     let done: Vec<(bool, Lived, Lived)> = std::thread::scope(|s| {
         let start = &start;
         let all = &all;
@@ -119,11 +125,9 @@ pub fn room(start: &World, talk: bool) -> Room {
         v.into_iter().map(|x| x.1).collect()
     });
     for (way, (said, a, b)) in all.iter().zip(done) {
-        sum.said += said as usize;
-        sum.works += (said && a.ok) as usize;
-        sum.own += (said && b.ok) as usize;
+        sum.push(Shown { name: way.name.to_string(), said, works: said && a.ok, own: said && b.ok, never: a.never });
         if talk {
-            let word = |l: &Lived| if l.ok { if l.calm { "calm" } else { "yes " } } else { "NO  " };
+            let word = |l: &Lived| if l.ok { if l.calm { "calm" } else { "yes " } } else if l.never { "none" } else { "NO  " };
             println!("{:<48} said {}  willing {} by themselves {} | {} | {}", way.name, if said { "yes" } else { "NO " }, word(&a), word(&b), a.how, b.how);
         }
     }
@@ -178,5 +182,6 @@ fn stage(start: &World, way: &Way, willing: bool) -> Lived {
     let ok = way.rules.iter().zip(&lived).all(|(r, v)| quiet(r) || v[0] > 0.0 && v[0] > 0.2 * v[1] || rare(r) && v[1] == 0.0) && (way.also.is_none() || also.0);
     let calm = way.rules.iter().zip(&lived).any(|(r, v)| rare(r) && v[0] == 0.0);
     let kept: Vec<String> = way.rules.iter().zip(&lived).filter(|(r, _)| !quiet(r)).map(|(_, v)| format!("{:.1}/{:.1}", v[0], v[1])).collect();
-    Lived { ok, calm, how: format!("{}{}{}", kept.join(" "), if also.1.is_empty() { String::new() } else { format!(", {}", also.1) }, if end < 60 { format!(", over after {end} months") } else { String::new() }) }
+    let never = way.rules.iter().zip(&lived).any(|(r, v)| !quiet(r) && v[0] == 0.0 && v[1] == 0.0);
+    Lived { ok, never, calm, how: format!("{}{}{}", kept.join(" "), if also.1.is_empty() { String::new() } else { format!(", {}", also.1) }, if end < 60 { format!(", over after {end} months") } else { String::new() }) }
 }

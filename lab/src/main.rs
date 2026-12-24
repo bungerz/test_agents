@@ -49,6 +49,20 @@ fn main() {
         "many" => many::many(),
         "bodies" => bodies(),
         "same" => same(),
+        "reach" => reach(),
+        "herds" => {
+            for f in std::env::args().skip(2) {
+                let w = world::world::World::load(&f).unwrap();
+                println!("{f}");
+                for (i, b) in w.k.beasts.iter().enumerate() {
+                    let v: Vec<_> = w.alive().filter_map(|h| h.herd.iter().find(|x| x.kind as usize == i).map(|x| (x.n, x.tame))).collect();
+                    let n: f32 = v.iter().map(|x| x.0).sum();
+                    let wild: f32 = (0..w.land.sq.len()).map(|s| w.life.beasts[s * w.k.beasts.len() + i]).sum();
+                    let first: f32 = (0..w.land.sq.len()).map(|s| w.life.beast_full[s * w.k.beasts.len() + i]).sum();
+                    println!("  {:<14} {:>5.0} kg, pull {:.1}, calm {:.2} | kept by {:>4} homes, {:>7.0} animals, tameness {:.2} | wild now {:>9.0}, room for {:>9.0}", b.name, b.kg, b.pull, b.calm, v.len(), n, v.iter().map(|x| x.0 * x.1).sum::<f32>() / n.max(1.0), wild, first);
+                }
+            }
+        }
         "stamp" => {
             for f in std::env::args().skip(2) {
                 let w = world::world::World::load(&f).unwrap();
@@ -98,14 +112,31 @@ fn main() {
             trials::earth::ladder(&mut n, &k, &site, people, arg("--rich", 5.0) as f32, true);
         }
         "room" => {
-            let mut w = world::world::World::new(arg("--seed", 4.0) as u64, 12, 12, world::world::Knobs::default());
-            w.settle(8);
-            for _ in 0..12 * arg("--years", 160.0) as i32 {
-                w.step();
+            // Whether an occasion comes up depends on the scene, so there are several.
+            let mut all: Vec<trials::room::Shown> = vec![];
+            for seed in 0..arg("--scenes", 3.0) as u64 {
+                let mut w = world::world::World::new(arg("--seed", 4.0) as u64 + seed, 12, 12, world::world::Knobs::default());
+                w.settle(8);
+                for _ in 0..12 * arg("--years", 160.0) as i32 {
+                    w.step();
+                }
+                let r = trials::room::room(&w, flag("--each"));
+                let n = |f: &dyn Fn(&trials::room::Shown) -> bool| r.iter().filter(|x| f(x)).count();
+                println!("scene {}: {} people; {} of {} can be said, {} work when people are willing, {} had no occasion, {} are kept up by themselves", seed + 1, w.count(), n(&|x| x.said), r.len(), n(&|x| x.works), n(&|x| !x.works && x.never), n(&|x| x.own));
+                if all.is_empty() {
+                    all = r;
+                } else {
+                    for (a, b) in all.iter_mut().zip(r) {
+                        a.works |= b.works;
+                        a.own |= b.own;
+                        a.never &= b.never;
+                    }
+                }
             }
-            println!("{} people", w.alive().map(|h| h.who.len()).sum::<usize>());
-            let r = trials::room::room(&w, true);
-            println!("{} of {} can be said, {} work when people are willing, {} are kept up by these families by themselves", r.said, r.all, r.works, r.own);
+            println!("in one scene or another: {} of {} work when people are willing, {} are kept up by themselves", all.iter().filter(|x| x.works).count(), all.len(), all.iter().filter(|x| x.own).count());
+            for x in all.iter().filter(|x| !x.works) {
+                println!("  {}: {}", if x.never { "no occasion came up" } else { "does not work" }, x.name);
+            }
         }
         "together" => {
             let seed = arg("--seed", 1.0) as u64;
@@ -870,4 +901,32 @@ fn hunger(w: &mut world::world::World) {
     b.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
     println!("they brought home: {}", b.iter().take(14).map(|x| format!("{} {:.0}%", x.0, 100.0 * x.1 / total as f64)).collect::<Vec<_>>().join(", "));
     println!("they plan to eat: {}", v.iter().take(14).map(|x| format!("{} {:.0}%", x.0, 100.0 * x.1 / total)).collect::<Vec<_>>().join(", "));
+}
+
+/// Can they think of the next step? Real homes of a saved world have many ideas each, with short and with long thoughts.
+fn reach() {
+    let mut w = world::world::World::load(&word("--load").expect("--load FILE")).unwrap();
+    let (homes, times) = (arg("--homes", 40.0) as usize, arg("--times", 1000.0) as u32);
+    let all: Vec<u32> = w.alive().filter(|h| h.hands > 1.0).map(|h| h.slot).collect();
+    let pick: Vec<u32> = (0..homes).map(|i| all[i * all.len() / homes]).collect();
+    let pull = w.alive().filter(|h| world::plan::pulling(&w.k, h) >= 1.0).count();
+    let knows = w.alive().filter(|h| world::facts::has(h.facts, world::facts::F::BeastsPull)).count();
+    println!("{} homes, {times} ideas each; {pull} of {} homes have animals that can pull, {knows} know that animals can", pick.len(), all.len());
+    for long in [false, true] {
+        let t = std::time::Instant::now();
+        let mut good = vec![];
+        for &s in &pick {
+            good.extend(w.ideas_at(s, times, long));
+        }
+        let n = pick.len() as f32 * times as f32 / 1000.0;
+        println!("{} thoughts ({:.1} s): of 1,000 ideas {:.1} would be of use, {:.2} would save 5 hours a month, {:.2} 15 hours, {:.2} 30 hours", if long { "long" } else { "short" }, t.elapsed().as_secs_f32(), good.len() as f32 / n, good.iter().filter(|g| g.1 >= 5.0).count() as f32 / n, good.iter().filter(|g| g.1 >= 15.0).count() as f32 / n, good.iter().filter(|g| g.1 >= 30.0).count() as f32 / n);
+        good.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+        let mut seen: Vec<Option<usize>> = vec![];
+        for g in &good {
+            if seen.iter().filter(|x| **x == g.0).count() < 2 && seen.len() < 12 {
+                seen.push(g.0);
+                println!("   {:>9} saves {:>5.1} h a month, takes {:>6.0} h: {}", g.0.map_or("-".into(), |t| format!("{:?}", world::things::ALL_TASKS[t])), g.1, g.2, g.3.chars().take(170).collect::<String>());
+            }
+        }
+    }
 }

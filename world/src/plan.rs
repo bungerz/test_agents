@@ -230,7 +230,8 @@ impl<'a> Year<'a> {
         if h.by_work > 0.0 && h.got_for > 5_000.0 {
             src.push(Src { from: From::Others, rate: 0.9 * h.by_work, most: 1.3 * h.got_for, start: 0, months: 12 });
         }
-        src.sort_unstable_by(|a, b| b.rate.partial_cmp(&a.rate).unwrap());
+        // If this ever breaks off, something upstream is no longer a number. Better to stop than to grow a wrong world.
+        src.sort_unstable_by(|a, b| b.rate.partial_cmp(&a.rate).expect("a source of food whose worth is not a number"));
         let mut open = [need; 12];
         let mut hours = 0.0;
         let mut missing = need * 12.0;

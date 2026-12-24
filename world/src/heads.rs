@@ -21,10 +21,20 @@ enum Bit {
     Old(DesignId),
     New(StuffId, Form, u8),
 }
+/// A part of a whole: 2^n of a piece, how it is joined to what was there before, and which of the two comes first.
+#[derive(Clone, Copy, Debug)]
+struct Part {
+    bit: Bit,
+    n: u8,
+    joint: Joint,
+    first: bool,
+}
 #[derive(Clone, Copy, Debug)]
 enum Dream {
     One(Bit),
     Two(Bit, Bit, Joint),
+    /// a whole of several parts. None of them needs to be of any use alone.
+    Whole(Part, [Option<Part>; 3]),
     Lots(Bit, u8),
     Room(Bit, Option<Bit>, u8),
     Fire(DesignId, DesignId, u8, u8),
@@ -51,6 +61,14 @@ struct Thinker<'a> {
     pieces: Vec<DesignId>,
     fires: Vec<DesignId>,
     fuels: Vec<DesignId>,
+    /// can they turn a whole over in the mind, part by part?
+    long: bool,
+}
+
+/// How many different things something can do or be used for, whatever for.
+fn able(c: &Can) -> f32 {
+    [c.edge > 0.0, c.point > 0.0, c.spring > 0.0, c.bind > 60.0, c.dry > 5.0, c.wet > 0.5, c.warm > 0.0, c.cover > 0.5, c.room > 0.0, c.puff > 0.0, c.float > 80.0, c.roll > 0.0, c.turn > 0.0, c.catch > 0.0, c.lift > 0.0, c.mill > 0.0, c.hammer > 0.0, c.saw > 0.0, c.flat > 0.3, c.net > 0.0, c.rough_area > 0.0, c.pipe > 0.0, c.clear > 0.5]
+        .iter().filter(|x| **x).count() as f32
 }
 
 impl World {
@@ -208,8 +226,8 @@ impl World {
         h.tries = h.tries.min(2.0);
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn one_try(&mut self, h: &mut Hearth, place: &Place, p: u32, left: &mut f32, tr: &mut Traces, l: &mut Luck) {
+    /// What someone has at hand to think and work with.
+    fn at_hand(&self, h: &Hearth, place: &Place) -> (Power, bool, [Vec<DesignId>; 4]) {
         let know = h.facts;
         let beasts = pulling(&self.k, h);
         let settled = h.moves < 0.1;
@@ -234,11 +252,46 @@ impl World {
                 fuels.push(f);
             }
         }
+        (power, settled, [stuffs, pieces, fires, fuels])
+    }
+
+    /// For tests: this home has many ideas in a row, without anything coming of them.
+    /// Gives for each that would be of use: what it is for, hours a month it would save, hours to make it, and the thing.
+    pub fn ideas_at(&mut self, slot: u32, times: u32, long: bool) -> Vec<(Option<usize>, f32, f32, String)> {
+        let h = self.hearths[slot as usize].clone();
+        let place = self.place(h.sq);
+        let mut out = vec![];
+        let (power, settled, [stuffs, pieces, fires, fuels]) = self.at_hand(&h, &place);
+        if stuffs.is_empty() {
+            return out;
+        }
+        for i in 0..times {
+            let mut l = Luck::new(self.seed ^ 77, i, h.id as u64, 99);
+            let mark = self.n.mark();
+            let mut th = Thinker { n: &mut self.n, h: &h, l: &mut l, know: h.facts, power, settled, stuffs: stuffs.clone(), pieces: pieces.clone(), fires: fires.clone(), fuels: fuels.clone(), long };
+            if let Some((dream, aim, _)) = th.imagine() {
+                if let Some((steps, d)) = th.make(dream) {
+                    let (cost, _) = self.cost_steps(&h, &steps);
+                    let gain = self.gain(&h, &place, d, cost.min(FAR), &power, settled);
+                    if gain > 0.0 {
+                        out.push((aim, gain, cost, self.n.name(d)));
+                    }
+                }
+            }
+            self.n.undo(mark);
+        }
+        out
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn one_try(&mut self, h: &mut Hearth, place: &Place, p: u32, left: &mut f32, tr: &mut Traces, l: &mut Luck) {
+        let know = h.facts;
+        let (power, settled, [stuffs, pieces, fires, fuels]) = self.at_hand(h, place);
         if stuffs.is_empty() {
             return;
         }
         let mark = self.n.mark();
-        let mut th = Thinker { n: &mut self.n, h, l, know, power, settled, stuffs, pieces, fires, fuels };
+        let mut th = Thinker { n: &mut self.n, h, l, know, power, settled, stuffs, pieces, fires, fuels, long: !self.knobs.short };
         let Some((dream, aim, hoped)) = th.imagine() else { return };
         let made = th.make(dream);
         let Some((steps, d)) = made else {
@@ -698,6 +751,7 @@ impl<'a> Thinker<'a> {
             Dream::One(a) => self.can(a),
             Dream::Two(a, b, j) => together(&self.can(a), &self.can(b), j, self.know),
             Dream::Lots(a, n) => many_of(&self.can(a), n),
+            Dream::Whole(a, more) => more.iter().flatten().fold(self.some_of(a), |c, p| self.with_part(&c, p)),
             Dream::Room(Bit::Old(a), Some(Bit::Old(b)), s) => self.n.t.shell(&self.n.m, a, b, s, self.know),
             Dream::Room(Bit::Old(a), None, s) => self.n.t.shell(&self.n.m, a, NONE, s, self.know),
             Dream::Room(a, _, s) => {
@@ -708,6 +762,88 @@ impl<'a> Thinker<'a> {
             }
             _ => Can::default(),
         }
+    }
+
+    fn some_of(&self, p: Part) -> Can {
+        let c = self.can(p.bit);
+        if p.n > 0 { many_of(&c, p.n) } else { c }
+    }
+    fn with_part(&self, c: &Can, p: &Part) -> Can {
+        let x = self.some_of(*p);
+        if p.first { together(&x, c, p.joint, self.know) } else { together(c, &x, p.joint, self.know) }
+    }
+    fn some_part(&mut self) -> Part {
+        Part { bit: self.some_piece(), n: if self.l.chance(0.15) { 1 + self.l.below(4) as u8 } else { 0 }, joint: JOINTS[self.l.below(5)], first: self.l.chance(0.5) }
+    }
+
+    /// How promising a picture looks for what they need, for the trouble it seems to be, and how well it would do.
+    fn promise(&self, c: &Can, joins: f32, task: Option<usize>, want: Option<usize>, units: Option<f32>) -> (f32, f32) {
+        let h = self.h;
+        let effort = 1.0 + c.kg.max(0.0) * 0.05 + 0.3 * joins;
+        if let Some(t) = task {
+            let s = speeds(c, self.know, &self.power, self.settled)[t];
+            ((s / h.speed[t].max(1e-6)).ln().max(0.0) * h.plan.hope[t].max(0.3) / effort.sqrt(), s)
+        } else if let Some(g) = want {
+            let v = good_for(c, g, self.know) * if g == FINE { NEW } else { 1.0 };
+            (if v > 0.0 { h.plan.want[g].max(0.1) * (v / units.unwrap_or(1.0)).min(1.5).sqrt() * (c.rots / 24.0).min(1.0).max(0.05).sqrt() / effort.sqrt() } else { 0.0 }, v)
+        } else {
+            (if c.closed > 0.4 && c.heat_ok > 700.0 { 1.0 / effort.sqrt() + c.puff * 20.0 } else { 0.0 }, 0.0)
+        }
+    }
+
+    /// Turns a whole over in the mind: starts somewhere, adds a part, looks again. As long as nothing is of use yet,
+    /// they stay with whatever can do the most different things.
+    fn whole(&mut self, base: DesignId, task: Option<usize>, want: Option<usize>, units: Option<f32>) -> (f32, Option<Dream>, f32) {
+        let mut start = self.some_part();
+        if base != NONE && self.l.chance(0.4) {
+            start = Part { bit: Bit::Old(base), n: 0, ..start };
+        }
+        let mut have = [None; 3];
+        let mut now = self.some_of(start);
+        let mut best = (0.0, None, 0.0);
+        for i in 0..3 {
+            let mut next: (f32, Option<(Part, Can)>) = (f32::MIN, None);
+            for _ in 0..10 {
+                let p = self.some_part();
+                let c = self.with_part(&now, &p);
+                let (v, t) = self.promise(&c, i as f32 + 1.0, task, want, units);
+                let v = v * self.l.between(0.6, 1.4);
+                if v > best.0 {
+                    let mut x = have;
+                    x[i] = Some(p);
+                    best = (v, Some(Dream::Whole(start, x)), t);
+                }
+                let s = v + 0.01 * able(&c) * self.l.between(0.5, 1.5);
+                if s > next.0 {
+                    next = (s, Some((p, c)));
+                }
+            }
+            let Some((p, c)) = next.1 else { break };
+            have[i] = Some(p);
+            now = c;
+        }
+        // Would it do as well without one of the parts?
+        if let Some(Dream::Whole(start, mut more)) = best.1 {
+            let look = |me: &Self, more: &[Option<Part>; 3]| {
+                let c = more.iter().flatten().fold(me.some_of(start), |c, p| me.with_part(&c, p));
+                me.promise(&c, more.iter().flatten().count() as f32, task, want, units)
+            };
+            let mut now = look(self, &more);
+            for i in 0..3 {
+                let part = more[i].take();
+                if part.is_some() {
+                    let less = look(self, &more);
+                    if less.0 >= now.0 * 0.98 && less.0 > 0.0 {
+                        now = less;
+                    } else {
+                        more[i] = part;
+                    }
+                }
+            }
+            best.1 = Some(Dream::Whole(start, more));
+            best.2 = now.1;
+        }
+        best
     }
 
     fn stuff(&mut self) -> StuffId {
@@ -839,22 +975,21 @@ impl<'a> Thinker<'a> {
             };
             let c = self.see(&d);
             // How well would it do, as far as they can tell, for the trouble it looks like?
-            let effort = 1.0 + c.kg.max(0.0) * 0.05 + if matches!(d, Dream::Two(..)) { 0.3 } else { 0.0 };
-            let (v, t) = if let Some(t) = task {
-                let s = speeds(&c, self.know, &self.power, self.settled)[t];
-                ((s / h.speed[t].max(1e-6)).ln().max(0.0) * h.plan.hope[t].max(0.3) / effort.sqrt(), s)
-            } else if let Some(g) = want {
-                let v = good_for(&c, g, self.know) * if g == FINE { NEW } else { 1.0 };
-                (if v > 0.0 { h.plan.want[g].max(0.1) * (v / units.unwrap_or(1.0)).min(1.5).sqrt() * (c.rots / 24.0).min(1.0).max(0.05).sqrt() / effort.sqrt() } else { 0.0 }, v)
-            } else {
-                (if c.closed > 0.4 && c.heat_ok > 700.0 { 1.0 / effort.sqrt() + 0.5 * self.l.unit() + c.puff * 20.0 } else { 0.0 }, 0.0)
-            };
+            let (v, t) = self.promise(&c, matches!(d, Dream::Two(..)) as i32 as f32, task, want, units);
             let v = v * self.l.between(0.6, 1.4);
             if v > best.0 {
                 best = (v, Some(d), t);
             }
             if wild.is_none() || self.l.chance(0.1) {
                 wild = Some(d);
+            }
+        }
+        if self.long {
+            for _ in 0..4 {
+                let x = self.whole(base, task, want, units);
+                if x.0 > best.0 {
+                    best = x;
+                }
             }
         }
         // Nothing promising: some just try anything.
@@ -885,6 +1020,24 @@ impl<'a> Thinker<'a> {
                 let (x, y) = (self.bit(a, &mut steps)?, self.bit(b, &mut steps)?);
                 self.join(x, y, j, &mut steps)?
             }
+            Dream::Whole(a, more) => {
+                let mut x = self.lay(a, &mut steps)?;
+                for p in more.iter().flatten() {
+                    let y = self.lay(*p, &mut steps)?;
+                    let (a, b) = if p.first { (y, x) } else { (x, y) };
+                    // If it does not hold like this, they try once or twice more in another way.
+                    let tries = steps.len();
+                    x = match self.join(a, b, p.joint, &mut steps) {
+                        Some(x) => x,
+                        None => {
+                            steps.truncate(tries);
+                            let j = JOINTS[self.l.below(5)];
+                            self.join(a, b, j, &mut steps)?
+                        }
+                    };
+                }
+                x
+            }
             Dream::Lots(a, n) => {
                 let x = self.bit(a, &mut steps)?;
                 self.go(Try { size: n, ..Try::new(Act::Lay, x) }, &mut steps)?
@@ -902,6 +1055,10 @@ impl<'a> Thinker<'a> {
             Dream::Soak(a, b) => self.go(Try { also: b, ..Try::new(Act::Soak, a) }, &mut steps)?,
         };
         if steps.is_empty() { None } else { Some((steps, made)) }
+    }
+    fn lay(&mut self, p: Part, steps: &mut Vec<Try>) -> Option<DesignId> {
+        let x = self.bit(p.bit, steps)?;
+        if p.n == 0 { Some(x) } else { self.go(Try { size: p.n, ..Try::new(Act::Lay, x) }, steps) }
     }
     fn go(&mut self, t: Try, steps: &mut Vec<Try>) -> Option<DesignId> {
         let o = self.n.look(&t).ok()?;

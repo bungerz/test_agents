@@ -343,6 +343,11 @@ impl World {
         left -= work;
         self.log.hours[class][0] += work as f64;
         let mut before = left;
+        // The last piece of a work may take a little longer than the time they have, but never much, and then nothing more gets done.
+        let over = |left: f32, what: &str| {
+            debug_assert!(left >= -0.35 * total - 1.0, "{what}: {left} hours left of {total}");
+            left.max(0.0)
+        };
         tr.used[Task::Haul as usize] += work;
         tr.craft[CARRY] += work;
         if h.has_fire {
@@ -377,13 +382,16 @@ impl World {
             self.feed(h, &place, m, need, crew, &mut left, &mut tr, &mut l);
         self.log.time[4] += clock.elapsed().as_secs_f64();
         self.log.hours[class][1] += (before - left) as f64;
+        left = over(left, "food");
         before = left;
         self.herd(h, m, &mut left, &mut tr, &mut l);
         self.log.hours[class][2] += (before - left) as f64;
+        left = over(left, "herd");
         before = left;
         h.dung = h.dung * 0.95 + 15.0 * h.mouths;
         self.work_fields(h, &place, m, &mut left, &mut tr);
         self.log.hours[class][3] += (before - left) as f64;
+        left = over(left, "fields");
         before = left;
 
         // Things.
@@ -397,6 +405,7 @@ impl World {
             }
         self.log.time[5] += clock.elapsed().as_secs_f64();
         self.log.hours[class][4] += (before - left) as f64;
+        left = over(left, "things");
         before = left;
         self.wear(h, &place, &tr);
 
@@ -429,6 +438,7 @@ impl World {
             h.load[t] += 0.08 * (tr.used[t] - h.load[t]);
         }
         for c in 0..BROAD {
+            debug_assert!(tr.craft[c] >= 0.0, "less than no practice in {c}");
             h.craft[c] += (tr.craft[c] - h.craft[c]) / 48.0;
         }
         for x in &mut h.special {
@@ -817,10 +827,11 @@ impl World {
                 for (g, part) in [x.hide, x.bone, x.sinew, x.horn, x.fat].into_iter().enumerate() {
                     h.game[g] += got * part * 0.6;
                 }
-                // Young ones are sometimes brought home alive.
-                if has(h.facts, F::FedStay) && x.calm > 0.3 && got > 0.0 && h.moves < 0.3 && !h.herd.iter().any(|y| y.kind == b.idx as u8) && h.herd.len() < 3 && l.chance(0.15 * x.calm) {
-                    h.herd.push(Stock { kind: b.idx as u8, n: 2.0, tame: 0.0 });
-                    h.stale = true;
+                // Young ones are sometimes brought home alive, also to join the few that are there already.
+                let there = h.herd.iter().find(|y| y.kind == b.idx as u8).map_or(0.0, |y| y.n);
+                if has(h.facts, F::FedStay) && x.calm > 0.3 && got > 0.0 && h.moves < 0.3 && there < 4.0 && l.chance(0.15 * x.calm) {
+                    h.add_stock(Stock { kind: b.idx as u8, n: 2.0f32.min((got / x.kg).ceil()).max(1.0) + (there == 0.0) as i32 as f32, tame: 0.0 });
+                    h.stale |= there == 0.0;
                 }
                 got
             }
@@ -1108,7 +1119,7 @@ impl World {
             let care = kept(x, *tame, h).1 / 12.0 * *n;
             let q = quiet(x, *tame);
             h.dung += *n * x.kg * 0.75;
-            let part = (*left / care.max(0.01)).min(1.0);
+            let part = (*left / care.max(0.01)).clamp(0.0, 1.0);
             *left -= care * part;
             tr.craft[HERDING] += care * part;
             // Wild ones run off when they can.
