@@ -57,7 +57,7 @@ cargo test --release
 Height stands at 5 to 7 storeys from year 200 on, while people, ways and groups grow.
 
 1. **Do long thoughts and tame oxen lift it?** Grow fresh worlds for 1,000 years or more and look at `--work`: ploughs, carts and mills should appear if they pay.
-2. **If not,** ask the four questions for the next step with `--work` and `reach`: can it exist, does it pay, can someone think of it, is it passed on? One candidate: a try that takes longer than one month's free time is given up and forgotten.
+2. **If not,** ask the four questions for the next step with `--work` and `reach`: can it exist, does it pay, can someone think of it, is it passed on?
 3. **Energy** for each person is flat because burned wood is a fixed amount and the pull of animals is not yet counted (`log.pulled`).
 4. **More of real nature** above about 15 storeys: steam that pushes, lenses, magnets, acids, springs.
 5. Then rounds (step 5): many futures, proof by four sets of 20 futures, one separate reviewer after each round, a short plain report, the page.

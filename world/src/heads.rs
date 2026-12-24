@@ -213,6 +213,20 @@ impl World {
             return;
         }
         let Some(p) = self.someone(h, l) else { return };
+        // What was begun goes first.
+        if let Some(mut b) = h.begun.take() {
+            let now = (*left * 0.7).min(b.cost - b.done).max(0.0);
+            *left -= now;
+            b.done += now;
+            for s in &b.steps {
+                tr.craft[craft_of(&self.n, s)] += now / b.steps.len() as f32;
+            }
+            if b.done >= b.cost - 0.1 {
+                self.weigh_try(h, place, p, b, None, l);
+            } else if self.month - b.since < 36 {
+                h.begun = Some(b);
+            }
+        }
         let curious = self.people[p as usize].curious;
         // A well thought-out try at something quite new is rare: about one in ten years for a grown person.
         h.tries += 0.05 * self.knobs.wonder * curious * (0.35 + (*left / 200.0).min(1.5)) * (h.hands / 2.0).min(3.0) * h.way_of(crate::habits::TRY);
@@ -303,14 +317,31 @@ impl World {
         let (cost, _) = self.cost_steps(h, &steps);
         let cost = cost.min(FAR);
         let spent = cost.min(*left * 0.7) + 0.3;
-        *left -= spent;
-        if cost > *left + spent {
-            self.n.undo(mark);
+        if cost > *left {
+            // It takes longer than this month. If it promises enough for the trouble, they go on with it next month.
+            let promises = aim.map_or(3.0 * *left, |t| 36.0 * h.plan.hope[t] * (hoped / h.speed[t].max(1e-6)).ln().max(0.0));
+            if h.begun.is_none() && cost < promises && cost < 1500.0 {
+                *left -= spent;
+                h.begun = Some(Begun { steps, makes: d, aim, hoped, cost, done: spent, since: self.month });
+            } else {
+                *left -= 0.5;
+                self.n.undo(mark);
+            }
             return;
         }
+        *left -= spent;
         for s in &steps {
             tr.craft[craft_of(&self.n, s)] += spent / steps.len() as f32;
         }
+        let b = Begun { steps, makes: d, aim, hoped, cost, done: cost, since: self.month };
+        self.weigh_try(h, place, p, b, Some(mark), l);
+    }
+
+    /// It is made. What is it good for, and what does it teach?
+    fn weigh_try(&mut self, h: &mut Hearth, place: &Place, p: u32, b: Begun, mark: Option<(usize, usize, usize)>, l: &mut Luck) {
+        let know = h.facts;
+        let (power, settled, _) = self.at_hand(h, place);
+        let Begun { steps, makes: d, aim, hoped, cost, .. } = b;
         // Better than what they have?
         let gain = self.gain(h, place, d, cost, &power, settled);
         // Did it go better than their idea of nature said it would? Then something is there to be learned.
@@ -338,7 +369,9 @@ impl World {
             }
         }
         if gain <= 0.0 {
-            self.n.undo(mark);
+            if let Some(mark) = mark {
+                self.n.undo(mark);
+            }
             return;
         }
         let who = self.people[p as usize].id;

@@ -130,6 +130,18 @@ pub struct Made {
 pub const FOODS: usize = 20;
 pub const SOWN: usize = 16;
 
+/// A first try that takes longer than one month's free time.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Begun {
+    pub steps: Vec<crate::acts::Try>,
+    pub makes: DesignId,
+    pub aim: Option<usize>,
+    pub hoped: f32,
+    pub cost: f32,
+    pub done: f32,
+    pub since: i32,
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Hearth {
     pub id: u32,
@@ -188,6 +200,8 @@ pub struct Hearth {
     pub signs: f32,
     pub met_signs: f32,
     pub notes: Vec<crate::ideas::IdeaId>,
+    /// something new they are still working on
+    pub begun: Option<Begun>,
     /// the habit they are trying otherwise this year, and by how much
     pub trying: Option<(u8, f32)>,
     pub seen: crate::habits::Seen,

@@ -15,7 +15,7 @@ Everything people start with is on this page. If something is in the world's cod
 
 ## Heads
 - Notice what nature does (from a list of 55 facts, when the occasion is there), remember, plan a year with what they know, try, show, tell, copy with mistakes.
-- **Picture something new:** a whole of up to four parts, turned over in the mind before a hand moves. Useless parts are left out. Most pictures come to nothing.
+- **Picture something new:** a whole of up to four parts, turned over in the mind before a hand moves. Useless parts are left out. Most pictures come to nothing. Work on something new can go on for up to three years.
 - **Marks:** a scratch can stand for a thought. The first ones cost little and say little. To say more takes more signs, and years to learn them. Only those who know the same signs can read them.
 - **Keeping others in mind:** about 40 others one by one, and about 60 in a group. In bigger groups much goes unseen, unless marks help.
 - Practice makes quicker.

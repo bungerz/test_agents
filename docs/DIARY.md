@@ -64,6 +64,8 @@ Families spend most hard hours on grinding (46 a month), digging (41) and carryi
 1. People could only picture two parts put together. A cart needs wheel, axle and boards, and no half of it is of use. Now they can picture a whole of up to four parts. In one world, ideas that would save 5 hours a month became 5.5 times as frequent (1.65 instead of 0.30 in 1,000).
 2. The code did not let a family add a second wild ox to its first, nor keep more than three kinds of animals. It also let them slaughter their last two for no reason. With that repaired, oxen doubled in 50 years in both futures tried, instead of dying out.
 
+A first try that takes longer than one month's free time was given up and forgotten. Now people go on with it, if it promises enough.
+
 The worlds have not climbed higher from this yet. After 100 years with the longer thoughts alone, world 3 stood at 5 storeys, the same as without.
 
 Also repaired:
