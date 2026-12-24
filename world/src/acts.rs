@@ -1,0 +1,840 @@
+//! What hands can do to matter. This is the only place that can say no, and only because nature says no.
+//! Every refusal is counted by its reason.
+
+use crate::matter::{Kind, Matter, StuffId};
+use crate::things::*;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+/// Ways of working on matter that a pair of hands is capable of.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize, PartialOrd, Ord)]
+pub enum Act {
+    /// break it with a blow
+    Strike,
+    /// cut it into a form
+    Cut,
+    /// rub or peck it into a form
+    Rub,
+    /// press wet stuff into a form
+    Press,
+    /// beat it into a form
+    Hammer,
+    /// melt it and pour it into the print of a form
+    Pour,
+    /// roll fibres together
+    Twist,
+    /// lay strands over and under each other
+    Cross,
+    /// put two things together
+    Join,
+    /// lay many of the same together
+    Lay,
+    /// close in a space
+    Enclose,
+    /// put it in a fire
+    Heat,
+    /// stir things together
+    Mix,
+    /// leave it in water
+    Soak,
+    /// dip it in water while it is hot
+    Dip,
+}
+pub const ACTS: [Act; 15] = [
+    Act::Strike, Act::Cut, Act::Rub, Act::Press, Act::Hammer, Act::Pour, Act::Twist, Act::Cross, Act::Join, Act::Lay,
+    Act::Enclose, Act::Heat, Act::Mix, Act::Soak, Act::Dip,
+];
+
+/// Why nature said no.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize, PartialOrd, Ord)]
+pub enum Why {
+    NothingHappens,
+    ToolTooSoft,
+    NoEdge,
+    TooWeakABlow,
+    ShattersOrTears,
+    PieceTooBig,
+    NotWetEnough,
+    NoStrands,
+    NothingToTieWith,
+    NothingToGlueWith,
+    CannotMakeAHole,
+    DoesNotStand,
+    FireNotHotEnough,
+    VesselBreaksInFire,
+    NoPrintToPourIn,
+    ItBurns,
+}
+
+/// One thing to do: `act` on `on` (and `also`), with the tool `with`, aiming at a form.
+/// For a fire: `with` is the kiln or furnace (NONE: an open fire), `fuel` what burns, `air` 0 smothered, 1 open.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+pub struct Try {
+    pub act: Act,
+    pub on: DesignId,
+    pub also: DesignId,
+    pub with: DesignId,
+    pub fuel: DesignId,
+    pub form: Form,
+    pub size: u8,
+    pub joint: Joint,
+    pub air: u8,
+}
+impl Try {
+    pub fn new(act: Act, on: DesignId) -> Self {
+        Try { act, on, also: NONE, with: NONE, fuel: NONE, form: Form::Lump, size: 0, joint: Joint::Tied, air: 1 }
+    }
+}
+
+/// What comes of it, for one act with one piece (or 1 kg of loose matter).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Outcome {
+    pub made: Vec<(DesignId, f32)>,
+    pub uses: Vec<(DesignId, f32)>,
+    /// Tools worn: how many hours each is used.
+    pub wears: Vec<(DesignId, f32)>,
+    pub hours: f32,
+    /// How many can be done in one go, sharing one fire.
+    pub batch: f32,
+    /// K, if there was a fire
+    pub heat: f32,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+pub struct Nature {
+    #[serde(skip)]
+    pub m: Matter,
+    pub t: Things,
+    #[serde(skip)]
+    cache: HashMap<Try, Result<Outcome, Why>>,
+    pub refused: std::collections::BTreeMap<Why, u64>,
+}
+
+impl Nature {
+    pub fn new() -> Self {
+        let mut n = Nature { m: Matter::new(), t: Things::new(), cache: HashMap::new(), refused: Default::default() };
+        for i in 0..n.m.stuffs.len() {
+            n.t.bulk(&n.m, i as StuffId);
+        }
+        n
+    }
+    pub fn bulk(&mut self, name: &str) -> DesignId {
+        let s = self.m.id(name);
+        self.t.bulk(&self.m, s)
+    }
+    pub fn name(&self, id: DesignId) -> String {
+        self.t.name(&self.m, id)
+    }
+
+    /// Do it and see. The same act always gives the same result, so it is worked out once.
+    pub fn attempt(&mut self, t: &Try) -> Result<Outcome, Why> {
+        let r = match self.cache.get(t) {
+            Some(r) => r.clone(),
+            None => {
+                let r = self.work_out(t);
+                self.cache.insert(*t, r.clone());
+                r
+            }
+        };
+        if let Err(w) = r {
+            *self.refused.entry(w).or_default() += 1;
+        }
+        r
+    }
+
+    fn piece(&mut self, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8) -> DesignId {
+        self.t.add(&self.m, Shape::Piece { stuff, form, size, sharp, worked })
+    }
+
+    fn work_out(&mut self, t: &Try) -> Result<Outcome, Why> {
+        let kg = size_kg(t.size);
+        let on_shape = self.t.get(t.on).shape;
+        let stuff = self.t.stuff_of(t.on);
+        let speed = if t.with == NONE { HANDS } else { self.t.get(t.with).speed };
+        let tool = if t.with == NONE { Can { edge_hard: 1.0, blow: 5.0, kg: 0.5, holds: 1.0, ..Default::default() } } else { self.t.get(t.with).can };
+        let v = |k: Task| speed[k as usize];
+        let mut o = Outcome { batch: 1.0, ..Default::default() };
+        let one = |o: &mut Outcome, made: DesignId, used: f32, hours: f32| {
+            o.made.push((made, 1.0));
+            o.uses.push((t.on, used));
+            o.hours = hours;
+            if t.with != NONE {
+                o.wears.push((t.with, hours));
+            }
+        };
+        match t.act {
+            Act::Strike => {
+                let s = self.m.get(stuff.ok_or(Why::NothingHappens)?).clone();
+                if !matches!(s.kind, Kind::Rock | Kind::Glass | Kind::Metal) || !self.t.is_bulk(t.on) {
+                    return Err(Why::NothingHappens);
+                }
+                if s.kind == Kind::Metal {
+                    return Err(Why::NothingHappens); // it dents; see Hammer
+                }
+                if kg > s.p.big {
+                    return Err(Why::PieceTooBig);
+                }
+                if tool.blow < 2.0 * (1.0 + kg) {
+                    return Err(Why::TooWeakABlow);
+                }
+                if tool.edge_hard < 0.25 * s.p.hard {
+                    return Err(Why::ToolTooSoft);
+                }
+                match t.form {
+                    Form::Flake if t.size <= 4 => {
+                        let sharp = (10.0 * s.p.grain).round() as u8;
+                        if sharp < 2 {
+                            return Err(Why::ShattersOrTears);
+                        }
+                        let id = self.piece(stuff.unwrap(), Form::Flake, t.size, sharp, 0);
+                        one(&mut o, id, kg * 1.8, 0.03 + 0.12 * kg);
+                    }
+                    Form::Lump => {
+                        let id = self.piece(stuff.unwrap(), Form::Lump, t.size, 0, 0);
+                        one(&mut o, id, kg * 1.1, 0.03 + 0.05 * kg);
+                    }
+                    _ => return Err(Why::NothingHappens),
+                }
+            }
+            Act::Cut => {
+                let id = stuff.ok_or(Why::NothingHappens)?;
+                let s = self.m.get(id).clone();
+                if kg > s.p.big {
+                    return Err(Why::PieceTooBig);
+                }
+                if !self.t.is_bulk(t.on) {
+                    return self.sharpen(t, id, &v, &tool);
+                }
+                if s.p.loose > 0.5 || s.kind == Kind::Metal || s.p.dens < 1.0 {
+                    return Err(Why::NothingHappens);
+                }
+                if tool.edge <= 0.0 && !(t.form == Form::Rod && t.size <= 3 && s.p.hard < 60.0 && s.p.stiff > 1.0) {
+                    return Err(Why::NoEdge);
+                }
+                if tool.edge > 0.0 && tool.edge_hard < 1.3 * s.p.hard {
+                    return Err(Why::ToolTooSoft);
+                }
+                let soft = s.p.bendy > 0.5 && s.p.stiff < 1.0;
+                if soft {
+                    // Hides and the like: cut along a line, nothing lost.
+                    let hours = 0.05 + kg.powf(0.7) * 0.25 / v(Task::CutSoft);
+                    let id = match t.form {
+                        Form::Sheet => self.piece(id, Form::Sheet, t.size, 0, 0),
+                        Form::Cord => self.piece(id, Form::Cord, t.size, 0, 0),
+                        _ => return Err(Why::ShattersOrTears),
+                    };
+                    one(&mut o, id, kg * 1.1, hours);
+                    return Ok(o);
+                }
+                if s.p.hard > 1500.0 || s.p.stiff < 1.0 {
+                    return Err(Why::ToolTooSoft);
+                }
+                let round = s.p.split > 0.0 || s.p.fibre > 0.0;
+                let (lost, sharp) = match t.form {
+                    Form::Rod => (if round { 0.12 } else { 0.4 }, 0),
+                    Form::Sheet => (0.65 - 0.4 * s.p.split, 0),
+                    Form::Disc => (0.5, 0),
+                    Form::Vessel => (0.65, 0),
+                    Form::Block => (0.25, 0),
+                    Form::Flake => (0.45, 0),
+                    Form::Tube => (if s.p.stiff > 10.0 && s.p.hard > 100.0 { 0.2 } else { 0.55 }, 0),
+                    Form::Lump => (0.1, 0),
+                    Form::Bulk | Form::Cord | Form::Cloth => return Err(Why::ShattersOrTears),
+                };
+                let need = kg / (1.0 - lost);
+                let away = need - kg;
+                // Big pieces are roughed out with heavy strokes.
+                let rate = v(Task::Carve).max(if t.size >= 4 { v(Task::Chop) / 8.0 } else { 0.0 }).max(0.03);
+                let slow = (s.p.hard / 45.0).max(1.0).powf(0.4);
+                let id = self.piece(id, t.form, t.size, sharp, 0);
+                one(&mut o, id, need, 0.05 + away / rate * slow);
+            }
+            Act::Rub => {
+                let id = stuff.ok_or(Why::NothingHappens)?;
+                let s = self.m.get(id).clone();
+                if !self.t.is_bulk(t.on) {
+                    return self.sharpen(t, id, &v, &tool);
+                }
+                if !matches!(s.kind, Kind::Rock | Kind::Metal | Kind::Glass | Kind::Fired) && s.p.hard < 300.0 {
+                    return Err(Why::NothingHappens);
+                }
+                if kg > s.p.big {
+                    return Err(Why::PieceTooBig);
+                }
+                if v(Task::Peck) <= 0.0 || tool.edge_hard.max(tool.rough * 8000.0) < 0.6 * s.p.hard {
+                    return Err(Why::ToolTooSoft);
+                }
+                let (lost, sharp) = match t.form {
+                    Form::Flake => (0.35, if s.p.tough >= 1.2 { 7 } else { 4 }),
+                    Form::Disc => (0.5, 0),
+                    Form::Block => (0.3, 0),
+                    Form::Vessel => (0.7, 0),
+                    Form::Lump => (0.15, 0),
+                    Form::Sheet if s.p.tough > 2.0 => (0.7, 0),
+                    _ => return Err(Why::ShattersOrTears),
+                };
+                let need = kg / (1.0 - lost);
+                let rate = v(Task::Peck) * (6500.0 / s.p.hard.max(300.0)).min(6.0);
+                let id = self.piece(id, t.form, t.size, sharp, 0);
+                one(&mut o, id, need, 0.1 + (need - kg) / rate);
+            }
+            Act::Press => {
+                let id = stuff.ok_or(Why::NothingHappens)?;
+                let s = self.m.get(id).clone();
+                if s.p.wetsoft < 0.4 || !self.t.is_bulk(t.on) {
+                    return Err(Why::NotWetEnough);
+                }
+                let made = if t.also != NONE {
+                    // Press a thing into it: a print of that form.
+                    match self.t.get(t.also).shape {
+                        Shape::Piece { form, size, .. } if form != Form::Bulk && form != Form::Cord && form != Form::Cloth => self.t.add(&self.m, Shape::Hollow { stuff: id, of: form, size }),
+                        _ => return Err(Why::NothingHappens),
+                    }
+                } else {
+                    match t.form {
+                        Form::Vessel | Form::Block | Form::Disc | Form::Tube | Form::Sheet | Form::Lump => self.piece(id, t.form, t.size, 0, 0),
+                        _ => return Err(Why::DoesNotStand),
+                    }
+                };
+                let c = self.t.get(made).can;
+                let wheel = v(Task::Wheel);
+                let hollow = matches!(t.form, Form::Vessel | Form::Tube) && t.also == NONE;
+                let hours = if hollow { (0.3 + 0.25 * c.kg.powf(0.7)) / (1.0 + 4.0 * wheel) } else { 0.03 + 0.02 * c.kg };
+                one(&mut o, made, c.kg * 1.05, hours);
+                if t.also != NONE {
+                    o.wears.push((t.also, 0.01));
+                }
+            }
+            Act::Hammer => {
+                let id = stuff.ok_or(Why::NothingHappens)?;
+                let s = self.m.get(id).clone();
+                if s.kind != Kind::Metal {
+                    return Err(Why::ShattersOrTears);
+                }
+                if tool.blow < 8.0 {
+                    return Err(Why::TooWeakABlow);
+                }
+                let hot = t.fuel != NONE;
+                let mut soft = s.p.ductile;
+                if hot {
+                    let (heat, _) = self.fire(NONE, t.fuel, 1);
+                    let heat = heat + if t.also != NONE { 200.0 * (self.t.get(t.also).can.puff / 0.01).min(1.5) } else { 0.0 };
+                    if s.p.softens > 0.0 && heat >= s.p.softens {
+                        soft = 0.9;
+                    } else if s.p.ductile > 0.3 {
+                        soft = 0.95;
+                    } else {
+                        return Err(Why::FireNotHotEnough);
+                    }
+                }
+                if soft < 0.1 {
+                    return Err(Why::ShattersOrTears);
+                }
+                let work = match t.form {
+                    Form::Flake => 1.5,
+                    Form::Rod => 1.5,
+                    Form::Lump | Form::Block => 0.8,
+                    Form::Sheet => 5.0,
+                    Form::Disc => 3.0,
+                    Form::Vessel => 9.0,
+                    Form::Tube => 8.0,
+                    Form::Cord => 12.0,
+                    _ => return Err(Why::ShattersOrTears),
+                };
+                if !self.t.is_bulk(t.on) && self.t.get(t.on).can.kg < kg * 0.99 {
+                    return Err(Why::NothingHappens);
+                }
+                let used = if self.t.is_bulk(t.on) { kg * 1.08 } else { 1.0 };
+                let sharp = if t.form == Form::Flake { 6 } else if t.form == Form::Rod { 5 } else { 0 };
+                let made = self.piece(id, t.form, t.size, sharp, 1);
+                let hard = (s.p.hard / 700.0).max(0.5) * if hot { 0.35 } else { 1.0 };
+                one(&mut o, made, used, 0.1 + work * 0.5 * kg * hard / v(Task::Pound).max(0.05));
+                if hot {
+                    o.uses.push((t.fuel, 2.0 + 4.0 * kg));
+                    if t.also != NONE {
+                        o.wears.push((t.also, o.hours));
+                    }
+                }
+            }
+            Act::Pour => {
+                let id = stuff.ok_or(Why::NothingHappens)?;
+                let s = self.m.get(id).clone();
+                if s.p.melts <= 0.0 && s.p.softens <= 0.0 {
+                    return Err(Why::NothingHappens);
+                }
+                let (form, size) = match t.also {
+                    NONE => return Err(Why::NoPrintToPourIn),
+                    p => match self.t.get(p).shape {
+                        Shape::Hollow { of, size, .. } => (of, size),
+                        _ => return Err(Why::NoPrintToPourIn),
+                    },
+                };
+                let print = self.t.get(t.also).can;
+                if print.heat_ok + 250.0 < s.p.melts.max(s.p.softens) || self.m.get(self.t.stuff_of(t.also).unwrap()).p.wetsoft > 0.5 && s.p.melts > 700.0 {
+                    return Err(Why::VesselBreaksInFire); // damp earth bursts, soft stuff burns
+                }
+                let (heat, _) = self.fire(t.with, t.fuel, t.air);
+                if heat < s.p.melts.max(s.p.softens) + 40.0 {
+                    return Err(Why::FireNotHotEnough);
+                }
+                let kg = size_kg(size);
+                let made = self.piece(id, form, size, if form == Form::Flake { 4 } else { 0 }, 0);
+                one(&mut o, made, kg * 1.05, 0.3 + 0.05 * kg);
+                o.wears.push((t.also, 1.5));
+                o.uses.push((t.fuel, self.fuel_for(t.with, t.fuel, kg, heat)));
+                o.heat = heat;
+                o.batch = 6.0;
+            }
+            Act::Twist => {
+                let id = stuff.ok_or(Why::NothingHappens)?;
+                let s = self.m.get(id).clone();
+                if s.p.fibre < 0.3 || !self.t.is_bulk(t.on) {
+                    return Err(Why::NoStrands);
+                }
+                if t.size > 6 {
+                    return Err(Why::PieceTooBig);
+                }
+                let made = self.piece(id, Form::Cord, t.size, 0, 0);
+                // Thick cords are twisted from many thin threads, but thicker threads go faster by weight.
+                let c = self.t.get(made).can;
+                let hours = c.long / v(Task::Spin) * (1.0 + c.wide / 0.002).powf(0.7);
+                one(&mut o, made, kg * 1.15, 0.02 + hours);
+            }
+            Act::Cross => {
+                let shape_ok = matches!(on_shape, Shape::Piece { form: Form::Cord | Form::Bulk, .. });
+                let id = stuff.ok_or(Why::NoStrands)?;
+                let s = self.m.get(id).clone();
+                let strands = shape_ok && (s.p.fibre >= 0.15 && s.kind != Kind::Earth) && (!self.t.is_bulk(t.on) || s.p.fibre < 0.95 && s.p.hard < 25.0 && s.p.stiff > 0.5);
+                if !strands || !matches!(t.form, Form::Cloth | Form::Vessel) {
+                    return Err(Why::NoStrands);
+                }
+                if t.size > 6 {
+                    return Err(Why::PieceTooBig);
+                }
+                let fine = !self.t.is_bulk(t.on) && s.p.fibre > 0.6;
+                let made = self.piece(id, t.form, t.size, 0, 0);
+                let c = self.t.get(made).can;
+                let area = if t.form == Form::Cloth { c.flat } else { 5.0 * c.room.powf(2.0 / 3.0) };
+                let used = if self.t.is_bulk(t.on) { kg * 1.15 } else { kg * 1.05 / self.t.get(t.on).can.kg };
+                let hours = area / v(Task::Weave) * if fine { 1.0 } else { 0.25 };
+                one(&mut o, made, used, 0.1 + hours);
+            }
+            Act::Join => return self.join(t, &tool, &v),
+            Act::Lay => {
+                if t.size == 0 || t.size > 7 || matches!(on_shape, Shape::Many { .. }) || self.t.is_bulk(t.on) {
+                    return Err(Why::NothingHappens);
+                }
+                let made = self.t.add(&self.m, Shape::Many { of: t.on, n: t.size });
+                let k = (1u32 << t.size) as f32;
+                let c = self.t.get(t.on).can;
+                one(&mut o, made, k, k * (0.03 + 0.01 * c.kg));
+            }
+            Act::Enclose => {
+                if t.size > 12 {
+                    return Err(Why::PieceTooBig);
+                }
+                let c = self.t.get(t.on).can;
+                let wall = self.t.stands(&self.m, t.on);
+                if !wall && t.also == NONE {
+                    return Err(Why::DoesNotStand);
+                }
+                let sheet = c.flat > 0.02 || matches!(on_shape, Shape::Piece { form: Form::Block, .. });
+                let loose = stuff.map_or(false, |s| {
+                    let s = self.m.get(s);
+                    s.p.wetsoft > 0.4 || s.kind == Kind::Living && (s.p.fibre > 0.15 || s.p.bendy > 0.2)
+                }) && self.t.is_bulk(t.on);
+                if !sheet && !loose {
+                    return Err(Why::DoesNotStand);
+                }
+                if t.also != NONE {
+                    let f = self.t.get(t.also).can;
+                    let need = 0.6 * room_m3(t.size).cbrt();
+                    if f.flat > 0.0 || f.long < need || f.long < 5.0 * f.wide {
+                        return Err(Why::DoesNotStand);
+                    }
+                }
+                let (n, f) = self.t.shell_needs(&self.m, t.on, t.also, t.size);
+                let made = self.t.add(&self.m, Shape::Shell { skin: t.on, frame: t.also, size: t.size });
+                let weight = self.t.get(made).can.kg;
+                // Lifting and setting: heavy walls about 60 kg an hour, light stuff by the piece.
+                let hours = 0.2 + weight / 90.0 + n.min(2000.0) * if self.t.is_bulk(t.on) { 0.004 } else { 0.03 } + f * 0.1;
+                one(&mut o, made, n, hours);
+                if t.also != NONE {
+                    o.uses.push((t.also, f));
+                }
+            }
+            Act::Heat => return self.heat(t),
+            Act::Mix => {
+                let (a, b) = (stuff.ok_or(Why::NothingHappens)?, t.also);
+                if b == NONE || !self.t.is_bulk(t.on) || !self.t.is_bulk(b) {
+                    return Err(Why::NothingHappens);
+                }
+                let b_stuff = self.t.stuff_of(b).unwrap();
+                // `size` says how much of the second goes in: 1 part to 2, 4, 8 or 16.
+                let part = 0.5f32.powi(1 + (t.size.min(3)) as i32);
+                let Some(id) = self.m.stir_together(&[(a, 1.0 - part), (b_stuff, part)]) else { return Err(Why::NothingHappens) };
+                let made = self.t.bulk(&self.m, id);
+                o.made.push((made, 1.0));
+                o.uses.push((t.on, 1.0 - part));
+                o.uses.push((b, part));
+                o.hours = 0.01;
+            }
+            Act::Soak => {
+                let id = stuff.ok_or(Why::NothingHappens)?;
+                let s = self.m.get(id).clone();
+                if s.p.sets > 0.3 && self.t.is_bulk(t.on) {
+                    return Err(Why::NothingHappens); // wet lime is used at once: see Press
+                }
+                let bark = t.also != NONE && self.t.stuff_of(t.also).map_or(false, |x| self.m.get(x).name == "bark");
+                if s.name == "hide" && bark {
+                    let leather = self.m.id("leather");
+                    let made = match on_shape {
+                        Shape::Piece { form: Form::Bulk, .. } => self.t.bulk(&self.m, leather),
+                        Shape::Piece { form, size, .. } => self.piece(leather, form, size, 0, 0),
+                        _ => return Err(Why::NothingHappens),
+                    };
+                    let kg = self.t.get(t.on).can.kg;
+                    o.made.push((made, 1.0));
+                    o.uses.push((t.on, 1.0));
+                    o.uses.push((t.also, 2.0 * kg));
+                    o.hours = 0.5 * kg;
+                    return Ok(o);
+                }
+                return Err(Why::NothingHappens);
+            }
+            Act::Dip => {
+                let Shape::Piece { stuff, form, size, sharp, .. } = on_shape else { return Err(Why::NothingHappens) };
+                let s = self.m.get(stuff).clone();
+                if s.kind != Kind::Metal || form == Form::Bulk || t.fuel == NONE {
+                    return Err(Why::NothingHappens);
+                }
+                let (heat, _) = self.fire(t.with, t.fuel, t.air);
+                if heat < 1050.0 {
+                    return Err(Why::FireNotHotEnough);
+                }
+                let made = self.piece(stuff, form, size, sharp, 2);
+                one(&mut o, made, 1.0, 0.3);
+                o.uses.push((t.fuel, 1.0 + 2.0 * size_kg(size)));
+            }
+        }
+        Ok(o)
+    }
+
+    /// Giving an edge or a point to a piece that has none, or a better one.
+    fn sharpen(&mut self, t: &Try, id: StuffId, v: &dyn Fn(Task) -> f32, tool: &Can) -> Result<Outcome, Why> {
+        let Shape::Piece { form, size, sharp, worked, .. } = self.t.get(t.on).shape else { return Err(Why::NothingHappens) };
+        if !matches!(form, Form::Rod | Form::Flake | Form::Disc | Form::Sheet) {
+            return Err(Why::NothingHappens);
+        }
+        let s = self.m.get(id).clone();
+        if s.p.bendy > 0.5 || s.p.loose > 0.5 {
+            return Err(Why::NothingHappens);
+        }
+        let metal = s.kind == Kind::Metal;
+        let best = if metal { 9 } else if s.p.hard > 3000.0 { 7 } else if s.p.hard > 150.0 { 6 } else { 5 };
+        if sharp >= best {
+            return Err(Why::NothingHappens);
+        }
+        let kg = size_kg(size);
+        let hours = if t.act == Act::Cut {
+            if tool.edge <= 0.0 {
+                return Err(Why::NoEdge);
+            }
+            if tool.edge_hard < 1.3 * s.p.hard || s.p.hard > 1500.0 || metal {
+                return Err(Why::ToolTooSoft);
+            }
+            0.02 + 0.02 * kg.min(3.0).sqrt() / v(Task::Carve).max(0.03)
+        } else {
+            if tool.rough <= 0.05 || tool.edge_hard < 0.7 * s.p.hard {
+                return Err(Why::ToolTooSoft);
+            }
+            0.1 + 0.25 * kg.min(3.0).sqrt() * (s.p.hard / 6500.0).max(0.2) / tool.rough
+        };
+        let made = self.piece(id, form, size, best, worked);
+        Ok(Outcome { made: vec![(made, 1.0)], uses: vec![(t.on, 1.0)], wears: if t.with == NONE { vec![] } else { vec![(t.with, hours)] }, hours, batch: 1.0, heat: 0.0 })
+    }
+
+    fn join(&mut self, t: &Try, tool: &Can, v: &dyn Fn(Task) -> f32) -> Result<Outcome, Why> {
+        let (a, b) = (t.on, t.also);
+        if b == NONE || self.t.is_bulk(a) || self.t.is_bulk(b) {
+            return Err(Why::NothingHappens);
+        }
+        let (ca, cb) = (self.t.get(a).can, self.t.get(b).can);
+        let raw = |n: &Nature, x: DesignId| n.t.stuff_of(x).map_or(false, |s| n.m.get(s).p.wetsoft > 0.5);
+        if raw(self, a) || raw(self, b) {
+            return Err(Why::DoesNotStand);
+        }
+        if ca.kg > 20000.0 || cb.kg > 20000.0 {
+            return Err(Why::PieceTooBig);
+        }
+        let mut o = Outcome { batch: 1.0, uses: vec![(a, 1.0), (b, 1.0)], ..Default::default() };
+        // How long it takes grows slowly with the weight of the parts.
+        let heavy = 1.0 + (ca.kg.min(cb.kg)).powf(0.6) * 0.4;
+        let hole = |n: &Nature, x: DesignId, c: &Can| -> Result<f32, Why> {
+            // A hole through x: cut, pecked or burnt.
+            let hard = n.t.stuff_of(x).map_or(c.edge_hard.max(45.0), |s| n.m.get(s).p.hard);
+            if c.bendy > 0.5 {
+                return Ok(0.1);
+            }
+            if tool.edge.max(tool.point) > 0.0 && tool.edge_hard > 1.3 * hard && hard < 1500.0 {
+                return Ok(0.1 + 0.02 * c.kg.min(20.0) / v(Task::Carve).max(0.05));
+            }
+            if v(Task::Peck) > 0.02 && tool.edge_hard > 0.6 * hard {
+                return Ok(0.2 + 0.05 * c.kg.min(30.0).powf(0.7) / (v(Task::Peck) * (6500.0 / hard.max(300.0)).min(6.0)));
+            }
+            Err(Why::CannotMakeAHole)
+        };
+        match t.joint {
+            Joint::Tied => {
+                // The tool slot holds the cord.
+                let need = 60.0 * heavy;
+                if ca.bind > need && ca.bendy < 1.5 || cb.bind > need {
+                    o.hours = 0.1 * heavy; // one of the two is itself a cord
+                } else {
+                    if t.with == NONE || self.t.get(t.with).can.bind < need {
+                        return Err(Why::NothingToTieWith);
+                    }
+                    let length = 0.5 + 6.0 * ca.wide.min(cb.wide).max(0.03) * heavy;
+                    let c = self.t.get(t.with).can;
+                    o.uses.push((t.with, (length / c.long.max(0.1)).max(0.02)));
+                    o.hours = 0.15 * heavy;
+                }
+            }
+            Joint::Glued => {
+                let sticky = t.with != NONE && self.t.stuff_of(t.with).map_or(false, |s| self.m.get(s).p.sticky > 0.4);
+                if !sticky {
+                    return Err(Why::NothingToGlueWith);
+                }
+                o.uses.push((t.with, 0.02 + 0.03 * ca.kg.min(cb.kg)));
+                o.hours = 0.25 * heavy;
+            }
+            Joint::Sewn => {
+                if ca.bendy < 0.5 || cb.bendy < 0.5 {
+                    return Err(Why::CannotMakeAHole);
+                }
+                if tool.point <= 0.0 && tool.edge <= 0.0 {
+                    return Err(Why::CannotMakeAHole);
+                }
+                o.hours = 0.5 + 0.8 * (ca.flat.min(cb.flat)).sqrt();
+                o.wears.push((t.with, o.hours));
+            }
+            Joint::Socket | Joint::Pivot => {
+                // The thinner one goes into a hole in the thicker one.
+                let (x, c) = if ca.wide >= cb.wide { (a, ca) } else { (b, cb) };
+                let h = hole(self, x, &c)?;
+                o.hours = h + 0.2 * heavy * if t.joint == Joint::Pivot { 1.5 } else { 1.0 };
+                if t.with != NONE {
+                    o.wears.push((t.with, h));
+                }
+            }
+        }
+        let made = self.t.add(&self.m, Shape::Joined { a, b, joint: t.joint });
+        o.made.push((made, 1.0));
+        Ok(o)
+    }
+
+    /// Heat (K) and how closed the fire is, for this furnace, fuel and air.
+    pub fn fire(&self, furnace: DesignId, fuel: DesignId, air: u8) -> (f32, f32) {
+        let Some(f) = self.t.stuff_of(fuel) else { return (300.0, 0.0) };
+        let p = &self.m.get(f).p;
+        if p.burn < 5.0 {
+            return (300.0, 0.0);
+        }
+        let char = p.burn > 28.0 && p.burn < 34.0;
+        if air == 0 {
+            return (850.0, 1.0);
+        }
+        if furnace == NONE {
+            return (Matter::fire_heat(p, 0.1, 0.0), if char { 0.5 } else { 0.3 });
+        }
+        let c = self.t.get(furnace).can;
+        let area = 0.5 * c.room.max(0.005).powf(2.0 / 3.0);
+        let flow = 0.1 + 0.02 * c.closed + c.puff / area;
+        // Whoever tends it blows no harder than the walls can stand.
+        let heat = Matter::fire_heat(p, flow.min(0.6), 0.85 * c.closed).min(c.heat_ok.max(700.0) + 100.0);
+        (heat, if char { 0.55 + 0.4 * c.closed } else { 0.3 + 0.3 * c.closed })
+    }
+
+    /// kg of fuel to bring `kg` of matter to this heat.
+    fn fuel_for(&self, furnace: DesignId, fuel: DesignId, kg: f32, heat: f32) -> f32 {
+        let burn = self.t.stuff_of(fuel).map_or(16.0, |f| self.m.get(f).p.burn).max(5.0);
+        let closed = if furnace == NONE { 0.0 } else { self.t.get(furnace).can.closed };
+        (0.3 + 4.0 * kg) * ((heat - 300.0) / 1000.0).max(0.1) * (1.5 - closed) * 18.0 / burn
+    }
+
+    fn heat(&mut self, t: &Try) -> Result<Outcome, Why> {
+        let mut o = Outcome::default();
+        if t.fuel == NONE {
+            return Err(Why::FireNotHotEnough);
+        }
+        if t.with != NONE {
+            let c = self.t.get(t.with).can;
+            let (heat, _) = self.fire(t.with, t.fuel, t.air);
+            if c.closed < 0.5 || c.room < 0.005 {
+                return Err(Why::NothingHappens);
+            }
+            if c.heat_ok < 700.0 {
+                return Err(Why::VesselBreaksInFire);
+            }
+        }
+        let (heat, closed) = self.fire(t.with, t.fuel, t.air);
+        if heat < 500.0 {
+            return Err(Why::FireNotHotEnough);
+        }
+        let on = self.t.get(t.on).shape;
+        let stuff = self.t.stuff_of(t.on).ok_or(Why::ItBurns)?;
+        let kg = self.t.get(t.on).can.kg;
+        o.heat = heat;
+        // What one fire can take.
+        let room = if t.with == NONE { 0.3 } else { self.t.get(t.with).can.room };
+        let load = (room * 400.0).max(1.0);
+        if kg > load {
+            return Err(Why::PieceTooBig);
+        }
+        o.batch = (load / kg.max(1.0)).max(1.0);
+        match on {
+            Shape::Piece { form: Form::Bulk, .. } => {
+                let mut put = vec![(stuff, 1.0f32)];
+                o.uses.push((t.on, 1.0));
+                if t.also != NONE {
+                    let b = self.t.stuff_of(t.also).ok_or(Why::NothingHappens)?;
+                    // `size`: how much of the second: as much, half, a quarter, an eighth.
+                    let part = 0.5f32.powi(t.size.min(4) as i32);
+                    put.push((b, part));
+                    o.uses.push((t.also, part));
+                }
+                // Charcoal burning around the stones touches them.
+                let coal = self.m.id("charcoal");
+                let fuel_stuff = self.t.stuff_of(t.fuel).unwrap();
+                let bed = if fuel_stuff == coal { 1.0 } else if t.air > 0 { 0.25 } else { 0.0 };
+                if bed > 0.0 && self.m.get(stuff).kind != Kind::Living {
+                    put.push((coal, bed));
+                }
+                let out = self.m.burn_together(&put, heat, closed, 0.8);
+                for (id, kg, _) in out {
+                    let kg = if id == coal { (kg - bed).max(0.0) } else { kg };
+                    if kg > 0.004 {
+                        let d = self.t.bulk(&self.m, id);
+                        o.made.push((d, kg));
+                    }
+                }
+                o.uses.push((t.fuel, self.fuel_for(t.with, t.fuel, put.iter().map(|p| p.1).sum(), heat)));
+                o.hours = 0.05 + 0.6 / o.batch;
+                if o.made.is_empty() {
+                    return Err(Why::ItBurns);
+                }
+                if o.made.len() == 1 && o.made[0].0 == t.on {
+                    return Err(Why::NothingHappens);
+                }
+            }
+            Shape::Piece { form, size, sharp, .. } => {
+                let out = self.m.burn_together(&[(stuff, 1.0)], heat, if closed > 0.7 { 0.5 } else { closed }, 1.0);
+                let got = out.iter().find(|x| x.1 > 0.5).ok_or(Why::ItBurns)?;
+                if self.m.get(got.0).kind == Kind::Earth || !got.2 {
+                    return Err(if self.m.get(stuff).kind == Kind::Living { Why::ItBurns } else { Why::NothingHappens });
+                }
+                if got.0 == stuff {
+                    return Err(Why::NothingHappens);
+                }
+                let made = self.piece(got.0, form, size, sharp, 0);
+                self.fired(t, &mut o, made, kg, heat);
+            }
+            Shape::Hollow { of, size, .. } => {
+                let out = self.m.burn_together(&[(stuff, 1.0)], heat, closed.min(0.5), 1.0);
+                let got = out.iter().find(|x| x.1 > 0.5 && x.2).ok_or(Why::NothingHappens)?;
+                if got.0 == stuff {
+                    return Err(Why::NothingHappens);
+                }
+                let made = self.t.add(&self.m, Shape::Hollow { stuff: got.0, of, size });
+                self.fired(t, &mut o, made, kg, heat);
+            }
+            _ => return Err(Why::NothingHappens),
+        }
+        if t.with != NONE {
+            o.wears.push((t.with, 0.02));
+        }
+        Ok(o)
+    }
+
+    fn fired(&mut self, t: &Try, o: &mut Outcome, made: DesignId, kg: f32, heat: f32) {
+        // Some always crack, more in an open fire.
+        let good = if t.with == NONE { 0.75 } else { 0.9 };
+        o.made.push((made, good));
+        o.uses.push((t.on, 1.0));
+        o.uses.push((t.fuel, self.fuel_for(t.with, t.fuel, kg, heat)));
+        o.hours = 0.05 + 1.5 / o.batch;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::things::Form::*;
+
+    fn go(n: &mut Nature, t: Try) -> (DesignId, f32) {
+        let r = n.attempt(&t);
+        match r {
+            Ok(o) => {
+                let made: Vec<String> = o.made.iter().map(|x| format!("{} x{:.2}", n.name(x.0), x.1)).collect();
+                let uses: Vec<String> = o.uses.iter().map(|x| format!("{:.2} {}", x.1, n.name(x.0))).collect();
+                println!("{:?}: {} <- {} | {:.2} h{}", t.act, made.join(", "), uses.join(" + "), o.hours, if o.heat > 0.0 { format!(" at {:.0} C", o.heat - 273.0) } else { String::new() });
+                o.made[0]
+            }
+            Err(w) => panic!("{:?} on {} refused: {w:?}", t.act, n.name(t.on)),
+        }
+    }
+
+    /// The long way from a stone to an iron axe, every step done with what came before.
+    #[test]
+    fn hands_can_climb_to_iron() {
+        let mut n = Nature::new();
+        let b = |n: &mut Nature, s: &str| n.bulk(s);
+        let (flint, granite, wood, bast, clay, hide, ore, iron_ore) = (b(&mut n, "flint"), b(&mut n, "granite"), b(&mut n, "hard wood"), b(&mut n, "bast fibre"), b(&mut n, "clay"), b(&mut n, "hide"), b(&mut n, "green stone"), b(&mut n, "red iron stone"));
+        let pebble = n.t.add(&n.m, Shape::Piece { stuff: n.m.id("granite"), form: Lump, size: 4, sharp: 0, worked: 0 });
+        let (flake, _) = go(&mut n, Try { with: pebble, form: Flake, size: 2, ..Try::new(Act::Strike, flint) });
+        let (handle, _) = go(&mut n, Try { with: flake, form: Rod, size: 3, ..Try::new(Act::Cut, wood) });
+        let (cord, _) = go(&mut n, Try { size: 2, ..Try::new(Act::Twist, bast) });
+        let basalt = b(&mut n, "basalt");
+        let (head, _) = go(&mut n, Try { with: pebble, form: Flake, size: 4, ..Try::new(Act::Rub, basalt) });
+        let (axe, _) = go(&mut n, Try { also: handle, with: cord, joint: Joint::Tied, ..Try::new(Act::Join, head) });
+        let (_plank, _) = go(&mut n, Try { with: axe, form: Sheet, size: 5, ..Try::new(Act::Cut, wood) });
+        let (pot, _) = go(&mut n, Try { form: Vessel, size: 4, ..Try::new(Act::Press, clay) });
+        let (_pot, _) = go(&mut n, Try { fuel: wood, ..Try::new(Act::Heat, pot) });
+        let (kiln, _) = go(&mut n, Try { size: 3, ..Try::new(Act::Enclose, clay) });
+        let (_pot2, _) = go(&mut n, Try { fuel: wood, with: kiln, ..Try::new(Act::Heat, pot) });
+        let (coal, _) = go(&mut n, Try { fuel: wood, air: 0, ..Try::new(Act::Heat, wood) });
+        let (copper, _) = go(&mut n, Try { fuel: coal, with: kiln, ..Try::new(Act::Heat, ore) });
+        assert!(n.name(copper).starts_with("copper"));
+        let (print, _) = go(&mut n, Try { also: head, ..Try::new(Act::Press, clay) });
+        let (mould, _) = go(&mut n, Try { fuel: wood, ..Try::new(Act::Heat, print) });
+        let (cast, _) = go(&mut n, Try { also: mould, fuel: coal, with: kiln, ..Try::new(Act::Pour, copper) });
+        let sand = b(&mut n, "sandstone");
+        let rubber = n.t.add(&n.m, Shape::Piece { stuff: n.t.stuff_of(sand).unwrap(), form: Block, size: 4, sharp: 0, worked: 0 });
+        let (blade, _) = go(&mut n, Try { with: rubber, ..Try::new(Act::Rub, cast) });
+        let (_copper_axe, _) = go(&mut n, Try { also: handle, with: flake, joint: Joint::Socket, ..Try::new(Act::Join, blade) });
+        let (sheet, _) = go(&mut n, Try { with: flake, form: Sheet, size: 4, ..Try::new(Act::Cut, hide) });
+        let bone = b(&mut n, "bone");
+        let (tube, _) = go(&mut n, Try { with: flake, form: Tube, size: 2, ..Try::new(Act::Cut, bone) });
+        let (bellows, _) = go(&mut n, Try { also: tube, with: cord, joint: Joint::Tied, ..Try::new(Act::Join, sheet) });
+        let (small, _) = go(&mut n, Try { size: 1, ..Try::new(Act::Enclose, clay) });
+        let no = n.attempt(&Try { fuel: coal, with: kiln, ..Try::new(Act::Heat, iron_ore) }).unwrap();
+        println!("iron stone in the plain kiln at {:.0} C gives {}", no.heat - 273.0, no.made.iter().map(|x| n.name(x.0)).collect::<Vec<_>>().join(", "));
+        let furnace = n.t.add(&n.m, Shape::Joined { a: small, b: bellows, joint: Joint::Socket });
+        let (iron, kg) = go(&mut n, Try { fuel: coal, with: furnace, ..Try::new(Act::Heat, iron_ore) });
+        assert!(n.name(iron).contains("iron") && kg > 0.2, "{}", n.name(iron));
+        let anvil_hammer = n.t.add(&n.m, Shape::Joined { a: pebble, b: handle, joint: Joint::Tied });
+        let (hot, _) = go(&mut n, Try { with: anvil_hammer, also: bellows, fuel: coal, form: Flake, size: 3, ..Try::new(Act::Hammer, iron) });
+        println!("{} chops {:.0} kg an hour, the stone axe {:.0}", n.name(hot), 0.0, n.t.get(axe).speed[Task::Chop as usize]);
+        let _ = granite;
+    }
+
+    #[test]
+    fn nature_says_no_only_for_a_reason() {
+        let mut n = Nature::new();
+        let (wood, clay, sand) = (n.bulk("hard wood"), n.bulk("clay"), n.bulk("sandstone"));
+        assert_eq!(n.attempt(&Try { form: Sheet, size: 4, ..Try::new(Act::Cut, wood) }).unwrap_err(), Why::NoEdge);
+        assert_eq!(n.attempt(&Try { form: Cloth, size: 2, ..Try::new(Act::Cross, sand) }).unwrap_err(), Why::NoStrands);
+        assert_eq!(n.attempt(&Try { size: 2, ..Try::new(Act::Twist, clay) }).unwrap_err(), Why::NoStrands);
+        assert_eq!(n.refused.values().sum::<u64>(), 3);
+    }
+}

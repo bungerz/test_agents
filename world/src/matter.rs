@@ -41,6 +41,8 @@ pub struct Props {
     pub shine: f32,
     /// Months it lasts when damp (9999: does not rot).
     pub rots: f32,
+    /// kg of the largest single piece one can find or make by melting or mixing.
+    pub big: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -171,7 +173,7 @@ impl Matter {
             let grams = atoms.iter().zip(WEIGHTS).map(|(a, w)| a * w).sum();
             m.compounds.push(Compound { name: t.text(r, "name").into(), atoms, class, h: n("H") as f64, s: n("S") as f64, melts: n("melts"), wakes: n("wakes"), grams, p });
         }
-        m.add_named(Stuff { name: "water".into(), kind: Kind::Water, mix: vec![], fired: 0.0, p: Props { dens: 1000.0, loose: 1.0, rots: 9999.0, conduct: 0.6, shine: 0.1, ..Default::default() } });
+        m.add_named(Stuff { name: "water".into(), kind: Kind::Water, mix: vec![], fired: 0.0, p: Props { dens: 1000.0, loose: 1.0, rots: 9999.0, conduct: 0.6, shine: 0.1, big: 1e6, ..Default::default() } });
         let t = Table::new(include_str!("../data/raw.csv"));
         for r in &t.rows {
             let mut mix = vec![];
@@ -195,6 +197,7 @@ impl Matter {
             p.loose = n("loose");
             p.wetsoft = n("wetsoft");
             p.shine = n("shine");
+            p.big = n("big");
             p.tight = if p.loose > 0.5 { 0.2 } else { 0.95 };
             let metal = m.metal_share(&mix) > 0.8;
             if metal {
@@ -212,7 +215,7 @@ impl Matter {
             let p = Props {
                 dens: n("dens"), hard: n("hard"), tough: n("tough"), strong: n("strong"), stiff: n("stiff"), burn: n("burn"),
                 conduct: n("conduct"), fibre: n("fibre"), tight: n("tight"), bendy: n("bendy"), sticky: n("sticky"), split: n("split"),
-                softens: n("softens"), rots: n("rots"), shine: n("shine"), ..Default::default()
+                softens: n("softens"), rots: n("rots"), shine: n("shine"), big: n("big"), ..Default::default()
             };
             let kind = if r[0] == "charcoal" { Kind::Char } else { Kind::Living };
             m.add_named(Stuff { name: r[0].clone(), kind, mix: vec![], p, fired: 0.0 });
@@ -258,7 +261,7 @@ impl Matter {
 
     fn average(&self, mix: &[(u8, f32)]) -> Props {
         let total: f32 = mix.iter().map(|(_, x)| x).sum();
-        let mut p = Props { rots: 9999.0, tight: 0.8, ..Default::default() };
+        let mut p = Props { rots: 9999.0, tight: 0.8, big: 1e6, ..Default::default() };
         let mut room = 0.0;
         for &(c, x) in mix {
             let (q, x) = (&self.compounds[c as usize].p, x / total);
@@ -613,7 +616,7 @@ impl Matter {
         // A melt also dissolves about one and a half times its own weight of sand once it is well past melting.
         let runs = if melted > 0.0 { (melted * (1.0 + 1.5 * ((heat - 1150.0) / 200.0).clamp(0.0, 1.0))).min(1.0) } else { 0.0 };
         if runs > 0.8 && sandy > 0.5 {
-            p = Props { dens: p.dens, hard: 5200.0, tough: 0.75, strong: 45.0, stiff: 65.0, conduct: 1.0, tight: 1.0, grain: 1.0, rots: 9999.0, melts: heat.max(1150.0), softens: 950.0, shine: if iron < 0.03 { 0.9 } else { 0.3 }, ..Default::default() };
+            p = Props { dens: p.dens, hard: 5200.0, tough: 0.75, strong: 45.0, stiff: 65.0, conduct: 1.0, tight: 1.0, grain: 1.0, rots: 9999.0, melts: heat.max(1150.0), softens: 950.0, big: 1e6, shine: if iron < 0.03 { 0.9 } else { 0.3 }, ..Default::default() };
             let name = if iron < 0.03 { "clear glass" } else { "dark glass" };
             return (self.intern(Kind::Glass, mix, p, 0.0, name), true);
         }
@@ -626,7 +629,7 @@ impl Matter {
             }
             let full = 1500.0 - 500.0 * flux.min(0.3);
             let s = ((heat - 850.0) / (full - 850.0)).clamp(0.0, 1.0);
-            p = Props { dens: 1700.0 + 600.0 * s, hard: 800.0 + 6000.0 * s, tough: 0.4 + 0.9 * s, strong: 3.0 + 45.0 * s.powf(1.5), stiff: 10.0 + 50.0 * s, conduct: 0.6 + 0.8 * s, tight: 0.35 + 0.65 * s, rough: 0.6 - 0.4 * s, rots: 9999.0, shine: 0.1 + 0.2 * s, ..Default::default() };
+            p = Props { dens: 1700.0 + 600.0 * s, hard: 800.0 + 6000.0 * s, tough: 0.4 + 0.9 * s, strong: 3.0 + 45.0 * s.powf(1.5), stiff: 10.0 + 50.0 * s, conduct: 0.6 + 0.8 * s, tight: 0.35 + 0.65 * s, rough: 0.6 - 0.4 * s, rots: 9999.0, big: 1e6, shine: 0.1 + 0.2 * s, ..Default::default() };
             let slump = heat > full + 200.0;
             let name = if s < 0.35 { "soft baked clay" } else if s < 0.9 { "baked clay" } else { "stone-hard baked clay" };
             return (self.intern(Kind::Fired, mix, p, heat.min(1600.0), name), !slump);
@@ -654,7 +657,7 @@ impl Matter {
         let mut grams: HashMap<u8, f32> = HashMap::new();
         let mut living = 0.0;
         let total: f32 = put.iter().map(|x| x.1).sum();
-        let mut p = Props { rots: 9999.0, ..Default::default() };
+        let mut p = Props { rots: 9999.0, big: 1e6, ..Default::default() };
         let mut glue = 0.0;
         for &(id, kg) in put {
             let s = self.get(id);
@@ -695,7 +698,7 @@ impl Matter {
         if s.p.sets < 0.3 {
             return id;
         }
-        let p = Props { dens: 1800.0, hard: 900.0, tough: 0.5, strong: 4.0 * s.p.sets, stiff: 12.0, conduct: 0.8, tight: 0.6, rots: 9999.0, shine: 0.3, ..Default::default() };
+        let p = Props { dens: 1800.0, hard: 900.0, tough: 0.5, strong: 4.0 * s.p.sets, stiff: 12.0, conduct: 0.8, tight: 0.6, rots: 9999.0, big: 1e6, shine: 0.3, ..Default::default() };
         self.intern(Kind::Fired, s.mix.clone(), p, 300.0, "set stone")
     }
 

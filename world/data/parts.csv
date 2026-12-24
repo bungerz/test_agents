@@ -1,0 +1,23 @@
+# What can be taken from wild plants. per_km2: kg a year that people could reach on 1 km2 where the plant is at home
+# (well below what grows, because animals take most). m0..m1: months (0 = January, north). hand: kg an hour with bare hands where it stands thick.
+# by: which kind of tool makes it faster. raw, cooked: kcal a body gets from 1 kg. grind: 1 = gives little unless ground or pounded.
+# bitter: 1 = makes ill unless soaked. keeps: months it lasts dry. stuff: which material it is, if not food. src: M measured range, E estimate
+part,of,stuff,per_km2,m0,m1,hand,by,raw,cooked,grind,bitter,keeps,src
+acorns,oak,,9000,8,10,6,none,1000,3000,1,1,10,M
+hazelnuts,hazel,,2500,8,9,1.8,none,2500,2500,0,0,10,M
+pine seeds,pine,,250,8,10,0.6,none,3000,3200,0,0,10,M
+wild apples,wild apple,,2500,8,9,8,none,400,480,0,0,1,E
+berries,bramble,,2500,6,8,2.5,none,480,480,0,0,0.5,M
+einkorn seeds,einkorn,,2500,5,6,1.0,soft,900,3200,1,0,24,M
+barley seeds,wild barley,,2500,4,5,1.1,soft,900,3100,1,0,24,M
+lentils,wild lentil,,300,5,6,0.4,none,800,3200,0,0,24,M
+linseed,flax,,300,6,7,0.4,none,2500,4500,1,0,18,M
+earth nuts,earth nut,,4500,4,10,12,dig,550,900,0,0,3,E
+bulrush roots,bulrush,,60000,8,2,10,dig,350,750,1,0,3,M
+flax fibre,flax,flax fibre,250,6,8,0.5,soft,0,0,0,0,0,M
+bast fibre,linden and willow,bast fibre,4000,4,8,2,soft,0,0,0,0,0,E
+bark,oak,bark,9000,0,11,3,soft,0,0,0,0,0,E
+resin,pine,resin,300,3,9,0.3,none,0,0,0,0,0,E
+reed,bulrush,reed,300000,0,11,15,soft,0,0,0,0,0,M
+grass,grass,grass,120000,3,10,15,soft,0,0,0,0,0,M
+green branch,hazel,green branch,40000,0,11,8,chop,0,0,0,0,0,E
