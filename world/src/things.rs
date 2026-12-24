@@ -109,6 +109,8 @@ pub struct Can {
     /// kg it carries on water beyond its own weight
     pub float: f32,
     pub roll: f32,
+    /// how true a circle it is: 1 a disc, 0.3 a lump as it came
+    pub round: f32,
     /// there is a part that turns; what is fixed on the turning part follows
     pub turn: f32,
     pub turn_kg: f32,
@@ -240,8 +242,10 @@ pub struct Things {
 const SOIL: f32 = 60.0; // MPa, how hard firm soil is to a blade
 
 fn warmth(p: &Props) -> f32 {
-    // Still air in fibres keeps warmth in. Wool about 0.035 W/m/K, leather 0.08, grass 0.05.
-    (0.045 / p.conduct.max(0.03)).min(1.3)
+    // Still air in fibres keeps warmth in: fur 0.05 W/m/K and thick, wool 0.035, bare leather 0.08 and thin.
+    // Only what drapes over arms and legs lets no wind in: a sheet of bark (0.6) gapes and cracks where one moves.
+    let drapes = ((p.bendy - 0.5) / 0.4).clamp(0.0, 1.0);
+    (0.05 / p.conduct.max(0.03)).powi(2).min(1.6) * drapes
 }
 
 impl Things {
@@ -339,7 +343,7 @@ impl Things {
     pub fn months(&self, id: DesignId) -> f32 {
         let c = &self.get(id).can;
         let tough = c.frail.max(0.3);
-        if c.room > 1.0 { c.rots.min(1200.0) } else if c.bendy > 0.5 { c.rots.min(24.0) } else { (20.0 * tough.powf(0.6)).min(c.rots).min(300.0) }
+        if c.room > 1.0 { c.rots.min(1200.0) } else if c.bendy > 0.5 { c.rots.min(10.0 + 0.5 * c.frail.min(28.0)) } else { (20.0 * tough.powf(0.6)).min(c.rots).min(300.0) }
     }
 
     pub fn shell_needs(&self, m: &Matter, skin: DesignId, frame: DesignId, size: u8) -> (f32, f32) {
@@ -487,6 +491,7 @@ fn piece(m: &Matter, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8
             c.blow = swing(kg);
             c.rough = p.rough;
             c.rough_area = c.wide * c.wide * 0.6;
+            c.round = 0.3;
         }
         Form::Flake => {
             c.long = (vol / 0.06).cbrt();
@@ -508,7 +513,7 @@ fn piece(m: &Matter, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8
             if p.bendy > 0.5 {
                 c.flat = kg / (p.dens * 0.0018);
                 c.bendy = 1.0;
-                c.warm = if has(know, F::FurWarms) { c.flat * warmth(&p) * 0.6 } else { 0.0 };
+                c.warm = if has(know, F::FurWarms) { c.flat * warmth(&p) } else { 0.0 };
             } else {
                 let t = 0.02 * (kg / 5.0).cbrt() * if s.kind == Kind::Metal { 0.12 } else { 1.0 };
                 c.flat = vol / t;
@@ -531,7 +536,8 @@ fn piece(m: &Matter, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8
             let per_m2 = if p.fibre > 0.6 { 0.35 } else { 5.0 };
             c.flat = if has(know, F::Crossing) { kg / per_m2 } else { 0.0 };
             c.bendy = p.bendy;
-            c.warm = if has(know, F::FurWarms) && p.fibre > 0.5 { c.flat * warmth(&p) } else { 0.0 };
+            // One layer of cloth is thin. (Allen's yearly baskets hold 3 to 5 m of linen a head, Munro 2008 counts 12 m2 for a man.)
+            c.warm = if has(know, F::FurWarms) && p.fibre > 0.5 { 0.4 * c.flat * warmth(&p) } else { 0.0 };
             c.cover = if has(know, F::CoverDry) { c.flat * if p.fibre > 0.6 { 0.35 } else { 0.6 } } else { 0.0 };
             c.long = c.flat.sqrt();
             c.wide = c.long;
@@ -544,6 +550,7 @@ fn piece(m: &Matter, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8
             c.dry = if has(know, F::Hollow) { kg * 30.0 } else { 0.0 };
         }
         Form::Vessel => {
+            c.round = 0.8;
             // Wall thickness as a share of the width: thin for metal and woven stuff, thick for clay and wood.
             let thin = match s.kind {
                 Kind::Metal => 0.012,
@@ -572,6 +579,7 @@ fn piece(m: &Matter, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8
             let d = (vol / 0.0785).cbrt();
             c.long = d;
             c.wide = d;
+            c.round = 1.0;
             c.edge = quality;
             c.rough = p.rough;
             c.rough_area = 0.785 * d * d;
@@ -622,7 +630,7 @@ fn joined(a: &Can, b: &Can, joint: Joint, know: Facts) -> Can {
     let mut c = Can { kg: a.kg + b.kg, holds: hold, parts, fine: if parts > 0.0 { (a.fine * a.parts + b.fine * b.parts) / parts } else { 0.0 }, ..Default::default() };
     macro_rules! best { ($($f:ident),*) => { $( c.$f = a.$f.max(b.$f); )* } }
     macro_rules! sum { ($($f:ident),*) => { $( c.$f = a.$f + b.$f; )* } }
-    best!(long, wide, reach, spring, bind, heat_ok, closed, room, puff, roll, net, rough, pipe, shine, clear, lift, bendy);
+    best!(long, wide, reach, spring, bind, heat_ok, closed, room, puff, roll, round, net, rough, pipe, shine, clear, lift, bendy);
     sum!(dry, wet, warm, cover, flat, fuel, rough_area, float);
     c.float = c.float.max(0.0);
     if a.room > 0.5 || b.room > 0.5 {
@@ -720,14 +728,17 @@ fn joined(a: &Can, b: &Can, joint: Joint, know: Facts) -> Can {
     }
     // 6. A thing that turns on a pin.
     let round = a.bendy < 0.5 && a.wide >= 0.25 * a.long;
-    let pin = b.stick > 0.0 || b.kg > 0.4 * a.kg && b.flat == 0.0 && b.dry == 0.0;
+    // A cord gives way: it is no pin.
+    let pin = b.bind == 0.0 && b.stick > 0.0 || b.bind == 0.0 && b.kg > 0.4 * a.kg && b.flat == 0.0 && b.dry == 0.0;
     let house = a.room > 0.5 || b.room > 0.5;
     if joint == Joint::Pivot && has(know, F::Turning) && !house && round && pin && b.bendy < 0.5 && b.strong > 3.0 {
         fits = true;
         c.turn = 1.0;
         c.turn_kg = a.kg;
+        // What is not round shakes itself loose.
+        c.holds *= 0.6 + 0.4 * a.round;
         put_on_turning(&mut c, a, know);
-        if a.wide > 0.3 && a.wide >= 0.3 * a.long && a.rough_area > 0.0 && has(know, F::Rolling) && b.edge == 0.0 {
+        if a.round > 0.7 && a.wide > 0.3 && a.wide >= 0.3 * a.long && a.rough_area > 0.0 && has(know, F::Rolling) && b.edge == 0.0 {
             c.roll = 1.0;
         }
     } else if joint == Joint::Socket && !house && (a.turn > 0.0) != (b.turn > 0.0) && has(know, F::Turning) {
@@ -889,7 +900,7 @@ pub fn speeds(c: &Can, know: Facts, power: &Power, drive: bool) -> [f32; TASKS] 
         }
     }
     // Carrying: a load on the back, a load dragged, a load on wheels.
-    let carry = c.dry.min(60.0) * 0.45;
+    let carry = if c.room > 0.0 || c.kg > 20.0 { 0.0 } else { c.dry.min(60.0) * 0.45 };
     set(Task::Haul, carry.min(25.0) * 2.0);
     if c.roll > 0.0 && (c.flat > 0.3 || c.dry > 60.0) && c.kg < 400.0 {
         set(Task::Haul, 120.0 * 1.6);

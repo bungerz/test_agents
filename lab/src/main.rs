@@ -88,6 +88,16 @@ fn main() {
             println!("home: {:.1} C, {:.0} mm, river {:.1} m3/s, soil {:.2}", s.warm, s.rain, s.river, s.soil);
             trials::earth::ladder(&mut n, &k, &site, people, arg("--rich", 5.0) as f32, true);
         }
+        "room" => {
+            let mut w = world::world::World::new(arg("--seed", 4.0) as u64, 12, 12, world::world::Knobs::default());
+            w.settle(8);
+            for _ in 0..12 * arg("--years", 160.0) as i32 {
+                w.step();
+            }
+            println!("{} people", w.alive().map(|h| h.who.len()).sum::<usize>());
+            let r = trials::room::room(&w, true);
+            println!("{} of {} can be said, {} work when people are willing, {} are kept up by these families by themselves", r.said, r.all, r.works, r.own);
+        }
         "together" => {
             let seed = arg("--seed", 1.0) as u64;
             let mut n = Nature::new();
@@ -115,6 +125,42 @@ fn good_home(land: &Land, life: &Life) -> usize {
             v(a).partial_cmp(&v(b)).unwrap()
         })
         .unwrap()
+}
+
+/// Where do the hours of hard work go, with which tools, and how much better are the best tools of Earth's own ladder here?
+fn work(w: &mut world::world::World) {
+    use world::things::*;
+    let (_, _, deep) = watch::chain(w);
+    let home = (0..w.mouths_at.len()).max_by(|&a, &b| w.mouths_at[a].partial_cmp(&w.mouths_at[b]).unwrap()).unwrap();
+    let k = w.k.clone();
+    let site = trials::plan::Site::from_map(&w.n, &k, &w.land, &w.life, home, 2).for_people(200.0, 5.0);
+    let mark = w.n.mark();
+    let (_, books) = trials::earth::climb(&mut w.n, &k, &site, 200.0, 5.0, false);
+    let planner = trials::plan::Planner { k: &k, site: &site, people: 200.0, rich: 5.0 };
+    let best = planner.live(&mut w.n, books.last().unwrap());
+    let height = trials::plan::storeys(&mut w.n, books.last().unwrap(), 0);
+    let n = w.alive().count() as f32;
+    println!("      work: hours a month for each hearth | how much an hour does, by hand and now | the best tools could do | tools in use, with their storey");
+    let mut rows: Vec<(f32, String)> = vec![];
+    for t in 0..TASKS {
+        let load: f32 = w.alive().map(|h| h.load[t]).sum::<f32>() / n;
+        let done: f32 = w.alive().map(|h| h.load[t] * h.speed[t]).sum::<f32>() / n;
+        let mut by: std::collections::HashMap<u32, f32> = Default::default();
+        for h in w.alive() {
+            let g = h.gear.iter().filter(|g| g.n >= 0.34).max_by(|a, b| w.n.t.get(a.d).speed[t].partial_cmp(&w.n.t.get(b.d).speed[t]).unwrap());
+            *by.entry(g.filter(|g| w.n.t.get(g.d).speed[t] > HANDS[t] * 1.02).map_or(NONE, |g| g.d)).or_default() += 1.0 / n;
+        }
+        let mut v: Vec<(u32, f32)> = by.into_iter().collect();
+        v.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+        let top: Vec<String> = v.iter().take(4).map(|x| if x.0 == NONE { format!("{:.0}% hands", 100.0 * x.1) } else { format!("{:.0}% {} ({}, {:.2})", 100.0 * x.1, w.n.name(x.0), deep.get(x.0 as usize).map_or(99, |d| *d as i32), w.n.t.get(x.0).speed[t]) }).collect();
+        let b = best.tool[t];
+        rows.push((load, format!("      {:<8} {:>6.1} h | {:>7.2} {:>7.2} | {:>7.2} {} ({}) | {}", format!("{:?}", ALL_TASKS[t]), load, HANDS[t], done / load.max(1e-6), 1.0 / best.each[t].max(1e-9), if b == NONE { "hands".into() } else { w.n.name(b) }, if b == NONE { 0 } else { height.get(b as usize).map_or(99, |d| *d as i32) }, top.join("; "))));
+    }
+    rows.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+    for r in rows {
+        println!("{}", r.1);
+    }
+    w.n.undo(mark);
 }
 
 /// Who lives from what others give for their work, and what do they give?
@@ -150,7 +196,7 @@ fn run() {
     use world::log::Event;
     use world::world::{Knobs, World};
     let size = arg("--size", 48.0) as usize;
-    let knobs = Knobs { still: flag("--still"), deals: !flag("--alone"), strife: !flag("--peace"), words: !flag("--silent"), notice: arg("--notice", 1.0) as f32, wonder: arg("--wonder", 1.0) as f32, learn: arg("--learn", 1.0) as f32, proud: flag("--proud"), rigid: flag("--rigid"), homely: flag("--homely"), ..Default::default() };
+    let knobs = Knobs { still: flag("--still"), deals: !flag("--alone"), strife: !flag("--peace"), words: !flag("--silent"), notice: arg("--notice", 1.0) as f32, wonder: arg("--wonder", 1.0) as f32, learn: arg("--learn", 1.0) as f32, proud: flag("--proud"), rigid: flag("--rigid"), mute: false, willing: false, homely: flag("--homely"), ..Default::default() };
     let mut w = match word("--load") {
         Some(f) => {
             let mut w = World::load(&f).unwrap();
@@ -209,6 +255,9 @@ fn run() {
             }
         }
         seen = w.log.events.len();
+        if flag("--work") && (y + 1) % every == 0 {
+            work(&mut w);
+        }
         if flag("--crafts") && (y + 1) % every == 0 {
             crafts(&w);
         }

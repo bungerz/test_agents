@@ -41,13 +41,19 @@ pub struct Knobs {
     /// for tests: nobody counts on what others give for work
     #[serde(skip)]
     pub homely: bool,
+    /// for tests: everyone does what was said if they can
+    #[serde(skip)]
+    pub willing: bool,
+    /// for tests: nobody proposes anything
+    #[serde(skip)]
+    pub mute: bool,
     /// for tests: habits never change
     #[serde(skip)]
     pub rigid: bool,
 }
 impl Default for Knobs {
     fn default() -> Self {
-        Knobs { notice: 1.0, wonder: 1.0, learn: 1.0, slip: 0.04, crowd: 1.0, closeness: 1.0, still: false, deals: true, strife: true, words: true, proud: false, homely: false, rigid: false }
+        Knobs { notice: 1.0, wonder: 1.0, learn: 1.0, slip: 0.04, crowd: 1.0, closeness: 1.0, still: false, deals: true, strife: true, words: true, proud: false, homely: false, mute: false, willing: false, rigid: false }
     }
 }
 
@@ -75,6 +81,10 @@ pub struct World {
     pub log: Log,
     /// what people did to each other this month
     pub deeds: Vec<crate::force::Deed>,
+    /// what was taken this month from ground that others keep for themselves
+    pub crossed: Vec<crate::force::Deed>,
+    /// for each square: the group that keeps what grows wild there, and the one that keeps the ground
+    pub claim: Vec<[u32; 2]>,
     pub pacts: Vec<crate::pact::Pact>,
     pub free_pacts: Vec<u32>,
     pub next_pact: u32,
@@ -131,7 +141,7 @@ impl World {
         World {
             rares: Default::default(),
             seed, salt: 0, month: START as i32, life, n, k: Arc::new(k), ideas: Ideas::default(), people: vec![], free_people: vec![], next_person: 0, hearths: vec![], free_hearths: vec![], next_hearth: 0,
-            patches: vec![], free_patches: vec![], knobs, log: Log::default(), deeds: vec![], pacts: vec![], free_pacts: vec![], next_pact: 0, group_slot: Default::default(), works: vec![[0.0; 3]; c], wet: vec![1.0; c], foods, food_of, here: vec![vec![]; c], fields_at: vec![vec![]; c], mouths_at: vec![0.0; c],
+            patches: vec![], free_patches: vec![], knobs, log: Log::default(), deeds: vec![], crossed: vec![], claim: vec![[u32::MAX; 2]; c], pacts: vec![], free_pacts: vec![], next_pact: 0, group_slot: Default::default(), works: vec![[0.0; 3]; c], wet: vec![1.0; c], foods, food_of, here: vec![vec![]; c], fields_at: vec![vec![]; c], mouths_at: vec![0.0; c],
             ha_at: vec![0.0; c], grazed_at: vec![0.0; c], places: vec![None; c], notes: Notes::default(), pick: vec![0.0; c * 32], hunt: vec![0.0; c * 16], looked: vec![-1; c],
             hard_wood: bulk[0], soft_wood: bulk[1], charcoal: bulk[2], stone_coal: bulk[3], land,
         }

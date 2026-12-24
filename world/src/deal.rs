@@ -117,7 +117,6 @@ impl Hearth {
         }
         let ready = r.hours * 1000.0 / r.kcal;
         let mut best = self.lean[m] * if self.fed < 0.95 { 2.0 } else { 1.0 };
-        let swap = self.by_swap();
         if has(self.facts, F::DryKeeps) && has(self.facts, F::SeasonsReturn) {
             let s = MICE * (-1.0 / keeps.max(0.1)).exp() * (1.0 - self.robbed).max(0.3);
             let mut x = 1.0;
@@ -126,22 +125,15 @@ impl Hearth {
                 best = best.max(self.lean[(m + j) % 12] * x);
             }
         }
-        (best.min(swap) - ready).max(0.0) * r.kcal / 1000.0
+        (best - ready).max(0.0) * r.kcal / 1000.0
     }
     /// An hour of their own work brought this much food from others. They remember it, the last times most.
     fn worked_for(&mut self, kcal: f32, hours: f32) {
-        if hours > 0.05 {
+        if hours > 0.05 && hours.is_finite() && kcal.is_finite() {
             let r = (kcal / hours).clamp(50.0, 30_000.0);
             self.by_work = if self.by_work == 0.0 { r } else { self.by_work + 0.15 * (r - self.by_work) };
             self.got_for += kcal;
         }
-    }
-    /// Hours of their own work for 1,000 kcal from others, dearer in their eyes the less they are used to it.
-    pub fn by_swap(&self) -> f32 {
-        if self.by_work <= 0.0 {
-            return 99.0;
-        }
-        1000.0 / self.by_work / (self.got_for / (792_000.0 * self.mouths.max(0.5))).clamp(0.02, 1.0)
     }
     /// The more lies in store, the less one more basket matters.
     pub fn plenty(&self) -> f32 {
@@ -163,13 +155,15 @@ impl World {
                     let have = h.has(d);
                     if have < w.n * 0.7 {
                         let months = self.n.t.months(d).min(24.0);
-                        v = (w.gain * months + w.cost * 0.5).min(w.cost.max(w.gain * 2.0) * 1.2) / w.n;
+                        // Nobody gives more for it than getting it themselves would cost.
+                        v = (w.gain * months + w.cost * 0.5).min(w.cost * 1.2) / w.n;
                     }
                 }
                 if let Some(p) = h.passed(d) {
                     // The more of it lies at home already, the less one more is worth.
                     let held = h.has(d) / (p.often * 2.0 + 1.0);
-                    v = v.max(0.8 * p.worth / (1.0 + held) * (p.often / (p.often + 0.5)));
+                    // Nobody thinks more of it than getting it themselves would cost.
+                    v = v.max(0.8 * p.worth.min(1.2 * h.cost_of(d)) / (1.0 + held) * (p.often / (p.often + 0.5)));
                 }
                 v
             }
@@ -191,7 +185,7 @@ impl World {
     }
 
     /// The cheapest way for `h` to give `o` something worth this many hours to `o`.
-    pub fn best_pay(&self, h: &Hearth, o: &Hearth, need: f32, m: usize) -> Option<Pay> {
+    pub fn best_pay(&self, h: &Hearth, o: &Hearth, need: f32, m: usize, for_food: bool) -> Option<Pay> {
         let mut best: Option<Pay> = None;
         let mut put = |what: Good, q: f32, cost: f32| {
             if q > 0.0 && cost.is_finite() && best.map_or(true, |b| cost < b.cost) {
@@ -199,7 +193,8 @@ impl World {
             }
         };
         for f in 0..self.foods.len() {
-            if h.food[f] < 1.0 {
+            // Food for food would fill nobody's store.
+            if for_food || h.food[f] < 1.0 {
                 continue;
             }
             let v = self.worth(o, Good::Food(f as u8), m);
@@ -280,7 +275,7 @@ impl World {
     /// At a meeting: what could the other give me more cheaply than I can get it myself?
     pub(crate) fn compare(&mut self, h: &mut Hearth, slot: u32, o: &mut Hearth, l: &mut Luck, fond: f32) {
         let m = self.month.rem_euclid(12) as usize;
-        let rate = self.best_pay(h, o, 8.0, m).map_or(3.0, |p| (p.cost / 8.0).clamp(0.1, 6.0));
+        let rate = self.best_pay(h, o, 8.0, m, false).map_or(3.0, |p| (p.cost / 8.0).clamp(0.1, 6.0));
         let far = if h.sq == o.sq { 0.3 } else { 3.0 };
         let ask = |x: f32| x * (1.0 + o.margin) * rate;
         let month = self.month;
@@ -394,7 +389,8 @@ impl World {
                 if let Some(f) = f {
                     let kcal = h.ready[f].kcal;
                     let kg = (open / kcal).min(o.food[f] * 0.5).min(over * 66_000.0 * o.mouths / kcal);
-                    let cost = 0.8 * h.dear[f].max(0.5 * h.lean[m] * kcal / 1000.0);
+                    // The same yardstick as when they give food away themselves.
+                    let cost = 0.8 * self.worth(h, Good::Food(f as u8), m).max(if h.months_of_food() < 0.8 { 0.5 * h.lean[m] * kcal / 1000.0 } else { 0.0 });
                     let of = Offer { what: Good::Food(f as u8), asks: cost, slot, id: o.id, month: self.month };
                     if kg > 0.5 {
                         if let Some(now) = self.agree(h, &mut o, of, kg, free - spent, m, tr) {
@@ -473,12 +469,17 @@ impl World {
             return None;
         }
         let month = self.month;
+        let use_of = match of.what {
+            Good::Thing(d) => (self.worth(h, of.what, m) * q).max(if h.plan.parts.iter().any(|x| x.1 == d) { of.asks * q } else { 0.0 }),
+            Good::Food(_) => self.worth(h, of.what, m) * q,
+            _ => FAR,
+        };
         h.free = free;
         let tie = o.tie(h.slot, h.id).copied().unwrap_or_default();
         // Nobody likes to see those they are fond of go hungry.
         let kind = if matches!(of.what, Good::Food(_)) { 1.0 - 0.9 * tie.fond.max(0.0) } else { 1.0 };
         let ask = hours * (1.0 + o.margin) * kind;
-        let mut pay = self.best_pay(h, o, ask, m);
+        let mut pay = self.best_pay(h, o, ask, m, matches!(of.what, Good::Food(_)));
         if pay.map_or(true, |p| p.cost > 1.5 * of.asks * q) {
             // A word instead, if they know and trust each other.
             let limit = 150.0 * (tie.trust + 0.5 * tie.fond - 0.15).max(0.0) + if let Good::Food(f) = of.what { 0.3 * tie.fond.max(0.0) * q * h.dear[f as usize] } else { 0.0 };
@@ -545,11 +546,9 @@ impl World {
                 e[0] += 1;
                 e[1] += !made as u32;
                 e[2] += !use_for as u32;
-                // What this brought: what the other thing would have cost them.
-                let got = of.asks * q;
-                h.learn_passed(d, got / p.q, 1.0);
-                let v = ask / p.q;
-                o.learn_passed(d, v, 0.3);
+                // What this brought: what the other thing is worth to them, or would have cost. Asking for more makes nothing worth more.
+                h.learn_passed(d, (of.asks * q).min(use_of) / p.q, 1.0);
+                o.learn_passed(d, hours / p.q, 0.3);
             }
             Good::Beast(b) => {
                 if let Some(s) = h.herd.iter_mut().find(|s| s.kind == b) {
@@ -576,7 +575,7 @@ impl World {
             o.load[t] += 0.08 * other.used[t];
         }
         if let Good::Thing(d) = of.what {
-            o.learn_passed(d, ask / q, 1.0);
+            o.learn_passed(d, hours * (1.0 + o.margin.min(0.3)) / q, 1.0);
         }
         o.margin = (o.margin + 0.01).min(1.5);
         h.feel(of.slot, o.id, 0.01, 0.03, month);
@@ -594,7 +593,7 @@ impl World {
         let month = self.month;
         let part = t.owes.min(40.0);
         let honest = 0.4 + 0.6 * t.fond.max(0.0);
-        if let Some(p) = self.best_pay(h, o, part, m) {
+        if let Some(p) = self.best_pay(h, o, part, m, false) {
             if p.cost < part * 2.0 * honest {
                 match p.what {
                     Good::Food(f) => {

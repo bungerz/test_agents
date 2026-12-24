@@ -387,7 +387,7 @@ impl<'a> Planner<'a> {
         // Units each person wants to have, and what going without costs in trouble (hours a month, my estimate).
         let worst = self.site.warmth.iter().map(|w| cold(*w)).fold(0.0, f32::max);
         let year: f32 = self.site.warmth.iter().map(|w| cold(*w)).sum::<f32>() / 12.0;
-        let wants: [(f32, f32, usize); GOODS] = [(1.6 * (1.0 + worst), 10.0 + 10.0 * worst, 9), (8.0, 12.0, 11), (150.0, 8.0, 5), (2.0, 6.0, 5), (0.05, 2.0, 6)];
+        let wants: [(f32, f32, usize); GOODS] = [(1.6 * (0.2 + worst), 5.0 + 12.0 * worst, 9), (8.0, 12.0, 11), (150.0, 8.0, 5), (2.0, 6.0, 5), (0.05, 2.0, 6)];
         let wants = wants.map(|w| (w.0 * self.rich, w.1 * self.rich.sqrt(), w.2));
         let mut hours = 0.0;
         let mut goods = [(NONE, 0.0f32); GOODS];

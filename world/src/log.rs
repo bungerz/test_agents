@@ -59,6 +59,15 @@ pub struct Year {
     pub punished: u32,
     pub built: f32,
     pub shared: u32,
+    /// times someone was seen taking what others keep; how many came to meet; hours made and given out together
+    #[serde(default)]
+    pub crossed: u32,
+    #[serde(default)]
+    pub came: u32,
+    #[serde(default)]
+    pub made_together: f32,
+    #[serde(default)]
+    pub sold_together: f32,
     /// times food was got by asking for it
     pub asked: u32,
     /// kg of wood and coal burned, hours of work done by animals, share of the food that came from others in return for something

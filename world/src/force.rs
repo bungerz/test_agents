@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize, PartialOrd, Ord, Hash)]
 pub enum Harm {
+    /// helped themselves to what others keep
+    Crossed,
     /// taken when nobody was meant to look
     Took,
     /// taken by those who were stronger
@@ -108,6 +110,8 @@ impl World {
     /// Everything of the month that people do to each other against their will.
     pub(crate) fn strife(&mut self, order: &[u32]) {
         self.deeds.clear();
+        let crossed = std::mem::take(&mut self.crossed);
+        self.deeds.extend(crossed);
         for &i in order {
             if self.hearths[i as usize].alive {
                 let x = self.might_of(&self.hearths[i as usize]);

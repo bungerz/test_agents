@@ -6,7 +6,7 @@
 use crate::log::Event;
 use crate::luck::Luck;
 use crate::people::*;
-use crate::plan::BOUGHT;
+use crate::plan::{BOUGHT, FAR};
 use crate::things::*;
 use crate::world::World;
 use serde::{Deserialize, Serialize};
@@ -22,6 +22,12 @@ pub enum When {
     Broken,
     /// one of us has too little to eat
     Lacking,
+    /// someone new is one of us from now on
+    Comes,
+    /// one of us will not be one of us any more
+    Goes,
+    /// the last grown one at a hearth is dead
+    Dies,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, PartialOrd, Ord)]
 pub enum Who {
@@ -37,6 +43,20 @@ pub enum Who {
     Heap,
     /// people who never agreed to this
     Stranger,
+    /// those who have more food than most of us, and those who have less
+    More,
+    Less,
+}
+/// What it is about.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize, PartialOrd, Ord)]
+pub enum What {
+    #[default]
+    Any,
+    /// what grows and runs wild where we live
+    Wild,
+    /// ground to sow where we live
+    Ground,
+    Thing(DesignId),
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, PartialOrd, Ord)]
 pub enum Do {
@@ -59,6 +79,14 @@ pub enum Do {
     Name,
     /// what the first one says goes
     Obey,
+    /// what is around us is for us, not for strangers
+    Keep,
+    /// come together in one place, to talk and swap
+    Meet,
+    /// work together on things that others give something for
+    Make,
+    /// do not show strangers how things are made
+    Hush,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, PartialOrd, Ord)]
 pub enum Much {
@@ -75,6 +103,8 @@ pub enum Much {
     /// one after the other
     Turns,
     Richest,
+    /// to each as much as they put in
+    Fair,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, PartialOrd, Ord)]
 pub struct Rule {
@@ -83,6 +113,7 @@ pub struct Rule {
     pub act: Do,
     pub much: Much,
     pub whom: Who,
+    pub what: What,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -96,6 +127,8 @@ pub struct Member {
     pub tally: f32,
     /// hours a year lost to others when they joined
     pub hurt: f32,
+    /// hours' worth put into the heap of late
+    pub put: f32,
 }
 /// A thing that a group keeps for all its people.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -126,6 +159,13 @@ pub struct Pact {
     pub gear: Vec<Shared>,
     /// hours of work put in and not used yet
     pub hours: f32,
+    /// the same, for things to pass on to others; those things; food that came in for them, over about a year (hours)
+    pub making: f32,
+    /// (what, how many, hours of work each took)
+    pub goods: Vec<(DesignId, f32, f32)>,
+    pub came_in: f32,
+    /// squares where most people belong to it
+    pub land: Vec<u16>,
     /// hours of keeping watch in the last month
     pub watch: f32,
     /// all hearths in it, those of member groups too
@@ -141,6 +181,8 @@ pub struct Pact {
 }
 
 pub const MOST_RULES: usize = 12;
+/// How often someone is seen who helps themselves on ground that others keep, by month.
+const CAUGHT: f32 = 0.25;
 
 impl Rule {
     pub fn say(&self) -> String {
@@ -152,15 +194,23 @@ impl Rule {
             When::Harmed => "when one of us is robbed or attacked".to_string(),
             When::Broken => "when one of us breaks our word".to_string(),
             When::Lacking => "when one of us goes hungry".to_string(),
+            When::Comes => "when someone new comes to us".to_string(),
+            When::Goes => "when one of us leaves us".to_string(),
+            When::Dies => "when the last grown one at a hearth dies".to_string(),
         };
         let name = |w: Who| match w {
             Who::Each => "each of us",
             Who::First => "the first one",
             Who::Rest => "all but the first one",
+            Who::Doer if self.when == When::Goes => "the one who leaves",
             Who::Doer => "the one who did it",
+            Who::Sufferer if self.when == When::Comes => "the one who comes",
+            Who::Sufferer if self.when == When::Dies => "what they leave",
             Who::Sufferer => "the one who suffers",
             Who::Heap => "the common heap",
             Who::Stranger => "strangers",
+            Who::More => "whoever has more food than most of us",
+            Who::Less => "whoever has less food than most of us",
         };
         let much = match self.much {
             Much::Part(n) => format!("one part in {n} of the store"),
@@ -171,12 +221,13 @@ impl Rule {
             Much::Trusted => "the most trusted".into(),
             Much::Turns => "one after the other".into(),
             Much::Richest => "the one with the most food".into(),
+            Much::Fair => "as much as each put in".into(),
         };
         let (who, whom) = (name(self.who), name(self.whom));
         match self.act {
             Do::Leave => format!("{when}, {who} leaves alone what belongs with {whom}"),
-            Do::Give => format!("{when}, {who} gives {much} to {whom}"),
-            Do::Take => format!("{when}, {who} takes {much} from the one who did it, for {whom}"),
+            Do::Give => format!("{when}, {who} gives {much} to {whom}{}", if let What::Thing(d) = self.what { format!(", in thing {d}") } else { String::new() }),
+            Do::Take => format!("{when}, {who} takes {much} from {}, for {whom}", name(Who::Doer)),
             Do::Hit => format!("{when}, {who} beats the one who did it"),
             Do::DriveOut => format!("{when}, {who} drives out the one who did it"),
             Do::Shun => format!("{when}, {who} has nothing more to do with the one who did it"),
@@ -186,16 +237,31 @@ impl Rule {
             Do::Teach => format!("{when}, {who} shows {whom} how things are made"),
             Do::Name => format!("{when}, {much} becomes the first one"),
             Do::Obey => format!("{when}, what the first one says goes for {who}"),
+            Do::Keep => format!("{when}, {who} keeps {} for us", if self.what == What::Ground { "the ground around us" } else { "what grows wild around us" }),
+            Do::Meet => format!("{when}, {who} comes to one place to talk and swap{}", if self.whom == Who::Stranger { ", strangers too" } else { "" }),
+            Do::Make => format!("{when}, {who} works {much} on things to pass on to others, for the common heap"),
+            Do::Hush => format!("{when}, {who} does not show strangers how things are made"),
         }
     }
     /// Does it make any sense at all? (Only that the words fit together, not that it is wise.)
     pub fn fits(&self) -> bool {
-        let about_doer = matches!(self.when, When::Harmed | When::Broken);
+        let about_doer = matches!(self.when, When::Harmed | When::Broken | When::Goes);
         let size = matches!(self.much, Much::Part(_) | Much::Same(_) | Much::Tens(_) | Much::Lack);
+        // Words about coming, going and dying, and about who has more.
+        if self.when == When::Comes && !(self.act == Do::Give || self.act == Do::Teach && self.whom == Who::Sufferer)
+            || self.when == When::Dies && !(self.act == Do::Give && self.who == Who::Sufferer && matches!(self.much, Much::Part(_)))
+            || self.when == When::Goes && !matches!(self.act, Do::Take | Do::Hit | Do::Shun)
+            || self.when == When::Goes && matches!(self.much, Much::Same(_))
+            || self.much == Much::Fair && !(self.act == Do::Give && self.who == Who::Heap && self.whom == Who::Each && matches!(self.when, When::Each(_)))
+            || matches!(self.whom, Who::More | Who::Less) && self.act != Do::Give
+            || matches!(self.who, Who::More | Who::Less) && !matches!(self.act, Do::Give | Do::Work | Do::Make | Do::Watch | Do::Come | Do::Teach)
+        {
+            return false;
+        }
         if matches!(self.who, Who::Heap) && self.act != Do::Give || matches!(self.who, Who::Stranger) {
             return false;
         }
-        if (self.who == Who::Doer || self.whom == Who::Doer) && !about_doer || (self.who == Who::Sufferer || self.whom == Who::Sufferer) && !(about_doer || self.when == When::Lacking) || matches!(self.much, Much::Same(_)) && !about_doer || self.much == Much::Lack && self.when != When::Lacking {
+        if (self.who == Who::Doer || self.whom == Who::Doer) && !about_doer || (self.who == Who::Sufferer || self.whom == Who::Sufferer) && !(about_doer && self.when != When::Goes || matches!(self.when, When::Lacking | When::Comes | When::Dies)) || matches!(self.much, Much::Same(_)) && !about_doer || self.much == Much::Lack && self.when != When::Lacking {
             return false;
         }
         match self.act {
@@ -203,18 +269,22 @@ impl Rule {
             Do::Come => matches!(self.when, When::Always | When::Harmed) && matches!(self.whom, Who::Each | Who::First | Who::Rest | Who::Sufferer),
             Do::Obey => self.when == When::Always && matches!(self.who, Who::Each | Who::Rest),
             Do::Name => matches!(self.when, When::Each(_)) && !size,
-            Do::Give => self.when != When::Always && size && self.who != self.whom && self.whom != Who::Stranger,
+            Do::Give => self.when != When::Always && (size || self.much == Much::Fair) && self.who != self.whom && self.whom != Who::Stranger,
             Do::Take => about_doer && size && !matches!(self.whom, Who::Doer | Who::Stranger) && self.who != Who::Doer,
             Do::Hit | Do::DriveOut | Do::Shun => about_doer && matches!(self.who, Who::Each | Who::First | Who::Rest | Who::Sufferer),
             Do::Watch => matches!(self.when, When::Each(1)) && matches!(self.much, Much::Tens(_)) && matches!(self.whom, Who::Each | Who::First | Who::Heap),
             Do::Work => matches!(self.when, When::Each(_)) && matches!(self.much, Much::Tens(_)) && matches!(self.whom, Who::First | Who::Heap | Who::Each),
-            Do::Teach => matches!(self.when, When::Each(_)) && matches!(self.whom, Who::Each | Who::First | Who::Rest),
+            Do::Teach => matches!(self.when, When::Each(_)) && matches!(self.whom, Who::Each | Who::First | Who::Rest) || self.when == When::Comes,
+            Do::Keep => self.when == When::Always && self.what != What::Any && self.who == Who::Each,
+            Do::Meet => matches!(self.when, When::Each(_)) && matches!(self.who, Who::Each) && matches!(self.whom, Who::Each | Who::Stranger),
+            Do::Make => matches!(self.when, When::Each(_)) && matches!(self.much, Much::Tens(_)) && !matches!(self.who, Who::Doer | Who::Sufferer),
+            Do::Hush => self.when == When::Always && matches!(self.who, Who::Each | Who::Rest),
         }
     }
     /// Any sentence at all.
     pub fn any(l: &mut Luck) -> Rule {
         loop {
-            let r = Rule { when: some_when(l), who: some_who(l), act: some_do(l), much: some_much(l), whom: some_who(l) }.plain();
+            let r = Rule { when: some_when(l), who: some_who(l), act: some_do(l), much: some_much(l), whom: some_who(l), what: some_what(l) }.plain();
             if r.fits() {
                 return r;
             }
@@ -224,7 +294,8 @@ impl Rule {
     pub fn other(&self, l: &mut Luck) -> Rule {
         for _ in 0..30 {
             let mut r = *self;
-            match l.below(6) {
+            match l.below(7) {
+                6 => r.what = some_what(l),
                 0 => r.when = some_when(l),
                 1 => r.who = some_who(l),
                 2 => r.whom = some_who(l),
@@ -245,7 +316,27 @@ impl Rule {
     }
     /// Words that change nothing are left out, so that the same sentence always looks the same.
     fn plain(mut self) -> Rule {
+        match (self.act, self.what) {
+            (Do::Keep, What::Wild | What::Ground) => {}
+            (Do::Keep, _) => self.what = What::Wild,
+            (Do::Give, What::Thing(_)) if self.who != Who::Heap && matches!(self.when, When::Each(_) | When::Comes) && matches!(self.much, Much::Tens(_)) => {}
+            _ => self.what = What::Any,
+        }
         match self.act {
+            Do::Keep => {
+                self.much = Much::Lack.for_nothing();
+                self.who = Who::Each;
+                self.whom = Who::Stranger;
+            }
+            Do::Hush => {
+                self.much = Much::Lack.for_nothing();
+                self.whom = Who::Stranger;
+            }
+            Do::Meet => {
+                self.much = Much::Lack.for_nothing();
+                self.who = Who::Each;
+            }
+            Do::Make => self.whom = Who::Heap,
             Do::Leave | Do::Come | Do::Teach => self.much = Much::Lack.for_nothing(),
             Do::Hit | Do::DriveOut | Do::Shun => {
                 self.much = Much::Lack.for_nothing();
@@ -270,8 +361,14 @@ impl Much {
         Much::Tens(1)
     }
 }
+fn some_what(l: &mut Luck) -> What {
+    [What::Any, What::Wild, What::Ground][l.below(3)]
+}
 fn some_when(l: &mut Luck) -> When {
-    match l.below(6) {
+    match l.below(9) {
+        6 => When::Comes,
+        7 => When::Goes,
+        8 => When::Dies,
         0 => When::Always,
         1 => When::Each(12),
         2 => When::Each(1),
@@ -281,13 +378,14 @@ fn some_when(l: &mut Luck) -> When {
     }
 }
 fn some_who(l: &mut Luck) -> Who {
-    [Who::Each, Who::Each, Who::First, Who::Rest, Who::Doer, Who::Sufferer, Who::Heap, Who::Stranger][l.below(8)]
+    [Who::Each, Who::Each, Who::First, Who::Rest, Who::Doer, Who::Sufferer, Who::Heap, Who::Stranger, Who::More, Who::Less][l.below(10)]
 }
 fn some_do(l: &mut Luck) -> Do {
-    [Do::Leave, Do::Give, Do::Take, Do::Hit, Do::DriveOut, Do::Shun, Do::Come, Do::Watch, Do::Work, Do::Teach, Do::Name, Do::Obey][l.below(12)]
+    [Do::Leave, Do::Give, Do::Take, Do::Hit, Do::DriveOut, Do::Shun, Do::Come, Do::Watch, Do::Work, Do::Teach, Do::Name, Do::Obey, Do::Keep, Do::Meet, Do::Make, Do::Hush][l.below(16)]
 }
 fn some_much(l: &mut Luck) -> Much {
-    match l.below(8) {
+    match l.below(9) {
+        8 => Much::Fair,
         0 | 1 => Much::Part([2, 3, 5, 10, 20][l.below(5)]),
         2 => Much::Same(1 + l.below(6) as u8),
         3 | 4 => Much::Tens(1 + l.below(8) as u8),
@@ -297,6 +395,16 @@ fn some_much(l: &mut Luck) -> Much {
 }
 
 impl Pact {
+    /// More of a thing in the common heap, and what one of them took to make.
+    fn lay_in(&mut self, d: DesignId, q: f32, hours: f32) {
+        match self.goods.iter_mut().find(|g| g.0 == d) {
+            Some(g) => {
+                g.2 = (g.2 * g.1 + hours * q) / (g.1 + q).max(1e-3);
+                g.1 += q;
+            }
+            None => self.goods.push((d, q, hours)),
+        }
+    }
     pub fn rule(&self, f: impl Fn(&Rule) -> bool) -> bool {
         self.rules.iter().any(f)
     }
@@ -315,7 +423,7 @@ impl Pact {
 
 /// Said twice with another number is said once: the later word holds.
 pub fn settle(rules: &mut Vec<Rule>) {
-    let key = |r: &Rule| (r.when, r.who, r.act, r.whom);
+    let key = |r: &Rule| (r.when, r.who, r.act, r.whom, matches!(r.what, What::Ground), r.much == Much::Fair);
     let mut out: Vec<Rule> = vec![];
     for r in rules.iter() {
         match out.iter_mut().find(|x| key(x) == key(r)) {
@@ -360,6 +468,10 @@ struct Picture {
     others_hurt: f32,
     /// how many times a year one of them, or I, would go hungry
     hungry: f32,
+    /// part of them who have less food than I
+    above: f32,
+    /// am I one of them already?
+    known: bool,
 }
 
 impl World {
@@ -468,6 +580,20 @@ impl World {
                 self.look_after(i);
             }
         }
+        self.claim = vec![[NOBODY; 2]; self.here.len()];
+        for i in 0..self.pacts.len() as u32 {
+            let p = &self.pacts[i as usize];
+            for (n, what) in [What::Wild, What::Ground].into_iter().enumerate() {
+                if p.alive && p.rules.iter().any(|r| r.act == Do::Keep && r.what == what) {
+                    for &s in &p.land {
+                        let c = &mut self.claim[s as usize][n];
+                        if *c == NOBODY || self.pacts[*c as usize].folk.len() < p.folk.len() {
+                            *c = i;
+                        }
+                    }
+                }
+            }
+        }
         for i in 0..self.pacts.len() as u32 {
             if self.pacts[i as usize].alive {
                 self.keep_word(i, m);
@@ -519,6 +645,11 @@ impl World {
             }
         }
         p.might = p.folk.iter().map(|&x| self.hearths[x as usize].might).sum();
+        for m in &mut p.who {
+            m.put *= 0.96;
+        }
+        p.came_in *= 1.0 - 1.0 / 12.0;
+        p.goods.retain(|g| g.1 > 0.05);
         p.most = p.most.max(p.folk.len() as u32);
         // The place where most of them live.
         let mut at: std::collections::BTreeMap<u16, u32> = Default::default();
@@ -532,6 +663,7 @@ impl World {
             }
             p.sq = s;
         }
+        p.land = at.iter().filter(|x| *x.1 >= 2 && *x.1 as usize * 2 > self.here[*x.0 as usize].len()).map(|x| *x.0).collect();
         // Stores rot here as anywhere.
         for f in 0..self.foods.len() {
             if p.food[f] > 0.0 {
@@ -604,7 +736,117 @@ impl World {
             Who::Rest => p.folk.iter().copied().filter(|&x| !self.is_first(p, x)).collect(),
             Who::Doer if doer != NOBODY => vec![doer],
             Who::Sufferer if sufferer != NOBODY => vec![sufferer],
+            Who::More | Who::Less => {
+                let mut v: Vec<(f32, u32)> = p.folk.iter().filter(|&&x| self.hearths[x as usize].alive).map(|&x| (self.hearths[x as usize].months_of_food(), x)).collect();
+                v.sort_unstable_by(|a, b| b.partial_cmp(a).unwrap());
+                let half = v.len() / 2;
+                if who == Who::More { v.truncate(half) } else { v.drain(..v.len() - half); }
+                v.into_iter().map(|x| x.1).collect()
+            }
             _ => vec![],
+        }
+    }
+
+    /// The group that keeps the wild food (0) or the ground (1) here for itself, if this hearth is not in it.
+    pub(crate) fn kept_from(&self, h: &Hearth, sq: usize, n: usize) -> u32 {
+        let g = self.claim[sq][n];
+        if g == NOBODY || h.pacts.contains(&g) || self.pacts[g as usize].holds(h.slot) { NOBODY } else { g }
+    }
+    /// How much dearer it feels to take what a group keeps for itself: by how it goes for those who are caught.
+    pub(crate) fn nerve(&self, h: &Hearth, sq: usize, n: usize) -> f32 {
+        let g = self.kept_from(h, sq, n);
+        if g == NOBODY {
+            return 1.0;
+        }
+        let p = &self.pacts[g as usize];
+        let much = (p.might / h.might.max(0.5) / 3.0).min(1.0);
+        let mut fine = 0.0;
+        for (i, r) in p.rules.iter().enumerate() {
+            if r.when == When::Harmed {
+                fine += p.trust_in(i) * much * match r.act {
+                    Do::Take => match r.much { Much::Same(k) => 10.0 * k as f32, Much::Part(n) => 200.0 / n as f32, Much::Tens(n) => 10.0 * n as f32, _ => 20.0 },
+                    Do::Hit => 80.0,
+                    Do::Shun => 15.0,
+                    _ => 0.0,
+                };
+            }
+        }
+        1.0 + (0.05 * much + CAUGHT * fine / 40.0).min(4.0)
+    }
+    /// Someone helped themselves to what others keep. Now and then they are seen.
+    pub(crate) fn cross(&mut self, h: &Hearth, sq: usize, n: usize, hours: f32, l: &mut Luck) {
+        let g = self.kept_from(h, sq, n);
+        if g == NOBODY || !l.chance(CAUGHT) {
+            return;
+        }
+        let Some(&to) = l.pick(&self.pacts[g as usize].folk) else { return };
+        let id = self.hearths[to as usize].id;
+        self.log.now.crossed += 1;
+        self.crossed.push(crate::force::Deed { harm: crate::force::Harm::Crossed, doer: (h.slot, h.id), to: (to, id), hours, seen: true, settled: 0.0 });
+    }
+    /// For tests: all groups end. How many would stand by this hearth? Does this hearth keep from that one how things are made?
+    pub fn disband(&mut self) {
+        for i in 0..self.pacts.len() as u32 {
+            if self.pacts[i as usize].alive {
+                self.pacts[i as usize].alive = false;
+                self.forget_group(i);
+            }
+        }
+    }
+    pub fn sworn_to(&self, slot: u32) -> usize {
+        self.sworn(slot, NOBODY, true).len()
+    }
+    pub fn keeps_quiet(&self, x: u32, from: u32) -> bool {
+        self.hushes(&self.hearths[x as usize], x, from)
+    }
+    /// Does `o` keep from `h` how things are made?
+    pub(crate) fn hushes(&self, o: &Hearth, os: u32, hs: u32) -> bool {
+        o.pacts.iter().any(|&g| { let p = &self.pacts[g as usize]; !p.holds(hs) && p.rules.iter().any(|r| r.act == Do::Hush && (r.who == Who::Each || !self.is_first(p, os))) })
+    }
+    /// When someone comes to a group or leaves it.
+    fn at_the_door(&mut self, i: u32, slot: u32, when: When) {
+        let mut p = std::mem::take(&mut self.pacts[i as usize]);
+        let mut l = self.luck(p.id as u64 ^ (slot as u64) << 32, 13);
+        let m = self.month.rem_euclid(12) as usize;
+        for n in 0..p.rules.len() {
+            if n < p.rules.len() && p.rules[n].when == when {
+                let (doer, about) = if when == When::Goes { (slot, NOBODY) } else { (NOBODY, slot) };
+                self.act_on(&mut p, n, doer, about, 30.0, m, &mut l, &mut vec![]);
+            }
+        }
+        self.pacts[i as usize] = p;
+    }
+    /// The last grown one at this hearth is dead. Was anything said about what they leave?
+    pub(crate) fn what_they_leave(&mut self, slot: u32) {
+        for i in self.hearths[slot as usize].pacts.clone() {
+            if !self.pacts[i as usize].rules.iter().any(|r| r.when == When::Dies) {
+                continue;
+            }
+            let mut p = std::mem::take(&mut self.pacts[i as usize]);
+            for n in 0..p.rules.len() {
+                let r = p.rules[n];
+                let (When::Dies, Much::Part(k)) = (r.when, r.much) else { continue };
+                let to: Vec<u32> = self.some_of(&p, r.whom, NOBODY, NOBODY).into_iter().filter(|&x| x != slot && self.hearths[x as usize].alive).collect();
+                if to.is_empty() && r.whom != Who::Heap {
+                    continue;
+                }
+                let part = 1.0 / k as f32;
+                for f in 0..FOODS {
+                    let q = self.hearths[slot as usize].food[f] * part;
+                    self.hearths[slot as usize].food[f] -= q;
+                    if r.whom == Who::Heap { p.food[f] += q } else { for &y in &to { self.hearths[y as usize].food[f] += q / to.len() as f32 } }
+                }
+                // Of the things, every so-manieth one.
+                let things: Vec<(DesignId, f32)> = self.hearths[slot as usize].gear.iter().map(|g| (g.d, g.n)).collect();
+                for (j, (d, q)) in things.into_iter().enumerate() {
+                    if j % k as usize == 0 && q >= 0.5 {
+                        self.hearths[slot as usize].take_gear(d, q);
+                        if r.whom == Who::Heap { let c = self.hearths[slot as usize].cost_of(d).min(100.0); p.lay_in(d, q, c) } else { self.hearths[to[j / k as usize % to.len()] as usize].give_gear(d, q) }
+                    }
+                }
+                p.kept[n][0] += 1.0;
+            }
+            self.pacts[i as usize] = p;
         }
     }
     /// The hearth that speaks for a member: itself, or the first one of the group, or its strongest.
@@ -675,11 +917,17 @@ impl World {
             }
         }
         self.pacts[i as usize] = p;
+        if self.pacts[i as usize].making > 0.0 || !self.pacts[i as usize].goods.is_empty() {
+            self.make_together(i, m);
+        }
         self.build(i, m);
     }
 
     /// Would this hearth rather do it than live with what follows?
     fn will(&self, p: &Pact, x: u32, cost: f32) -> bool {
+        if self.knobs.willing {
+            return true;
+        }
         let h = &self.hearths[x as usize];
         // What it means to be in this: what it has brought so far, and what happens to those who fail.
         let me = p.who.iter().find(|m| !m.group && m.slot == x);
@@ -708,16 +956,23 @@ impl World {
         if r.who == Who::Heap {
             // The heap gives.
             let to: Vec<u32> = self.some_of(p, r.whom, doer, sufferer).into_iter().filter(|&x| alive(self, x)).collect();
+            let fair0: f32 = to.first().map_or(0.0, |&x| p.food.iter().zip(&self.hearths[x as usize].ready).map(|(f, r)| f * r.kcal).sum());
             for x in to {
                 let h = &mut self.hearths[x as usize];
                 let all: f32 = p.food.iter().zip(&h.ready).map(|(f, r)| f * r.kcal).sum();
                 if all < 1000.0 {
-                    // Nothing there to give.
-                    p.kept[n][1] += 1.0;
+                    // Nothing there to give. Before anything was due to come in, nobody is to blame.
+                    let waiting = p.rules.iter().zip(&p.kept).any(|(r, k)| r.whom == Who::Heap && k[0] + k[1] == 0.0);
+                    p.kept[n][1] += (r.much != Much::Fair && !waiting) as i32 as f32;
                     break;
                 }
                 let need = 66_000.0 * h.mouths;
                 let kcal = match r.much {
+                    Much::Fair => {
+                        let sum: f32 = p.who.iter().map(|m| m.put).sum();
+                        let mine: f32 = p.who.iter().map(|m| if m.group { let f = &self.pacts[m.slot as usize].folk; if f.contains(&x) { m.put / f.len() as f32 } else { 0.0 } } else if m.slot == x { m.put } else { 0.0 }).sum();
+                        fair0 * 0.9 * mine / sum.max(0.1)
+                    }
                     Much::Lack => need * (1.0 - h.fed + 0.3),
                     Much::Part(k) => all / k as f32,
                     Much::Tens(k) => k as f32 * 10.0 * 1000.0 / h.lean[m].max(0.1),
@@ -742,6 +997,48 @@ impl World {
             return;
         }
         match r.act {
+            Do::Give if matches!((r.what, r.much), (What::Thing(_), Much::Tens(_))) => {
+                let (What::Thing(d), Much::Tens(k)) = (r.what, r.much) else { return };
+                let to: Vec<u32> = self.some_of(p, r.whom, doer, sufferer).into_iter().filter(|&y| alive(self, y)).collect();
+                for x in actors {
+                    let mut h = std::mem::take(&mut self.hearths[x as usize]);
+                    let (cost, known) = (h.cost_of(d), h.passed(d).map_or(0.0, |p| p.worth));
+                    let each = cost.min(if known > 0.0 { known } else { FAR }).max(0.02);
+                    let v = k as f32 * 10.0;
+                    let q = if self.n.t.is_bulk(d) { v / each } else { (v / each + l.unit()).floor() };
+                    let have = h.has(d);
+                    let make = (q - have).max(0.0);
+                    let can = q > 0.0 && q < 1e5 && (make == 0.0 || cost < FAR && make * cost < h.free.max(0.0));
+                    if can && self.leaves(&h, d, make.max(0.01)).is_empty() | (make == 0.0) {
+                        if make > 0.0 {
+                            let mut tr = crate::step::Traces::default();
+                            self.made_by(&mut h, d, make, &mut tr);
+                            h.give_gear(d, make);
+                            h.free -= make * cost;
+                        }
+                        self.hearths[x as usize] = h;
+                        if !self.will(p, x, v) {
+                            self.failed(p, n, x, to.first().copied().unwrap_or(NOBODY), v, wrongs);
+                            continue;
+                        }
+                        self.hearths[x as usize].take_gear(d, q);
+                        self.hearths[x as usize].learn_passed(d, v / q, 0.5);
+                        if r.whom == Who::Heap {
+                            p.lay_in(d, q, v / q);
+                            self.put_in(p, x, v);
+                        } else if let Some(&y) = l.pick(&to) {
+                            self.hearths[y as usize].give_gear(d, q);
+                            self.hearths[y as usize].learn_passed(d, v / q, 0.3);
+                            self.tally(p, y, v);
+                        }
+                        self.tally(p, x, -v);
+                        p.kept[n][0] += 1.0;
+                    } else {
+                        self.hearths[x as usize] = h;
+                        p.kept[n][1] += 0.5;
+                    }
+                }
+            }
             Do::Give => {
                 for x in actors {
                     let to: Vec<u32> = self.some_of(p, r.whom, doer, sufferer).into_iter().filter(|&y| y != x && alive(self, y)).collect();
@@ -791,6 +1088,9 @@ impl World {
                         }
                     }
                     self.tally(p, x, -v.min(can));
+                    if r.whom == Who::Heap {
+                        self.put_in(p, x, v.min(can));
+                    }
                     for (j, &y) in to.iter().enumerate() {
                         self.tally(p, y, got[j]);
                         if to.len() <= 3 {
@@ -801,7 +1101,7 @@ impl World {
                     p.kept[n][0] += 1.0;
                 }
             }
-            Do::Work | Do::Watch => {
+            Do::Work | Do::Watch | Do::Make => {
                 let Much::Tens(k) = r.much else { return };
                 for x in actors {
                     let want = k as f32 * 10.0;
@@ -819,6 +1119,9 @@ impl World {
                     self.tally(p, x, -cost);
                     if r.act == Do::Watch {
                         p.watch += q;
+                    } else if r.act == Do::Make {
+                        p.making += q;
+                        self.put_in(p, x, q);
                     } else if r.whom == Who::First {
                         if let Some(&y) = self.some_of(p, Who::First, NOBODY, NOBODY).first() {
                             self.hearths[y as usize].helped += q;
@@ -826,6 +1129,7 @@ impl World {
                         }
                     } else {
                         p.hours += q;
+                        self.put_in(p, x, q);
                     }
                     p.kept[n][0] += 1.0;
                 }
@@ -947,8 +1251,159 @@ impl World {
                 p.first = new;
                 p.kept[n][0] += 1.0;
             }
-            Do::Leave | Do::Come | Do::Obey => {}
+            Do::Meet => {
+                // They come to where most of them live. Strangers come too if they may and want to.
+                let near = |w: &World, x: u32| w.land.km(w.hearths[x as usize].sq as usize, p.sq as usize);
+                let mut list: Vec<u32> = actors.into_iter().filter(|&x| near(self, x) < 16.0 && self.hearths[x as usize].free > 5.0).collect();
+                if r.whom == Who::Stranger {
+                    for s in std::iter::once(p.sq as usize).chain(self.land.near(p.sq as usize)).collect::<Vec<_>>() {
+                        for &x in &self.here[s] {
+                            if !p.holds(x) && self.hearths[x as usize].free > 5.0 && l.chance(0.5) {
+                                list.push(x);
+                            }
+                        }
+                    }
+                }
+                if list.len() < 3 {
+                    return;
+                }
+                for &x in &list {
+                    let km = near(self, x);
+                    let h = &mut self.hearths[x as usize];
+                    h.free -= (2.0 + 0.5 * km).min(h.free);
+                }
+                for i in 0..list.len() {
+                    for _ in 0..2 {
+                        let o = list[l.below(list.len())];
+                        if o != list[i] && alive(self, o) && alive(self, list[i]) {
+                            self.meet_with(list[i], o, l);
+                        }
+                    }
+                }
+                self.log.now.came += list.len() as u32;
+                p.kept[n][0] += 1.0;
+            }
+            Do::Leave | Do::Come | Do::Obey | Do::Keep | Do::Hush => {}
         }
+    }
+    /// What someone put into the heap is remembered.
+    fn put_in(&mut self, p: &mut Pact, x: u32, hours: f32) {
+        for m in &mut p.who {
+            if !m.group && m.slot == x || m.group && self.pacts[m.slot as usize].folk.contains(&x) {
+                m.put += hours;
+            }
+        }
+    }
+
+    /// The hours they gave for it go into things that others give much for. What comes in for them goes to the heap.
+    fn make_together(&mut self, i: u32, m: usize) {
+        let mut p = std::mem::take(&mut self.pacts[i as usize]);
+        let mut l = self.luck(p.id as u64, 14);
+        let squares: Vec<usize> = std::iter::once(p.sq as usize).chain(self.land.near(p.sq as usize)).filter(|&s| !self.here[s].is_empty()).collect();
+        if p.making > 60.0 {
+            // They look round: what do people here lack, and who of us makes that with the least work?
+            let makers: Vec<u32> = (0..5).filter_map(|_| l.pick(&p.folk).copied()).collect();
+            let mut lacks: std::collections::BTreeMap<DesignId, (f32, f32)> = Default::default();
+            for _ in 0..24 {
+                let Some(&s) = l.pick(&squares) else { break };
+                let x = self.here[s][l.below(self.here[s].len())];
+                let h = &self.hearths[x as usize];
+                if !h.alive {
+                    continue;
+                }
+                for (d, n) in h.plan.wish.iter().map(|w| (w.d, w.n.max(1.0))).chain(h.passed.iter().map(|y| (y.d, 1.0))) {
+                    let v = self.worth(h, crate::deal::Good::Thing(d), m);
+                    if v > 0.0 {
+                        let e = lacks.entry(d).or_default();
+                        e.0 += v * n;
+                        e.1 += n;
+                    }
+                }
+            }
+            // The most hours' worth over and above the work.
+            let mut best = (0.0f32, NOBODY, 0u32, 0.0f32, 0.0f32);
+            for (&d, &(v, n)) in &lacks {
+                for &x in &makers {
+                    let h = &self.hearths[x as usize];
+                    if let Ok(j) = h.plan.cost.binary_search_by_key(&d, |c| c.d) {
+                        let c = h.plan.cost[j];
+                        let lying = p.goods.iter().find(|g| g.0 == d).map_or(0.0, |g| g.1);
+                        let open = (1.5 * n - lying).max(0.0).min(0.85 * p.making / c.hours.max(0.02));
+                        let over = (v / n - 1.15 * c.hours) * open;
+                        if c.idea < BOUGHT && c.hours > 0.02 && over > best.0 {
+                            best = (over, x, d, c.hours, open);
+                        }
+                    }
+                }
+            }
+            if best.1 != NOBODY {
+                // Whoever knows it best leads, the others help: a little slower than doing it alone.
+                let q = if self.n.t.is_bulk(best.2) { best.4 } else { best.4.floor() };
+                let mut h = std::mem::take(&mut self.hearths[best.1 as usize]);
+                if q > 0.0 && self.leaves(&h, best.2, q).is_empty() {
+                    let mut tr = crate::step::Traces::default();
+                    self.made_by(&mut h, best.2, q, &mut tr);
+                    p.lay_in(best.2, q, best.3 / 0.85);
+                    let hours = q * best.3 / 0.85;
+                    self.log.now.made_together += hours;
+                    p.making -= hours.min(p.making);
+                }
+                self.hearths[best.1 as usize] = h;
+            }
+            p.making = p.making.min(2000.0);
+        }
+        // One of them goes round with the things.
+        if !p.goods.is_empty() {
+            let mouth = match p.first.and_then(|f| p.who.get(f as usize)) { Some(x) => self.mouth_of(x), None => l.pick(&p.folk).copied().unwrap_or(NOBODY) };
+            for _ in 0..(6 + p.folk.len()).min(60) {
+                if p.goods.is_empty() || mouth == NOBODY || !self.hearths[mouth as usize].alive {
+                    break;
+                }
+                let Some(&s) = l.pick(&squares) else { break };
+                let x = self.here[s][l.below(self.here[s].len())];
+                if x == mouth || !self.hearths[x as usize].alive {
+                    continue;
+                }
+                let o = std::mem::take(&mut self.hearths[mouth as usize]);
+                let mut h = std::mem::take(&mut self.hearths[x as usize]);
+                // They look at all there is and take what they lack most.
+                let mut pick = (0.0f32, usize::MAX, 0.0f32, 0.0f32, 0.0f32);
+                for (j, &(d, have, took)) in p.goods.iter().enumerate() {
+                    let worth = self.worth(&h, crate::deal::Good::Thing(d), m);
+                    let ask = 1.1 * took.max(0.02);
+                    let wish = h.plan.wish.iter().find(|w| w.d == d).map_or(1.0, |w| w.n).max(1.0);
+                    let q = if self.n.t.is_bulk(d) { wish.min(have) } else { wish.min(have).floor() };
+                    if q > 0.0 && ask < FAR && (worth - ask) * q > pick.0 {
+                        pick = ((worth - ask) * q, j, q, ask, worth);
+                    }
+                }
+                let (_, j, q, ask, worth) = pick;
+                if j != usize::MAX {
+                    if let Some(y) = self.best_pay(&h, &o, ask * q, m, false) {
+                        let done = y.cost < worth * q && match y.what {
+                            crate::deal::Good::Food(f) => { h.food[f as usize] -= y.q; p.food[f as usize] += y.q; true }
+                            crate::deal::Good::Thing(e) if h.has(e) >= y.q => {
+                                h.take_gear(e, y.q);
+                                p.lay_in(e, y.q, ask * q / y.q);
+                                true
+                            }
+                            _ => false,
+                        };
+                        if done {
+                            let d = p.goods[j].0;
+                            p.goods[j].1 -= q;
+                            h.put_gear(d, q, 1.0);
+                            h.learn_passed(d, y.cost / q, 0.5);
+                            p.came_in += ask * q;
+                            self.log.now.sold_together += ask * q;
+                        }
+                    }
+                }
+                self.hearths[mouth as usize] = o;
+                self.hearths[x as usize] = h;
+            }
+        }
+        self.pacts[i as usize] = p;
     }
 
     /// Someone did not do what was said. Those who suffer by it remember.
@@ -1104,7 +1559,7 @@ impl World {
                 let cost = match r.act {
                     Do::Give if r.who == Who::Heap => 0.0,
                     Do::Give => match r.much { Much::Part(k) => usual / k as f32, Much::Tens(k) => 10.0 * k as f32, Much::Same(k) => 0.5 * k as f32 * h.hurt.min(60.0), _ => 25.0 },
-                    Do::Work | Do::Watch => match r.much { Much::Tens(k) => 10.0 * k as f32 * spare, _ => 0.0 },
+                    Do::Work | Do::Watch | Do::Make => match r.much { Much::Tens(k) => 10.0 * k as f32 * spare, _ => 0.0 },
                     Do::Leave => h.loot * c.inside / 6.0,
                     Do::Come | Do::Take | Do::Hit | Do::DriveOut => 7.0,
                     _ => 1.0,
@@ -1120,9 +1575,9 @@ impl World {
         v -= 2.0 * rules.len() as f32;
         let leaves = rules.iter().any(|r| r.act == Do::Leave);
         let bite = |k: When| rules.iter().any(|r| (r.when == k || r.when == When::Harmed) && matches!(r.act, Do::Take | Do::Hit | Do::DriveOut | Do::Shun));
-        let me = |w: Who| match w { Who::Each => 1.0, Who::First => c.first as i32 as f32, Who::Rest => (!c.first && c.has_first) as i32 as f32, _ => 0.0 };
+        let me = |w: Who| match w { Who::Each => 1.0, Who::First => c.first as i32 as f32, Who::Rest => (!c.first && c.has_first) as i32 as f32, Who::More => (2.0 * c.above - 0.5).clamp(0.0, 1.0), Who::Less => (1.5 - 2.0 * c.above).clamp(0.0, 1.0), _ => 0.0 };
         // How many others does this word cover?
-        let others = |w: Who| match w { Who::Each => c.n - 1.0, Who::First => if c.first || !c.has_first { 0.0 } else { 1.0 }, Who::Rest => if !c.has_first { 0.0 } else if c.first { c.n - 1.0 } else { c.n - 2.0 }, _ => 0.0 };
+        let others = |w: Who| match w { Who::Each => c.n - 1.0, Who::First => if c.first || !c.has_first { 0.0 } else { 1.0 }, Who::Rest => if !c.has_first { 0.0 } else if c.first { c.n - 1.0 } else { c.n - 2.0 }, Who::More | Who::Less => 0.5 * (c.n - 1.0), _ => 0.0 };
         let store: f32 = (0..self.foods.len()).map(|f| h.food[f] * h.dear[f]).sum::<f32>().max(h.usual);
         let grief = 0.7 * h.lack * 12.0 * 66.0 * h.mouths * 2.0;
         let hours = 1.0 - 0.7 * h.spare.clamp(0.0, 1.0);
@@ -1134,9 +1589,23 @@ impl World {
                 heap += 0.7 * kept(i) * (part(r, c.others_food) * others(r.who) + part(r, usual) * me(r.who)).max(if r.act == Do::Take { (h.loot + c.others_hurt * c.inside) * 0.3 } else { 0.0 });
             }
         }
+        // What each puts in, by hand or from the store, and what others would give for what is made together.
+        let puts = |r: &Rule, food: f32| match r.act { Do::Give if r.whom == Who::Heap && r.who != Who::Heap => part(r, food), Do::Work | Do::Make if r.whom == Who::Heap => match (r.much, r.when) { (Much::Tens(k), When::Each(m)) => k as f32 * 10.0 * 12.0 / m as f32, _ => 0.0 }, _ => 0.0 };
+        let mine: f32 = rules.iter().map(|r| puts(r, usual) * me(r.who)).sum();
+        let theirs: f32 = rules.iter().map(|r| puts(r, c.others_food) * others(r.who)).sum();
+        // An hour of work for others brings this many hours' worth, as far as they have seen.
+        let brings = h.passed.iter().filter_map(|y| h.plan.cost.binary_search_by_key(&y.d, |m| m.d).ok().map(|i| (y, h.plan.cost[i]))).filter(|(y, m)| m.idea < BOUGHT && m.hours > 0.05 && y.often > 0.2).map(|(y, m)| (y.worth / m.hours).min(3.0)).fold(0.0, f32::max);
+        for (i, r) in rules.iter().enumerate() {
+            if r.act == Do::Make {
+                let q = puts(r, 0.0) * (me(r.who) + others(r.who)) * kept(i);
+                // There are only so many who want it.
+                heap += 0.7 * brings * q / (1.0 + q / (1500.0 + 60.0 * c.n));
+            }
+        }
         let grief_all = grief + c.others_lack * (c.n - 1.0);
         let asked: f32 = rules.iter().filter(|r| r.who == Who::Heap && r.act == Do::Give).map(|r| match (r.when, r.much) {
             (When::Lacking, _) => grief_all,
+            (_, Much::Fair) => 0.9 * heap,
             (When::Each(m), Much::Part(k)) => heap * (12.0 / m as f32 / k as f32).min(1.0),
             (When::Each(m), Much::Tens(k)) => c.n * k as f32 * 10.0 * 12.0 / m as f32,
             (_, Much::Part(k)) => heap / k as f32,
@@ -1150,11 +1619,12 @@ impl World {
             let times = match r.when { When::Each(k) => 12.0 / k as f32, _ => 1.0 };
             match r.act {
                 Do::Give if r.who == Who::Heap => {
-                    let share = match r.whom { Who::Each => 1.0 / c.n, Who::First => me(Who::First), Who::Rest => me(Who::Rest) / (c.n - 1.0).max(1.0), _ => 1.0 / c.n };
+                    let share = match r.whom { Who::Each => 1.0 / c.n, Who::First => me(Who::First), Who::Rest => me(Who::Rest) / (c.n - 1.0).max(1.0), Who::More | Who::Less => 2.0 * me(r.whom) / c.n, _ => 1.0 / c.n };
                     v += enough * match (r.when, r.much) {
                         // Food is worth most to those who have none.
                         (When::Lacking, _) if r.whom == Who::Sufferer => 2.0 * grief,
                         (When::Lacking, _) => grief_all * share,
+                        (_, Much::Fair) => 0.9 * heap * mine / (mine + theirs).max(1.0),
                         (When::Each(m), Much::Part(k)) => heap * (12.0 / m as f32 / k as f32).min(1.0) * share,
                         (When::Each(m), Much::Tens(k)) => c.n * k as f32 * 10.0 * 12.0 / m as f32 * share,
                         (_, Much::Part(k)) => heap / k as f32 * share,
@@ -1194,15 +1664,31 @@ impl World {
                     };
                     // What I give, what the others give, and who gets it.
                     let lacking = r.when == When::Lacking;
+                    if matches!(r.when, When::Comes | When::Dies) {
+                        // Once for whoever comes, once in a lifetime for what is left.
+                        let much = one(c.others_food, 0.0);
+                        let new = !c.known;
+                        v += if r.when == When::Dies {
+                            0.04 * match r.whom { Who::First => c.n * c.others_food / 3.0 * me(Who::First), Who::Heap | Who::Each => c.others_food / 3.0, _ => 0.0 } - 0.02 * store / 3.0
+                        } else if r.who == Who::Sufferer {
+                            if new { -0.3 * much } else { 0.05 * c.n.min(20.0) * much * match r.whom { Who::First => me(Who::First), Who::Rest => me(Who::Rest) / c.n, _ => 1.0 / c.n } }
+                        } else if new { 0.3 * much * others(r.who).min(10.0) } else { -me(r.who) * 0.05 * c.n.min(20.0) * much };
+                        continue;
+                    }
+                    // A thing they have no use for and cannot pass on is worth little to them.
+                    let (dear, good) = match r.what { What::Thing(d) => (if h.cost_of(d) >= FAR && h.passed(d).is_none() { 2.0 } else { 1.0 }, if h.passed(d).is_some() { 1.0 } else { 0.2 }), _ => (1.0, 1.0) };
                     // Stores run low when it is asked for again and again.
                     let often = match r.when { When::Lacking if r.much != Much::Lack => c.hungry.min(3.0), When::Harmed => (c.others_hurt / 60.0).min(2.0), When::Broken => 0.3, _ => 1.0 };
                     let mine = me(r.who) * one(store, c.others_lack * c.n / c.n.max(2.0)) * often;
                     let theirs = others(r.who) * one(c.others_food, grief / c.n.max(2.0)) * t * often;
-                    v -= mine;
-                    v += match r.whom {
+                    v -= mine * dear;
+                    v += good * match r.whom {
                         Who::First => theirs * c.first as i32 as f32,
                         Who::Each => (theirs + mine) / c.n,
                         Who::Rest => (theirs + mine) * me(Who::Rest) / (c.n - 1.0).max(1.0),
+                        // To those who have less it is worth more.
+                        Who::More => (theirs + mine) * 2.0 * me(Who::More) / c.n,
+                        Who::Less => 1.3 * (theirs + mine) * 2.0 * me(Who::Less) / c.n,
                         // Food is worth most to those who have none.
                         Who::Sufferer if lacking => 2.0 * theirs.min(grief),
                         // Whoever did it pays for it, if that was said to be wrong.
@@ -1210,6 +1696,12 @@ impl World {
                         _ => 0.0,
                     };
                 }
+                Do::Take if r.when == When::Goes => {
+                    // It keeps the others in, and me too.
+                    let much = match r.much { Much::Part(k) => usual / k as f32, Much::Tens(k) => 10.0 * k as f32, _ => 0.0 };
+                    v += t * much * (0.03 * match r.whom { Who::First => c.n * me(Who::First), _ => 1.0 } - 0.05);
+                }
+                Do::Shun | Do::Hit if r.when == When::Goes => v -= 2.0,
                 Do::Take => {
                     let k = match r.much { Much::Same(k) => 0.5 * k as f32, _ => 0.7 };
                     let covers = if r.when == When::Harmed { 1.0 } else if leaves { c.inside } else { 0.1 * c.inside };
@@ -1229,9 +1721,31 @@ impl World {
                     }
                 }
                 Do::Teach => {
+                    if r.when == When::Comes {
+                        v += if c.known { -0.5 * me(r.who) } else { 6.0 };
+                        continue;
+                    }
                     teach = teach.max(me(r.whom) * others(r.who).min(10.0) * 1.5 * times.min(4.0));
                     v -= me(r.who) * times;
                 }
+                Do::Make => {
+                    // The heap gets it; see above.
+                    v -= me(r.who) * puts(r, 0.0) * hours * t;
+                }
+                Do::Keep => {
+                    // How much of what they live from do strangers take around here, and would they stop?
+                    let bites = rules.iter().enumerate().filter(|(_, x)| x.when == When::Harmed && matches!(x.act, Do::Take | Do::Hit)).map(|(i, _)| kept(i)).fold(0.1, f32::max);
+                    let land = if c.inside > 0.4 { (1.0 - c.inside).min(0.5) } else { 0.0 };
+                    let dear = h.lean.iter().sum::<f32>() * 5.5 * h.mouths;
+                    v += land * bites * dear * if r.what == What::Ground { if self.fields_at[h.sq as usize].is_empty() { 0.0 } else { 0.25 } } else { 0.4 * h.wild };
+                    v -= 2.0;
+                }
+                Do::Meet => {
+                    // News, and something to swap.
+                    let swaps = 1.0 + (h.got_for / h.by_work.max(200.0)).min(200.0) / 60.0;
+                    v += times * (0.8 * swaps * (c.n.min(30.0) / 30.0).sqrt() * if r.whom == Who::Stranger { 1.3 } else { 1.0 } / (1.0 + times / 6.0) - 3.0 * hours);
+                }
+                Do::Hush => v += 0.05 * (h.got_for / h.by_work.max(200.0)).min(400.0) - 1.0,
                 Do::Name => v -= 1.0,
                 // Only worth it when talking things through with everyone takes too long.
                 Do::Obey => obey = if c.first { 10.0 } else { (c.n - 12.0).clamp(-10.0, 30.0) * 0.5 },
@@ -1252,14 +1766,16 @@ impl World {
 
     fn picture(&self, h: &Hearth, folk: &[u32], first: Option<u32>) -> Picture {
         let n = folk.len().max(1) as f32 + if folk.contains(&h.slot) { 0.0 } else { 1.0 };
-        let mut c = Picture { n, might: h.might, first: first == Some(h.slot), has_first: first.is_some(), inside: 0.0, others_food: 0.0, others_lack: 0.0, others_hurt: 0.0, hungry: h.lack * 12.0 };
+        let mut c = Picture { n, might: h.might, first: first == Some(h.slot), has_first: first.is_some(), inside: 0.0, others_food: 0.0, others_lack: 0.0, others_hurt: 0.0, hungry: h.lack * 12.0, above: 0.5, known: folk.contains(&h.slot) };
         let mut near = 0.0;
+        let (mine, mut less) = (h.months_of_food(), 0.0);
         for &x in folk {
             if x == h.slot {
                 continue;
             }
             let o = &self.hearths[x as usize];
             c.might += o.might;
+            less += (o.months_of_food() < mine) as i32 as f32;
             c.others_food += o.usual;
             c.others_lack += 0.7 * o.lack * 12.0 * 66.0 * o.mouths * 2.0;
             c.others_hurt += o.hurt;
@@ -1268,6 +1784,7 @@ impl World {
                 near += o.might;
             }
         }
+        c.above = (less + 0.5) / n.max(1.0);
         c.others_food /= (n - 1.0).max(1.0);
         c.others_lack /= (n - 1.0).max(1.0);
         let sq = h.sq as usize;
@@ -1319,8 +1836,19 @@ impl World {
                 rules.push(Rule::any(l));
             }
         }
+        for r in &mut rules {
+            self.in_things(h, r, l);
+        }
         settle(&mut rules);
         rules
+    }
+    /// "Give it in copper, then."
+    fn in_things(&self, h: &Hearth, r: &mut Rule, l: &mut Luck) {
+        if r.act == Do::Give && r.who != Who::Heap && matches!(r.much, Much::Tens(_)) && matches!(r.when, When::Each(_) | When::Comes) && l.chance(0.15) {
+            if let Some(p) = h.passed.iter().max_by(|a, b| (a.often * a.worth).partial_cmp(&(b.often * b.worth)).unwrap()) {
+                r.what = What::Thing(p.d);
+            }
+        }
     }
 
     fn propose_new(&mut self, slot: u32, l: &mut Luck) {
@@ -1394,10 +1922,10 @@ impl World {
         if group {
             let p = &self.pacts[slot as usize];
             let hurt = p.folk.iter().map(|&x| self.hearths[x as usize].hurt).sum::<f32>() / p.folk.len().max(1) as f32;
-            Member { group, slot, id: p.id, since: self.month, tally: 0.0, hurt }
+            Member { group, slot, id: p.id, since: self.month, tally: 0.0, hurt, put: 0.0 }
         } else {
             let h = &self.hearths[slot as usize];
-            Member { group, slot, id: h.id, since: self.month, tally: 0.0, hurt: h.hurt }
+            Member { group, slot, id: h.id, since: self.month, tally: 0.0, hurt: h.hurt, put: 0.0 }
         }
     }
     pub fn found(&mut self, who: Vec<(bool, u32)>, rules: Vec<Rule>, first: Option<u32>, from: [u32; 2], forced: bool) -> u32 {
@@ -1429,7 +1957,14 @@ impl World {
         self.look_after(slot);
         slot
     }
-    fn join(&mut self, i: u32, slot: u32) {
+    /// Someone goes out by their own choice, and what was said about that is done.
+    pub fn go_out(&mut self, i: u32, slot: u32) {
+        self.at_the_door(i, slot, When::Goes);
+        let mut p = std::mem::take(&mut self.pacts[i as usize]);
+        self.leave(&mut p, slot);
+        self.pacts[i as usize] = p;
+    }
+    pub fn join(&mut self, i: u32, slot: u32) {
         let m = self.member(false, slot);
         let p = &mut self.pacts[i as usize];
         p.who.push(m);
@@ -1437,6 +1972,7 @@ impl World {
         self.hearths[slot as usize].pacts.push(i);
         self.log.now.joined += 1;
         self.hear(slot, i);
+        self.at_the_door(i, slot, When::Comes);
     }
     fn hear(&mut self, slot: u32, i: u32) {
         let (r, id) = (self.pacts[i as usize].rules.clone(), self.pacts[i as usize].id);
@@ -1496,6 +2032,10 @@ impl World {
             let unhappy: Vec<u32> = p.who.iter().filter(|m| !m.group && m.slot != slot && m.tally < -20.0 && h.tie(m.slot, m.id).map_or(false, |t| t.fond > 0.2)).map(|m| m.slot).take(12).collect();
             let rules = p.rules.clone();
             let id = p.id;
+            self.at_the_door(i, slot, When::Goes);
+            if !self.hearths[slot as usize].alive {
+                return true;
+            }
             let mut p = std::mem::take(&mut self.pacts[i as usize]);
             self.leave(&mut p, slot);
             let mut gone = vec![slot];
@@ -1538,7 +2078,7 @@ impl World {
         for _ in 0..50 {
             let mut r = p.rules.clone();
             match l.below(6) {
-                0 | 1 if r.len() < MOST_RULES => r.push(Rule::any(l)),
+                0 | 1 if r.len() < MOST_RULES => { let mut x = Rule::any(l); self.in_things(h, &mut x, l); r.push(x) }
                 2 if !h.heard.is_empty() && r.len() < MOST_RULES => r.push(h.heard[l.below(h.heard.len())]),
                 3 if r.len() > 1 => { let n = l.below(r.len()); r.remove(n); }
                 _ => { let n = l.below(r.len()); r[n] = r[n].other(l); }
@@ -1603,7 +2143,7 @@ impl World {
         let Some(&j) = l.pick(&near) else { return };
         // Join the group that is already over the other, or make a new one.
         let q = &self.pacts[j as usize];
-        let speaker = self.mouth_of(&Member { group: true, slot: j, id: q.id, since: 0, tally: 0.0, hurt: 0.0 });
+        let speaker = self.mouth_of(&Member { group: true, slot: j, id: q.id, since: 0, tally: 0.0, hurt: 0.0, put: 0.0 });
         let o = &self.hearths[speaker as usize];
         if o.tie(slot, h.id).map_or(0.0, |t| t.fond) < -0.2 {
             return;

@@ -403,6 +403,9 @@ impl World {
         if other == NOBODY || other == slot || !self.hearths[other as usize].alive {
             return;
         }
+        self.meet_with(slot, other, &mut l);
+    }
+    pub(crate) fn meet_with(&mut self, slot: u32, other: u32, l: &mut Luck) {
         let month = self.month;
         let mut h = std::mem::take(&mut self.hearths[slot as usize]);
         let mut o = std::mem::take(&mut self.hearths[other as usize]);
@@ -420,7 +423,7 @@ impl World {
             }
         }
         if !self.knobs.still && t.fond > -0.3 {
-            let open = 0.5 + 0.5 * t.fond.max(0.0);
+            let open = (0.5 + 0.5 * t.fond.max(0.0)) * if self.hushes(&o, other, slot) { 0.1 } else { 1.0 };
             if o.has_fire && !h.has_fire && l.chance(0.7) {
                 h.has_fire = true;
                 h.stale = true;
@@ -430,21 +433,21 @@ impl World {
             if new != 0 && l.chance(0.1 * self.knobs.learn * open) {
                 let c = l.below(new.count_ones() as usize);
                 let f = (0..64).filter(|f| new >> f & 1 == 1).nth(c).unwrap() as u8;
-                if let Some(p) = self.someone(&h, &mut l) {
+                if let Some(p) = self.someone(&h, l) {
                     self.people[p as usize].facts |= 1 << f;
                     h.facts |= 1 << f;
                     h.stale = true;
                 }
             }
-            self.look_and_copy(&mut h, &o, &mut l, open);
-            self.do_as_they_do(&mut h, &o, &mut l);
+            self.look_and_copy(&mut h, &o, l, open);
+            self.do_as_they_do(&mut h, &o, l);
         }
         if t.fond > -0.3 && self.knobs.deals {
-            self.compare(&mut h, other, &mut o, &mut l, t.fond);
+            self.compare(&mut h, other, &mut o, l, t.fond);
             self.give_back(&mut h, other, &mut o, month.rem_euclid(12) as usize);
         }
         if self.knobs.words {
-            self.hear_of(&mut h, &o, &mut l);
+            self.hear_of(&mut h, &o, l);
         }
         // Who has fine things that few have is looked up to, and people like to be near them.
         let (theirs, ours) = (self.finery(&o), self.finery(&h));

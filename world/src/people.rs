@@ -242,6 +242,8 @@ pub struct Hearth {
     pub sold_food: f32,
     /// kcal that an hour of their own work brought from others, as they remember it, and how much came that way over about a year
     pub by_work: f32,
+    /// part of their food that is gathered or hunted
+    pub wild: f32,
     pub got_for: f32,
     /// kcal they got from others in return for something, over about a year
     pub got_food: f32,

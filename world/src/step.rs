@@ -103,7 +103,7 @@ impl World {
             let clock = std::time::Instant::now();
             self.groups(m);
             for &i in &order {
-                if self.hearths[i as usize].alive && ((self.hearths[i as usize].id + 5) % 12) as usize == m {
+                if !self.knobs.mute && self.hearths[i as usize].alive && ((self.hearths[i as usize].id + 5) % 12) as usize == m {
                     self.speak(i);
                 }
             }
@@ -361,9 +361,14 @@ impl World {
         }
         if self.knobs.deals && !self.knobs.proud && has(h.facts, F::DryKeeps) && h.months_of_food() < 0.5 * h.way_of(ASK) && (h.lean[m] > 2.0 || h.fed < 0.98) {
             left -= self.ask_for_food(h, need, 0.7 * left, 0.8, m, &mut tr, &mut l);
-        } else if self.knobs.deals && h.by_work > 0.0 && 1150.0 / h.by_work < h.lean[m] * h.way_of(OTHERS) && h.months_of_food() < 1.0 {
-            // What others give for an hour of their work is more than an hour out there brings.
-            left -= self.ask_for_food(h, need, 0.7 * left, 1.5, m, &mut tr, &mut l);
+        } else if self.knobs.deals && h.by_work > 0.0 {
+            // What others give for an hour of their work may be more than an hour out there brings, now or in the lean months.
+            let hours = 1150.0 / h.by_work / h.way_of(OTHERS);
+            let ahead = if has(h.facts, F::DryKeeps) && has(h.facts, F::SeasonsReturn) { (1..11).filter(|j| h.lean[(m + j) % 12] * 0.95f32.powi(*j as i32) > 1.1 * hours).count() as f32 } else { 0.0 };
+            let months = if hours < h.lean[m] { 1.5 } else { 0.0 } + (ahead * h.way_of(STORE)).min(11.0);
+            if h.months_of_food() < months - 0.5 {
+                left -= self.ask_for_food(h, need, 0.7 * left, months, m, &mut tr, &mut l);
+            }
         }
         let clock = std::time::Instant::now();
             self.feed(h, &place, m, need, crew, &mut left, &mut tr, &mut l);
@@ -457,7 +462,6 @@ impl World {
         // What a food is worth later in the year: the dearest month it could be kept for.
         let closed = h.gear.iter().map(|i| { let c = &self.n.t.get(i.d).can; if c.closed > 0.5 || c.dry > 0.0 && c.kg < 60.0 { c.dry * i.n } else { 0.0 } }).sum::<f32>();
         let mice = if closed > 50.0 * h.mouths { crate::deal::MICE_CLOSED } else { crate::deal::MICE };
-        let swap = h.by_swap();
         let later = |keeps: f32, ready: f32, h: &Hearth| -> f32 {
             if !plans_ahead {
                 return 0.0;
@@ -468,9 +472,13 @@ impl World {
                 x *= s;
                 best = best.max(h.lean[(m + j) % 12] * x);
             }
-            (best.min(swap) - ready).max(0.0)
+            (best - ready).max(0.0)
         };
         let bitten = |cost: f32| cost.is_finite() && cost < 12.0;
+        // Where others keep what grows for themselves, it takes nerve to help oneself.
+        let nerve: Vec<f32> = place.near.iter().map(|&sq| self.nerve(h, sq as usize, 0)).collect();
+        let mut crossed: Vec<(u16, f32)> = vec![];
+        let mut home = [0.0f32; 2];
         for (q, &sq) in place.near.iter().enumerate() {
             self.look_at_square(sq as usize);
             let far = if q == 0 { 1.5 } else { 5.5 };
@@ -485,7 +493,7 @@ impl World {
                 let c = if p.by == How::Dig { ROOTS } else { GATHER };
                 let take = h.ease[c] * walk / (v * by[p.by as usize]) + far * carry;
                 let ready = r.hours + r.fuel * fuel;
-                let cost = (take + ready) * 1000.0 / r.kcal.max(1.0);
+                let cost = (take * nerve[q] + ready) * 1000.0 / r.kcal.max(1.0);
                 if bitten(cost) {
                     bites.push(Bite { cost, keep: later(k.food(p.stuff).keeps, ready * 1000.0 / r.kcal, h), kind: 0, idx: j as u32, sq, food, kg: self.life.parts[sq as usize * self.life.np + j] * 0.9, take, ready, kcal: r.kcal });
                 }
@@ -501,7 +509,7 @@ impl World {
                 let kcal = b.meat * r.kcal + b.fat * 7500.0;
                 let take = h.ease[c] * walk / v + far * carry * 0.8 + 0.05 / h.speed[0];
                 let ready = b.meat * (r.hours + r.fuel * fuel);
-                let cost = (take + ready) * 1000.0 / kcal;
+                let cost = (take * nerve[q] + ready) * 1000.0 / kcal;
                 if bitten(cost) {
                     bites.push(Bite { cost, keep: 0.0, kind: 1, idx: j as u32, sq, food, kg: self.life.beasts[sq as usize * self.life.nb + j] * 0.5, take, ready, kcal });
                 }
@@ -588,6 +596,12 @@ impl World {
                     continue;
                 }
                 let taken = self.take_bite(h, &b, kg, l, tr);
+                if b.kind != 3 {
+                    home[(b.kind == 2) as usize] += taken * b.kcal;
+                }
+                if b.kind < 2 && self.kept_from(h, b.sq as usize, 0) != NOBODY {
+                    crossed.push((b.sq as u16, kg * b.take));
+                }
                 got += taken * b.kcal;
                 if b.kind < 3 {
                     self.log.bring(if b.kind == 2 { self.patches[b.idx as usize].line.kind as usize } else { b.idx as usize }, b.kind as usize, taken * b.kcal);
@@ -633,6 +647,12 @@ impl World {
                     continue;
                 }
                 let taken = self.take_bite(h, &b, kg, l, tr);
+                if b.kind != 3 {
+                    home[(b.kind == 2) as usize] += taken * b.kcal;
+                }
+                if b.kind < 2 && self.kept_from(h, b.sq as usize, 0) != NOBODY {
+                    crossed.push((b.sq as u16, kg * b.take));
+                }
                 h.lay_by(b.food as usize, taken, (b.kind == 2) as i32 as f32);
                 in_store += taken * b.kcal;
                 self.log.bring(if b.kind == 2 { self.patches[b.idx as usize].line.kind as usize } else { b.idx as usize }, b.kind as usize, taken * b.kcal);
@@ -662,6 +682,13 @@ impl World {
             }
         }
         self.log.eaten += got.min(wanted) as f64;
+        if home[0] + home[1] > 0.0 {
+            h.wild += (home[0] / (home[0] + home[1]) - h.wild) / 12.0;
+        }
+        if let Some(&(sq, _)) = crossed.first() {
+            let hours = crossed.iter().map(|x| x.1).sum::<f32>();
+            self.cross(h, sq as usize, 0, hours * 0.5, l);
+        }
         // Meat that nobody here can eat before it spoils: some is dried if they know how.
         if got > wanted * 1.02 {
             let over = got - wanted;
@@ -958,13 +985,16 @@ impl World {
     fn find_ground(&mut self, h: &Hearth, j: usize) -> Option<(u32, f32)> {
         let sq = h.sq as usize;
         let mut best: Option<(f32, u32)> = None;
+        // Others keep this ground for themselves: only their own old patches are left to them, unless they dare.
+        let kept = self.kept_from(h, sq, 1) != NOBODY;
+        let dares = !kept || self.nerve(h, sq, 1) < 1.5;
         for &p in &self.fields_at[sq] {
             let q = &self.patches[p as usize];
             if q.sown > 0.0 || q.ripe > 0.0 {
                 continue;
             }
             let mine = q.by == h.id;
-            if mine || q.idle > 60 {
+            if mine || dares && q.idle > 60 {
                 let v = q.soil + if mine { 0.05 } else { 0.0 } + 0.1 * q.ready ;
                 if best.map_or(true, |b| v > b.0) {
                     best = Some((v, p));
@@ -972,7 +1002,7 @@ impl World {
             }
         }
         let land = &self.land.sq[sq];
-        let free = self.arable(sq) - self.ha_at[sq] > PATCH_HA;
+        let free = dares && self.arable(sq) - self.ha_at[sq] > PATCH_HA;
         let new_soil = land.soil * 1.1;
         let trees = (1.0 - land.open).max(0.0) * 60_000.0 * PATCH_HA * 0.02;
         if let Some(b) = best {
@@ -998,6 +1028,10 @@ impl World {
         };
         self.fields_at[sq].push(i);
         self.ha_at[sq] += PATCH_HA;
+        if kept {
+            let mut l = self.luck(h.id as u64, 31);
+            self.cross(h, sq, 1, 20.0, &mut l);
+        }
         Some((i, trees.max(1.0)))
     }
     /// Dung, water and thorns, where people know what they do and think them worth the work.
@@ -1599,6 +1633,7 @@ impl World {
 
     /// No grown-up is left: the children go to whoever takes them, their things with them.
     pub fn break_up(&mut self, slot: u32) {
+        self.what_they_leave(slot);
         let h = std::mem::take(&mut self.hearths[slot as usize]);
         let sq = h.sq as usize;
         let mut to: Option<(f32, u32)> = None;
