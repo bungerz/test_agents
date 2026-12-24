@@ -12,7 +12,7 @@ berries,bramble,,200,6,8,2.5,none,480,480,0,0,0.5,M
 einkorn seeds,einkorn,,300,5,6,1.0,soft,900,3200,1,0,24,M
 barley seeds,wild barley,,300,4,5,1.1,soft,900,3100,1,0,24,M
 lentils,wild lentil,,40,5,6,0.4,none,800,3200,0,0,24,M
-linseed,flax,,40,6,7,0.4,none,2500,4500,1,0,18,M
+linseed,flax,,40,6,7,0.3,none,2000,4000,1,0,18,M
 earth nuts,earth nut,,260,3,10,5,dig,550,900,0,0,3,E
 bulrush roots,bulrush,,40000,8,2,5,dig,350,750,1,0,3,M
 flax fibre,flax,flax fibre,250,6,8,0.5,soft,0,0,0,0,0,M

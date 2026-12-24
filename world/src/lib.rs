@@ -8,3 +8,4 @@ pub mod life;
 pub mod luck;
 pub mod matter;
 pub mod things;
+pub mod ways;

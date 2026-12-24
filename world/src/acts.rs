@@ -79,10 +79,12 @@ pub struct Try {
     pub size: u8,
     pub joint: Joint,
     pub air: u8,
+    /// which water, wind and beasts there are to drive a machine here (see `Power::code`)
+    pub place: u8,
 }
 impl Try {
     pub fn new(act: Act, on: DesignId) -> Self {
-        Try { act, on, also: NONE, with: NONE, fuel: NONE, form: Form::Lump, size: 0, joint: Joint::Tied, air: 1 }
+        Try { act, on, also: NONE, with: NONE, fuel: NONE, form: Form::Lump, size: 0, joint: Joint::Tied, air: 1, place: 0 }
     }
 }
 
@@ -128,6 +130,9 @@ impl Nature {
 
     /// Do it and see. The same act always gives the same result, so it is worked out once.
     pub fn attempt(&mut self, t: &Try) -> Result<Outcome, Why> {
+        if t.on == NONE {
+            return Err(Why::NothingHappens);
+        }
         let r = match self.cache.get(t) {
             Some(r) => r.clone(),
             None => {
@@ -150,7 +155,7 @@ impl Nature {
         let kg = size_kg(t.size);
         let on_shape = self.t.get(t.on).shape;
         let stuff = self.t.stuff_of(t.on);
-        let speed = if t.with == NONE { HANDS } else { self.t.get(t.with).speed };
+        let speed = if t.with == NONE { HANDS } else if t.place == 0 { self.t.get(t.with).speed } else { speeds(&self.t.get(t.with).can, crate::laws::ALL_LAWS, &Power::from_code(t.place), true) };
         let tool = if t.with == NONE { Can { edge_hard: 1.0, blow: 5.0, kg: 0.5, holds: 1.0, ..Default::default() } } else { self.t.get(t.with).can };
         let v = |k: Task| speed[k as usize];
         let mut o = Outcome { batch: 1.0, ..Default::default() };
@@ -173,6 +178,12 @@ impl Nature {
                 }
                 if kg > s.p.big {
                     return Err(Why::PieceTooBig);
+                }
+                if t.form == Form::Lump && t.with == NONE && t.size <= 6 {
+                    // One of the right size can be found lying there.
+                    let id = self.piece(stuff.unwrap(), Form::Lump, t.size, 0, 0);
+                    one(&mut o, id, kg, 0.05);
+                    return Ok(o);
                 }
                 if tool.blow < 2.0 * (1.0 + kg) {
                     return Err(Why::TooWeakABlow);
@@ -211,7 +222,7 @@ impl Nature {
                 if tool.edge <= 0.0 && !(t.form == Form::Rod && t.size <= 3 && s.p.hard < 60.0 && s.p.stiff > 1.0) {
                     return Err(Why::NoEdge);
                 }
-                if tool.edge > 0.0 && tool.edge_hard < 1.3 * s.p.hard {
+                if tool.edge > 0.0 && tool.edge_hard < 1.05 * s.p.hard {
                     return Err(Why::ToolTooSoft);
                 }
                 let soft = s.p.bendy > 0.5 && s.p.stiff < 1.0;
@@ -239,7 +250,7 @@ impl Nature {
                     Form::Flake => (0.45, 0),
                     Form::Tube => (if s.p.stiff > 10.0 && s.p.hard > 100.0 { 0.2 } else { 0.55 }, 0),
                     Form::Lump => (0.1, 0),
-                    Form::Bulk | Form::Cord | Form::Cloth => return Err(Why::ShattersOrTears),
+                    Form::Bulk | Form::Cord | Form::Cloth | Form::Net => return Err(Why::ShattersOrTears),
                 };
                 let need = kg / (1.0 - lost);
                 let away = need - kg;
@@ -287,7 +298,7 @@ impl Nature {
                 let made = if t.also != NONE {
                     // Press a thing into it: a print of that form.
                     match self.t.get(t.also).shape {
-                        Shape::Piece { form, size, .. } if form != Form::Bulk && form != Form::Cord && form != Form::Cloth => self.t.add(&self.m, Shape::Hollow { stuff: id, of: form, size }),
+                        Shape::Piece { form, size, .. } if !matches!(form, Form::Bulk | Form::Cord | Form::Cloth | Form::Net) => self.t.add(&self.m, Shape::Hollow { stuff: id, of: form, size }),
                         _ => return Err(Why::NothingHappens),
                     }
                 } else {
@@ -397,26 +408,41 @@ impl Nature {
                 let made = self.piece(id, Form::Cord, t.size, 0, 0);
                 // Thick cords are twisted from many thin threads, but thicker threads go faster by weight.
                 let c = self.t.get(made).can;
-                let hours = c.long / v(Task::Spin) * (1.0 + c.wide / 0.002).powf(0.7);
+                let hours = c.long / v(Task::Spin) * (0.85 + c.wide / 0.002).powf(0.7);
                 one(&mut o, made, kg * 1.15, 0.02 + hours);
             }
             Act::Cross => {
-                let shape_ok = matches!(on_shape, Shape::Piece { form: Form::Cord | Form::Bulk, .. });
                 let id = stuff.ok_or(Why::NoStrands)?;
                 let s = self.m.get(id).clone();
-                let strands = shape_ok && (s.p.fibre >= 0.15 && s.kind != Kind::Earth) && (!self.t.is_bulk(t.on) || s.p.fibre < 0.95 && s.p.hard < 25.0 && s.p.stiff > 0.5);
-                if !strands || !matches!(t.form, Form::Cloth | Form::Vessel) {
-                    return Err(Why::NoStrands);
-                }
+                let (bulk, thread) = match on_shape {
+                    Shape::Piece { form: Form::Bulk, .. } => (true, false),
+                    Shape::Piece { form: Form::Cord, size, .. } => (false, size == 0),
+                    _ => return Err(Why::NoStrands),
+                };
                 if t.size > 6 {
                     return Err(Why::PieceTooBig);
                 }
-                let fine = !self.t.is_bulk(t.on) && s.p.fibre > 0.6;
+                // Reeds, grass and thin branches can be crossed as they are. Threads make cloth, cords make nets.
+                let raw_ok = bulk && s.kind == Kind::Living && s.p.fibre >= 0.15 && s.p.fibre < 0.75 && s.p.hard < 25.0 && s.p.stiff > 0.5;
+                let ok = match t.form {
+                    Form::Cloth => raw_ok || thread,
+                    Form::Vessel => raw_ok || !bulk && !thread,
+                    Form::Net => !bulk && !thread,
+                    _ => false,
+                };
+                if !ok {
+                    return Err(Why::NoStrands);
+                }
                 let made = self.piece(id, t.form, t.size, 0, 0);
                 let c = self.t.get(made).can;
-                let area = if t.form == Form::Cloth { c.flat } else { 5.0 * c.room.powf(2.0 / 3.0) };
-                let used = if self.t.is_bulk(t.on) { kg * 1.15 } else { kg * 1.05 / self.t.get(t.on).can.kg };
-                let hours = area / v(Task::Weave) * if fine { 1.0 } else { 0.25 };
+                let used = if bulk { kg * 1.15 } else { kg * 1.05 / self.t.get(t.on).can.kg };
+                let hours = match t.form {
+                    Form::Cloth if thread => c.flat / v(Task::Weave),
+                    Form::Cloth => c.flat * 0.25 / v(Task::Weave),
+                    // knots: about 20 hours for a net of 10 m2
+                    Form::Net => c.net * 2.0,
+                    _ => 5.0 * c.room.powf(2.0 / 3.0) * 0.4 / v(Task::Weave).min(0.05),
+                };
                 one(&mut o, made, used, 0.1 + hours);
             }
             Act::Join => return self.join(t, &tool, &v),
@@ -540,7 +566,7 @@ impl Nature {
             if tool.edge <= 0.0 {
                 return Err(Why::NoEdge);
             }
-            if tool.edge_hard < 1.3 * s.p.hard || s.p.hard > 1500.0 || metal {
+            if tool.edge_hard < 1.05 * s.p.hard || s.p.hard > 1500.0 || metal {
                 return Err(Why::ToolTooSoft);
             }
             0.02 + 0.02 * kg.min(3.0).sqrt() / v(Task::Carve).max(0.03)
@@ -576,7 +602,7 @@ impl Nature {
             if c.bendy > 0.5 {
                 return Ok(0.1);
             }
-            if tool.edge.max(tool.point) > 0.0 && tool.edge_hard > 1.3 * hard && hard < 1500.0 {
+            if tool.edge.max(tool.point) > 0.0 && tool.edge_hard > 1.05 * hard && hard < 1500.0 {
                 return Ok(0.1 + 0.02 * c.kg.min(20.0) / v(Task::Carve).max(0.05));
             }
             if v(Task::Peck) > 0.02 && tool.edge_hard > 0.6 * hard {

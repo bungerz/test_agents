@@ -21,14 +21,17 @@ pub enum Form {
     Flake,
     Rod,
     Sheet,
+    /// size 0 is fine thread
     Cord,
     Cloth,
+    /// cords knotted with open holes
+    Net,
     Vessel,
     Disc,
     Block,
     Tube,
 }
-pub const MAKEABLE: [Form; 10] = [Form::Lump, Form::Flake, Form::Rod, Form::Sheet, Form::Cord, Form::Cloth, Form::Vessel, Form::Disc, Form::Block, Form::Tube];
+pub const MAKEABLE: [Form; 11] = [Form::Lump, Form::Flake, Form::Rod, Form::Sheet, Form::Cord, Form::Cloth, Form::Net, Form::Vessel, Form::Disc, Form::Block, Form::Tube];
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize, PartialOrd, Ord)]
 pub enum Joint {
@@ -131,6 +134,12 @@ pub struct Can {
     pub life: f32,
     /// how well the parts hold together
     pub holds: f32,
+    /// how well it lies in the hand: 1 = good, 0 = cannot be wielded
+    pub handy: f32,
+    /// MPa, for rods: a weak handle breaks
+    pub strong: f32,
+    /// how many long stiff rods are in it
+    pub rods: f32,
 }
 
 /// Kinds of work. The number a thing gets for one is how much of it a person does in an hour with it.
@@ -190,6 +199,19 @@ pub struct Power {
     pub wind: f32,
     /// number of strong beasts at hand
     pub beasts: f32,
+}
+
+const WATER_STEPS: [f32; 4] = [0.0, 120.0, 400.0, 1200.0];
+const WIND_STEPS: [f32; 4] = [0.0, 8.0, 18.0, 35.0];
+impl Power {
+    /// The powers of a place, rounded down to a few steps so that sums can be remembered.
+    pub fn code(&self) -> u8 {
+        let step = |v: f32, s: &[f32; 4]| s.iter().rposition(|x| v >= *x).unwrap_or(0) as u8;
+        step(self.water, &WATER_STEPS) | step(self.wind, &WIND_STEPS) << 2 | (self.beasts >= 1.0) as u8 * 16
+    }
+    pub fn from_code(c: u8) -> Power {
+        Power { water: WATER_STEPS[(c & 3) as usize], wind: WIND_STEPS[(c >> 2 & 3) as usize], beasts: if c & 16 > 0 { 2.0 } else { 0.0 } }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -273,7 +295,9 @@ impl Things {
                     Form::Flake => sized(size, format!("{s}{w}{n} blade")),
                     Form::Rod => sized(size, format!("{s}{w}{n} rod")),
                     Form::Sheet => sized(size, format!("{s}{w}sheet of {n}")),
+                    Form::Cord if size == 0 => format!("{n} thread"),
                     Form::Cord => sized(size, format!("{n} cord")),
+                    Form::Net => sized(size, format!("{n} net")),
                     Form::Cloth => sized(size, format!("woven {n}")),
                     Form::Vessel => sized(size, format!("{w}{n} vessel")),
                     Form::Disc => sized(size, format!("{s}{w}{n} disc")),
@@ -296,6 +320,13 @@ impl Things {
     }
 
     /// How many of `skin` (and of `frame`) a room of this size takes.
+    /// Months a thing lasts in daily use before it breaks, tears or rots.
+    pub fn months(&self, id: DesignId) -> f32 {
+        let c = &self.get(id).can;
+        let tough = c.edge_tough.max(0.3);
+        if c.room > 1.0 { c.rots.min(1200.0) } else if c.bendy > 0.5 { c.rots.min(24.0) } else { (20.0 * tough.powf(0.6)).min(c.rots).min(300.0) }
+    }
+
     pub fn shell_needs(&self, m: &Matter, skin: DesignId, frame: DesignId, size: u8) -> (f32, f32) {
         let area = 5.0 * room_m3(size).powf(2.0 / 3.0);
         let c = &self.get(skin).can;
@@ -345,6 +376,8 @@ impl Things {
                 c.wet *= k;
                 c.fuel *= k;
                 c.bind *= k;
+                c.rods *= k;
+                c.handy = c.handy / k.sqrt() / (1.0 + (c.kg / 12.0).powi(2));
                 c.net *= k;
                 c.float *= k;
                 c.rough_area *= k;
@@ -411,7 +444,7 @@ fn piece(m: &Matter, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8
     let kg = if form == Form::Bulk { 1.0 } else { size_kg(size) };
     let vol = kg / p.dens.max(1.0);
     let sharp = sharp as f32 / 10.0;
-    let mut c = Can { kg, rots: p.rots, holds: 1.0, shine: p.shine, fuel: p.burn * kg, ..Default::default() };
+    let mut c = Can { kg, rots: p.rots, holds: 1.0, handy: 1.0 / (1.0 + (kg / 12.0).powi(2)), strong: p.strong, shine: p.shine, fuel: p.burn * kg, ..Default::default() };
     c.edge_hard = p.hard;
     c.edge_tough = if has(know, L::Tough) { p.tough } else { 10.0 };
     let swing = |kg: f32| if has(know, L::Heavy) { let v = 7.0 / (1.0 + kg / 3.0); 0.5 * kg.min(40.0) * v * v } else { 5.0 };
@@ -443,7 +476,7 @@ fn piece(m: &Matter, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8
             c.point = if has(know, L::Sharp) { sharp } else { sharp.min(0.3) };
             c.reach = c.long.min(4.0);
             c.blow = swing(kg.min(3.0)) * 0.8;
-            c.bendy = 0.0;
+            c.rods = if c.long > 0.7 && p.stiff > 1.0 && p.strong > 15.0 { 1.0 } else { 0.0 };
         }
         Form::Sheet => {
             if p.bendy > 0.5 {
@@ -460,8 +493,9 @@ fn piece(m: &Matter, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8
             c.cover = if has(know, L::CoverDry) { c.flat * p.tight } else { 0.0 };
         }
         Form::Cord => {
-            let d = (vol / 3927.0).cbrt();
-            c.long = d * 5000.0;
+            // Fine thread is a third of a millimetre thick, cords get thicker with their weight.
+            let d = if size == 0 { 0.0003 } else { (vol / 3927.0).cbrt() };
+            c.long = vol / (0.785 * d * d);
             c.wide = d;
             // Pa x m2 = N
             let twist = if has(know, L::Twisting) { 0.35 } else { 0.05 };
@@ -473,9 +507,15 @@ fn piece(m: &Matter, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8
             c.bendy = p.bendy;
             c.warm = if has(know, L::FurWarms) && p.fibre > 0.5 { c.flat * warmth(&p) } else { 0.0 };
             c.cover = if has(know, L::CoverDry) { c.flat * if p.fibre > 0.6 { 0.35 } else { 0.6 } } else { 0.0 };
-            c.net = if p.fibre > 0.6 { c.flat * 3.0 } else { c.flat * 0.5 };
             c.long = c.flat.sqrt();
             c.wide = c.long;
+        }
+        Form::Net => {
+            // About 80 g of cord for one m2 of net.
+            c.net = if has(know, L::Crossing) { kg / 0.08 } else { 0.0 };
+            c.bendy = 1.0;
+            c.long = c.net.sqrt();
+            c.dry = if has(know, L::Hollow) { kg * 30.0 } else { 0.0 };
         }
         Form::Vessel => {
             // Wall thickness as a share of the width: thin for metal and woven stuff, thick for clay and wood.
@@ -558,6 +598,14 @@ fn joined(a: &Can, b: &Can, joint: Joint, know: Laws) -> Can {
     c.rots = a.rots.min(b.rots);
     let life = |x: &Can| if x.life <= 0.0 { 1e6 } else { x.life };
     c.life = life(a).min(life(b) * 4.0).min(life(b).max(life(a) * 0.25) * 4.0) * (0.4 + 0.6 * hold);
+    // Things hung on a tool make it clumsy, unless one of them is its handle (see below).
+    let share = |x: &Can| (x.kg / (a.kg + b.kg)).sqrt();
+    c.handy = (a.handy * share(a)).max(b.handy * share(b)).min(1.0 / (1.0 + (c.kg / 12.0).powi(2)));
+    if c.room > 1.0 {
+        c.handy = 0.0;
+    }
+    c.strong = a.strong.min(b.strong);
+    c.rods = a.rods + b.rods;
     // The better blade of the two leads.
     let lead = if a.edge.max(a.point) >= b.edge.max(b.point) { a } else { b };
     c.edge = lead.edge;
@@ -575,15 +623,18 @@ fn joined(a: &Can, b: &Can, joint: Joint, know: Laws) -> Can {
     c.turn = a.turn.max(b.turn);
     c.turn_kg = a.turn_kg.max(b.turn_kg);
     sum!(catch, beam, mill, hammer, saw);
-    let rod = |x: &Can| x.long > 0.25 && x.wide < 0.12 * x.long && x.flat == 0.0 && x.bind == 0.0 && x.pipe == 0.0;
+    let rod = |x: &Can| x.long > 0.25 && x.wide < 0.12 * x.long && x.flat == 0.0 && x.bind == 0.0 && x.pipe == 0.0 && x.dry == 0.0 && x.turn == 0.0;
     let fast = joint != Joint::Pivot;
 
     // 1. A handle.
     if fast && has(know, L::LongSwing) {
         for (head, stick) in [(a, b), (b, a)] {
             if rod(stick) && stick.long >= 0.3 && (head.edge > 0.0 || head.point > 0.0 || head.blow > 0.0 || head.flat > 0.0 && head.bendy < 0.5) && !(rod(head) && head.kg > 0.3 * stick.kg) {
+                let firm = (stick.strong / 60.0).min(1.0);
                 let l = stick.long.min(1.0);
                 let kg = head.kg + 0.2 * stick.kg.min(1.5);
+                c.holds = hold * (0.2 + 0.8 * firm);
+                c.handy = c.handy.max(head.handy.max(0.5) * firm / (1.0 + (c.kg / 9.0).powi(2)));
                 let v = 7.0 * (1.0 + 1.2 * l) / (1.0 + kg * (1.0 + l) / 5.0);
                 let e = 0.5 * kg.min(40.0) * v * v * (0.4 + 0.6 * hold);
                 c.blow = c.blow.max(e * if has(know, L::Heavy) { 1.0 } else { 0.5 });
@@ -626,7 +677,8 @@ fn joined(a: &Can, b: &Can, joint: Joint, know: Laws) -> Can {
         }
     }
     // 6. A thing that turns on a pin.
-    if joint == Joint::Pivot && has(know, L::Turning) {
+    let round = a.bendy < 0.5 && a.wide >= 0.25 * a.long;
+    if joint == Joint::Pivot && has(know, L::Turning) && round && b.bendy < 0.5 && b.strong > 8.0 {
         c.turn = 1.0;
         c.turn_kg = a.kg;
         put_on_turning(&mut c, a, know);
@@ -682,62 +734,68 @@ pub fn speeds(c: &Can, know: Laws, power: &Power, drive: bool) -> [f32; TASKS] {
             s[i] = v;
         }
     };
-    let hold = 0.4 + 0.6 * c.holds;
+    let hold = c.holds.powf(0.8);
+    let hand = c.handy;
     let harder = |target: f32| if has(know, L::HardSoft) { c.edge_hard / (c.edge_hard + target) } else { 0.4 };
     let rate = |target: f32| if has(know, L::HardSoft) { (c.edge_hard / target).clamp(0.0, 1.3).powf(1.5) } else { 0.5 };
     let tough = |half: f32| c.edge_tough / (c.edge_tough + half);
     let handled = c.reach > 0.2 && c.reach > c.wide * 1.5;
-    let light = 1.0 / (1.0 + c.kg / 8.0);
     if c.edge > 0.0 {
         let len = (c.wide / 0.06).clamp(0.4, 3.0).sqrt();
-        set(Task::CutSoft, 0.15 + 1.6 * c.edge * harder(10.0) * (c.edge_tough + 1.0) / (c.edge_tough + 3.0) * len * light * if handled { 1.3 } else { 1.0 });
-        set(Task::Chop, 4.0 + 200.0 * c.edge * harder(130.0) * tough(8.0) * (c.blow / 50.0).min(1.2) * hold * light);
-        set(Task::Carve, 0.5 * c.edge * harder(100.0) * (c.edge_tough + 0.5) / (c.edge_tough + 4.0) * (1.0 + 2.0 * (c.blow / 30.0).min(1.0)) * hold * light);
+        set(Task::CutSoft, 0.15 + 1.6 * c.edge * harder(10.0) * (c.edge_tough + 1.0) / (c.edge_tough + 3.0) * len * hand * if handled { 1.3 } else { 1.0 });
+        set(Task::Chop, 4.0 + 200.0 * c.edge * harder(130.0) * tough(8.0) * (c.blow / 50.0).min(1.2) * hold * hand);
+        set(Task::Carve, 0.5 * c.edge * harder(100.0) * (c.edge_tough + 0.5) / (c.edge_tough + 4.0) * (1.0 + 2.0 * (c.blow / 30.0).min(1.0)) * hold * hand);
     }
     if c.blow > 0.0 || c.rough > 0.0 {
         let r = rate(6500.0);
-        set(Task::Peck, (0.4 * (c.blow / 20.0).min(2.5) * r * (c.edge_tough / (c.edge_tough + 2.0)) + 0.02 * c.rough * r) * hold);
+        set(Task::Peck, (0.4 * (c.blow / 20.0).min(2.5) * r * (c.edge_tough / (c.edge_tough + 2.0)) + 0.02 * c.rough * r) * hold * hand);
     }
     if c.blow > 0.0 {
-        set(Task::Pound, (c.blow / 55.0).min(1.3) * hold);
-        set(Task::Mine, 150.0 * (c.blow / 50.0).min(1.3) * rate(4000.0).min(1.0) * tough(10.0) * (0.3 + 0.7 * c.point.max(c.edge)) * hold);
-        set(Task::Near, 0.15 * (c.blow / 40.0).min(1.3));
+        set(Task::Pound, (c.blow / 55.0).min(1.3) * hold * hand);
+        set(Task::Mine, 150.0 * (c.blow / 50.0).min(1.3) * rate(4000.0).min(1.0) * tough(10.0) * (0.3 + 0.7 * c.point.max(c.edge)) * hold * hand);
+        set(Task::Near, 0.15 * (c.blow / 40.0).min(1.3) * hand);
     }
     if c.point > 0.0 || c.flat > 0.0 && c.bendy < 0.5 || c.edge > 0.0 {
         let blade = if has(know, L::WideDigs) { if c.wide >= 0.05 { (c.wide / 0.15).min(1.0) } else { 0.25 } } else { 0.25 };
         let lever = if c.reach > 0.6 { 1.0 } else { 0.35 };
-        set(Task::Dig, 0.03 + 1.2 * blade * tough(5.0) * harder(SOIL) * lever * hold);
+        set(Task::Dig, 0.03 + 1.2 * blade * tough(5.0) * harder(SOIL) * lever * hold * hand);
     }
     if c.point > 0.0 {
-        set(Task::Near, c.point * harder(15.0) * (c.reach / 2.0).min(1.0) * (0.5 + 0.5 * tough(3.0)) * hold.max(0.7));
+        set(Task::Near, c.point * harder(15.0) * (c.reach / 2.0).min(1.0) * (0.5 + 0.5 * tough(3.0)) * hold.max(0.7) * hand);
         // thrown by hand
-        set(Task::Far, 0.3 * c.point * (c.kg / 0.4).min(1.0).min(2.0 / c.kg.max(0.01)) * if c.reach > 0.8 { 1.0 } else { 0.4 });
+        set(Task::Far, 0.3 * c.point * (c.kg / 0.4).min(1.0).min(2.0 / c.kg.max(0.01)) * if c.reach > 0.8 { 1.0 } else { 0.4 } * hand);
     }
     if c.spring > 0.0 {
-        set(Task::Far, (c.spring / 45.0).min(1.3) * (0.5 + 0.5 * c.point));
+        set(Task::Far, (c.spring / 45.0).min(1.3) * (0.5 + 0.5 * c.point) * hand);
     }
     if c.net > 0.0 {
-        set(Task::Snare, (c.net / 8.0).min(1.3));
+        set(Task::Snare, (c.net / 16.0).min(1.3) * hand);
     }
     if c.rough_area > 0.0 && has(know, L::RoughRubs) {
         let r = c.rough * (c.edge_hard / (c.edge_hard + 1500.0));
-        set(Task::Grind, 1.6 * r * (c.kg / 12.0).min(1.0));
+        set(Task::Grind, 1.6 * r * (c.rough_area / 0.06).min(1.0) * (c.kg / 12.0).min(1.0) * hold);
     } else if c.blow > 0.0 {
         set(Task::Grind, 0.12);
     }
     if c.turn > 0.0 {
         if c.turn_kg < 0.3 {
-            set(Task::Spin, 90.0);
+            set(Task::Spin, 90.0 * hold * hand);
         } else {
-            set(Task::Wheel, (c.turn_kg / 15.0).min(1.0));
+            set(Task::Wheel, (c.turn_kg / 15.0).min(1.0) * hold);
             if c.bind > 0.0 {
-                set(Task::Spin, 90.0 + 220.0 * (c.turn_kg / 2.0).min(1.0));
+                set(Task::Spin, (90.0 + 220.0 * (c.turn_kg / 2.0).min(1.0)) * hold);
             }
         }
     }
     // A stiff frame holds the threads while weaving.
-    if c.long > 0.5 && c.flat == 0.0 && c.kg > 1.0 && c.holds < 1.0 && c.bind > 0.0 {
-        set(Task::Weave, 0.12);
+    if c.rods >= 2.0 && c.room < 1.0 && c.holds < 1.0 {
+        // More rods lift many threads at once.
+        let w = (0.09 + 0.025 * (c.rods - 2.0).min(14.0)) * hold.max(0.3);
+        set(Task::Weave, w);
+        // A turning wheel can lift the rods and throw the thread.
+        if drive && c.turn > 0.0 && c.rods >= 6.0 && c.bind > 0.0 && c.catch * power.water.max(power.wind) > 150.0 {
+            set(Task::Weave, w * (c.catch * power.water.max(power.wind) / 75.0).min(12.0));
+        }
     }
     // Carrying: a load on the back, a load dragged, a load on wheels.
     let carry = c.dry.min(60.0) * 0.45;
@@ -765,7 +823,7 @@ pub fn speeds(c: &Can, know: Laws, power: &Power, drive: bool) -> [f32; TASKS] {
             if has(know, L::WindPushes) { w = w.max(c.catch * power.wind); }
             if has(know, L::BeastsPull) && c.beam > 1.5 { w = w.max(power.beasts.min(2.0) * 380.0); }
         }
-        let gear = 0.7 * hold;
+        let gear = 0.7 * hold.max(0.15);
         if c.mill > 0.0 {
             // About 80 kJ of rubbing for each kg of flour.
             set(Task::Grind, (w * 3.6 / 80.0 * gear).min(c.mill * 60.0));
