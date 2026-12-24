@@ -852,7 +852,8 @@ impl World {
                 }
                 // Young ones are sometimes brought home alive, also to join the few that are there already.
                 let there = h.herd.iter().find(|y| y.kind == b.idx as u8).map_or(0.0, |y| y.n);
-                if has(h.facts, F::FedStay) && x.calm > 0.3 && got > 0.0 && h.moves < 0.3 && there < 4.0 && l.chance(0.15 * x.calm) {
+                if has(h.facts, F::FedStay) && x.calm > 0.3 && got > 0.0 && there < 4.0 && l.chance(0.15 * x.calm) {
+                    self.log.beasts[(x.pull < 1.0) as usize][7] += 2.0f32.min((got / x.kg).ceil()).max(1.0) as f64 + (there == 0.0) as i32 as f64;
                     h.add_stock(Stock { kind: b.idx as u8, n: 2.0f32.min((got / x.kg).ceil()).max(1.0) + (there == 0.0) as i32 as f32, tame: 0.0 });
                     h.stale |= there == 0.0;
                 }
@@ -1128,6 +1129,14 @@ impl World {
     }
 
     fn herd(&mut self, h: &mut Hearth, _m: usize, left: &mut f32, tr: &mut Traces, l: &mut Luck) {
+        // Animals are counted in parts of one, as the young grow and the old weaken. Where less than one is left,
+        // it is either there or not.
+        for s in h.herd.iter_mut().filter(|s| s.n < 1.0) {
+            let n = l.chance(s.n) as i32 as f32;
+            self.log.beasts[(self.k.beasts[s.kind as usize].pull < 1.0) as usize][16] += (s.n - n) as f64;
+            s.n = n;
+        }
+        h.herd.retain(|s| s.n >= 1.0);
         if h.herd.is_empty() {
             return;
         }
@@ -1147,16 +1156,32 @@ impl World {
             tr.craft[HERDING] += care * part;
             // Wild ones run off when they can. A fence of thorns stops most of them.
             let off = if has(h.facts, F::ThornsStop) { 0.005 } else { 0.02 } * (1.0 - q);
+            {
+                let c = &mut self.log.beasts[(x.pull < 1.0) as usize];
+                let n = *n as f64;
+                c[0] += n * (breeds(x, *tame) / 12.0 * (2.0 * fed - 1.0) * part) as f64;
+                c[1] += n * 0.004;
+                c[2] += n * 0.05 * (1.0 - part) as f64;
+                c[3] += n * off as f64;
+                c[10] += n;
+                c[11] += n * fed as f64;
+                c[12] += n * part as f64;
+            }
             *n += *n * (breeds(x, *tame) / 12.0 * (2.0 * fed - 1.0) * part - 0.004 - 0.05 * (1.0 - part) - off);
             // The ones that fight or flee are eaten first, so the young are a little quieter each time.
             let pick = if has(h.facts, F::LikeParents) { 0.03 } else { 0.01 };
             *tame += pick / 12.0 * (x.young / 0.3).min(1.5) * (1.0 - *tame);
             // As many as they have hands, grass and use for.
             let plan = h.plan.food.iter().find(|f| f.0 == From::Kept(*b)).map_or(0.0, |f| f.1);
-            let aim = (plan / kept(x, *tame, h).0).max(if h.moves < 0.3 { 3.0 } else { 0.0 });
+            let aim = (plan / kept(x, *tame, h).0).max(3.0);
             let kill = if h.fed < 0.95 { (*n * 0.3).max(1.0).min(*n) } else if *n > aim * 1.15 + 1.0 { *n - aim } else if *n >= aim { *n * 0.2 * x.young / 12.0 } else { 0.0 };
             let kill = if kill < 1.0 { l.count(kill) as f32 } else { kill.floor() }.min(*n);
             if kill >= 1.0 {
+                let c = &mut self.log.beasts[(x.pull < 1.0) as usize];
+                c[if h.fed < 0.95 { 4 } else if *n > aim * 1.15 + 1.0 { 5 } else { 6 }] += kill as f64;
+                if h.fed >= 0.95 && aim <= 3.0 {
+                    c[13] += kill as f64;
+                }
                 *n -= kill;
                 let kcal = kill * x.kg * (x.meat * h.ready[food].kcal + x.fat * 7500.0);
                 self.log.eaten_kept += kcal as f64;
@@ -1167,7 +1192,6 @@ impl World {
                 }
             }
         }
-        herd.retain(|x| x.n >= 1.0);
         h.herd = herd;
     }
 
@@ -1576,6 +1600,10 @@ impl World {
         let others = 1.0 + self.mouths_at[sq] / h.mouths.max(0.5) * if sq == h.sq as usize { 0.0 } else { 0.5 };
         let (mut left, mut sum) = (need, 0.0);
         for r in &rates[..c] {
+            // Nobody runs after the last deer when that costs more than going without.
+            if r.0 >= 8.0 {
+                break;
+            }
             let g = left.min(r.1 / others);
             sum += g * r.0;
             left -= g;

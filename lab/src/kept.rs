@@ -21,9 +21,17 @@ struct Taught {
     worth: f32,
 }
 
-/// Hours a month that these homes would save on this work, on average, by working at this speed.
-fn saves(w: &World, homes: &[u32], v: &[f32; TASKS], t: usize) -> f32 {
-    homes.iter().map(|&i| &w.hearths[i as usize]).map(|h| h.load[t] * (1.0 - h.speed[t] / v[t].max(1e-6)).max(0.0)).sum::<f32>() / homes.len() as f32
+/// Hours a month that these homes would save on each kind of work, on average, if they had this thing: each with the animals and the water it has.
+fn saves(w: &mut World, homes: &[u32], d: u32) -> [f32; TASKS] {
+    let mut sum = [0.0; TASKS];
+    for &i in homes {
+        let v = w.speeds_at(i, d);
+        let h = &w.hearths[i as usize];
+        for t in 0..TASKS {
+            sum[t] += h.load[t] * (1.0 - h.speed[t] / v[t].max(1e-6)).max(0.0) / homes.len() as f32;
+        }
+    }
+    sum
 }
 
 /// What this world itself came up with, would help the usual home most, and is known to fewer than 1 home in 50.
@@ -52,13 +60,11 @@ fn something_rare(w: &mut World) -> Option<(Taught, Vec<u32>, u32)> {
         if know.get(&last).copied().unwrap_or(0) * 50 > homes.len() || w.n.t.is_bulk(d) {
             continue;
         }
-        // It has to speed up some work by more than an hour a month for the usual home.
+        // It has to save the usual home more than an hour a month, the work of making it taken off.
+        let x = saves(w, &ask, d);
+        let task = (0..TASKS).max_by(|&a, &b| x[a].total_cmp(&x[b]))?;
+        let worth = x[task] - cost * 1.2 / w.n.t.months(d).clamp(1.0, 60.0);
         let v = speeds(&w.n.t.get(d).can, ALL_FACTS, &STRONG, true);
-        let task = (0..TASKS).max_by(|&a, &b| saves(w, &ask, &v, a).total_cmp(&saves(w, &ask, &v, b)))?;
-        if saves(w, &ask, &v, task) < 1.0 {
-            continue;
-        }
-        let worth = ask.iter().map(|&i| w.worth_to(i, d, cost * 1.2).max(0.0)).sum::<f32>() / ask.len() as f32;
         if worth > best.0 {
             best = (worth, Some((d, last, by, task, v[task])));
         }
@@ -126,6 +132,24 @@ fn one(seed: u64, size: usize, begin: i32, years: i32) -> (Option<(bool, bool)>,
         }
         if w.alive().next().is_none() {
             return (Some((false, false)), said + "; everyone died");
+        }
+        if crate::flag("--trace") && y % 10 == 0 {
+            let homes: Vec<u32> = (0..w.hearths.len() as u32).filter(|&i| w.hearths[i as usize].alive).collect();
+            let n = homes.len() as f32;
+            let has = |h: &world::people::Hearth| h.gear.iter().any(|g| g.d == t.design && g.n >= 0.34);
+            let know: Vec<u32> = homes.iter().copied().filter(|&i| w.hearths[i as usize].ways.binary_search(&t.last).is_ok()).collect();
+            // For those who know the last step and have none: can they make it, at what cost, and what would it bring?
+            let without: Vec<u32> = know.iter().copied().filter(|&i| !has(&w.hearths[i as usize])).collect();
+            let cost: Vec<Option<f32>> = without.iter().map(|&i| w.hearths[i as usize].plan.cost.iter().find(|m| m.d == t.design).map(|m| m.hours)).collect();
+            let can: Vec<f32> = cost.iter().flatten().copied().filter(|c| *c < 1e5).collect();
+            let ask: Vec<u32> = homes.iter().step_by((homes.len() / 60).max(1)).copied().collect();
+            let worth = ask.iter().map(|&i| w.worth_to(i, t.design, 100.0).max(0.0)).sum::<f32>() / ask.len() as f32;
+            let have = homes.iter().filter(|&&i| has(&w.hearths[i as usize])).count() as f32;
+            let load = homes.iter().map(|&i| w.hearths[i as usize].load[t.task]).sum::<f32>() / n;
+            let speed = { let mut v: Vec<f32> = homes.iter().map(|&i| w.hearths[i as usize].speed[t.task]).collect(); v.sort_by(f32::total_cmp); v[v.len() / 2] };
+            let oxen = homes.iter().filter(|&&i| world::plan::pulling(&w.k, &w.hearths[i as usize]) >= 1.0).count() as f32;
+            let y = w.log.years.last().unwrap();
+            println!("  year {:>4}: {:>4.0} homes | know the last step {:>3.0}%, have it {:>3.0}% | know but lack it {:>3}, of those can make it {:>3}, for {:>4.0} h | it would save {:>4.1} h a month | {:.0} h a month of this work at {:.2} an hour | oxen {:>3.0}% | sown {:.2} kept {:.2} stored {:.2}", y.year, n, 100.0 * know.len() as f32 / n, 100.0 * have / n, without.len(), can.len(), can.iter().sum::<f32>() / can.len().max(1) as f32, worth, load, speed, 100.0 * oxen / n, y.sown, y.kept, y.stored);
         }
         if y % 100 == 0 || y == years {
             let as_good = share(&w, &|h| h.gear.iter().any(|g| g.n >= 0.34 && speeds(&w.n.t.get(g.d).can, ALL_FACTS, &STRONG, true)[t.task] >= 0.9 * t.speed));

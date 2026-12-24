@@ -44,6 +44,8 @@ pub struct Moved {
 
 /// Marks the heap of a group as the place something is taken from.
 pub(crate) const HEAP: u32 = 1 << 30;
+/// A taken animal is eaten at once.
+const EATEN: u32 = NOBODY - 1;
 
 impl World {
     /// The fullest heap of the groups this hearth is in, if it lies where the hearth lives.
@@ -161,7 +163,7 @@ impl World {
             let far = if at == sq { 2.0 } else { 6.0 };
             let mut think = |v: f32, effort: f32, p: f32, g: Good, q: f32, patch: u32| {
                 let p = (p * eyes + watch).clamp(0.08, 0.95);
-                let score = v * need * (1.0 - 1.5 * fond.max(0.0)) - effort - far - p * (dread + word);
+                let score = v * need * (1.0 - 1.5 * fond.max(0.0)) - effort - far - p * (dread * v + word);
                 if score > best.0 {
                     best = (score, g, q, p, patch);
                 }
@@ -195,7 +197,10 @@ impl World {
                 if s.n >= 2.0 {
                     let b = &self.k.beasts[s.kind as usize];
                     let meat = b.kg * b.meat * h.dear[self.food_of[self.k.meat as usize] as usize] * 0.6;
-                    think(meat.max(self.worth(&h, Good::Beast(s.kind), m)), 1.0, 0.35, Good::Beast(s.kind), 1.0, NOBODY);
+                    // Alive it stands in the open where everyone comes by, no two look the same, and some walk home again.
+                    think(self.worth(&h, Good::Beast(s.kind), m), 1.0, 0.9, Good::Beast(s.kind), 1.0, NOBODY);
+                    // Eaten at once it is gone, but a big one means blood, smoke and a feast.
+                    think(meat, 1.0, 0.35 + 0.25 * (b.kg / 300.0).min(1.0), Good::Beast(s.kind), 1.0, EATEN);
                 }
             }
             for _ in 0..3 {
@@ -214,6 +219,9 @@ impl World {
             return;
         }
         let moved = self.carry_off(slot, other, what, q, patch);
+        if let Good::Beast(b) = what {
+            self.log.beasts[(self.k.beasts[b as usize].pull < 1.0) as usize][14] += q as f64;
+        }
         self.log.now.taken += 1;
         self.log.now.taken_hours += moved.lost;
         self.hearths[other as usize].hurt += 0.3 * moved.lost;
@@ -236,11 +244,11 @@ impl World {
             let ask = moved.lost * (1.0 + 0.5 * anger);
             let got = self.demand(other, slot, ask, ours, theirs, l);
             deed.settled = got.1;
-            cost += got.0.min(400.0);
+            cost += got.0;
             self.log.now.back += (got.1 > 0.0) as u32;
         }
         let h = &mut self.hearths[slot as usize];
-        h.fear += 0.3 * (cost - h.fear);
+        h.fear += 0.3 * ((cost / moved.lost.max(3.0)).min(10.0) - h.fear);
         h.feel(other, oid, -0.05, -0.05, month);
         self.deeds.push(deed);
     }
@@ -303,14 +311,17 @@ impl World {
                     let x = &self.k.beasts[b as usize];
                     let meat = self.food_of[self.k.meat as usize] as usize;
                     r.lost = r.lost.max(n * x.kg * x.meat * 0.5 * o.dear[meat]);
-                    if h.moves < 0.3 && (h.herd.len() < 3 || h.herd.iter().any(|y| y.kind == b)) && crate::facts::has(h.facts, crate::facts::F::FedStay) {
+                    if patch != EATEN && (h.herd.len() < 3 || h.herd.iter().any(|y| y.kind == b)) && crate::facts::has(h.facts, crate::facts::F::FedStay) {
+                        self.log.beasts[(x.pull < 1.0) as usize][8] += n as f64;
                         h.add_stock(t);
                         h.stale = true;
                     } else {
+                        self.log.beasts[(x.pull < 1.0) as usize][9] += n as f64;
                         h.food[meat] += n * x.kg * x.meat;
                         r.won = r.won.max(n * x.kg * x.meat * h.dear[meat]);
                     }
-                    o.herd.retain(|s| s.n >= 1.0);
+                    // Less than one that is left over is settled with the next month (see `herd`).
+                    o.herd.retain(|s| s.n > 0.01);
                 }
             }
             Good::Thing(d) => {
@@ -328,10 +339,12 @@ impl World {
     }
 
     /// Takes things worth about this many hours (to the one who gets them) from one hearth: what is easiest to carry first.
-    pub(crate) fn seize(&mut self, to: u32, from: u32, hours: f32, kg: f32) -> Moved {
+    /// Nobody can take half an ox: who wants half of what one is worth gets one half of the time.
+    pub(crate) fn seize(&mut self, to: u32, from: u32, hours: f32, kg: f32, l: &mut Luck) -> Moved {
         let m = self.month.rem_euclid(12) as usize;
         let mut all = Moved::default();
         let mut kg = kg;
+        let dice = l.unit();
         for _ in 0..8 {
             let left = hours - all.won;
             if left < 1.0 {
@@ -350,7 +363,7 @@ impl World {
                 if s.n >= 1.0 {
                     let b = &self.k.beasts[s.kind as usize];
                     let v = self.worth(h, Good::Beast(s.kind), m).max(b.kg * b.meat * 0.5 * h.dear[self.food_of[self.k.meat as usize] as usize]);
-                    let q = (left / v.max(1.0)).ceil().min(s.n.floor());
+                    let q = (left / v.max(1.0) + dice).floor().min(s.n.floor());
                     // Animals walk by themselves.
                     put(v * q, 3.0 * q, Good::Beast(s.kind), q);
                 }
@@ -364,7 +377,7 @@ impl World {
                 let w = self.n.t.get(g.d).can.kg.max(0.1);
                 let v = self.worth(h, Good::Thing(g.d), m);
                 if w <= kg && v > 0.0 {
-                    let q = g.n.min((left / v).ceil()).min(kg / w);
+                    let q = g.n.min((left / v + dice).floor()).min(kg / w);
                     put(v * q, w * q, Good::Thing(g.d), q);
                 }
             }
@@ -383,7 +396,11 @@ impl World {
         let (a, b, month) = (self.hearths[who as usize].id, self.hearths[from as usize].id, self.month);
         if ours > theirs * (0.4 + 1.2 * bold) {
             // They give in.
-            let r = self.seize(who, from, hours, 100.0);
+            let was = [self.log.beasts[0][8] + self.log.beasts[0][9], self.log.beasts[1][8] + self.log.beasts[1][9]];
+            let r = self.seize(who, from, hours, 100.0, l);
+            for i in 0..2 {
+                self.log.beasts[i][15] += self.log.beasts[i][8] + self.log.beasts[i][9] - was[i];
+            }
             self.hearths[from as usize].feel(who, a, -0.1, 0.0, month);
             (r.lost, r.won)
         } else {
@@ -394,7 +411,7 @@ impl World {
             self.hearths[from as usize].feel(who, a, -0.3, -0.1, month);
             self.hearths[who as usize].feel(from, b, -0.3, -0.1, month);
             if won && self.hearths[from as usize].alive && self.hearths[who as usize].alive {
-                let r = self.seize(who, from, hours * 1.5, 100.0);
+                let r = self.seize(who, from, hours * 1.5, 100.0, l);
                 (r.lost + hurt_b, r.won)
             } else {
                 (hurt_b, 0.0)
@@ -509,7 +526,7 @@ impl World {
                     continue;
                 }
                 let part = self.hearths[x as usize].hands / hands;
-                let r = match heap { Some(g) if common >= worth => self.from_heap(x, g, part, load * part), _ => self.seize(x, t, worth * part, load * part) };
+                let r = match heap { Some(g) if common >= worth => self.from_heap(x, g, part, load * part), _ => self.seize(x, t, worth * part, load * part, l) };
                 got.won += r.won;
                 got.lost += r.lost;
                 self.hearths[x as usize].loot += 0.3 * r.won;

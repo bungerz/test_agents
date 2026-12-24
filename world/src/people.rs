@@ -214,7 +214,7 @@ pub struct Hearth {
     pub crop_lost: f32,
     /// share of what lies at home that is taken in a month, as they have come to expect
     pub robbed: f32,
-    /// hours they expect to lose if they are seen taking something
+    /// hours they expect to lose for each hour's worth that they take, if they are seen: who takes more makes others angrier
     pub fear: f32,
     /// what comes of going out to take by force, compared with what they hope
     pub raid: f32,

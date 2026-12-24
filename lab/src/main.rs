@@ -66,6 +66,11 @@ fn main() {
         }
         "why" => why(),
         "deep" => deep(),
+        "pays" => pays(),
+        "hungry" => hungry(),
+        "wander" => wander(),
+        "cattle" => cattle(),
+        "falls" => falls(),
         "lessons" => lessons(),
         "balance" => balance(),
         "spread" => spread(),
@@ -261,6 +266,10 @@ fn run() {
         }
     };
     w.salt = arg("--future", w.salt as f64) as u64;
+    // Worlds saved before the evening of 24 December counted this in hours, not in hours for each hour's worth taken.
+    if flag("--old-fear") {
+        w.hearths.iter_mut().for_each(|h| h.fear /= 30.0);
+    }
     // Test only: everyone gets this habit, for example --habit sow=1
     if let Some(x) = word("--habit") {
         for y in x.split(',') {
@@ -1219,5 +1228,245 @@ fn lessons() {
     for (i, n) in ["share of the crop brought in", "months short", "months with an empty store", "least months of food in store", "most months of food in store", "habit of sowing", "habit of storing"].iter().enumerate() {
         let mut v: Vec<f32> = all.iter().map(|x| x[i]).filter(|x| *x >= 0.0).collect();
         println!("  {n:<32} {}", q(&mut v).map(|x| format!("{x:>6.2}")).join(" "));
+    }
+}
+
+/// What do people give for what they get, and does anyone take a thing only to pass it on?
+fn pays() {
+    let file = std::env::args().skip_while(|a| a != "--load").nth(1).expect("--load FILE");
+    let w = world::world::World::load(&file).unwrap();
+    let mut by: std::collections::BTreeMap<String, u32> = Default::default();
+    for (k, n) in &w.log.last_deals {
+        let kind = |g: &world::deal::Good| format!("{g:?}").split('(').next().unwrap().to_string();
+        *by.entry(format!("{} for {}", kind(&k.1), kind(&k.0))).or_default() += n.0;
+    }
+    let mut v: Vec<_> = by.into_iter().collect();
+    v.sort_by_key(|x| std::cmp::Reverse(x.1));
+    println!("deals last year: {}", v.iter().take(14).map(|x| format!("{} {}", x.0, x.1)).collect::<Vec<_>>().join(", "));
+    let mut p: Vec<(u32, [u32; 3])> = w.log.last_pays.iter().map(|x| (*x.0, *x.1)).collect();
+    let all: u32 = p.iter().map(|x| x.1[0]).sum();
+    println!("things given in return: {} kinds, {all} times; {} times to someone who had no use for it", p.len(), p.iter().map(|x| x.1[2]).sum::<u32>());
+    for (i, name) in [(0, "given most often"), (2, "taken most often without any use for it")] {
+        p.sort_by_key(|x| std::cmp::Reverse((x.1[i], x.0)));
+        println!("{name}:");
+        for x in p.iter().take(6) {
+            let kinds = w.log.last_deals.keys().filter(|k| k.1 == world::deal::Good::Thing(x.0)).count();
+            println!("   {:>5} times for {kinds:>3} kinds of things, {:>3.0}% had it from others, {:>3.0}% had no use for it, {:>6.1} kg | {}", x.1[0], 100.0 * x.1[1] as f32 / x.1[0].max(1) as f32, 100.0 * x.1[2] as f32 / x.1[0].max(1) as f32, w.n.t.get(x.0).can.kg, w.n.name(x.0).chars().take(100).collect::<String>());
+        }
+    }
+}
+
+/// Who goes hungry? One year, homes that had too little for three months or more beside homes that never had.
+fn hungry() {
+    let file = std::env::args().skip_while(|a| a != "--load").nth(1).expect("--load FILE");
+    let mut w = world::world::World::load(&file).unwrap();
+    use std::collections::BTreeMap;
+    let names = ["age of the home (years)", "years in this place", "mouths", "grown people for each mouth", "patches sown last spring", "share of the crop brought in", "crop that stood ripe, months of food", "months of food in store at the start", "most in store during the year", "kept animals", "robbed or lost to others (hours a year)", "food given away (months)", "food got from others (months)", "hours free at the start", "hours a month for one kg of its best food", "people in the same square", "rain compared with other years", "speed of digging", "speed of cutting stalks", "habit of sowing", "habit of storing", "knows that seeds grow"];
+    let look = |w: &world::world::World, h: &world::people::Hearth| -> Vec<f32> {
+        let grown = h.who.iter().filter(|&&i| (180..720).contains(&(w.month - w.people[i as usize].born))).count() as f32;
+        vec![
+            (w.month - h.born) as f32 / 12.0, (w.month - h.since) as f32 / 12.0, h.mouths, grown / h.mouths.max(0.1),
+            w.patches.iter().filter(|p| p.by == h.id && p.sown > 0.0).count() as f32, -1.0, 0.0, h.months_of_food(), 0.0,
+            h.herd.iter().map(|x| x.n).sum(), h.hurt, h.sold_food / (66_000.0 * h.mouths.max(0.5)), h.got_food / (66_000.0 * h.mouths.max(0.5)),
+            h.spare, h.lean.iter().sum::<f32>() / 12.0, w.mouths_at[h.sq as usize], w.wet[h.sq as usize],
+            h.speed[world::things::Task::Dig as usize], h.speed[world::things::Task::CutSoft as usize], h.way_of(world::habits::SOW), h.way_of(world::habits::STORE),
+            world::facts::has(h.facts, world::facts::F::SeedsGrow) as i32 as f32,
+        ]
+    };
+    let mut start: BTreeMap<u32, (Vec<f32>, f32, f32, f32)> = w.alive().map(|h| (h.id, (look(&w, h), 0.0, 0.0, 0.0))).collect();
+    let mut by_month = [0u32; 12];
+    for _ in 0..12 {
+        let before: BTreeMap<u32, f32> = w.alive().map(|h| (h.id, h.seen.ripe)).collect();
+        w.step();
+        let m = w.month.rem_euclid(12) as usize;
+        for h in w.alive() {
+            let Some(x) = start.get_mut(&h.id) else { continue };
+            if h.fed < 0.9 {
+                x.1 += 1.0;
+                by_month[m] += 1;
+            }
+            x.0[8] = x.0[8].max(h.months_of_food());
+            let more = h.seen.ripe - before.get(&h.id).copied().unwrap_or(0.0);
+            if h.seen.ripe > 1.0 {
+                x.2 = x.2.max(h.seen.ripe);
+                x.3 = x.3.max(h.seen.cut);
+            }
+            let _ = more;
+        }
+    }
+    let mut groups: [Vec<Vec<f32>>; 2] = [vec![], vec![]];
+    for (_, (mut v, short, ripe, cut)) in start {
+        if ripe > 20.0 {
+            v[5] = cut / ripe;
+        }
+        v[6] = ripe * 3300.0 / (66_000.0 * v[2].max(0.5));
+        if short >= 3.0 {
+            groups[1].push(v);
+        } else if short == 0.0 {
+            groups[0].push(v);
+        }
+    }
+    println!("year {}: {} homes never short, {} homes short for three months or more; hungry homes by month: {by_month:?}", w.month / 12, groups[0].len(), groups[1].len());
+    println!("{:<44} {:>24}   {:>24}", "", "never short", "short 3 months or more");
+    for (i, n) in names.iter().enumerate() {
+        let q = |g: &Vec<Vec<f32>>| {
+            let mut v: Vec<f32> = g.iter().map(|x| x[i]).filter(|x| *x >= 0.0).collect();
+            v.sort_by(f32::total_cmp);
+            let at = |p: f32| v.get((p * v.len() as f32) as usize).copied().unwrap_or(-1.0);
+            format!("{:>7.2} {:>7.2} {:>7.2}", at(0.25), at(0.5), at(0.75))
+        };
+        println!("{n:<44} {:>24}   {:>24}", q(&groups[0]), q(&groups[1]));
+    }
+}
+
+/// Follow homes that have nothing and have just come to a new place.
+fn wander() {
+    let file = std::env::args().skip_while(|a| a != "--load").nth(1).expect("--load FILE");
+    let mut w = world::world::World::load(&file).unwrap();
+    let poor: Vec<(u32, u32)> = w.hearths.iter().enumerate().filter(|(_, h)| h.alive && h.fed < 0.9 && w.month - h.since <= 2 && h.months_of_food() < 0.2).map(|(i, h)| (i as u32, h.id)).collect();
+    println!("{} of {} homes are hungry, new and without a store", poor.len(), w.alive().count());
+    let step = (poor.len() / 4).max(1);
+    let few: Vec<(u32, u32)> = poor.iter().step_by(step).take(4).copied().collect();
+    let mut lines: Vec<Vec<String>> = vec![vec![]; few.len()];
+    let mut fate = [0u32; 4];
+    let mut moved = 0u32;
+    let mut at: Vec<u16> = poor.iter().map(|p| w.hearths[p.0 as usize].sq).collect();
+    for _ in 0..24 {
+        w.step();
+        for (j, p) in poor.iter().enumerate() {
+            let h = &w.hearths[p.0 as usize];
+            if h.alive && h.id == p.1 && h.sq != at[j] {
+                moved += 1;
+                at[j] = h.sq;
+            }
+        }
+        for (j, p) in few.iter().enumerate() {
+            let h = &w.hearths[p.0 as usize];
+            if !h.alive || h.id != p.1 {
+                lines[j].push(format!("{:>2}: gone", w.month.rem_euclid(12)));
+                continue;
+            }
+            let food: Vec<_> = h.offers.iter().filter(|o| matches!(o.what, world::deal::Good::Food(_))).collect();
+            let all: f32 = h.plan.food.iter().map(|f| f.1).sum::<f32>().max(1.0);
+            let part = |f: &dyn Fn(&world::people::From) -> bool| 100.0 * h.plan.food.iter().filter(|x| f(&x.0)).map(|x| x.1).sum::<f32>() / all;
+            use world::people::From;
+            let wild = format!("{:.0}% wild {:.0}% sown {:.0}% kept {:.0}% others", part(&|x| matches!(x, From::Part(_) | From::Beast(_))), part(&|x| matches!(x, From::Field(_))), part(&|x| matches!(x, From::Kept(_))), part(&|x| matches!(x, From::Others)));
+            let mine = w.patches.iter().filter(|p| p.by == h.id && p.sown > 0.0).count();
+            let wild = format!("{wild} | {mine} patches sown | moves {:.2} | well fed for {:.0}", h.moves, h.belly);
+            lines[j].push(format!("{:>2}: sq {:>3} with {:>4.0} people | ate {:.2} fat {:.2} store {:.1} seed {:.0} | free {:.2} dear {:.1} | food others offered: {} | herd {:.0} | got from others {:.1} | plans {wild}", w.month.rem_euclid(12), h.sq, w.mouths_at[h.sq as usize], h.fed, h.fat, h.months_of_food(), h.seed.iter().sum::<f32>(), h.spare, h.lean[w.month.rem_euclid(12) as usize], food.len(), h.herd.iter().map(|x| x.n).sum::<f32>(), h.got_food / (66_000.0 * h.mouths.max(0.5))));
+        }
+    }
+    for p in &poor {
+        let h = &w.hearths[p.0 as usize];
+        fate[if !h.alive || h.id != p.1 { 0 } else if h.months_of_food() > 3.0 { 3 } else if w.month - h.since > 11 { 2 } else { 1 }] += 1;
+    }
+    println!("two years later: {} gone, {} still moving, {} settled but poor, {} have more than three months of food; {:.1} moves each a year", fate[0], fate[1], fate[2], fate[3], moved as f32 / 2.0 / poor.len().max(1) as f32);
+    for l in lines {
+        println!("---");
+        l.iter().for_each(|x| println!("{x}"));
+    }
+}
+
+/// What becomes of the animals that live with people, over some years.
+fn cattle() {
+    let file = std::env::args().skip_while(|a| a != "--load").nth(1).expect("--load FILE");
+    let mut w = world::world::World::load(&file).unwrap();
+    // Worlds saved before 24 December, evening, counted this in hours and not in hours for each hour taken.
+    w.hearths.iter_mut().filter(|h| h.fear > 10.0).for_each(|h| h.fear /= 30.0);
+    let years = arg("--years", 10.0) as i32;
+    println!("of 100 animals in a year: born | died, neglected, ran off | eaten in hunger, as too many, as young | caught wild | taken alive, taken and eaten; of these in passing, to get even; lost by counting whole ones | how well fed, part of the care they need || animals for each 100 people, share of homes with any; share of those that plan to have more than three; share of food; people per km2");
+    for y in 0..years {
+        w.log.beasts = Default::default();
+        for _ in 0..12 {
+            w.step();
+        }
+        for (i, name) in ["pull", "small"].iter().enumerate() {
+            let c = w.log.beasts[i];
+            let n = (c[10] / 12.0).max(1.0);
+            let p = |x: f64| format!("{:>4.0}", 100.0 * x / n);
+            let mine = |h: &world::people::Hearth| -> f32 { h.herd.iter().filter(|s| (w.k.beasts[s.kind as usize].pull < 1.0) as usize == i).map(|s| s.n).sum() };
+            let homes = w.alive().count() as f32;
+            let with: Vec<_> = w.alive().filter(|h| mine(h) >= 1.0).collect();
+            let more = with.iter().filter(|h| h.herd.iter().any(|s| (w.k.beasts[s.kind as usize].pull < 1.0) as usize == i && h.plan.food.iter().find(|f| f.0 == world::people::From::Kept(s.kind)).map_or(0.0, |f| f.1) / world::plan::kept(&w.k.beasts[s.kind as usize], s.tame, h).0 > 3.0)).count() as f32;
+            let last = w.log.years.last().unwrap();
+            println!("{:>4} {name:<5} {} | {} {} {} | {} {} {} | {} | {} {}; {} {}; {} | {:.2} {:.2} || {:>5.1} {:>3.0}% {:>3.0}% | {:.2} {:.2}", w.month / 12 + 0 * y, p(c[0]), p(c[1]), p(c[2]), p(c[3]), p(c[4]), p(c[5]), p(c[6]), p(c[7]), p(c[8]), p(c[9]), p(c[14]), p(c[15]), p(c[16]), c[11] / c[10].max(1.0), c[12] / c[10].max(1.0), 100.0 * n / w.count() as f64, 100.0 * with.len() as f32 / homes, 100.0 * more / with.len().max(1) as f32, last.kept, w.count() as f32 / (w.land.sq.iter().filter(|s| s.land).count() as f32 * 25.0));
+        }
+    }
+}
+
+/// How homes that had enough come to have nothing: what happened first, over the two years before.
+fn falls() {
+    let file = std::env::args().skip_while(|a| a != "--load").nth(1).expect("--load FILE");
+    let mut w = world::world::World::load(&file).unwrap();
+    if flag("--old-fear") {
+        w.hearths.iter_mut().for_each(|h| h.fear /= 30.0);
+    }
+    use std::collections::BTreeMap;
+    #[derive(Clone, Copy, Default)]
+    struct M { food: f32, sq: u16, hurt: f32, mouths: f32, scare: f32, fed: f32, sown: u32, stay: f32, herd: f32, worth: f32, crop: f32 }
+    let mut past: BTreeMap<u32, Vec<M>> = Default::default();
+    let mut done: std::collections::BTreeSet<u32> = Default::default();
+    let mut first: BTreeMap<String, (u32, f32, Vec<f32>, f32)> = Default::default();
+    let mut shown = 0;
+    let months = 12 * arg("--years", 5.0) as usize;
+    for t in 0..months {
+        w.step();
+        let mut sown: BTreeMap<u32, (u32, f32)> = Default::default();
+        for p in w.patches.iter().filter(|p| p.sown > 0.0 || p.ripe > 0.0) {
+            let e = sown.entry(p.by).or_default();
+            e.0 += 1;
+            e.1 += p.ripe;
+        }
+        for h in w.alive() {
+            let x = sown.get(&h.id).copied().unwrap_or_default();
+            past.entry(h.id).or_default().push(M { food: h.months_of_food(), sq: h.sq, hurt: h.hurt, mouths: h.mouths, scare: h.scare, fed: h.fed, sown: x.0, crop: x.1, stay: h.way_of(world::habits::STAY), herd: h.herd.iter().map(|s| s.n).sum(), worth: h.food.iter().zip(&h.dear).map(|(f, d)| f * d).sum::<f32>() / (66.0 * h.mouths.max(0.5)) });
+        }
+        if t < 24 {
+            continue;
+        }
+        for h in w.alive() {
+            let v = &past[&h.id];
+            if v.len() < 24 || done.contains(&h.id) || h.months_of_food() > 0.2 || h.fed > 0.9 {
+                continue;
+            }
+            let v = &v[v.len() - 24..];
+            let Some(last) = v.iter().rposition(|m| m.food >= 3.0) else { continue };
+            done.insert(h.id);
+            // From the last month with plenty on: the first thing that took more than what they eat.
+            let mut why = "ate it up, nothing new came in".to_string();
+            for j in last + 1..v.len() {
+                let (a, b) = (v[j - 1], v[j]);
+                let gone = a.food * a.mouths / b.mouths.max(0.1) - b.food;
+                if a.sq != b.sq {
+                    why = if a.scare > 0.4 || b.scare > 0.4 { "left in fright".into() } else if a.fed < 0.9 { "left hungry".into() } else { format!("moved on of their own will, {} behind", if a.food > 1.5 { "food left" } else { "little left" }) };
+                    break;
+                }
+                if gone > 1.6 {
+                    why = if b.hurt > a.hurt + 15.0 { "robbed openly or in passing".into() } else if b.mouths > 1.3 * a.mouths { "more mouths".into() } else { "went out in another way (gifts, seed, deals, rot)".into() };
+                    break;
+                }
+            }
+            let e = first.entry(why.clone()).or_default();
+            e.0 += 1;
+            e.1 += v[last].food;
+            e.2.push(v[last].stay);
+            e.3 += v[last].worth / v[last].food;
+            if shown < arg("--show", 6.0) as i32 {
+                shown += 1;
+                println!("home {} ({why}); month by month: food in months, crop standing or sown patches, animals, fright, place", h.id);
+                println!("   {}", v[last.saturating_sub(1)..].iter().map(|m| format!("{:.1}/{}{}/{:.0}{}{}@{}", m.food, m.sown, if m.crop > 0.0 { "r" } else { "" }, m.herd, if m.scare > 0.4 { "!" } else { "" }, if m.fed < 0.9 { "h" } else { "" }, m.sq)).collect::<Vec<_>>().join(" "));
+            }
+        }
+    }
+    let n: u32 = first.values().map(|x| x.0).sum();
+    println!("{n} homes fell from three months of food or more to nothing within two years, in {} years ({} homes now). What came first after the last month with plenty:", months / 12 - 2, w.alive().count());
+    let mut v: Vec<_> = first.into_iter().collect();
+    v.sort_by_key(|x| std::cmp::Reverse(x.1 .0));
+    let mut all: Vec<f32> = w.alive().map(|h| h.way_of(world::habits::STAY)).collect();
+    all.sort_by(f32::total_cmp);
+    println!("  habit of staying, all homes: a tenth below {:.2}, middle {:.2}, a tenth above {:.2}", all[all.len() / 10], all[all.len() / 2], all[all.len() * 9 / 10]);
+    for (k, (c, f, mut stay, worth)) in v {
+        stay.sort_by(f32::total_cmp);
+        println!("  {:>5.1}% {k} (had food for {:.1} months; the middle one's habit of staying {:.2}; a month of store seems worth {:.2} hours for 1,000 kcal)", 100.0 * c as f32 / n as f32, f / c as f32, stay[stay.len() / 2], worth / c as f32);
     }
 }

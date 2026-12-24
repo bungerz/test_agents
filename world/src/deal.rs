@@ -169,7 +169,7 @@ impl World {
             }
             Good::Beast(b) => {
                 let x = &self.k.beasts[b as usize];
-                if !has(h.facts, F::FedStay) || h.moves > 0.3 {
+                if !has(h.facts, F::FedStay) {
                     return h.food_worth(self.food_of[self.k.meat as usize] as usize, 0.4, m) * x.kg * x.meat * 0.5;
                 }
                 let have = h.herd.iter().find(|s| s.kind == b).map_or(0.0, |s| s.n);
@@ -184,6 +184,16 @@ impl World {
         }
     }
 
+    /// Hours to carry so many kg to where the others live, with what they carry with.
+    fn carry(&self, h: &Hearth, to: u16, kg: f32) -> f32 {
+        let km = if h.sq == to { 0.5 } else { self.land.km(h.sq as usize, to as usize) };
+        kg * km / h.speed[Task::Haul as usize].max(HANDS[Task::Haul as usize]) * h.ease_carry()
+    }
+    /// A hut or a wall stays where it stands.
+    fn stands(&self, d: DesignId) -> bool {
+        let t = self.n.t.get(d);
+        t.can.kg > 60.0 && matches!(t.shape, Shape::Shell { .. })
+    }
     /// The cheapest way for `h` to give `o` something worth this many hours to `o`.
     pub fn best_pay(&self, h: &Hearth, o: &Hearth, need: f32, m: usize, for_food: bool) -> Option<Pay> {
         let mut best: Option<Pay> = None;
@@ -201,20 +211,20 @@ impl World {
             if v > 0.0 {
                 let q = need / v;
                 if q < h.food[f] * 0.5 && q < o.mouths * 120.0 {
-                    put(Good::Food(f as u8), q, q * self.worth(h, Good::Food(f as u8), m).max(0.02));
+                    put(Good::Food(f as u8), q, q * self.worth(h, Good::Food(f as u8), m).max(0.02) + self.carry(h, o.sq, q));
                 }
             }
         }
         // Something they wish for.
         for w in &o.plan.wish {
             let v = self.worth(o, Good::Thing(w.d), m);
-            if v <= 0.0 {
+            if v <= 0.0 || h.sq != o.sq && self.stands(w.d) {
                 continue;
             }
             let c = self.has_for(h, w.d);
             let q = (need / v).max(if self.n.t.is_bulk(w.d) { 0.0 } else { 1.0 });
             if q <= w.n * 2.0 && c.0 * q < h.free.max(0.0) + c.1 {
-                put(Good::Thing(w.d), q, c.0 * q);
+                put(Good::Thing(w.d), q, c.0 * q + self.carry(h, o.sq, q * self.n.t.get(w.d).can.kg));
             }
         }
         // Something that others will take from them again.
@@ -229,7 +239,7 @@ impl World {
             if c.0 * q < h.free.max(0.0) + c.1 && q * self.n.t.get(p.d).can.kg.max(1.0) < 200.0 {
                 // What it would bring from others is given up too.
                 let own = h.passed(p.d).map_or(0.0, |x| x.worth * 0.8).min(v * 1.5);
-                put(Good::Thing(p.d), q, (c.0 * q).max(if h.has(p.d) >= q { own * q * 0.9 } else { 0.0 }));
+                put(Good::Thing(p.d), q, (c.0 * q).max(if h.has(p.d) >= q { own * q * 0.9 } else { 0.0 }) + self.carry(h, o.sq, q * self.n.t.get(p.d).can.kg));
             }
         }
         for s in &h.herd {
@@ -283,8 +293,8 @@ impl World {
         for i in 0..h.plan.wish.len() {
             let w = h.plan.wish[i];
             let c = self.has_for(o, w.d).0;
-            if c < FAR {
-                let p = ask(c) + far * h.ease_carry() / w.n.max(1.0);
+            if c < FAR && (h.sq == o.sq || !self.stands(w.d)) {
+                let p = ask(c) + far * h.ease_carry() / w.n.max(1.0) + self.carry(h, o.sq, self.n.t.get(w.d).can.kg);
                 if p < 0.8 * w.cost / w.n {
                     h.remember_offer(offer(Good::Thing(w.d), p), w.cost - p * w.n);
                 }
@@ -297,7 +307,7 @@ impl World {
             for d in [t.on, t.also] {
                 if d < ANY && self.n.t.is_bulk(d) {
                     let (mine, c) = (h.cost_of(d), self.has_for(o, d).0);
-                    let p = ask(c) + self.n.t.get(d).can.kg * 0.02 * far;
+                    let p = ask(c) + self.carry(h, o.sq, self.n.t.get(d).can.kg);
                     if c < FAR && p < 0.7 * mine && p < 100.0 {
                         h.remember_offer(offer(Good::Thing(d), p), (mine.min(100.0) - p) * 0.5);
                     }
@@ -308,10 +318,10 @@ impl World {
         let seen = if o.gear.is_empty() { None } else { Some(o.gear[l.below(o.gear.len())].d) };
         for g in aim.into_iter().chain(seen) {
             let c = self.has_for(o, g).0;
-            if c < FAR && h.cost_of(g) > 2.0 * ask(c) && !self.n.t.is_bulk(g) {
+            if c < FAR && h.cost_of(g) > 2.0 * ask(c) && !self.n.t.is_bulk(g) && (h.sq == o.sq || !self.stands(g)) {
                 let place = self.place(h.sq);
                 let (power, settled) = self.power_of(h, &place);
-                let p = ask(c) + far * h.ease_carry();
+                let p = ask(c) + far * h.ease_carry() + self.carry(h, o.sq, self.n.t.get(g).can.kg);
                 let v = self.gain(h, &place, g, p, &power, settled);
                 if v > 0.05 {
                     h.remember_offer(offer(Good::Thing(g), p), v * 12.0);
@@ -464,6 +474,9 @@ impl World {
             Good::Food(f) => (q * self.worth(o, of.what, m).max(0.05), o.food[f as usize] >= q),
             _ => return None,
         };
+        if h.sq != o.sq && matches!(of.what, Good::Thing(d) if self.stands(d)) {
+            return None;
+        }
         if hours >= FAR || !from_store && (hours > o.free || matches!(of.what, Good::Food(_))) {
             return None;
         }
@@ -490,6 +503,12 @@ impl World {
             o.margin = (o.margin - 0.01).max(0.05);
             return None;
         };
+        // Both have to be carried: heavy things far away cost a lot of hours.
+        let weighs = |g: Good, q: f32| match g { Good::Thing(d) => self.n.t.get(d).can.kg * q, Good::Food(_) => q, _ => 0.0 };
+        let way = self.carry(h, o.sq, weighs(of.what, q) + weighs(p.what, p.q));
+        if way > free.max(0.0) {
+            return None;
+        }
         // What is asked for changes hands.
         let mut other = Traces::default();
         if from_store {
@@ -521,7 +540,8 @@ impl World {
             h.put_gear(d, q, 1.0);
         }
         // And what is given for it.
-        let mut now = 0.0;
+        let mut now = way;
+        tr.used[Task::Haul as usize] += way;
         match p.what {
             Good::Food(f) => {
                 h.food[f as usize] -= p.q;
@@ -539,7 +559,7 @@ impl World {
                 h.take_gear(d, from);
                 if p.q > from {
                     self.made_by(h, d, p.q - from, tr);
-                    now = p.cost * (p.q - from) / p.q;
+                    now += p.cost * (p.q - from) / p.q;
                 }
                 o.put_gear(d, p.q, 1.0);
                 let use_for = o.plan.wish.iter().any(|w| w.d == d) || o.plan.parts.iter().any(|x| x.1 == d);
@@ -560,7 +580,7 @@ impl World {
                 o.stale = true;
             }
             Good::Hands => {
-                now = p.q;
+                now += p.q;
                 o.helped += p.q * 0.9;
             }
             Good::Word => {

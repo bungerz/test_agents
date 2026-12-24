@@ -114,6 +114,9 @@ pub struct Log {
     /// hours by what they went into, for hearths with little and with much at home, and hearth months
     #[serde(skip)]
     pub hours: [[f64; 12]; 3],
+    /// kept animals, those that pull and the others: born, died, not cared for, run off, eaten in hunger, eaten as planned, eaten by chance, caught wild, taken by others alive, taken and eaten, months of animals, months times how well fed, months times part cared for, eaten while the home planned to have fewer than three; of those taken: unseen or in passing, to get even; lost and won by counting whole animals only
+    #[serde(skip)]
+    pub beasts: [[f64; 17]; 2],
     /// kcal brought home this year and last: from each part of a wild plant, each kind of hunted animal, each sown plant, each kind of kept animal
     pub brought: Vec<[f64; 4]>,
     pub last_brought: Vec<[f64; 4]>,

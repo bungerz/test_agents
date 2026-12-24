@@ -27,9 +27,9 @@ A world has **stalled** when none of the five has grown for 500 years beyond a w
 | Village, town, city | 100, 1,000 or 10,000 people live in one square (5 km) and stay. For a town or a city, at least a quarter of them must eat mostly food that others found or grew |
 | Crafts for others | at least 2% of hearths get half their food or more from others in return for work or things |
 | Trade over distance | at least 5% of hearths use a stone or metal that does not occur within the 26 km that people know around them |
-| Money | one kind of thing is given in return at least 50 times a year, for at least 5 kinds of things, and at least half of those who give it did not make it themselves |
+| Money | one kind of thing is given in return at least 50 times a year, for at least 5 kinds of things, at least half of those who give it did not make it themselves, and at least half of those who take it have no use for it themselves. (The last part was missing until 24 December: a clay hut had passed as money) |
 | Respect for what others have ("property") | at least a quarter of all hearths have agreed to leave others' things alone, it is kept at least 4 times out of 5 (counted by thefts among members), and those who break it pay for it |
-| Law | a group of 50 people or more, older than 25 years, has a sentence, something that follows when it is broken, and someone other than the one who suffered carries it out |
+| Law | a group of 50 people or more, older than 25 years, has a sentence, something that follows when one of them breaks it, and someone other than the one who suffered carries it out. (Until 24 December revenge on strangers passed as law too) |
 | Tribute | a group that began under threat, where the first one gets at least 100 hours of work a year from the others, for 10 years or more |
 | Common work | at least 1,000 hours a year go into walls, roads or ditches in one square |
 | Army | 100 grown people or more who said they would stand by each other, with a first one whose word goes |

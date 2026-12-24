@@ -311,6 +311,16 @@ impl World {
         self.gain(&h, &place, d, cost, &power, settled)
     }
 
+    /// For tests: how fast each kind of work would go with this thing in this home, with the animals, water and wind it has.
+    pub fn speeds_at(&mut self, slot: u32, d: DesignId) -> [f32; TASKS] {
+        let h = std::mem::take(&mut self.hearths[slot as usize]);
+        let place = self.place(h.sq);
+        let (power, settled) = self.power_of(&h, &place);
+        let v = speeds(&self.n.t.get(d).can, ALL_FACTS, &power, settled);
+        self.hearths[slot as usize] = h;
+        v
+    }
+
     /// For tests: why does this home not do this work faster? Looks at what the others in the same place use.
     /// Gives how fast it goes now, the fastest thing around as it would work here, and the reason (see `lab why`).
     pub fn why_not(&mut self, slot: u32, t: usize) -> (f32, f32, DesignId, &'static str) {

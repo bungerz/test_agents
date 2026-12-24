@@ -145,6 +145,9 @@ pub fn all_ready(k: &Kinds, foods: &[u16], know: Facts, fire: bool, sp: &[f32; T
     foods.iter().map(|&s| make_ready(k, s, know, sp, fuel, 0.3)).collect()
 }
 
+/// Food that cannot be found is as bad as work that brings so many kcal an hour.
+const MISSING: f32 = 120.0;
+
 pub struct Year<'a> {
     pub k: &'a Kinds,
     pub foods: &'a [u16],
@@ -202,7 +205,8 @@ impl<'a> Year<'a> {
             let hours = h.ease[c] / v.max(1e-6) + haul + 0.05 / sp[0] + b.meat * meat.hours;
             src.push(Src { from: From::Beast(j as u8), rate: kcal / hours, most: kg * kcal * part, start: 0, months: 12 });
         }
-        if has(self.know, F::SeedsGrow) && h.moves < 0.3 {
+        // Those who have been moving about can think of fields too: whoever has sown stays (see `roam`).
+        if has(self.know, F::SeedsGrow) {
             for (j, p) in k.plants.iter().enumerate() {
                 if !p.sow || self.place.fields[j] < 0.05 {
                     continue;
@@ -238,6 +242,10 @@ impl<'a> Year<'a> {
         let mut hours = 0.0;
         let mut missing = need * 12.0;
         for s in src.iter() {
+            // What brings less for an hour than going without costs is left alone.
+            if s.rate < MISSING {
+                break;
+            }
             let mut left = s.most;
             let mut got = 0.0;
             for m in 0..s.months {
@@ -259,7 +267,7 @@ impl<'a> Year<'a> {
             }
         }
         // Food that cannot be found counts as very hard work.
-        (hours + missing.max(0.0) / 120.0) / 12.0
+        (hours + missing.max(0.0) / MISSING) / 12.0
     }
 }
 

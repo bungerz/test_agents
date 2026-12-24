@@ -519,6 +519,10 @@ impl<'a> Planner<'a> {
         let mut open = [need; 12];
         let mut foods = vec![];
         for s in &src {
+            // Going without counts as 150 kcal an hour: nobody does work that brings less.
+            if s.rate < 150.0 {
+                break;
+            }
             let mut left = s.most * 12.0;
             let mut got = 0.0;
             for m in 0..s.months {

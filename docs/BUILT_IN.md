@@ -19,6 +19,7 @@ Everything people start with is on this page. If something is in the world's cod
 - **Marks:** a scratch can stand for a thought. The first ones cost little and say little. To say more takes more signs, and years to learn them. Only those who know the same signs can read them.
 - **Keeping others in mind:** about 40 others one by one, and about 60 in a group. In bigger groups much goes unseen, unless marks help.
 - Practice makes quicker.
+- **Taking from others:** they learn how much trouble follows for each hour's worth taken. A live animal at someone's home is soon recognised.
 - **Feelings:** wish for food, warmth, dryness, soft and hot food, rest. Fright. Anger when something they counted on is gone. Compassion for a hungry friend, thanks towards who helps, a good name for who gives. Fondness for kin, mates and those they meet in peace. The wish to be admired: what is shiny, clear, exact and rarely seen is liked, and who has it is liked more.
 - **How a couple forms:** a woman without a man chooses one. Near, healthy, of like age and well-off counts for him, women who live with him already count against him. Only close kin are out. There is no limit on how many.
 - **Speech:** they can promise, swap, say "if", "whoever" and "each", and talk about what others do.

@@ -242,7 +242,7 @@ impl World {
     pub fn new_hearth(&mut self, sq: u16, who: Vec<u32>) -> u32 {
         let h = Hearth {
             id: self.next_hearth, alive: true, born: self.month, sq, since: self.month, who, craft: vec![0.0; BROAD], ease: (0..BROAD).map(|c| crate::ways::eased(c, 0.0)).collect(), speed: HANDS, load: [2.0; TASKS],
-            lean: [0.6; 12], round: [(sq, 9.0); 12], fat: 0.4, fed: 1.0, spare: 0.3, moves: 0.3, stale: true, yields: [0.0; SOWN], safe: 0.9, fear: 15.0, raid: 0.7, hurt: 20.0, band: 6.0, usual: 50.0, honest: 0.5, heard_from: NOBODY, margin: 0.3, own_speed: HANDS, well: -10.0, before: -10.0, ..Default::default()
+            lean: [0.6; 12], round: [(sq, 9.0); 12], fat: 0.4, fed: 1.0, spare: 0.3, moves: 0.3, stale: true, yields: [0.0; SOWN], safe: 0.9, fear: 0.5, raid: 0.7, hurt: 20.0, band: 6.0, usual: 50.0, honest: 0.5, heard_from: NOBODY, margin: 0.3, own_speed: HANDS, well: -10.0, before: -10.0, ..Default::default()
         };
         self.next_hearth += 1;
         let slot = match self.free_hearths.pop() {

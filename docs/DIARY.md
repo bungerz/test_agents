@@ -128,3 +128,33 @@ With 60 people the search finds no way to feed everyone, even with 300,000 tries
 - Families without any crop, often the hungriest, never thought of sowing more.
 
 Now a family remembers the most it ever needed, and that memory fades over about ten years. Families that found one another tell each other of hard years. The number for how much is sown is still theirs: from a seventh it rose to 0.29 in 24 years, from five times too much it fell to 2.65. Neither had settled by then.
+
+## 24 December 2026, night: two of my names were wrong, and every ox was stolen once a year
+
+**Two false successes of mine.** I built staged worlds in which something only looks like money, law, tribute or a city. My own definitions failed on two of them:
+
+- *Law:* taking revenge on strangers passed as law. Now there must be a rule about what happens when one of their own breaks a promise. At year 350 the three worlds had 7, 5 and 5 groups with "law". By the stricter mark it is 0, 0 and 1.
+- *Money:* clay huts that people live in passed as money. Now at least half of those who take the thing must have no use for it themselves. World 1 no longer has money. Worlds 2 and 3 do: copper vessels, given for 43 and 42 kinds of things.
+
+The page still shows the old names until it is made anew.
+
+**Work that was free, again.** Huts and heavy things changed hands over any distance at no cost. Now weight and way cost hours, and a hut stays where it stands.
+
+**Why herds fall.** In all three worlds kept animals gave a third of the food around year 300 and a tenth or less by year 400. Without oxen no driven mills and ploughs. I counted what becomes of every animal (`lab cattle`). Of 100 oxen in world 2, 82 to 108 were taken by other people each year. So every ox was stolen about once a year.
+
+- My first guess was that a stolen ox was too easy to hide. True, but not the reason: with that repaired, 56 to 83 of 100 were still taken.
+- The reason: people had learned one number for the trouble that taking brings, the same for an apple and for an ox. Now they learn how much trouble follows for each hour's worth taken. After that 7 to 18 of 100 are taken in a year.
+
+The same 40 years, from year 350, one future each:
+
+| World | People, before and after the repair | Food from kept animals | Ways of making things in use |
+|---|---|---|---|
+| 1 | 12,900 and 20,300 | 28% and 39% | 632 and 842 |
+| 2 | 20,800 and 21,500 | 15% and 29% | 900 and 1,077 |
+| 3 | 22,300 and 24,400 | 7% and 20% | 1,019 and 1,228 |
+
+**Why homes with food went hungry.** I followed homes that had food for three months and nothing within two years (`lab falls`). Two in five had simply walked away from their food. The way they compared places had a mistake: when game was scarce, they counted running after the last deer as if they had to do it, however long it took. So a poor place looked far worse than going without. Now nobody hunts for more than going without costs. Homes that fall so in three years: 217 instead of 480. Those who walk away from their food: 1 in 100 of them instead of 38.
+
+Both mistakes were mine, in how people reckon, and neither had to do with what they want. Whether worlds climb higher now is not known yet. Three new worlds are growing from year 0.
+
+**Two wrong guesses, for the record.** People who move often could not plan fields or keep animals, because my code said so. Nature doesn't, so I took it out. It changed nothing that I could measure in 30 years.

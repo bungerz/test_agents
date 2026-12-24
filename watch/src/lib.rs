@@ -112,8 +112,9 @@ fn follows(r: &Rule) -> bool {
 fn kept(p: &Pact, i: usize) -> bool {
     p.kept[i][0] > 4.0 * p.kept[i][1] && p.kept[i][0] > 0.2
 }
+/// Revenge on strangers who rob one of us is not law: something of what they promised each other has to be broken.
 fn has_law(w: &World, p: &Pact) -> bool {
-    folk(w, p) >= 50 && w.month - p.born > 25 * 12 && p.rules.iter().enumerate().any(|(i, r)| follows(r) && r.who != Who::Sufferer && kept(p, i)) && p.rules.iter().any(|r| !follows(r))
+    folk(w, p) >= 50 && w.month - p.born > 25 * 12 && p.rules.iter().enumerate().any(|(i, r)| r.when == When::Broken && follows(r) && r.who != Who::Sufferer && kept(p, i)) && p.rules.iter().any(|r| !follows(r))
 }
 
 /// Which names fit this year. `far`: stuffs in use that nobody can fetch from where they live.
@@ -163,7 +164,8 @@ pub fn names(w: &mut World) -> Vec<Named> {
     for (&d, p) in &w.log.last_pays {
         let kinds = w.log.last_deals.keys().filter(|k| k.1 == world::deal::Good::Thing(d)).count();
         let other = p[1] as f32 / p[0].max(1) as f32;
-        let score = if kinds >= 5 && other >= 0.5 { p[0] + 1_000_000 } else { p[0] };
+        // Money is taken by people who have no use for it, only to pass it on.
+        let score = if kinds >= 5 && other >= 0.5 && 2 * p[2] >= p[0] { p[0] + 1_000_000 } else { p[0] };
         if score > best.0 {
             best = (score, d, kinds, other, p[2] as f32 / p[0].max(1) as f32);
         }
@@ -196,6 +198,10 @@ pub fn names(w: &mut World) -> Vec<Named> {
     let largest = live.iter().map(|p| folk(w, p)).max().unwrap_or(0);
     say("state", state > 0, format!("largest group: {largest} of {people} people; most layers: {}", live.iter().map(|p| layers(w, p)).max().unwrap_or(0)));
     w.places = before;
+    // Records of the last year outlive the people. Names do not.
+    if people == 0 {
+        out.iter_mut().for_each(|n| n.fits = false);
+    }
     out
 }
 

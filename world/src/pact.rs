@@ -1189,7 +1189,7 @@ impl World {
                             }
                         } else {
                             for &y in &to {
-                                let got = self.seize(y, doer, v / to.len() as f32, 100.0);
+                                let got = self.seize(y, doer, v / to.len() as f32, 100.0, l);
                                 self.tally(p, y, got.won);
                                 cost += got.lost;
                             }
@@ -1211,7 +1211,7 @@ impl World {
                     }
                 }
                 let h = &mut self.hearths[doer as usize];
-                h.fear += 0.3 * (cost - h.fear);
+                h.fear += 0.3 * ((cost / hours.max(3.0)).min(10.0) - h.fear);
                 h.feel(goes[0], id, -0.1, -0.05, month);
                 self.log.now.punished += 1;
             }
@@ -1226,7 +1226,7 @@ impl World {
                     }
                 }
                 p.kept[n][0] += 1.0;
-                self.hearths[doer as usize].fear += 5.0;
+                self.hearths[doer as usize].fear += 0.2;
                 self.log.now.punished += 1;
             }
             Do::Teach => {
