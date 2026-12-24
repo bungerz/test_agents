@@ -297,6 +297,55 @@ impl World {
         out
     }
 
+    /// For tests: why does this home not do this work faster? Looks at what the others in the same place use.
+    /// Gives how fast it goes now, the fastest thing around as it would work here, and the reason (see `lab why`).
+    pub fn why_not(&mut self, slot: u32, t: usize) -> (f32, f32, DesignId, &'static str) {
+        let h = self.hearths[slot as usize].clone();
+        let place = self.place(h.sq);
+        let beasts = pulling(&self.k, &h);
+        let settled = h.moves < 0.1;
+        let power = if settled { Power { beasts: if has(h.facts, F::BeastsPull) { beasts } else { 0.0 }, ..place.power } } else { Power::default() };
+        let now = h.speed[t];
+        let mut best = (now * 1.3, NONE, NOBODY);
+        for &o in &self.here[h.sq as usize] {
+            for g in &self.hearths[o as usize].gear {
+                let v = speeds(&self.n.t.get(g.d).can, ALL_FACTS, &power, settled)[t];
+                if v > best.0 {
+                    best = (v, g.d, o);
+                }
+            }
+        }
+        if best.1 == NONE {
+            return (now, now, NONE, "nobody around is faster");
+        }
+        let d = best.1;
+        let wish = h.plan.wish.iter().any(|w| speeds(&self.n.t.get(w.d).can, ALL_FACTS, &power, settled)[t] > now * 1.2 && h.has(w.d) < 0.34);
+        let known: Vec<(DesignId, f32)> = h.plan.cost.iter().filter(|m| m.hours < FAR && speeds(&self.n.t.get(m.d).can, ALL_FACTS, &power, settled)[t] > now * 1.2).map(|m| (m.d, m.hours)).collect();
+        let why = if wish {
+            "wants one, has not made it yet"
+        } else if !known.is_empty() {
+            // Hours a month it saves, less what making it anew costs.
+            let pays = known.iter().any(|&(d, c)| {
+                let x = self.n.t.get(d).can;
+                let v = speeds(&x, ALL_FACTS, &power, settled)[t];
+                let months = self.n.t.months(d).min(if x.kg > 6.0 { 1.0 / h.moves.max(0.001) } else { 1e9 });
+                h.load[t] * (1.0 - now / v) > 1.2 * c * share(x.life, months, h.load[t].max(1.0)) * h.load[t].max(1.0) + 0.5
+            });
+            if pays { "could make one, thinks it would pay, does not plan it" } else { "could make one, not worth the trouble" }
+        } else {
+            let o = self.hearths[best.2 as usize].clone();
+            let cost = o.cost_of(d) * 1.2;
+            if cost >= FAR {
+                "the other could not make another"
+            } else if self.gain(&h, &place, d, cost, &power, settled) <= 0.05 {
+                "does not know how, not worth the trouble"
+            } else {
+                "does not know how, it would pay"
+            }
+        };
+        (now, best.0, d, why)
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn one_try(&mut self, h: &mut Hearth, place: &Place, p: u32, left: &mut f32, tr: &mut Traces, l: &mut Luck) {
         let know = h.facts;
@@ -397,6 +446,20 @@ impl World {
             }
         }
         h.stale = true;
+        // They keep what they made. What they took from their own things for it is used up.
+        let mut new: Vec<DesignId> = vec![];
+        for s in &steps {
+            let Ok(o) = self.n.look(s) else { continue };
+            for &(x, q) in &self.n.outcome(o).uses {
+                if !new.contains(&x) && h.has(x) > 0.3 && h.cost_of(x) > 2.0 {
+                    h.take_gear(x, q.min(h.has(x)));
+                }
+            }
+            new.push(self.n.outcome(o).made[0].0);
+        }
+        h.give_gear(d, 1.0);
+        self.grip(h, place);
+        self.ready_again(h);
     }
 
     /// Hours for a chain of steps, with this hearth's tools and skill, and the last thing made.
@@ -558,7 +621,8 @@ impl World {
         }
         let place = self.place(h.sq);
         let settled = h.moves < 0.1;
-        let power = if settled { place.power } else { Power::default() };
+        let beasts = if has(h.facts, F::BeastsPull) { pulling(&self.k, h) } else { 0.0 };
+        let power = if settled { Power { beasts, ..place.power } } else { Power::default() };
         // Of a few things seen, the one that would help most.
         let mut best = (0.05, NONE);
         for _ in 0..4 {

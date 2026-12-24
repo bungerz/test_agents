@@ -608,6 +608,8 @@ impl World {
             if t == Task::Haul {
                 hope[i] += chores(h, &place, &h.speed, wood_km, walls) - chores(h, &place, &with, wood_km, walls);
             }
+            // What they really spend their days on counts, whatever they had planned.
+            hope[i] = hope[i].max(h.load[i] * (1.0 - h.speed[i] / with[i]));
         }
         for t in 0..TASKS {
             let d = tool[t];
@@ -638,6 +640,7 @@ impl World {
                     gain += (h.load[i] + 0.3) * (1.0 - h.speed[i] / with[i]);
                 }
             }
+            gain = gain.max((0..TASKS).map(|i| h.load[i] * (1.0 - h.speed[i] / with[i])).sum::<f32>());
             let c = s.cost[d as usize];
             let month = c * share(g.can.life, lasts(n, d), load[t]) * load[t];
             if gain > month && !wish.iter().any(|w| w.d == d) {

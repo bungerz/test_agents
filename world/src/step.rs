@@ -328,10 +328,15 @@ impl World {
         h.helped = 0.0;
         let mut left = total;
         let mut tr = Traces::default();
+        // First of all the few things that give back their trouble within weeks.
+        self.make_another(h, &place);
+        self.make_things(h, &place, &mut left, &mut tr, true);
+        let first = total - left;
 
         let class = { let kcal: f32 = (0..self.foods.len()).map(|f| h.food[f] * h.ready.get(f).map_or(0.0, |r| r.kcal)).sum(); let x = kcal / (66_000.0 * mouths.max(0.5)); if x < 1.0 { 0 } else if x < 5.0 { 1 } else { 2 } };
         self.log.hours[class][11] += 1.0;
         self.log.hours[class][10] += total as f64;
+        self.log.hours[class][4] += first as f64;
         // Water, wood, carrying; keeping warm.
         let want = wants(h, &place);
         let have: [f32; WANTS] = std::array::from_fn(|g| h.gear.iter().map(|i| good_for(&self.n.t.get(i.d).can, g, ALL_FACTS) * i.n.min(1e6)).sum::<f32>());
@@ -397,7 +402,7 @@ impl World {
         // Things.
         let clock = std::time::Instant::now();
             self.pay_hired(h, &mut left, &mut tr);
-            self.make_things(h, &place, &mut left, &mut tr);
+            self.make_things(h, &place, &mut left, &mut tr, false);
             if self.knobs.deals {
                 let clock = std::time::Instant::now();
                 self.make_to_pass_on(h, &mut left, &mut tr);
@@ -1148,9 +1153,13 @@ impl World {
         h.herd = herd;
     }
 
-    /// Makes what is worth its trouble, as far as there is time.
-    fn make_things(&mut self, h: &mut Hearth, place: &Place, left: &mut f32, tr: &mut Traces) {
+    /// Makes what is worth its trouble, as far as there is time. `soon`: only what gives back its trouble within six weeks.
+    fn make_things(&mut self, h: &mut Hearth, place: &Place, left: &mut f32, tr: &mut Traces, soon: bool) {
         let mut changed = false;
+        // What nobody wants any more is left unfinished.
+        if h.doing.map_or(false, |x| !h.plan.wish.iter().any(|w| w.d == x.0)) {
+            h.doing = None;
+        }
         for i in 0..h.plan.wish.len() {
             let w = h.plan.wish[i];
             if w.cost <= 0.0 {
@@ -1164,7 +1173,7 @@ impl World {
             }
             let hours = w.cost * missing / w.n;
             let months = self.n.t.months(w.d).min(if self.n.t.get(w.d).can.kg > 6.0 { 1.0 / h.moves.max(0.01) } else { 60.0 }).min(60.0);
-            if w.gain * months < hours {
+            if w.gain * months < hours || soon && (w.gain * 1.5 < hours || hours > 0.2 * *left) {
                 continue;
             }
             // Parts that come from others are fetched first.
@@ -1248,7 +1257,7 @@ impl World {
             }
         }
     }
-    fn ready_again(&mut self, h: &mut Hearth) {
+    pub(crate) fn ready_again(&mut self, h: &mut Hearth) {
         let fuel = 0.03 + 0.8 * h.ease[CARRY] / h.speed[Task::Haul as usize];
         h.ready = all_ready(&self.k, &self.foods, h.facts, h.has_fire, &h.speed, fuel);
     }
@@ -1372,6 +1381,41 @@ impl World {
             }
             self.grip(h, place);
             self.ready_again(h);
+        }
+    }
+
+    /// Some work goes much slower than it has to, because a tool broke or is gone: they put a new one on their list,
+    /// the one that is now worth most for its trouble.
+    fn make_another(&mut self, h: &mut Hearth, place: &Place) {
+        let lost = |h: &Hearth, t: usize| h.load[t] > 0.5 && 1.0 / h.speed[t] > 1.25 * h.plan.each[t];
+        if !(0..TASKS).any(|t| lost(h, t)) {
+            return;
+        }
+        let settled = h.moves < 0.1;
+        let beasts = if has(h.facts, F::BeastsPull) { pulling(&self.k, h) } else { 0.0 };
+        let power = if settled { Power { beasts, ..place.power } } else { Power::default() };
+        for t in 0..TASKS {
+            if !lost(h, t) || h.plan.wish.iter().any(|w| self.n.t.get(w.d).speed[t] > h.speed[t] * 1.2 && h.has(w.d) < 0.34) {
+                continue;
+            }
+            let mut best = (1.0 / h.speed[t] * 0.97, NONE, 0.0, 0.0);
+            for m in &h.plan.cost {
+                let g = self.n.t.get(m.d);
+                if m.hours >= FAR || g.speed[t] <= HANDS[t] * 1.02 {
+                    continue;
+                }
+                let sp = if driven(&g.can, &power) { speeds(&g.can, ALL_FACTS, &power, settled) } else { g.speed };
+                let life = self.n.t.months(m.d).min(if g.can.kg > 6.0 { 1.0 / h.moves.max(0.001) } else { 1e9 });
+                let month = m.hours * share(g.can.life, life, h.load[t].max(1.0)) * h.load[t].max(1.0);
+                let e = (1.0 + month / h.load[t].max(1.0)) / sp[t];
+                if e < best.0 {
+                    let saves: f32 = (0..TASKS).map(|i| h.load[i] * (1.0 - h.speed[i] / sp[i]).max(0.0)).sum();
+                    best = (e, m.d, saves - month, m.hours);
+                }
+            }
+            if best.1 != NONE && best.2 > 0.0 && !h.plan.wish.iter().any(|w| w.d == best.1) {
+                h.plan.wish.insert(0, Wish { d: best.1, n: 1.0, gain: best.2, cost: best.3 });
+            }
         }
     }
 

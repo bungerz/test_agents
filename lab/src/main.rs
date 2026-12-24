@@ -63,6 +63,8 @@ fn main() {
                 }
             }
         }
+        "why" => why(),
+        "lost" => lost(),
         "stamp" => {
             for f in std::env::args().skip(2) {
                 let w = world::world::World::load(&f).unwrap();
@@ -926,6 +928,96 @@ fn reach() {
             if seen.iter().filter(|x| **x == g.0).count() < 2 && seen.len() < 12 {
                 seen.push(g.0);
                 println!("   {:>9} saves {:>5.1} h a month, takes {:>6.0} h: {}", g.0.map_or("-".into(), |t| format!("{:?}", world::things::ALL_TASKS[t])), g.1, g.2, g.3.chars().take(170).collect::<String>());
+            }
+        }
+    }
+}
+
+/// Why do people not use the better tool that others around them have?
+fn why() {
+    use world::things::Task;
+    let file = std::env::args().skip_while(|a| a != "--load").nth(1).expect("--load FILE");
+    let mut w = world::world::World::load(&file).unwrap();
+    let homes: Vec<u32> = (0..w.hearths.len() as u32).filter(|&i| w.hearths[i as usize].alive).collect();
+    let beasts = homes.iter().filter(|&&i| world::plan::pulling(&w.k, &w.hearths[i as usize]) >= 1.0).count();
+    println!("year {}, {} homes, {} with a beast that can pull", w.month / 12, homes.len(), beasts);
+    for t in [Task::Haul, Task::Dig, Task::Grind, Task::Far, Task::Near, Task::Snare] {
+        let mut by: std::collections::BTreeMap<&str, (usize, f32, f32, std::collections::HashMap<u32, usize>)> = Default::default();
+        let mut hours = 0.0;
+        for &i in &homes {
+            let load = w.hearths[i as usize].load[t as usize];
+            let (now, best, d, reason) = w.why_not(i, t as usize);
+            let x = by.entry(reason).or_default();
+            x.0 += 1;
+            x.1 += load;
+            x.2 += load * (1.0 - now / best);
+            *x.3.entry(d).or_default() += 1;
+            hours += load;
+        }
+        println!("{t:?}: {:.1} h a month for each home", hours / homes.len() as f32);
+        // A few of them from near.
+        let mut shown = 0;
+        for &i in homes.iter().skip(homes.len() / 7).step_by(5) {
+            if shown >= arg("--look", 0.0) as usize || !matches!(t, Task::Haul | Task::Dig | Task::Grind | Task::Far) {
+                break;
+            }
+            let (now, best, d, reason) = w.why_not(i, t as usize);
+            if !reason.contains("does not plan it") && !reason.contains("wants one") || w.hearths[i as usize].load[t as usize] < 20.0 {
+                continue;
+            }
+            shown += 1;
+            let h = &w.hearths[i as usize];
+            let m = h.plan.tool[t as usize];
+            let cost = h.cost_of(m);
+            let wish = h.plan.wish.iter().find(|x| x.d == m);
+            println!("    home {i}: {reason}: {:.0} h at {now:.2}, theirs {best:.2} ({}); plans {} ({:.2}, {:.0} h, {:.0} h of use, {:.0} months), hope {:.1}, wish {:?} place {:?} of {}, doing {:?}, plan {} months old, moves {:.2}", h.load[t as usize], w.n.name(d).chars().take(60).collect::<String>(), if m == u32::MAX { "nothing".into() } else { w.n.name(m).chars().take(60).collect::<String>() }, if m == u32::MAX { 0.0 } else { w.n.t.get(m).speed[t as usize] }, cost, if m == u32::MAX { 0.0 } else { w.n.t.get(m).can.life }, if m == u32::MAX { 0.0 } else { w.n.t.months(m) }, h.plan.hope[t as usize], wish.map(|x| (x.gain, x.cost)), h.plan.wish.iter().position(|x| x.d == m), h.plan.wish.len(), h.doing.map(|x| x.1), w.month - h.plan.month, h.moves);
+        }
+        let mut v: Vec<_> = by.into_iter().collect();
+        v.sort_by(|a, b| b.1.2.total_cmp(&a.1.2));
+        for (r, (n, h, lost, things)) in v {
+            let top = things.iter().max_by_key(|x| (*x.1, *x.0)).unwrap();
+            println!("  {:>3.0}% of homes, {:>5.1} h each, {:>5.1} h too many: {r}{}", 100.0 * n as f32 / homes.len() as f32, h / n as f32, lost / n as f32, if *top.0 == u32::MAX { String::new() } else { format!(" | mostly {}", w.n.name(*top.0)) });
+        }
+    }
+}
+
+/// The best things anyone ever made for each kind of work: does anyone still know how, does anyone use them?
+fn lost() {
+    use world::facts::ALL_FACTS;
+    use world::things::*;
+    let file = std::env::args().skip_while(|a| a != "--load").nth(1).expect("--load FILE");
+    let w = world::world::World::load(&file).unwrap();
+    let mut know = vec![0u32; w.ideas.list.len()];
+    let mut uses: std::collections::HashMap<u32, u32> = Default::default();
+    for h in w.alive() {
+        for &i in &h.ways {
+            know[i as usize] += 1;
+        }
+        for g in h.gear.iter().filter(|g| g.n >= 0.34) {
+            *uses.entry(g.d).or_default() += 1;
+        }
+    }
+    println!("year {}, {} homes", w.month / 12, w.alive().count());
+    for (what, power) in [("by hand", Power::default()), ("with two oxen", Power { beasts: 2.0, ..Power::default() }), ("with a stream", Power { water: 150.0, ..Power::default() })] {
+        for t in [Task::Haul, Task::Dig, Task::Grind, Task::Far, Task::Snare, Task::Near, Task::Weave, Task::Carve] {
+            let mut v: Vec<(f32, usize)> = w.ideas.list.iter().enumerate().filter(|(_, x)| (x.made as usize) < w.n.t.list.len()).map(|(i, x)| (speeds(&w.n.t.get(x.made).can, ALL_FACTS, &power, true)[t as usize], i)).collect();
+            v.sort_by(|a, b| b.0.total_cmp(&a.0));
+            let used = w.alive().flat_map(|h| h.gear.iter()).filter(|g| g.n >= 0.34).map(|g| speeds(&w.n.t.get(g.d).can, ALL_FACTS, &power, true)[t as usize]).fold(0.0, f32::max);
+            let typical = { let mut u: Vec<f32> = w.alive().map(|h| h.gear.iter().filter(|g| g.n >= 0.34).map(|g| speeds(&w.n.t.get(g.d).can, ALL_FACTS, &power, true)[t as usize]).fold(world::things::HANDS[t as usize], f32::max)).collect(); u.sort_by(f32::total_cmp); u[u.len() / 2] };
+            println!("{t:?} {what}: the usual home {typical:.2}, the best in use {used:.2}, ever made:");
+            let mut last = f32::MAX;
+            let mut n = 0;
+            for (s, i) in v {
+                if s > last * 0.93 {
+                    continue;
+                }
+                last = s;
+                n += 1;
+                if n > arg("--top", 4.0) as usize || s <= typical * 1.1 {
+                    break;
+                }
+                let x = &w.ideas.list[i];
+                println!("   {s:>8.2}  found in year {:>4}, at most {:>4} homes ever, last seen in {:>4}, {:>4} know the last step now, {:>4} have it | {}", x.month / 12, x.peak, x.last, know[i], uses.get(&x.made).copied().unwrap_or(0), w.n.name(x.made).chars().take(150).collect::<String>());
             }
         }
     }

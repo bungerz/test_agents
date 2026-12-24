@@ -71,3 +71,17 @@ The worlds have not climbed higher from this yet. After 100 years with the longe
 Also repaired:
 - A rare crash. Families short of time could herd for less than zero hours, which made their practice meaningless. It took a replay of the exact old world to see it; my first guess was wrong.
 - Watching a world changed it a little. Now a test makes sure that it does not.
+
+## 24 December 2026, evening: inventions were being lost
+
+Four fresh worlds with everything on reached 8 to 9 storeys and then stood still for 300 to 400 years, with no more people after year 500. Oxen had become tame (370 to 990 homes kept them), yet the usual home still carried with bare hands and ground its seeds with a knife in year 1,200.
+
+Two new checks showed why. `lab why` asks each home why it does not use the better tool that others around it have. `lab lost` lists the best things ever made and what became of them. In world 1 a mill turned by a stream was invented in year 438. It ground 147 times as fast as the usual home does. No home ever used it, and nobody knows it today. This was the plan's fourth question, "is it passed on?", and the test for it (*Kept*) had never been run.
+
+All five causes were mistakes of mine:
+
+1. Whoever invented something built it and paid the hours, and then the thing vanished. Only the idea was kept. So no neighbour ever saw it. Now they keep what they made, and the parts they took from their own things are used up.
+2. A tool that broke was not replaced before the next yearly plan.
+3. A tool was judged by the work people had planned, not by the work they really did. Someone could hunt 71 hours a month and find a bow useless.
+4. A half-finished thing that nobody wanted any more blocked every other long piece of work for good.
+5. People who looked at others' tools forgot that they had oxen themselves.
