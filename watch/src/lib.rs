@@ -53,7 +53,7 @@ pub fn height(w: &mut World) -> Height {
         }
     }
     // Wood gives about 4,000 kcal a kg. An hour of a grown animal's work is about 400.
-    h.energy = (y.burned * 4000.0 + y.pulled * 400.0) / (y.people.max(1) as f32 * 365.0);
+    h.energy = (y.burned * 4000.0 + y.pulled) / (y.people.max(1) as f32 * 365.0);
     h
 }
 

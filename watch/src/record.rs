@@ -195,6 +195,10 @@ pub struct Record {
     pub tops: Vec<(String, u32)>,
     /// every year: people, born, died, died hungry
     pub people: Vec<(i32, u32, u32, u32, u32)>,
+    /// sicknesses that killed most: animal it came from, first and last year, how many had it, how many died
+    pub ills: Vec<(String, i32, i32, u32, u32)>,
+    /// first year in which signs could say how many, who and what, anything (-1: never)
+    pub marks: [i32; 3],
 }
 
 pub fn finish(w: &mut World, years: Vec<Snapshot>) -> Record {
@@ -242,8 +246,27 @@ pub fn finish(w: &mut World, years: Vec<Snapshot>) -> Record {
     }).filter(|x| !x.1.is_empty()).collect();
     let land = Land { w: l.w, h: l.h, side_km: 5.0, stones, squares: l.sq.iter().map(|s| (s.land as u8, s.height as i32, s.warm.round() as i32, s.rain.round() as i32, (s.river * 10.0).round() / 10.0, (s.open * 100.0).round() / 100.0, (s.soil * 100.0).round() / 100.0)).collect() };
     let names = names(w).iter().map(|n| n.name).collect();
+    let mut ill: BTreeMap<u32, (u32, i32, i32, u32, u32)> = BTreeMap::new();
+    let mut marks = [-1; 3];
+    for (m, _, e) in &w.log.events {
+        match e {
+            Event::Sickness { id, beast, cases, dead, .. } => {
+                let x = ill.entry(*id).or_insert((*beast, m / 12, m / 12, 0, 0));
+                (x.2, x.3, x.4) = (m / 12, *cases, *dead);
+            }
+            Event::Marks { said, .. } if (1..=3).contains(said) => {
+                for s in &mut marks[..*said as usize] {
+                    if *s < 0 { *s = m / 12; }
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut ills: Vec<_> = ill.into_values().map(|x| (w.k.beasts.get(x.0 as usize).map_or(String::new(), |b| b.name.to_string()), x.1, x.2, x.3, x.4)).collect();
+    ills.sort_by(|a, b| b.4.cmp(&a.4).then(a.1.cmp(&b.1)));
+    ills.truncate(8);
     let people = w.log.years.iter().map(|y| (y.year, y.people, y.born, y.died, y.starved)).collect();
-    Record { seed: w.seed, names, land, years, facts, ideas, tops, people }
+    Record { seed: w.seed, names, land, years, facts, ideas, tops, people, ills, marks }
 }
 
 pub fn write(r: &Record, path: &str) {

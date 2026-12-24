@@ -28,7 +28,7 @@ def pack(r):
             "things": y["things"][:8], "pays": y["pays"][:3], "habits": y["habits"], "count": y["group_count"],
             "groups": [{"id": g["id"], "born": g["born"], "people": g["people"], "hearths": g["hearths"], "inside": len(g["inside"]), "above": len(g["above"]), "forced": g["forced"], "words": g["words"]} for g in y["groups"][:6]],
         })
-    return {"seed": r["seed"], "names": NAMES, "land": r["land"], "years": years, "facts": r["facts"], "ideas": r["ideas"], "tops": r["tops"][:24]}
+    return {"seed": r["seed"], "names": NAMES, "land": r["land"], "years": years, "facts": r["facts"], "ideas": r["ideas"], "tops": r["tops"][:24], "ills": r.get("ills", []), "marks": r.get("marks", [-1] * 3)}
 
 out = sys.argv[1]
 os.makedirs(out, exist_ok=True)

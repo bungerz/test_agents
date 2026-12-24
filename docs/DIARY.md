@@ -93,3 +93,18 @@ Three more mistakes turned up while looking at single homes, two of which gave w
 - A handful of earth at home made people believe that all the earth for a house lay ready. They then waited for someone to sell them the rest, for good.
 
 Without the free hours young worlds grow more slowly: 1,900 people in year 200 in both worlds tried, instead of 3,700 and 2,400.
+
+**Useful things hardly spread.** The worlds with inventions kept had far more ways of making things (834 to 1,276 around year 430) but stood no higher: 6 to 7 storeys. A new look, storey by storey (`lab deep`, `lab spread`), showed why. In world 1 a mill found in year 365 would have helped 74 of 100 homes. 35 years later 38 of 3,514 homes had one. Even in the villages where it stood, two in three neighbours would have gained from it and had none.
+
+The code said no without anyone noticing, in four ways:
+
+- Once a month a family looked at 4 random things of one random neighbour. How hard they had it with a kind of work made no difference.
+- In a village, a family visited the next one about once in as many years as a fifth of the homes there: 12 years with 60 homes.
+- Most who had a good mill had got it from someone else, and could not show how it is made. Nobody asked them who does.
+- Whoever thought about getting such a mill from someone forgot their own oxen, so that it seemed useless.
+
+What people can do now: have in mind what wears them out, and look at who gets it done faster; go and see the next village once or twice a year; ask "who makes these?". They still learn step by step, with mistakes, and can look at the wrong thing.
+
+From the same moment (world 1, year 400) 15 years later, one future each: the mill of year 365 had come to 122 homes. Homes that do not know how to make a better mill, though it would pay: 21 in 100 instead of 26. Whether worlds climb higher with it is being tried from year 0.
+
+The record now counts real firewood and the work of oxen, streams and wind.

@@ -302,6 +302,15 @@ impl World {
         out
     }
 
+    /// For tests: hours a month this thing would save this home if it could make it for so many hours.
+    pub fn worth_to(&mut self, slot: u32, d: DesignId, cost: f32) -> f32 {
+        let h = self.hearths[slot as usize].clone();
+        let place = self.place(h.sq);
+        let settled = h.moves < 0.1;
+        let power = if settled { Power { beasts: if has(h.facts, F::BeastsPull) { pulling(&self.k, &h) } else { 0.0 }, ..place.power } } else { Power::default() };
+        self.gain(&h, &place, d, cost, &power, settled)
+    }
+
     /// For tests: why does this home not do this work faster? Looks at what the others in the same place use.
     /// Gives how fast it goes now, the fastest thing around as it would work here, and the reason (see `lab why`).
     pub fn why_not(&mut self, slot: u32, t: usize) -> (f32, f32, DesignId, &'static str) {
@@ -554,22 +563,80 @@ impl World {
     pub(crate) fn meet(&mut self, slot: u32) {
         let (sq, id) = (self.hearths[slot as usize].sq as usize, self.hearths[slot as usize].id);
         let mut l = self.luck(id as u64, 7);
-        let mut other = NOBODY;
-        if self.here[sq].len() > 1 {
-            other = self.here[sq][l.below(self.here[sq].len())];
-        }
-        if (other == NOBODY || other == slot) && l.chance(0.4) {
+        // Mostly people from here. Once or twice a year they go and see the next place, those who live alone more often.
+        let mut at = sq;
+        if l.chance(if self.here[sq].len() > 1 { 0.12 } else { 0.4 }) {
             let near: Vec<usize> = self.land.near(sq).filter(|&j| !self.here[j].is_empty()).collect();
             if let Some(&j) = l.pick(&near) {
-                other = self.here[j][l.below(self.here[j].len())];
+                at = j;
             }
         }
-        if other == NOBODY || other == slot || !self.hearths[other as usize].alive {
+        if self.here[at].is_empty() {
             return;
         }
-        self.meet_with(slot, other, &mut l);
+        let mut other = self.here[at][l.below(self.here[at].len())];
+        // Half of the time they have in mind what wears them out most, and notice who gets it done faster.
+        let mut aim = None;
+        if !self.knobs.still && l.chance(0.5) {
+            let h = &self.hearths[slot as usize];
+            let mut x = l.unit() * h.load.iter().sum::<f32>();
+            let t = h.load.iter().position(|v| { x -= v; x <= 0.0 }).unwrap_or(0);
+            let mut best = h.speed[t] * 1.1;
+            for _ in 0..6 {
+                let o = self.here[at][l.below(self.here[at].len())];
+                let v = self.hearths[o as usize].speed[t];
+                if o != slot && v > best {
+                    (best, other, aim) = (v, o, Some(t));
+                }
+            }
+        }
+        if other == slot || !self.hearths[other as usize].alive {
+            return;
+        }
+        // The thing they came to look at. If this neighbour got it from someone else: "Who makes these?"
+        let mut thing = None;
+        if let Some(t) = aim {
+            let o = &self.hearths[other as usize];
+            let d = o.plan.tool[t];
+            if d != NONE && o.has(d) >= 0.34 {
+                thing = Some(d);
+                if !o.makes(d) && !self.hearths[slot as usize].makes(d) {
+                    let h = std::mem::take(&mut self.hearths[slot as usize]);
+                    let place = self.place(h.sq);
+                    let (power, settled) = self.power_of(&h, &place);
+                    let worth = self.gain(&h, &place, d, 20.0, &power, settled);
+                    self.hearths[slot as usize] = h;
+                    if worth > 0.05 {
+                        if let Some(m) = self.who_makes(at, d, slot, &mut l) {
+                            other = m;
+                        }
+                    }
+                }
+            }
+        }
+        self.meet_with(slot, other, thing, &mut l);
     }
-    pub(crate) fn meet_with(&mut self, slot: u32, other: u32, l: &mut Luck) {
+    /// Somebody who can make this, here or in the next places.
+    fn who_makes(&self, at: usize, d: DesignId, but: u32, l: &mut Luck) -> Option<u32> {
+        for sq in std::iter::once(at).chain(self.land.near(at)) {
+            let v = &self.here[sq];
+            if v.is_empty() {
+                continue;
+            }
+            let from = l.below(v.len());
+            if let Some(&o) = v[from..].iter().chain(&v[..from]).find(|&&o| o != but && self.hearths[o as usize].alive && self.hearths[o as usize].makes(d)) {
+                return Some(o);
+            }
+        }
+        None
+    }
+    /// What drives tools where they live: water, wind and their own beasts.
+    pub(crate) fn power_of(&self, h: &Hearth, place: &Place) -> (Power, bool) {
+        let settled = h.moves < 0.1;
+        let beasts = if has(h.facts, F::BeastsPull) { pulling(&self.k, h) } else { 0.0 };
+        (if settled { Power { beasts, ..place.power } } else { Power::default() }, settled)
+    }
+    pub(crate) fn meet_with(&mut self, slot: u32, other: u32, aim: Option<DesignId>, l: &mut Luck) {
         let month = self.month;
         let mut h = std::mem::take(&mut self.hearths[slot as usize]);
         let mut o = std::mem::take(&mut self.hearths[other as usize]);
@@ -603,12 +670,12 @@ impl World {
                     h.stale = true;
                 }
             }
-            self.look_and_copy(&mut h, &o, l, open);
+            self.look_and_copy(&mut h, &o, aim, l, open);
             self.do_as_they_do(&mut h, &o, l);
             self.see_marks(&mut h, &o, l);
         }
         if t.fond > -0.3 && self.knobs.deals {
-            self.compare(&mut h, other, &mut o, l, t.fond);
+            self.compare(&mut h, other, &mut o, aim, l, t.fond);
             self.give_back(&mut h, other, &mut o, month.rem_euclid(12) as usize);
         }
         if self.knobs.words {
@@ -626,25 +693,27 @@ impl World {
     }
 
     /// Sees what the other uses and tries to do the same.
-    pub(crate) fn look_and_copy(&mut self, h: &mut Hearth, o: &Hearth, l: &mut Luck, open: f32) {
+    pub(crate) fn look_and_copy(&mut self, h: &mut Hearth, o: &Hearth, aim: Option<DesignId>, l: &mut Luck, open: f32) {
         if !l.chance(0.5 * self.knobs.learn * open) || o.gear.is_empty() {
             return;
         }
         let place = self.place(h.sq);
-        let settled = h.moves < 0.1;
-        let beasts = if has(h.facts, F::BeastsPull) { pulling(&self.k, h) } else { 0.0 };
-        let power = if settled { Power { beasts, ..place.power } } else { Power::default() };
-        // Of a few things seen, the one that would help most.
+        let (power, settled) = self.power_of(h, &place);
+        // Of a few things seen, the one that would help most. What they came to look at is among them.
         let mut best = (0.05, NONE);
-        for _ in 0..4 {
-            let g = o.gear[l.below(o.gear.len())];
+        for i in 0..4 {
+            let mut g = o.gear[l.below(o.gear.len())];
+            if let (0, Some(d)) = (i, aim) {
+                g.d = d;
+            }
             if h.plan.cost.binary_search_by_key(&g.d, |m| m.d).is_ok() || g.d as usize >= self.n.t.list.len() {
                 continue;
             }
-            let cost = o.cost_of(g.d) * 1.2;
-            if cost >= FAR {
+            // Whoever got it from someone else cannot show how it is made.
+            if !o.makes(g.d) {
                 continue;
             }
+            let cost = o.cost_of(g.d) * 1.2;
             let v = self.gain(h, &place, g.d, cost, &power, settled);
             if v > best.0 {
                 best = (v, g.d);

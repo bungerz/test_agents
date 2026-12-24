@@ -1238,7 +1238,7 @@ impl World {
                     }
                     let h = std::mem::take(&mut self.hearths[x as usize]);
                     let mut o = std::mem::take(&mut self.hearths[y as usize]);
-                    self.look_and_copy(&mut o, &h, l, 2.0);
+                    self.look_and_copy(&mut o, &h, None, l, 2.0);
                     self.hearths[x as usize] = h;
                     self.hearths[y as usize] = o;
                     p.kept[n][0] += 1.0;
@@ -1287,7 +1287,7 @@ impl World {
                     for _ in 0..2 {
                         let o = list[l.below(list.len())];
                         if o != list[i] && alive(self, o) && alive(self, list[i]) {
-                            self.meet_with(list[i], o, l);
+                            self.meet_with(list[i], o, None, l);
                         }
                     }
                 }

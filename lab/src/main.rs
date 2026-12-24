@@ -1,3 +1,4 @@
+mod kept;
 mod many;
 
 use trials::plan::*;
@@ -64,6 +65,10 @@ fn main() {
             }
         }
         "why" => why(),
+        "deep" => deep(),
+        "spread" => spread(),
+        "kept" => kept::kept(),
+        "record" => many::record(),
         "lost" => lost(),
         "stamp" => {
             for f in std::env::args().skip(2) {
@@ -1029,4 +1034,128 @@ fn lost() {
             }
         }
     }
+}
+
+/// Storey by storey: how many different things of that height people have, how many homes have the most common one,
+/// and what the most useful ones would save other homes.
+fn deep() {
+    let file = std::env::args().skip_while(|a| a != "--load").nth(1).expect("--load FILE");
+    let mut w = world::world::World::load(&file).unwrap();
+    let (_, _, depth) = watch::chain(&mut w);
+    let homes: Vec<u32> = (0..w.hearths.len() as u32).filter(|&i| w.hearths[i as usize].alive).collect();
+    // design: homes that have it, homes that know how to make it now, least hours to make one
+    let mut m: std::collections::BTreeMap<u32, (u32, u32, f32)> = Default::default();
+    for &i in &homes {
+        let h = &w.hearths[i as usize];
+        for g in h.gear.iter().filter(|g| g.n >= 0.34) {
+            m.entry(g.d).or_insert((0, 0, 1e9)).0 += 1;
+        }
+        for x in h.plan.cost.iter().filter(|x| x.hours < 5000.0 && x.idea != world::plan::BOUGHT) {
+            let e = m.entry(x.d).or_insert((0, 0, 1e9));
+            e.1 += 1;
+            e.2 = e.2.min(x.hours);
+        }
+    }
+    // Things in some home that the count finds no way to from bare hands.
+    let none: Vec<(u32, u32)> = m.iter().filter(|x| x.1 .0 > 0 && x.1 .1 > 0 && depth.get(*x.0 as usize).map_or(true, |d| *d > 900)).map(|x| (x.1 .0, *x.0)).collect();
+    println!("no way from bare hands found for {} things that homes have and can make; the most common:", none.len());
+    let mut v = none.clone();
+    v.sort_by(|a, b| b.cmp(a));
+    for x in v.iter().take(6) {
+        println!("        {:>4} homes | {}", x.0, w.n.name(x.1).chars().take(130).collect::<String>());
+    }
+    let ask: Vec<u32> = homes.iter().step_by((homes.len() / 30).max(1)).copied().collect();
+    println!("year {}, {} homes; counted as in use from {} homes", w.month / 12, homes.len(), (homes.len() / 100).max(3));
+    for s in 1..40u16 {
+        let v: Vec<(u32, (u32, u32, f32))> = m.iter().filter(|x| depth.get(*x.0 as usize) == Some(&s)).map(|x| (*x.0, *x.1)).collect();
+        if v.is_empty() {
+            continue;
+        }
+        let had = v.iter().filter(|x| x.1 .0 > 0).count();
+        let most = v.iter().max_by_key(|x| (x.1 .0, x.0)).unwrap();
+        println!("storey {s:>2}: {:>5} things, {had:>5} of them in some home; most common: {:>5} homes have it, {:>5} can make it | {}", v.len(), most.1 .0, most.1 .1, w.n.name(most.0).chars().take(110).collect::<String>());
+        if s < arg("--from-storey", 6.0) as u16 {
+            continue;
+        }
+        let mut worth: Vec<(f32, f32, u32, (u32, u32, f32))> = v.iter().filter(|x| x.1 .2 < 1e8).map(|x| {
+            let all: Vec<f32> = ask.iter().map(|&i| w.worth_to(i, x.0, x.1 .2 * 1.2).max(0.0)).collect();
+            (all.iter().sum::<f32>() / ask.len() as f32, all.iter().filter(|x| **x > 1.0).count() as f32 / ask.len() as f32, x.0, x.1)
+        }).collect();
+        worth.sort_by(|a, b| b.0.total_cmp(&a.0));
+        for x in worth.iter().take(arg("--top", 2.0) as usize) {
+            let f = w.ideas.list.iter().filter(|y| y.made == x.2).min_by_key(|y| y.month);
+            print!("     year {:>4} peak {:>4}", f.map_or(-1, |y| y.month / 12), f.map_or(0, |y| y.peak));
+            println!("  saves {:>5.1} h a month on average ({:>3.0}% of homes would gain), {:>4} have it, {:>4} can make it, {:>5.0} h of work | {}", x.0, 100.0 * x.1, x.3 .0, x.3 .1, x.3 .2, w.n.name(x.2).chars().take(120).collect::<String>());
+        }
+    }
+}
+
+/// Where does the spreading of useful things get stuck? Takes those that would save most, and looks at the places where someone has one:
+/// how many homes there have it or something as good, how many know a part of how it is made, how many would gain.
+fn spread() {
+    use std::collections::{BTreeMap, HashSet};
+    let file = std::env::args().skip_while(|a| a != "--load").nth(1).expect("--load FILE");
+    let mut w = world::world::World::load(&file).unwrap();
+    let homes: Vec<u32> = (0..w.hearths.len() as u32).filter(|&i| w.hearths[i as usize].alive).collect();
+    let mut have: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+    for &i in &homes {
+        for g in w.hearths[i as usize].gear.iter().filter(|g| g.n >= 0.34) {
+            have.entry(g.d).or_default().push(i);
+        }
+    }
+    let ask: Vec<u32> = homes.iter().step_by((homes.len() / 30).max(1)).copied().collect();
+    let mut v: Vec<(f32, u32, f32)> = vec![];
+    for (&d, who) in have.iter().filter(|x| x.1.len() >= arg("--least", 5.0) as usize && x.1.len() * 10 < homes.len()) {
+        let Some((cost, _)) = makes(&w, &homes, d) else { continue };
+        let _ = who;
+        if cost < 1000.0 {
+            v.push((ask.iter().map(|&i| w.worth_to(i, d, cost * 1.2).max(0.0)).sum::<f32>() / ask.len() as f32, d, cost));
+        }
+    }
+    v.sort_by(|a, b| b.0.total_cmp(&a.0));
+    println!("year {}, {} homes", w.month / 12, homes.len());
+    for (save, d, cost) in v.into_iter().take(arg("--top", 8.0) as usize) {
+        let who = have[&d].clone();
+        let places: HashSet<u16> = who.iter().map(|&i| w.hearths[i as usize].sq).collect();
+        let maker = makes(&w, &homes, d).unwrap().1;
+        let mut steps: HashSet<u32> = HashSet::new();
+        let mut todo = vec![d];
+        let mut seen = HashSet::new();
+        while let Some(x) = todo.pop() {
+            if !seen.insert(x) {
+                continue;
+            }
+            if let Some(m) = w.hearths[maker as usize].plan.cost.iter().find(|m| m.d == x) {
+                if (m.idea as usize) < w.ideas.list.len() {
+                    steps.insert(m.idea);
+                    let y = w.ideas.get(m.idea).way;
+                    todo.extend([y.on, y.also, y.with, y.fuel]);
+                }
+            }
+        }
+        let (mut near, mut gain, mut hours, mut all, mut part) = (0, 0, 0.0, 0, 0);
+        let mut lack = vec![0; steps.len() + 1];
+        for &i in &homes {
+            if !places.contains(&w.hearths[i as usize].sq) || who.contains(&i) {
+                continue;
+            }
+            near += 1;
+            let g = w.worth_to(i, d, cost * 1.2);
+            let k = steps.iter().filter(|x| w.hearths[i as usize].ways.binary_search(x).is_ok()).count();
+            if g > 1.0 {
+                gain += 1;
+                hours += g;
+                all += (k == steps.len()) as u32;
+                part += (k > 0 && k < steps.len()) as u32;
+                lack[steps.len() - k] += 1;
+            }
+        }
+        let year = w.ideas.list.iter().filter(|y| y.made == d).map(|y| y.month / 12).min().unwrap_or(-1);
+        println!("since year {year}, saves {save:.0} h a month, costs {cost:.0} h, {} steps: {} homes in {} places have it. {near} others live there, {gain} of them would gain {:.0} h; of these {all} know every step, {part} some; steps missing 0,1,2..: {lack:?} | {}", steps.len(), who.len(), places.len(), hours / gain.max(1) as f32, w.n.name(d).chars().take(70).collect::<String>());
+    }
+}
+
+/// Who makes this themselves with the least work: hours and home.
+fn makes(w: &world::world::World, homes: &[u32], d: u32) -> Option<(f32, u32)> {
+    homes.iter().filter_map(|&i| w.hearths[i as usize].plan.cost.iter().find(|m| m.d == d && m.idea != world::plan::BOUGHT && m.hours < 5000.0).map(|m| (m.hours, i))).min_by(|a, b| a.0.total_cmp(&b.0))
 }

@@ -823,6 +823,23 @@ pub fn driven(c: &Can, power: &Power) -> bool {
     c.turn > 0.0 && (c.turn_kg > 1.0 || c.rods >= 6.0) || drawn(c, power) || power.beasts >= 1.0 && c.roll > 0.0
 }
 
+/// W that beasts, water or wind put into this work through this thing.
+pub fn outside(c: &Can, power: &Power, t: usize) -> f32 {
+    let team = 380.0 * power.beasts.min(4.0);
+    if t == Task::Dig as usize {
+        return if drawn(c, power) || power.beasts >= 1.0 && c.bind > 800.0 && c.reach > 0.6 { team } else { 0.0 };
+    }
+    if t == Task::Haul as usize {
+        return if power.beasts >= 1.0 && (c.roll > 0.0 || c.bind > 800.0) { team } else { 0.0 };
+    }
+    let by = [(Task::Grind, c.mill), (Task::Pound, c.hammer), (Task::Carve, c.saw), (Task::Water, c.lift), (Task::Air, c.puff), (Task::Spin, c.bind), (Task::Weave, c.rods)];
+    if c.turn == 0.0 || c.turn_kg <= 1.0 || !by.iter().any(|x| x.0 as usize == t && x.1 > 0.0) {
+        return 0.0;
+    }
+    let w = (c.catch * power.water).max(c.catch * power.wind).max(if c.beam > 1.5 { team.min(760.0) } else { 0.0 });
+    if w > 75.0 { w } else { 0.0 }
+}
+
 /// How fast each kind of work goes. `drive`: also count power from water, wind and beasts here.
 pub fn speeds(c: &Can, know: Facts, power: &Power, drive: bool) -> [f32; TASKS] {
     let mut s = HANDS;

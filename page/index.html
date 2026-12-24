@@ -104,7 +104,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:right;
 <h2 id="nameshead">What they built</h2>
 <p class="soft">A bar shows the years in which a way of living was there for at least 20 years in a row. The names and their marks were written down beforehand; the people know none of these words. The red line is the year on the map.</p>
 <div id="names"></div>
-<p class="s soft" style="margin-top:14px">Companies, writing and science cannot appear yet. The people still lack the abilities these need: making things together for others, letting a mark stand for a thought, and trying things only to find out.</p>
+<p class="s soft" style="margin-top:14px">Marks that stand for thoughts have their own place further down. Science cannot appear yet: these people never try something only to find out how nature works. I do not look for companies yet.</p>
 </div></section>
 
 <section class="band"><div class="in">
@@ -120,13 +120,18 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:right;
 </div></section>
 
 <section class="band"><div class="in two">
+<div><h2>Sickness</h2><p class="soft">Now and then a sickness jumps from kept animals to people. These killed most.</p><div id="ills"></div></div>
+<div><h2>Marks that stand for a thought</h2><p class="soft">People can scratch marks from the start. Nobody tells them that a mark can mean something. This is when their signs could first say more.</p><div id="marks"></div></div>
+</div></section>
+
+<section class="band panel"><div class="in two">
 <div><h2>How one thing led to another</h2>
 <p class="soft">Pick something people use now and follow it back to bare hands. The number is the year someone first came up with it.</p>
 <select id="thing" aria-label="Thing"></select><ul class="tree" id="tree"></ul></div>
 <div><h2 id="ghead">The largest groups</h2><p class="soft">Their own sentences, put together from general words like “each”, “gives”, “whoever”. Percent: how often the sentence is kept.</p><div id="groups"></div></div>
 </div></section>
 
-<section class="band panel"><div class="in">
+<section class="band"><div class="in">
 <h2>What was given and what was not</h2>
 <div class="two">
 <div><h3>Given from the start</h3><p>Nature with real plants, animals and ores. Bodies that get hungry, cold and old. Heads that notice, remember, plan, try, show, copy with mistakes, promise, and can say “if” and “whoever”. Feelings: fright, anger, fondness, thanks, the wish to be admired. Two habits: gather what is here, walk on when hungry.</p></div>
@@ -181,6 +186,10 @@ function food(){const w=W[cur],ys=w.years,step=Math.max(1,Math.ceil(ys.length/20
  const Y=ys[at];$('foodkey').innerHTML=FN.map((n,i)=>`<span><i style="background:${FC[i]}"></i>${n} ${Y.food[i]}%</span>`).join('')+`<span>In year ${Y.y}, ${Y.food[4]}% of what was eaten came from stores and ${Y.food[5]}% from other families.</span>`}
 function habits(){const Y=W[cur].years[at],x=v=>100*(Math.log(Math.max(.1,Math.min(10,v)))+2.303)/4.606;
  $('habits').innerHTML=HAB.map((n,i)=>{const[a,b,c]=Y.habits[i];return`<div class="hab"><span>${n} <span class="soft">${b.toFixed(b<1?2:1)}×</span></span><div class="t" title="${n}: a quarter of the families below ${a}×, half below ${b}×, a quarter above ${c}×"><em style="left:50%"></em><i style="left:${x(a)}%;width:${x(c)-x(a)}%"></i></div></div>`}).join('')+`<div class="hab"><span></span><div class="scale"><span style="left:6%">a tenth</span><span style="left:50%">1×</span><span style="left:95%">10×</span></div></div>`}
+function ills(){const w=W[cur],v=(w.ills||[]).filter(x=>x[4]>0);
+ $('ills').innerHTML=v.length?'<div class="scroll"><table><thead><tr><th>Came from</th><th>Years</th><th>Fell ill</th><th>Died</th></tr></thead><tbody>'+v.map(x=>`<tr><td>${esc(x[0])}</td><td>${x[1]}–${x[2]}</td><td>${N(x[3])}</td><td>${N(x[4])}</td></tr>`).join('')+'</tbody></table></div>':'<p>No sickness killed anyone in this world.</p>';
+ const m=w.marks||[-1,-1,-1];
+ $('marks').innerHTML='<ul class="tree">'+[['How many','Strokes and signs for amounts'],['Who and what','Signs for people, things and places too'],['Anything','Whatever can be said can be written']].map((x,i)=>`<li><b>${m[i]<0?'never':'year '+m[i]}</b><span>${x[0]}<span class="soft s"><br>${x[1]}</span></span></li>`).join('')+'</ul>'}
 function clean(s){return s.replace(/^\((.*)\)$/,'$1')}
 function tree(){const w=W[cur],by=new Map(w.ideas.map(i=>[i.id,i])),t=w.tops[+$('thing').value];if(!t)return;const seen=new Set,todo=[t[1]],out=[];while(todo.length&&out.length<40){const i=todo.shift();if(seen.has(i)||!by.has(i))continue;seen.add(i);out.push(by.get(i));todo.push(...by.get(i).from)}
  out.sort((a,b)=>b.year-a.year);$('tree').innerHTML=out.map(i=>`<li><b>year ${i.year}</b><span>${esc(i.text)}<span class="soft s"><br>${i.by==='tried'?'someone tried it':'copied with a mistake that worked'}; known to ${N(i.peak)} at most</span></span></li>`).join('')}
@@ -189,7 +198,7 @@ function groups(){const Y=W[cur].years[at];$('ghead').textContent=Y.groups.lengt
 function year(){const Y=W[cur].years[at];$('yr').textContent='Year '+Y.y;$('year').value=at;map();spot();say();names();charts();food();habits();groups()}
 function world(s){cur=s;const w=W[s];at=w.years.length-1;grp=null;picked=null;$('year').max=at;$('thing').innerHTML=w.tops.map((t,i)=>`<option value="${i}">${esc(clean(t[0]))}</option>`).join('');
  const by=new Map(w.ideas.map(i=>[i.id,i])),deep=(i,d=0)=>d>25||!by.has(i)?0:1+Math.max(0,...by.get(i).from.map(x=>deep(x,d+1)));let b=0;w.tops.forEach((t,i)=>{if(deep(t[1])>deep(w.tops[b][1]))b=i});$('thing').value=b;
- document.querySelectorAll('#pick button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.w==s));year();tree()}
+ document.querySelectorAll('#pick button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.w==s));year();ills();tree()}
 function stop(){clearInterval(timer);timer=null;$('play').textContent='Play'}
 $('charts').innerHTML=M.map((m,i)=>`<div><h3>${m[0]}</h3><svg class="ch" id="c${i}" role="img" aria-label="${m[0]} over the years"></svg></div>`).join('');
 $('year').addEventListener('input',e=>{stop();at=+e.target.value;year()});

@@ -273,7 +273,7 @@ impl World {
     }
 
     /// At a meeting: what could the other give me more cheaply than I can get it myself?
-    pub(crate) fn compare(&mut self, h: &mut Hearth, slot: u32, o: &mut Hearth, l: &mut Luck, fond: f32) {
+    pub(crate) fn compare(&mut self, h: &mut Hearth, slot: u32, o: &mut Hearth, aim: Option<DesignId>, l: &mut Luck, fond: f32) {
         let m = self.month.rem_euclid(12) as usize;
         let rate = self.best_pay(h, o, 8.0, m, false).map_or(3.0, |p| (p.cost / 8.0).clamp(0.1, 6.0));
         let far = if h.sq == o.sq { 0.3 } else { 3.0 };
@@ -305,13 +305,12 @@ impl World {
             }
         }
         // Something new to them that they would like to have, even if they cannot make it.
-        if !o.gear.is_empty() {
-            let g = o.gear[l.below(o.gear.len())].d;
+        let seen = if o.gear.is_empty() { None } else { Some(o.gear[l.below(o.gear.len())].d) };
+        for g in aim.into_iter().chain(seen) {
             let c = self.has_for(o, g).0;
             if c < FAR && h.cost_of(g) > 2.0 * ask(c) && !self.n.t.is_bulk(g) {
                 let place = self.place(h.sq);
-                let settled = h.moves < 0.1;
-                let power = if settled { place.power } else { Power::default() };
+                let (power, settled) = self.power_of(h, &place);
                 let p = ask(c) + far * h.ease_carry();
                 let v = self.gain(h, &place, g, p, &power, settled);
                 if v > 0.05 {

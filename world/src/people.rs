@@ -283,6 +283,10 @@ pub struct Hearth {
 }
 
 impl Hearth {
+    /// Can they make this themselves?
+    pub fn makes(&self, d: DesignId) -> bool {
+        self.plan.cost.binary_search_by_key(&d, |m| m.d).map_or(false, |i| self.plan.cost[i].idea != crate::plan::BOUGHT && self.plan.cost[i].hours < crate::plan::FAR)
+    }
     /// What one of these (or 1 kg) would cost this hearth, in hours.
     pub fn cost_of(&self, d: DesignId) -> f32 {
         if let Ok(i) = self.plan.cost.binary_search_by_key(&d, |m| m.d) {

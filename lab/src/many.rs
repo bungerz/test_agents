@@ -112,6 +112,21 @@ fn grow(j: &Job, years: i32, size: usize, keep: i32, out: &Path, say: &dyn Fn(&s
     Ok(())
 }
 
+/// Writes the record of saved worlds again: `lab record FOLDER`.
+pub fn record() {
+    for f in std::env::args().skip(2) {
+        let mut v: Vec<PathBuf> = std::fs::read_dir(&f).unwrap().filter_map(|x| x.ok()).map(|x| x.path()).filter(|p| p.extension().map_or(false, |e| e == "seen")).collect();
+        v.sort();
+        for p in v {
+            let mut w = World::load(p.with_extension("bin").to_str().unwrap()).unwrap();
+            let shots = std::fs::read_to_string(&p).unwrap().lines().filter_map(|l| serde_json::from_str(l).ok()).filter(|s: &Snapshot| s.height.year <= w.month / 12).collect();
+            let r = watch::record::finish(&mut w, shots);
+            put(&p.with_extension("json"), &serde_json::to_string(&r).unwrap()).unwrap();
+            println!("{} up to year {}", p.with_extension("json").display(), w.month / 12);
+        }
+    }
+}
+
 pub fn many() {
     let out = PathBuf::from(word("--out").unwrap_or("worlds".into()));
     std::fs::create_dir_all(&out).unwrap();

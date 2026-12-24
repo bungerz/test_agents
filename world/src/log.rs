@@ -81,7 +81,7 @@ pub struct Year {
     pub sold_together: f32,
     /// times food was got by asking for it
     pub asked: u32,
-    /// kg of wood and coal burned, hours of work done by animals, share of the food that came from others in return for something
+    /// kg of wood and coal burned, kcal of work done by beasts, water and wind, share of the food that came from others in return for something
     pub burned: f32,
     pub pulled: f32,
     pub from_others: f32,

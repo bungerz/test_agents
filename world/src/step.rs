@@ -356,8 +356,9 @@ impl World {
         tr.used[Task::Haul as usize] += work;
         tr.craft[CARRY] += work;
         if h.has_fire {
-            self.life.wood[h.sq as usize] -= (50.0 * h.mouths).min(self.life.wood[h.sq as usize]);
-            self.log.now.burned += 50.0 * h.mouths;
+            let kg = firewood(h, &place, walls);
+            self.life.wood[h.sq as usize] -= kg.min(self.life.wood[h.sq as usize]);
+            self.log.now.burned += kg;
         }
         let layers = have[0] / (1.6 * mouths.max(0.5));
         let bare = (cold(place.warmth[m]) - layers - if h.has_fire { 0.35 } else { 0.0 } - 0.5 * roof).max(0.0);
@@ -440,6 +441,21 @@ impl World {
         h.scare *= 0.85;
         let health = h.who.iter().map(|&p| self.people[p as usize].health).sum::<f32>() / h.who.len().max(1) as f32;
         h.feels(health, left / total.max(1.0), m);
+        // For the record: work that beasts, water and wind did for them.
+        let beasts = if has(h.facts, F::BeastsPull) { pulling(&self.k, h) } else { 0.0 };
+        if h.moves < 0.1 && (beasts >= 1.0 || place.power.water > 0.0 || place.power.wind > 0.0) {
+            let power = Power { beasts, ..place.power };
+            for t in 0..TASKS {
+                if tr.used[t] < 1.0 {
+                    continue;
+                }
+                let best = h.gear.iter().map(|g| &self.n.t.get(g.d).can).filter(|c| c.turn > 0.0 || c.bind > 0.0 || c.reach > 1.2 || c.roll > 0.0)
+                    .map(|c| (speeds(c, ALL_FACTS, &power, true)[t], outside(c, &power, t))).fold((0.0, 0.0), |a, b| if b.0 > a.0 { b } else { a });
+                if best.0 >= h.speed[t] * 0.9 {
+                    self.log.now.pulled += tr.used[t] * best.1 * 0.86;
+                }
+            }
+        }
         // What the month leaves in body and memory.
         for t in 0..TASKS {
             h.load[t] += 0.08 * (tr.used[t] - h.load[t]);

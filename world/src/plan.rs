@@ -308,13 +308,17 @@ pub fn graze(b: &crate::life::Beast) -> f32 {
     b.kg / 40.0 * 1.2 * (b.grass + b.seeds).max(0.2)
 }
 
+/// kg of wood a month for one fire: cooking, and warmth that the walls do not keep in.
+pub fn firewood(h: &Hearth, p: &Place, walls: f32) -> f32 {
+    900.0 * h.mouths.max(0.5).powf(0.6) * (0.5 + p.chill) * (1.2 - 0.9 * walls) / 16.0
+}
+
 /// Hours a month for water, wood and carrying, with these speeds. `walls`: how well the home keeps its warmth.
 pub fn chores(h: &Hearth, p: &Place, sp: &[f32; TASKS], wood_km: f32, walls: f32) -> f32 {
     let haul = h.ease[CARRY] / sp[Task::Haul as usize];
     let mut t = 600.0 * h.mouths * haul;
     if h.has_fire {
-        let mj = 900.0 * h.mouths.max(0.5).powf(0.6) * (0.5 + p.chill) * (1.2 - 0.9 * walls);
-        t += mj / 16.0 * (0.03 + haul * wood_km);
+        t += firewood(h, p, walls) * (0.03 + haul * wood_km);
     }
     t
 }
