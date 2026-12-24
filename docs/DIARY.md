@@ -117,7 +117,7 @@ The record now counts real firewood and the work of oxen, streams and wind.
 | 10 | 353 | 89 | 73 | 70 | 34 | 26 | |
 | 30 | 500 | 466 | 416 | 229 | 43 | 44 | 33 |
 
-With 60 people or more the search finds no way to feed everyone. The worlds had stopped at about 18,000 people, 2 on each km2, and at 6 to 8 storeys. That is just where climbing stops paying.
+With 60 people the search finds no way to feed everyone, even with 300,000 tries: it stops at about half of the food. The worlds had stopped at about 18,000 people, 2 on each km2, and at 6 to 8 storeys. That is just where climbing stops paying.
 
 **What kept people few?** Not sickness: without it there were no more people after 30 years. Not fights: without them there were about 15 in 100 more, and hunger took the rest. People starved in a land that could feed far more, with a third of their hours free and ten months of food in the average store.
 

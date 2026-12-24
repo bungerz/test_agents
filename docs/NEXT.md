@@ -48,16 +48,23 @@ cargo test --release
 | Next problem | each of the first ten steps brings a new shortage or danger | not run |
 | Speed | 5,000 people for 1,000 years under 10 minutes on one core | missed |
 | Reach | the next storey turns up within a tenth of a century's tries | measured by `lab reach`; better since long thoughts, no pass mark checked |
-| Kept | a skill known to 1 in 50 is still there after 300 years in 8 of 10 worlds | not run |
+| Kept | a skill known to 1 in 50 is still there after 300 years in 8 of 10 worlds | `lab kept` is running, no result yet |
 | Room | about 40 ways of living together can be set up by hand | passes: 40 of 41 over three scenes |
 | Look-alikes | staged false successes are rejected | not built |
 
 ## The wall, and what to look at next
 
-Height stands at 5 to 7 storeys from year 200 on, while people, ways and groups grow.
+Until the evening of 24 December every world stopped at 6 to 9 storeys and about 18,000 people. Four causes were found, each with a look at single homes (`why`, `lost`, `deep`, `spread`, `balance`, `lessons`):
 
-1. **Do long thoughts and tame oxen lift it?** Grow fresh worlds for 1,000 years or more and look at `--work`: ploughs, carts and mills should appear if they pay.
-2. **If not,** ask the four questions for the next step with `--work` and `reach`: can it exist, does it pay, can someone think of it, is it passed on?
-3. **Energy** for each person is flat because burned wood is a fixed amount and the pull of animals is not yet counted (`log.pulled`).
-4. **More of real nature** above about 15 storeys: steam that pushes, lenses, magnets, acids, springs.
-5. Then rounds (step 5): many futures, proof by four sets of 20 futures, one separate reviewer after each round, a short plain report, the page.
+1. **Can it be thought of?** Yes, but inventions were lost right after they were made. Repaired.
+2. **Is it passed on?** Hardly: people looked at random things of random neighbours. Repaired: attention follows trouble, and people ask who makes a thing.
+3. **Does it pay?** Above 7 storeys hardly, as long as 2 people live on each km2. With 10 it pays up to about 12 storeys, with 30 up to about 14 (`lab stairs --people 1000 --per-km2 N`).
+4. **What keeps people few?** Hunger in a land that could feed far more. They had learned to sow far less than they needed. Repaired: people remember hard years.
+
+Look at next, in this order:
+
+- Do the worlds in which people remember hard years grow beyond 18,000 people, and does height follow? If people grow in number and height does not, reason 3 is wrong.
+- Kept herds fall from a third of the food to a tenth after about year 400. Without oxen no driven tools. Why?
+- *Kept*, with `lab kept`.
+- **More of real nature** above about 15 storeys: steam that pushes, lenses, magnets, acids, springs. Not before worlds get near it.
+- Then rounds (step 5): many futures, proof by four sets of 20 futures, one separate reviewer after each round, a short plain report, the page.
