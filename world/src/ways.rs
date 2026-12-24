@@ -33,7 +33,7 @@ pub fn practised(hours: f32) -> f32 {
 }
 
 /// How food is made ready: what is done to it, hours of work per kg and kg of fuel per kg.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Ready {
     pub cook: bool,
     pub grind: bool,

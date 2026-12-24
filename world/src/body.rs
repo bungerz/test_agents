@@ -62,3 +62,20 @@ pub fn conceive(age: f32) -> f32 {
         0.085 * (46.0 - age) / 11.0
     }
 }
+
+/// The same numbers by age in months, worked out once.
+pub struct Ages {
+    pub strength: Vec<f32>,
+    pub hunger: Vec<f32>,
+    /// chance of dying in a month
+    pub dying: Vec<f32>,
+    pub conceive: Vec<f32>,
+}
+pub const OLDEST: usize = 1260;
+pub fn ages() -> &'static Ages {
+    static A: std::sync::OnceLock<Ages> = std::sync::OnceLock::new();
+    A.get_or_init(|| {
+        let f = |g: &dyn Fn(f32) -> f32| (0..OLDEST).map(|m| g(m as f32 / 12.0)).collect::<Vec<f32>>();
+        Ages { strength: f(&strength), hunger: f(&hunger), dying: f(&|a| 1.0 - (1.0 - dying(a).min(0.99)).powf(1.0 / 12.0)), conceive: f(&conceive) }
+    })
+}

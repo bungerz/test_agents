@@ -58,3 +58,47 @@ impl Luck {
         if v.is_empty() { None } else { Some(&v[self.below(v.len())]) }
     }
 }
+
+/// A quick way to file things by number. Not for anything secret.
+#[derive(Clone, Copy, Default)]
+pub struct Quick(u64);
+impl std::hash::Hasher for Quick {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0 ^ (self.0 >> 29)
+    }
+    #[inline]
+    fn write(&mut self, b: &[u8]) {
+        for c in b.chunks(8) {
+            let mut x = [0u8; 8];
+            x[..c.len()].copy_from_slice(c);
+            self.write_u64(u64::from_le_bytes(x));
+        }
+    }
+    #[inline]
+    fn write_u8(&mut self, i: u8) {
+        self.write_u64(i as u64)
+    }
+    #[inline]
+    fn write_u16(&mut self, i: u16) {
+        self.write_u64(i as u64)
+    }
+    #[inline]
+    fn write_u32(&mut self, i: u32) {
+        self.write_u64(i as u64)
+    }
+    #[inline]
+    fn write_u64(&mut self, i: u64) {
+        self.0 = (self.0.rotate_left(5) ^ i).wrapping_mul(0x517C_C1B7_2722_0A95);
+    }
+    #[inline]
+    fn write_usize(&mut self, i: usize) {
+        self.write_u64(i as u64)
+    }
+    #[inline]
+    fn write_isize(&mut self, i: isize) {
+        self.write_u64(i as u64)
+    }
+}
+pub type Fast = std::hash::BuildHasherDefault<Quick>;
+pub type FastMap<K, V> = std::collections::HashMap<K, V, Fast>;

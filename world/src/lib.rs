@@ -3,10 +3,18 @@
 
 pub mod acts;
 pub mod body;
-pub mod land;
 pub mod facts;
+pub mod heads;
+pub mod ideas;
+pub mod land;
 pub mod life;
+pub mod log;
 pub mod luck;
 pub mod matter;
+pub mod people;
+pub mod place;
+pub mod plan;
+pub mod step;
 pub mod things;
 pub mod ways;
+pub mod world;

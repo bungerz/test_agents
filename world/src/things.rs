@@ -8,7 +8,7 @@
 use crate::facts::{has, Facts, ALL_FACTS, F};
 use crate::matter::{Kind, Matter, Props, StuffId};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use crate::luck::FastMap;
 
 pub type DesignId = u32;
 pub const NONE: DesignId = u32::MAX;
@@ -232,7 +232,7 @@ pub struct Design {
 pub struct Things {
     pub list: Vec<Design>,
     #[serde(skip)]
-    index: HashMap<Shape, DesignId>,
+    index: FastMap<Shape, DesignId>,
 }
 
 const SOIL: f32 = 60.0; // MPa, how hard firm soil is to a blade

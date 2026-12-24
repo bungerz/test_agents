@@ -1,0 +1,1478 @@
+//! One month in the life of everyone.
+
+use crate::body::{ages, HOURS, LOAD, OLDEST};
+use crate::facts::{has, ALL_FACTS, F};
+use crate::ideas::*;
+use crate::life::{How, Line, Patch};
+use crate::log::Year as Count;
+use crate::luck::Luck;
+use crate::people::*;
+use crate::place::Place;
+use crate::plan::*;
+use crate::things::*;
+use crate::ways::{cold, practised};
+use crate::world::{World, PATCH_HA};
+
+/// One way to get something to eat this month.
+#[derive(Clone, Copy, Debug)]
+struct Bite {
+    /// hours for 1,000 kcal, everything counted
+    cost: f32,
+    /// what it is worth to keep it for later, in the same measure
+    keep: f32,
+    kind: u8, // 0 plant part, 1 animal, 2 sown ground, 3 store
+    idx: u32,
+    sq: u16,
+    food: u8,
+    kg: f32,
+    take: f32, // hours for 1 kg, bringing it home included
+    ready: f32,
+    kcal: f32,
+}
+
+/// What a month did to a hearth, for noticing and remembering.
+pub struct Traces {
+    pub used: [f32; TASKS],
+    pub craft: [f32; BROAD],
+    pub seeds: bool,
+    pub meat: bool,
+    pub stored: f32,
+    pub made: bool,
+}
+
+impl Default for Traces {
+    fn default() -> Self {
+        Traces { used: [0.0; TASKS], craft: [0.0; BROAD], seeds: false, meat: false, stored: 0.0, made: false }
+    }
+}
+
+impl World {
+    pub fn step(&mut self) {
+        let m = self.month.rem_euclid(12) as usize;
+        if m == 0 {
+            self.weather();
+        }
+        let k = self.k.clone();
+        let wet = std::mem::take(&mut self.wet);
+        self.life.month(&k, &self.land, m, &|i| wet[i]);
+        self.wet = wet;
+        self.fields_grow(m);
+        self.look_around();
+        let mut order: Vec<u32> = (0..self.hearths.len() as u32).filter(|&i| self.hearths[i as usize].alive).collect();
+        let mut l = self.luck(0, 3);
+        for i in (1..order.len()).rev() {
+            order.swap(i, l.below(i + 1));
+        }
+        for &i in &order {
+            let mut h = std::mem::take(&mut self.hearths[i as usize]);
+            self.live(i, &mut h, m);
+            self.hearths[i as usize] = h;
+        }
+        for &i in &order {
+            self.bodies(i, m);
+        }
+        for &i in &order {
+            if self.hearths[i as usize].alive {
+                self.meet(i);
+                if (self.hearths[i as usize].id % 12) as usize == m {
+                    self.raise(i);
+                }
+            }
+        }
+        if m == 5 {
+            self.pair_up();
+        }
+        if m == 11 {
+            self.year_end();
+        }
+        self.month += 1;
+    }
+
+    fn weather(&mut self) {
+        // Wet and dry years come over wide areas, with a memory from year to year.
+        let year = self.month / 12;
+        let mut l = self.luck(0, 4);
+        let all = l.bell();
+        let b = crate::land::Bumps::new(crate::luck::stir(self.seed ^ self.salt ^ (year as u64) << 20));
+        let (w, h) = (self.land.w, self.land.h);
+        for i in 0..w * h {
+            let local = (b.get((i % w) as f32, (i / w) as f32, 14.0, 2) - 0.5) * 5.0;
+            let dry = (700.0 / self.land.sq[i].rain.max(150.0)).sqrt();
+            let x = (0.16 * dry * (0.6 * all + local)).exp();
+            self.wet[i] = 0.75 * x + 0.25 * self.wet[i];
+        }
+    }
+
+    /// Who is where, and how much of each square is in use.
+    pub fn look_around(&mut self) {
+        for v in &mut self.here {
+            v.clear();
+        }
+        self.mouths_at.iter_mut().for_each(|x| *x = 0.0);
+        self.grazed_at.iter_mut().for_each(|x| *x = 0.0);
+        for (i, h) in self.hearths.iter().enumerate() {
+            if h.alive {
+                self.here[h.sq as usize].push(i as u32);
+                self.mouths_at[h.sq as usize] += h.mouths;
+                for &(b, n) in &h.herd {
+                    self.grazed_at[h.sq as usize] += n * graze(&self.k.beasts[b as usize]);
+                }
+            }
+        }
+    }
+
+    fn fields_grow(&mut self, m: usize) {
+        for i in 0..self.patches.len() {
+            let p = &mut self.patches[i];
+            if p.ha <= 0.0 {
+                continue;
+            }
+            let sq = p.sq as usize;
+            if p.sown > 0.0 && m == ripe_month(&self.k, p.line.kind as usize) as usize {
+                let s = &self.land.sq[sq];
+                p.ripe = p.promise(&self.k, s.warm, s.rain * self.wet[sq]) * p.ha;
+                p.sown = 0.0;
+                p.weeded = 0.0;
+                p.idle = 0;
+            } else if p.ripe > 0.0 {
+                // What nobody cuts falls to the ground or is eaten by birds.
+                p.ripe *= 0.35 + 0.5 * p.line.hold;
+                if p.ripe < 5.0 {
+                    p.ripe = 0.0;
+                }
+            } else {
+                p.idle += (p.sown <= 0.0) as u16;
+            }
+            p.ready *= 0.95;
+            if p.sown <= 0.0 {
+                p.soil += 0.0016 * (1.0 - p.soil).max(0.0);
+            }
+            if p.idle > 480 {
+                // The woods have closed over it.
+                p.ha = 0.0;
+                self.ha_at[sq] -= PATCH_HA;
+                self.fields_at[sq].retain(|&x| x != i as u32);
+                self.free_patches.push(i as u32);
+            }
+        }
+    }
+
+    /// How quickly each food is found in this square this month, before anyone's tools and skill.
+    fn look_at_square(&mut self, sq: usize) {
+        if self.looked[sq] == self.month {
+            return;
+        }
+        self.looked[sq] = self.month;
+        for (j, p) in self.k.parts.iter().enumerate() {
+            let have = self.life.parts[sq * self.life.np + j];
+            let v = if self.k.food(p.stuff).cooked <= 0.0 || have < 20.0 {
+                0.0
+            } else {
+                let thick = p.per_km2 * crate::land::KM2 * if self.k.plants[p.plant as usize].wet { 0.03 } else { 0.6 };
+                p.hand * (have / thick).min(1.3).powf(0.6)
+            };
+            self.pick[sq * 32 + j] = v;
+        }
+        for (j, b) in self.k.beasts.iter().enumerate() {
+            let c = sq * self.life.nb + j;
+            let common = b.per_km2 * crate::land::KM2 * if b.place == 2 { 0.5 } else { 0.8 };
+            let x = self.life.beasts[c];
+            self.hunt[sq * 16 + j] = if x < b.kg { 0.0 } else { b.hour * (x / common).min(1.5) * (1.0 - 0.75 * self.life.shy[c]) * 1.6 };
+        }
+    }
+
+    /// How fast each kind of work goes with the things they have.
+    pub fn grip(&mut self, h: &mut Hearth, p: &Place) {
+        h.speed = HANDS;
+        let beasts: f32 = h.herd.iter().filter(|x| self.k.beasts[x.0 as usize].pull >= 1.0).map(|x| x.1).sum();
+        let power = Power { beasts: if has(h.facts, F::BeastsPull) { beasts } else { 0.0 }, ..p.power };
+        for it in &h.gear {
+            if it.n < 0.34 {
+                continue;
+            }
+            let g = self.n.t.get(it.d);
+            let machine = g.can.turn > 0.0 && (g.can.turn_kg > 1.0 || g.can.rods >= 6.0);
+            let sp = if machine { speeds(&g.can, ALL_FACTS, &power, true) } else { g.speed };
+            for t in 0..TASKS {
+                h.speed[t] = h.speed[t].max(sp[t]);
+            }
+        }
+    }
+
+    fn live(&mut self, slot: u32, h: &mut Hearth, m: usize) {
+        let mut l = self.luck(h.id as u64, 1);
+        // Hands and mouths.
+        let (mut hands, mut mouths, mut crew) = (0.0f32, 0.0f32, 0.0f32);
+        let a = ages();
+        for &p in &h.who {
+            let p = &self.people[p as usize];
+            let age = ((self.month - p.born).max(0) as usize).min(OLDEST - 1);
+            let with_child = p.due >= 0 || self.month - p.gave_birth < 18;
+            let s = a.strength[age] * (0.3 + 0.7 * p.health) * if with_child { 0.8 } else { 1.0 };
+            hands += s;
+            mouths += a.hunger[age] / 66_000.0 * if with_child { 1.15 } else { 1.0 };
+            crew += (s > 0.5) as i32 as f32;
+        }
+        h.mouths = mouths;
+        h.hands = hands;
+        let place = self.place(h.sq);
+        if h.stale || h.plan.sq != h.sq || self.month - h.plan.month >= 12 {
+            self.grip(h, &place);
+            self.replan(h);
+            self.log.plans += 1;
+        }
+        let total = hands * HOURS;
+        let mut left = total;
+        let mut tr = Traces::default();
+
+        // Water, wood, carrying; keeping warm.
+        let want = wants(h, &place);
+        let have: [f32; WANTS] = std::array::from_fn(|g| h.gear.iter().map(|i| good_for(&self.n.t.get(i.d).can, g, ALL_FACTS) * i.n.min(1e6)).sum::<f32>());
+        let roof = (have[1] / want[1].0).min(1.0);
+        let walls = if roof > 0.0 { h.gear.iter().map(|i| &self.n.t.get(i.d).can).filter(|c| c.room > 2.0).map(|c| c.closed).fold(0.0, f32::max) * roof } else { 0.0 };
+        let km = self.wood_km(h.sq as usize);
+        let work = chores(h, &place, &h.speed, km, walls);
+        let work = work.min(left * 0.6);
+        left -= work;
+        tr.used[Task::Haul as usize] += work;
+        tr.craft[CARRY] += work;
+        if h.has_fire {
+            self.life.wood[h.sq as usize] -= (50.0 * h.mouths).min(self.life.wood[h.sq as usize]);
+        }
+        let layers = have[0] / (1.6 * mouths.max(0.5));
+        let bare = (cold(place.warmth[m]) - layers - if h.has_fire { 0.35 } else { 0.0 } - 0.5 * roof).max(0.0);
+
+        // Food.
+        let need = 66_000.0 * mouths * (1.0 + 0.12 * bare);
+        self.feed(h, &place, m, need, crew, &mut left, &mut tr, &mut l);
+        self.herd(h, m, &mut left, &mut tr, &mut l);
+        self.work_fields(h, &place, m, &mut left, &mut tr);
+
+        // Things.
+        self.make_things(h, &place, &mut left, &mut tr);
+        self.wear(h, &place, &tr);
+
+        // Thoughts.
+        if !self.knobs.still {
+            self.notice(slot, h, &place, m, &tr, &mut l);
+            self.wonder(slot, h, &place, &mut left, &mut tr, &mut l);
+        }
+
+        // What the month leaves in body and memory.
+        for t in 0..TASKS {
+            h.load[t] += 0.08 * (tr.used[t] - h.load[t]);
+        }
+        for c in 0..BROAD {
+            h.craft[c] += (tr.craft[c] - h.craft[c]) / 48.0;
+        }
+        for x in &mut h.special {
+            x.1 *= 1.0 - 1.0 / 48.0;
+        }
+        h.special.retain(|x| x.1 > 0.05);
+        h.spare += 0.1 * (left / total.max(1.0) - h.spare);
+        for g in &mut h.game {
+            *g *= 1.0 - 1.0 / 12.0;
+        }
+        // Health of everyone here.
+        let crowd = self.mouths_at[h.sq as usize];
+        let sick = 0.05 * self.knobs.crowd * (1.0 + crowd / 40.0).ln();
+        let short = 1.0 - h.fed;
+        for &p in &h.who {
+            let p = &mut self.people[p as usize];
+            let aim = (1.0 - 0.7 * short - 0.09 * bare - 0.04 * (1.0 - roof) * (self.land.sq[h.sq as usize].rain / 900.0).min(1.5) - sick).max(0.05);
+            p.health += 0.2 * (aim - p.health) + 0.02 * l.bell();
+            p.health = p.health.clamp(0.02, 1.0);
+        }
+        self.roam(slot, h, &place, m, &mut l);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn feed(&mut self, h: &mut Hearth, place: &Place, m: usize, need: f32, crew: f32, left: &mut f32, tr: &mut Traces, l: &mut Luck) {
+        let k = self.k.clone();
+        let carry = h.ease[CARRY] / h.speed[Task::Haul as usize];
+        let by = [How::None, How::Soft, How::Dig, How::Chop].map(|b| by_tool(b, &h.speed));
+        let arms: Vec<f32> = k.beasts.iter().map(|b| weapon(b, &h.speed) * crew.max(0.5) / (crew.max(0.5) + b.kg / 130.0)).collect();
+        let plans_ahead = has(h.facts, F::DryKeeps) && has(h.facts, F::SeasonsReturn);
+        let mut bites: Vec<Bite> = Vec::with_capacity(64);
+        let fuel = 0.03 + carry * 0.8;
+        // What a food is worth later in the year: the dearest month it could be kept for.
+        let closed = h.gear.iter().map(|i| { let c = &self.n.t.get(i.d).can; if c.closed > 0.5 || c.dry > 0.0 && c.kg < 60.0 { c.dry * i.n } else { 0.0 } }).sum::<f32>();
+        let mice = if closed > 50.0 * h.mouths { 0.99 } else { 0.93f32 };
+        let later = |keeps: f32, ready: f32, h: &Hearth| -> f32 {
+            if !plans_ahead {
+                return 0.0;
+            }
+            let s = (-1.0 / keeps.max(0.1)).exp() * mice;
+            let (mut best, mut x) = (0.0f32, 1.0f32);
+            for j in 1..12 {
+                x *= s;
+                best = best.max(h.lean[(m + j) % 12] * x);
+            }
+            (best - ready).max(0.0)
+        };
+        let bitten = |cost: f32| cost.is_finite() && cost < 12.0;
+        for (q, &sq) in place.near.iter().enumerate() {
+            self.look_at_square(sq as usize);
+            let far = if q == 0 { 1.5 } else { 5.5 };
+            let walk = if q == 0 { 1.0 } else { 1.25 };
+            for (j, p) in k.parts.iter().enumerate() {
+                let v = self.pick[sq as usize * 32 + j];
+                if v <= 0.0 {
+                    continue;
+                }
+                let food = self.food_of[p.stuff as usize];
+                let r = &h.ready[food as usize];
+                let c = if p.by == How::Dig { ROOTS } else { GATHER };
+                let take = h.ease[c] * walk / (v * by[p.by as usize]) + far * carry;
+                let ready = r.hours + r.fuel * fuel;
+                let cost = (take + ready) * 1000.0 / r.kcal.max(1.0);
+                if bitten(cost) {
+                    bites.push(Bite { cost, keep: later(k.food(p.stuff).keeps, ready * 1000.0 / r.kcal, h), kind: 0, idx: j as u32, sq, food, kg: self.life.parts[sq as usize * self.life.np + j] * 0.9, take, ready, kcal: r.kcal });
+                }
+            }
+            for (j, b) in k.beasts.iter().enumerate() {
+                let v = self.hunt[sq as usize * 16 + j] * arms[j];
+                if v <= 0.0 {
+                    continue;
+                }
+                let food = self.food_of[if b.place == 2 { k.fish } else { k.meat } as usize];
+                let r = &h.ready[food as usize];
+                let c = if b.snare >= 1.0 { SNARING } else { HUNT };
+                let kcal = b.meat * r.kcal + b.fat * 7500.0;
+                let take = h.ease[c] * walk / v + far * carry * 0.8 + 0.05 / h.speed[0];
+                let ready = b.meat * (r.hours + r.fuel * fuel);
+                let cost = (take + ready) * 1000.0 / kcal;
+                if bitten(cost) {
+                    bites.push(Bite { cost, keep: 0.0, kind: 1, idx: j as u32, sq, food, kg: self.life.beasts[sq as usize * self.life.nb + j] * 0.5, take, ready, kcal });
+                }
+            }
+        }
+        for &f in &self.fields_at[h.sq as usize] {
+            let p = &self.patches[f as usize];
+            if p.by != h.id || p.ripe <= 0.0 {
+                continue;
+            }
+            let Some(pt) = k.parts.iter().find(|x| x.plant == p.line.kind && k.food(x.stuff).cooked > 0.0) else { continue };
+            let food = self.food_of[pt.stuff as usize];
+            let r = &h.ready[food as usize];
+            let take = h.ease[REAP] / (pt.hand * by[pt.by as usize] * p.reaping(p.ripe / p.ha)) + 0.7 * carry;
+            let ready = r.hours + r.fuel * fuel;
+            bites.push(Bite { cost: (take + ready) * 1000.0 / r.kcal, keep: later(k.food(pt.stuff).keeps, ready * 1000.0 / r.kcal, h), kind: 2, idx: f, sq: h.sq, food, kg: p.ripe, take, ready, kcal: r.kcal });
+        }
+        let mut in_store = 0.0;
+        for f in 0..self.foods.len() {
+            if h.food[f] > 0.05 {
+                let r = &h.ready[f];
+                let ready = r.hours + r.fuel * fuel;
+                let cost = ready * 1000.0 / r.kcal.max(1.0);
+                in_store += h.food[f] * r.kcal;
+                bites.push(Bite { cost, keep: later(k.food(self.foods[f]).keeps, cost, h), kind: 3, idx: f as u32, sq: h.sq, food: f as u8, kg: h.food[f], take: 0.0, ready, kcal: r.kcal });
+            }
+        }
+        // Milk comes by itself.
+        let mut got = 0.0;
+        for &(b, n) in &h.herd {
+            let x = &k.beasts[b as usize];
+            got += n * x.milk * 100.0 / 12.0 * 650.0 * (x.kg / 40.0).powf(0.7);
+        }
+        got = got.min(need * 0.8);
+        self.log.eaten_kept += got as f64;
+        let rest = *left * 0.04;
+        let mut dearest = 0.0f32;
+        let mut wanted = need * (1.0 + 0.15 * (1.0 - h.fat));
+        let mut rounds = 0;
+        let mut meat = 0.0f32;
+        // First what is eaten now, then what is laid by.
+        while rounds < 60 {
+            rounds += 1;
+            let hungry = got < wanted;
+            let mut best: Option<usize> = None;
+            for (i, b) in bites.iter().enumerate() {
+                if b.kg <= 0.01 {
+                    continue;
+                }
+                if hungry {
+                    // Taking from the store costs what the food would have been worth later.
+                    let c = if b.kind == 3 { b.cost + b.keep } else { b.cost };
+                    if best.map_or(true, |j: usize| c < bites[j].cost + if bites[j].kind == 3 { bites[j].keep } else { 0.0 }) {
+                        best = Some(i);
+                    }
+                } else if b.kind != 3 && b.keep > (b.take * 1000.0 / b.kcal) * 1.05 {
+                    if best.map_or(true, |j: usize| b.keep - b.take * 1000.0 / b.kcal > bites[j].keep - bites[j].take * 1000.0 / bites[j].kcal) {
+                        best = Some(i);
+                    }
+                }
+            }
+            let Some(i) = best else { break };
+            let b = bites[i];
+            if hungry {
+                let per_kg = b.take + b.ready;
+                let part = match b.kind { 0 => 0.35, 1 => 0.3, _ => 1.0 };
+                let kg = ((wanted - got) / b.kcal).min(b.kg * part).min(((*left - rest) / per_kg).max(0.0));
+                if kg <= 0.02 {
+                    break;
+                }
+                let taken = self.take_bite(h, &b, kg, l, tr);
+                got += taken * b.kcal;
+                *left -= kg * per_kg;
+                tr.craft[COOK] += kg * b.ready * 0.4;
+                tr.used[Task::Grind as usize] += kg * b.ready * 0.6;
+                tr.craft[GRINDING] += kg * b.ready * 0.6;
+                match b.kind {
+                    1 => meat += taken * b.kcal,
+                    2 => self.log.eaten_sown += (taken * b.kcal) as f64,
+                    3 => self.log.eaten_stored += (taken * b.kcal) as f64,
+                    _ => {}
+                }
+                if b.kind != 3 {
+                    dearest = dearest.max(b.cost);
+                }
+                self.dearer(&mut bites[i], kg, part);
+            } else {
+                // Laying by: as long as it will be worth more than the work now, and there is need of it.
+                let lean_need: f32 = (1..11).map(|j| if h.lean[(m + j) % 12] > b.cost * 1.1 { need } else { 0.0 }).sum();
+                let room = (closed * 0.7 + 25.0 * h.mouths) * b.kcal;
+                let want = (lean_need * 1.1 - in_store).min(room - in_store);
+                if want < 2000.0 {
+                    break;
+                }
+                let part = match b.kind { 0 => 0.35, _ => 1.0 };
+                let kg = (want / b.kcal).min(b.kg * part).min(((*left - rest) / b.take).max(0.0));
+                if kg <= 0.5 {
+                    break;
+                }
+                let taken = self.take_bite(h, &b, kg, l, tr);
+                h.food[b.food as usize] += taken;
+                in_store += taken * b.kcal;
+                tr.stored += taken;
+                *left -= kg * b.take;
+                self.dearer(&mut bites[i], kg, part);
+            }
+        }
+        self.log.eaten += got.min(wanted) as f64;
+        // Meat that nobody here can eat before it spoils: some is dried if they know how.
+        if got > wanted * 1.02 {
+            let over = got - wanted;
+            if has(h.facts, F::DryKeeps) || has(h.facts, F::SaltSmoke) {
+                let f = self.food_of[k.meat as usize] as usize;
+                h.food[f] += 0.5 * over.min(meat) / h.ready[f].kcal.max(500.0);
+            }
+            got = wanted;
+        }
+        // Reserves in the body.
+        let full = got / need;
+        if full >= 1.0 {
+            h.fat = (h.fat + (full - 1.0) * 1.0).min(1.0);
+            h.fed = 1.0;
+        } else {
+            let gap = 1.0 - full;
+            let from_fat = gap.min(h.fat * 0.6);
+            h.fat -= from_fat;
+            h.fed = 1.0 - (gap - from_fat);
+        }
+        wanted = 0.0;
+        let _ = wanted;
+        // What one more meal would have cost.
+        let next = bites.iter().filter(|b| b.kind != 3 && b.kg > 1.0).map(|b| b.cost).fold(8.0f32, f32::min).max(dearest * 0.9);
+        let next = if full < 0.97 { 8.0 } else { next };
+        h.lean[m] += 0.35 * (next.clamp(0.02, 8.0) - h.lean[m]);
+        // Stores rot, damp gets in, mice come.
+        for f in 0..self.foods.len() {
+            if h.food[f] > 0.0 {
+                let keeps = k.food(self.foods[f]).keeps * if has(h.facts, F::DryKeeps) { 1.0 } else { 0.3 };
+                h.food[f] *= (-1.0 / keeps.max(0.1)).exp() * mice;
+                if h.food[f] < 0.05 {
+                    h.food[f] = 0.0;
+                }
+            }
+        }
+    }
+
+    /// After some was taken, the rest is harder to find.
+    fn dearer(&self, b: &mut Bite, kg: f32, part: f32) {
+        let x = (kg / b.kg.max(0.01)).min(1.0);
+        b.kg -= kg;
+        if b.kind < 2 {
+            let f = (1.0 - x * 0.9).max(0.05).powf(if b.kind == 0 { 0.6 } else { 1.0 });
+            let old = b.take;
+            b.take /= f;
+            b.cost += (b.take - old) * 1000.0 / b.kcal;
+        }
+        let _ = part;
+    }
+
+    /// Really takes it from nature. Returns the kg brought home.
+    fn take_bite(&mut self, h: &mut Hearth, b: &Bite, kg: f32, l: &mut Luck, tr: &mut Traces) -> f32 {
+        let hours = kg * b.take;
+        match b.kind {
+            0 => {
+                let k = self.k.clone();
+                let p = &k.parts[b.idx as usize];
+                match p.by {
+                    How::Dig => {
+                        tr.used[Task::Dig as usize] += hours;
+                        tr.craft[ROOTS] += hours;
+                    }
+                    _ => {
+                        tr.used[Task::CutSoft as usize] += hours * if p.by == How::Soft { 0.6 } else { 0.05 };
+                        tr.craft[GATHER] += hours;
+                    }
+                }
+                let seeds = k.food(p.stuff).seed_of;
+                if seeds != crate::life::NO_KIND {
+                    tr.seeds = true;
+                }
+                let got = self.life.take_part(b.sq as usize, b.idx as usize, kg);
+                self.keep_seed(h, b.food, got)
+            }
+            1 => {
+                let k = self.k.clone();
+                let x = &k.beasts[b.idx as usize];
+                let near = x.near * h.speed[Task::Near as usize];
+                let far = x.far * h.speed[Task::Far as usize];
+                let snare = x.snare * h.speed[Task::Snare as usize];
+                let t = if near >= far && near >= snare { Task::Near } else if far >= snare { Task::Far } else { Task::Snare };
+                tr.used[t as usize] += hours;
+                tr.used[Task::CutSoft as usize] += 0.05 * hours;
+                tr.craft[if x.snare >= 1.0 { SNARING } else { HUNT }] += hours;
+                tr.meat = true;
+                // Big animals come one at a time: some months none, some months two.
+                let mean = kg / x.kg;
+                let got = if mean > 8.0 { kg * (1.0 + 0.3 * l.bell()).max(0.2) } else {
+                    let (mut c, mut q, limit) = (0, l.unit().max(1e-9), (-mean).exp());
+                    while q > limit && c < 40 {
+                        c += 1;
+                        q *= l.unit().max(1e-9);
+                    }
+                    c as f32 * x.kg
+                };
+                let got = self.life.take_beast(&k, b.sq as usize, b.idx as usize, got);
+                for (g, part) in [x.hide, x.bone, x.sinew, x.horn, x.fat].into_iter().enumerate() {
+                    h.game[g] += got * part * 0.6;
+                }
+                // Young ones are sometimes brought home alive.
+                if has(h.facts, F::FedStay) && x.calm > 0.3 && got > 0.0 && h.moves < 0.3 && !h.herd.iter().any(|y| y.0 == b.idx as u8) && h.herd.len() < 3 && l.chance(0.15 * x.calm) {
+                    h.herd.push((b.idx as u8, 2.0));
+                    h.stale = true;
+                }
+                got
+            }
+            2 => {
+                tr.used[Task::CutSoft as usize] += hours * 0.8;
+                tr.craft[REAP] += hours;
+                tr.seeds = true;
+                let cut = h.speed[Task::CutSoft as usize] > 0.5;
+                let p = &mut self.patches[b.idx as usize];
+                let got = kg.min(p.ripe);
+                p.ripe -= got;
+                crate::life::select(&mut p.line, cut, true);
+                if p.ripe < 5.0 {
+                    p.ripe = 0.0;
+                }
+                let (ha, big) = (p.ha, p.line.big);
+                p.tire(&self.k, got / ha);
+                let _ = big;
+                self.keep_seed(h, b.food, got)
+            }
+            _ => {
+                h.food[b.food as usize] -= kg;
+                kg
+            }
+        }
+    }
+
+    /// Those who mean to sow put seed aside first.
+    fn keep_seed(&mut self, h: &mut Hearth, food: u8, got: f32) -> f32 {
+        if !has(h.facts, F::SeedsGrow) {
+            return got;
+        }
+        let kind = self.k.food(self.foods[food as usize]).seed_of;
+        if kind == crate::life::NO_KIND {
+            return got;
+        }
+        let kcal = h.plan.food.iter().find(|f| f.0 == From::Field(kind)).map_or(0.0, |f| f.1);
+        if kcal <= 0.0 {
+            return got;
+        }
+        let want = self.patches_wanted(h, kind as usize, kcal) * PATCH_HA * self.k.plants[kind as usize].seed * 1.1;
+        let aside = (want - h.seed[kind as usize]).clamp(0.0, got * 0.5);
+        h.seed[kind as usize] += aside;
+        got - aside
+    }
+
+    /// How many patches of this plant would give what the plan asks of it?
+    fn patches_wanted(&self, h: &Hearth, j: usize, kcal: f32) -> f32 {
+        let stuff = self.k.parts.iter().find(|x| x.plant as usize == j && self.k.food(x.stuff).cooked > 0.0).unwrap().stuff;
+        let r = &h.ready[self.food_of[stuff as usize] as usize];
+        let net = (h.yields[j] * h.safe - self.k.plants[j].seed).max(20.0) * PATCH_HA;
+        (kcal / (net * r.kcal.max(100.0))).ceil().min(40.0)
+    }
+
+    fn work_fields(&mut self, h: &mut Hearth, place: &Place, m: usize, left: &mut f32, tr: &mut Traces) {
+        if !has(h.facts, F::SeedsGrow) {
+            return;
+        }
+        let k = self.k.clone();
+        // What they expect of ground they never sowed.
+        for (j, p) in k.plants.iter().enumerate() {
+            if p.sow && h.yields[j] == 0.0 && place.fields[j] > 0.0 {
+                let ready = if has(h.facts, F::BareGrows) { 0.6 } else { 0.12 };
+                h.yields[j] = p.field * place.fields[j] * ready * place.soil.min(1.2);
+            }
+        }
+        let plan: Vec<(usize, f32)> = h.plan.food.iter().filter_map(|f| if let From::Field(j) = f.0 { Some((j as usize, f.1)) } else { None }).collect();
+        for (j, kcal) in plan {
+            let ripe = ripe_month(&k, j) as usize;
+            let wait = (ripe + 12 - m) % 12;
+            let sow_time = if k.parts.iter().any(|x| x.plant as usize == j && x.by == How::Dig) { 5..=7 } else { 7..=9 };
+            if sow_time.contains(&wait) {
+                let want = self.patches_wanted(h, j, kcal) as usize;
+                let mine: Vec<u32> = self.fields_at[h.sq as usize].iter().copied().filter(|&p| self.patches[p as usize].by == h.id).collect();
+                let mut sown = mine.iter().filter(|&&p| self.patches[p as usize].sown > 0.0 && self.patches[p as usize].line.kind == j as u8).count();
+                let mut tries = 0;
+                while sown < want && *left > 8.0 && tries < 60 {
+                    tries += 1;
+                    let seed = k.plants[j].seed * PATCH_HA;
+                    if h.seed[j] < seed * 0.6 {
+                        break;
+                    }
+                    let Some((p, clear)) = self.find_ground(h, j) else { break };
+                    // Clearing, breaking the ground, sowing.
+                    let dig = if has(h.facts, F::BareGrows) { 150.0 * PATCH_HA * (1.0 - 0.45 * self.patches[p as usize].ready) / h.speed[Task::Dig as usize] * h.ease[BREAK_GROUND] } else { 1.5 };
+                    let fell = clear / h.speed[Task::Chop as usize] * h.ease[FELL];
+                    let hours = dig + fell + 7.0 * PATCH_HA * h.ease[TEND];
+                    if hours > *left * 1.3 {
+                        if clear > 0.0 {
+                            self.give_up_ground(p);
+                        }
+                        break;
+                    }
+                    *left -= hours;
+                    tr.used[Task::Dig as usize] += dig;
+                    tr.used[Task::Chop as usize] += fell;
+                    tr.craft[BREAK_GROUND] += dig;
+                    tr.craft[FELL] += fell;
+                    let s = h.seed[j].min(seed);
+                    h.seed[j] -= s;
+                    let q = &mut self.patches[p as usize];
+                    q.by = h.id;
+                    if q.line.kind != j as u8 {
+                        q.line = Line { kind: j as u8, ..Default::default() };
+                    }
+                    q.sown = s;
+                    q.sown_month = m as u8;
+                    q.ready = if has(h.facts, F::BareGrows) { 1.0 } else { 0.1 };
+                    q.weeded = 0.0;
+                    q.idle = 0;
+                    sown += 1;
+                }
+            }
+            if wait == 3 && has(h.facts, F::BareGrows) {
+                for p in self.fields_at[h.sq as usize].clone() {
+                    let q = &mut self.patches[p as usize];
+                    if q.by == h.id && q.sown > 0.0 && q.line.kind == j as u8 {
+                        let hours = 100.0 * PATCH_HA * (0.3 / h.speed[Task::Dig as usize]).powf(0.5).min(2.0) * h.ease[TEND];
+                        let part = (*left / hours).clamp(0.0, 1.0);
+                        q.weeded = part;
+                        *left -= hours * part;
+                        tr.used[Task::Dig as usize] += hours * part * 0.5;
+                        tr.craft[TEND] += hours * part;
+                    }
+                }
+            }
+            if wait == 0 {
+                // How much came of it? (Reaping happens with the other food.)
+                let (mut kg, mut ha) = (0.0, 0.0);
+                for &p in &self.fields_at[h.sq as usize] {
+                    let q = &self.patches[p as usize];
+                    if q.by == h.id && q.line.kind == j as u8 && q.idle == 0 && q.sown == 0.0 {
+                        kg += q.ripe;
+                        ha += q.ha;
+                    }
+                }
+                if ha > 0.0 {
+                    h.yields[j] += 0.35 * (kg / ha - h.yields[j]);
+                }
+            }
+        }
+    }
+
+    /// Ground to sow: what they worked before, what nobody works any more, or new ground (kg of trees to fell).
+    fn find_ground(&mut self, h: &Hearth, j: usize) -> Option<(u32, f32)> {
+        let sq = h.sq as usize;
+        let mut best: Option<(f32, u32)> = None;
+        for &p in &self.fields_at[sq] {
+            let q = &self.patches[p as usize];
+            if q.sown > 0.0 || q.ripe > 0.0 {
+                continue;
+            }
+            let mine = q.by == h.id;
+            if mine || q.idle > 60 {
+                let v = q.soil + if mine { 0.05 } else { 0.0 } + 0.1 * q.ready + if q.line.kind == j as u8 { 0.2 * q.line.big } else { 0.0 };
+                if best.map_or(true, |b| v > b.0) {
+                    best = Some((v, p));
+                }
+            }
+        }
+        let land = &self.land.sq[sq];
+        let free = self.arable(sq) - self.ha_at[sq] > PATCH_HA;
+        let new_soil = land.soil * 1.1;
+        let trees = (1.0 - land.open).max(0.0) * 60_000.0 * PATCH_HA * 0.02;
+        if let Some(b) = best {
+            if !free || b.0 > new_soil * 0.75 {
+                return Some((b.1, 0.0));
+            }
+        }
+        if !free {
+            return best.map(|b| (b.1, 0.0));
+        }
+        let new = Patch {
+            sq: h.sq, by: h.id, ha: PATCH_HA, line: Line { kind: j as u8, ..Default::default() }, sown: 0.0, sown_month: 0, ready: 0.0, soil: new_soil.min(1.3), water: 0.0, weeded: 0.0, fenced: 0.0, ripe: 0.0, idle: 0,
+        };
+        let i = match self.free_patches.pop() {
+            Some(i) => {
+                self.patches[i as usize] = new;
+                i
+            }
+            None => {
+                self.patches.push(new);
+                self.patches.len() as u32 - 1
+            }
+        };
+        self.fields_at[sq].push(i);
+        self.ha_at[sq] += PATCH_HA;
+        Some((i, trees.max(1.0)))
+    }
+    fn give_up_ground(&mut self, p: u32) {
+        let sq = self.patches[p as usize].sq as usize;
+        if self.patches[p as usize].idle == 0 && self.patches[p as usize].sown == 0.0 && self.patches[p as usize].ready == 0.0 {
+            self.patches[p as usize].ha = 0.0;
+            self.ha_at[sq] -= PATCH_HA;
+            self.fields_at[sq].retain(|&x| x != p);
+            self.free_patches.push(p);
+        }
+    }
+
+    fn herd(&mut self, h: &mut Hearth, _m: usize, left: &mut f32, tr: &mut Traces, l: &mut Luck) {
+        if h.herd.is_empty() {
+            return;
+        }
+        let k = self.k.clone();
+        let sq = h.sq as usize;
+        let grass = (crate::land::KM2 * 100.0 * (0.2 + 0.6 * self.land.sq[sq].open) - self.ha_at[sq]).max(1.0);
+        let fed = (grass * self.wet[sq] / self.grazed_at[sq].max(0.1)).min(1.0);
+        let food = self.food_of[k.meat as usize] as usize;
+        let mut herd = std::mem::take(&mut h.herd);
+        for (b, n) in &mut herd {
+            let x = &k.beasts[*b as usize];
+            let care = kept(x, h).1 / 12.0 * *n;
+            let part = (*left / care.max(0.01)).min(1.0);
+            *left -= care * part;
+            tr.craft[HERDING] += care * part;
+            *n += *n * (x.young / 12.0 * (2.0 * fed - 1.0) * part - 0.004 - 0.05 * (1.0 - part));
+            // As many as they have hands, grass and use for.
+            let plan = h.plan.food.iter().find(|f| f.0 == From::Kept(*b)).map_or(0.0, |f| f.1);
+            let aim = (plan / kept(x, h).0).max(if h.moves < 0.3 { 3.0 } else { 0.0 });
+            let kill = if h.fed < 0.95 { (*n * 0.3).max(1.0).min(*n) } else if *n > aim * 1.15 + 1.0 { *n - aim } else { *n * 0.2 * x.young / 12.0 };
+            let kill = if kill < 1.0 { l.count(kill) as f32 } else { kill.floor() }.min(*n);
+            if kill >= 1.0 {
+                *n -= kill;
+                let kcal = kill * x.kg * (x.meat * h.ready[food].kcal + x.fat * 7500.0);
+                self.log.eaten_kept += kcal as f64;
+                h.food[food] += kcal / h.ready[food].kcal.max(500.0);
+                for (g, part) in [x.hide, x.bone, x.sinew, x.horn, x.fat].into_iter().enumerate() {
+                    h.game[g] += kill * x.kg * part;
+                }
+            }
+        }
+        herd.retain(|x| x.1 >= 1.0);
+        h.herd = herd;
+    }
+
+    /// Makes what is worth its trouble, as far as there is time.
+    fn make_things(&mut self, h: &mut Hearth, place: &Place, left: &mut f32, tr: &mut Traces) {
+        let mut changed = false;
+        for i in 0..h.plan.wish.len() {
+            let w = h.plan.wish[i];
+            if w.cost <= 0.0 {
+                continue;
+            }
+            let have = h.has(w.d);
+            let one = w.n <= 1.0;
+            let missing = if one { if have >= 0.34 { 0.0 } else { 1.0 } } else { w.n - have };
+            if missing <= 0.12 * w.n && missing < 1.0 {
+                continue;
+            }
+            let hours = w.cost * missing / w.n;
+            let months = self.n.t.months(w.d).min(if self.n.t.get(w.d).can.kg > 6.0 { 1.0 / h.moves.max(0.01) } else { 60.0 }).min(60.0);
+            if w.gain * months < hours {
+                continue;
+            }
+            let done = match h.doing { Some((d, x)) if d == w.d => x, _ => 0.0 };
+            let can = (*left * 0.8).max(0.0);
+            if hours - done > can {
+                // A long piece of work goes on next month, one at a time.
+                if can > 5.0 && h.doing.map_or(true, |x| x.0 == w.d) {
+                    h.doing = Some((w.d, done + can));
+                    *left -= can;
+                    self.made_by(h, w.d, missing * can / hours, tr);
+                    break;
+                }
+                continue;
+            }
+            *left -= hours - done;
+            self.made_by(h, w.d, missing * (1.0 - done / hours), tr);
+            if h.doing.map_or(false, |x| x.0 == w.d) {
+                h.doing = None;
+            }
+            if one {
+                h.gear.retain(|g| g.d != w.d);
+            }
+            h.give_gear(w.d, missing);
+            changed = true;
+        }
+        if changed {
+            tr.made = true;
+            self.grip(h, place);
+            self.ready_again(h);
+        }
+    }
+    fn ready_again(&mut self, h: &mut Hearth) {
+        let fuel = 0.03 + 0.8 * h.ease[CARRY] / h.speed[Task::Haul as usize];
+        h.ready = all_ready(&self.k, &self.foods, h.facts, h.has_fire, &h.speed, fuel);
+    }
+
+    /// Follows a thing back to what it was made of and with: practice for the hands, wear for the tools, stone from the ground.
+    pub fn made_by(&mut self, h: &mut Hearth, d: DesignId, q: f32, tr: &mut Traces) {
+        let mut todo = vec![(d, q)];
+        let mut steps = 0;
+        while let Some((d, q)) = todo.pop() {
+            steps += 1;
+            if steps > 60 || q < 1e-3 {
+                continue;
+            }
+            let Ok(i) = h.plan.cost.binary_search_by_key(&d, |m| m.d) else {
+                if d == self.hard_wood || d == self.soft_wood {
+                    let kg = q.min(self.life.wood[h.sq as usize]);
+                    self.life.wood[h.sq as usize] -= kg;
+                    tr.used[Task::Chop as usize] += q / h.speed[Task::Chop as usize];
+                    tr.craft[FELL] += q / h.speed[Task::Chop as usize];
+                }
+                continue;
+            };
+            let x = h.plan.cost[i];
+            let Ok(o) = self.n.look(&x.way) else { continue };
+            let o = self.n.outcome(o);
+            let Some(made) = o.made.iter().find(|m| m.0 == d).or(o.made.first()) else { continue };
+            let runs = q / made.1.max(0.001);
+            let idea = self.ideas.get(x.idea);
+            let hours = runs * o.hours;
+            tr.craft[idea.craft as usize] += hours;
+            let room = h.special.len() < 40;
+            match h.special.iter_mut().find(|s| s.0 == idea.special) {
+                Some(s) => s.1 += hours / 48.0,
+                None if room => h.special.push((idea.special, hours / 48.0)),
+                _ => {}
+            }
+            if idea.work != 255 {
+                tr.used[idea.work as usize] += hours;
+            }
+            for &(y, u) in &o.uses {
+                todo.push((y, u * runs));
+            }
+        }
+    }
+
+    /// Things wear out, tear and rot.
+    fn wear(&mut self, h: &mut Hearth, place: &Place, tr: &Traces) {
+        let mut broke = false;
+        let beasts: f32 = h.herd.iter().map(|x| x.1).sum();
+        let _ = beasts;
+        for it in &mut h.gear {
+            let g = self.n.t.get(it.d);
+            let mut hours = 0.0;
+            for t in 0..TASKS {
+                if g.speed[t] > HANDS[t] * 1.02 && g.speed[t] >= h.speed[t] * 0.999 {
+                    hours += tr.used[t];
+                }
+            }
+            let life = if g.can.life <= 0.0 { 1e6 } else { g.can.life };
+            it.n -= (hours / life).max(it.n.max(1.0) / self.n.t.months(it.d).max(1.0));
+            if it.n < 0.34 {
+                broke = true;
+            }
+        }
+        if broke {
+            h.gear.retain(|i| i.n >= 0.34);
+            self.grip(h, place);
+            self.ready_again(h);
+        }
+    }
+
+    /// Stay or go? People go when another place feeds them with clearly less work.
+    fn roam(&mut self, _slot: u32, h: &mut Hearth, place: &Place, m: usize, l: &mut Luck) {
+        let mut moved = false;
+        let next = (m + 1) % 12;
+        // How good was it here this month? Remembered for next year.
+        let cost_now = if h.fed < 0.97 { 9.0 } else { h.lean[m] };
+        let r = &mut h.round[m];
+        if r.0 == h.sq {
+            r.1 += 0.5 * (cost_now - r.1);
+        } else if cost_now < r.1 {
+            *r = (h.sq, cost_now);
+        } else {
+            r.1 *= 1.02;
+        }
+        // What would be left behind: stores, fields, a good house, heavy things.
+        let kcal: f32 = (0..self.foods.len()).map(|f| h.food[f] * h.ready[f].kcal).sum();
+        let sown = self.fields_at[h.sq as usize].iter().filter(|&&p| { let q = &self.patches[p as usize]; q.by == h.id && (q.sown > 0.0 || q.ripe > 0.0) }).count();
+        let heavy: f32 = h.gear.iter().filter(|i| self.n.t.get(i.d).can.kg > 6.0).map(|i| h.plan.cost.binary_search_by_key(&i.d, |m| m.d).map_or(5.0, |x| h.plan.cost[x].hours) * i.n).sum();
+        let months_of_food = kcal / (66_000.0 * h.mouths.max(0.5));
+        let hungry = h.fed < 0.98 || h.lean[m] > 2.0;
+        let look = hungry || (sown == 0 && months_of_food < 0.5 && l.chance(0.35)) || l.chance(0.01);
+        if look && sown == 0 || h.fed < 0.8 {
+            let here = h.sq as usize;
+            let cost_here = self.square_cost(h, here, next);
+            let stay_worth = heavy / 6.0 + months_of_food * 40.0 * h.mouths + sown as f32 * 150.0;
+            let per = 66.0 * h.mouths.max(0.5);
+            let walk = |w: &World, to: usize| (12.0 + 0.35 * w.land.km(here, to)) * h.hands / per;
+            let mut best = (cost_here * 0.9 - stay_worth / per, here);
+            // The squares around, sometimes some further off, and where it was good at this time of the year.
+            let mut spots: Vec<usize> = place.near.iter().skip(1).map(|&x| x as usize).collect();
+            if hungry || l.chance(0.2) {
+                for _ in 0..4 {
+                    let a = spots[l.below(spots.len())];
+                    let far: Vec<usize> = self.land.near(a).collect();
+                    if let Some(&b) = l.pick(&far) {
+                        spots.push(b);
+                    }
+                }
+            }
+            for x in [m, next, (m + 2) % 12] {
+                let r = h.round[x];
+                if r.0 as usize != here && r.1 < cost_here && !spots.contains(&(r.0 as usize)) {
+                    spots.push(r.0 as usize);
+                }
+            }
+            for s in spots {
+                if !self.land.sq[s].land || self.land.km(here, s) > 80.0 {
+                    continue;
+                }
+                let company = self.company(h, s) - self.company(h, here);
+                let c = self.square_cost(h, s, next) + walk(self, s) - company + 0.02 * l.bell();
+                if c < best.0 {
+                    best = (c, s);
+                }
+            }
+            if best.1 != here {
+                self.walk_to(h, best.1 as u16);
+                moved = true;
+            }
+        }
+        h.moves += 0.06 * (moved as i32 as f32 - h.moves);
+    }
+
+    /// How dear 1,000 kcal would be if this hearth lived there next month (hours).
+    fn square_cost(&mut self, h: &Hearth, sq: usize, _month: usize) -> f32 {
+        self.look_at_square(sq);
+        let k = self.k.clone();
+        let carry = 1.5 * h.ease[CARRY] / h.speed[Task::Haul as usize];
+        let need = 66_000.0 * h.mouths.max(0.5);
+        let mut rates: [(f32, f32); 32] = [(9.0, 0.0); 32];
+        let mut c = 0;
+        for (j, p) in k.parts.iter().enumerate() {
+            let v = self.pick[sq * 32 + j];
+            if v > 0.0 && c < 32 {
+                let r = &h.ready[self.food_of[p.stuff as usize] as usize];
+                let cost = (h.ease[if p.by == How::Dig { ROOTS } else { GATHER }] / (v * by_tool(p.by, &h.speed)) + carry + r.hours) * 1000.0 / r.kcal.max(1.0);
+                rates[c] = (cost, self.life.parts[sq * self.life.np + j] * 0.4 * r.kcal);
+                c += 1;
+            }
+        }
+        for (j, b) in k.beasts.iter().enumerate() {
+            let v = self.hunt[sq * 16 + j] * weapon(b, &h.speed) * h.hands.max(0.5) / (h.hands.max(0.5) + b.kg / 130.0);
+            if v > 0.0 && c < 32 {
+                let r = &h.ready[self.food_of[if b.place == 2 { k.fish } else { k.meat } as usize] as usize];
+                let kcal = b.meat * r.kcal + b.fat * 7500.0;
+                rates[c] = ((h.ease[if b.snare >= 1.0 { SNARING } else { HUNT }] / v + carry) * 1000.0 / kcal, self.life.beasts[sq * self.life.nb + j] * 0.3 * kcal);
+                c += 1;
+            }
+        }
+        rates[..c].sort_unstable_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+        // Others live off the same ground.
+        let others = 1.0 + self.mouths_at[sq] / h.mouths.max(0.5) * if sq == h.sq as usize { 0.0 } else { 0.5 };
+        let (mut left, mut sum) = (need, 0.0);
+        for r in &rates[..c] {
+            let g = left.min(r.1 / others);
+            sum += g * r.0;
+            left -= g;
+            if left <= 0.0 {
+                break;
+            }
+        }
+        (sum + left * 8.0) / need
+    }
+
+    /// How glad this hearth would be of those who live there: friends draw, enemies push away.
+    fn company(&self, h: &Hearth, sq: usize) -> f32 {
+        let mut v = 0.0;
+        for &o in self.here[sq].iter().take(30) {
+            let x = &self.hearths[o as usize];
+            if !x.alive || x.id == h.id {
+                continue;
+            }
+            v += h.tie(o, x.id).map_or(0.01, |t| t.fond * 0.12);
+        }
+        self.knobs.company * v.clamp(-0.5, 0.35)
+    }
+
+    /// They pack what they can carry and walk.
+    pub fn walk_to(&mut self, h: &mut Hearth, sq: u16) {
+        let mut can = h.hands * LOAD * 1.3 + h.herd.iter().map(|x| x.1 * self.k.beasts[x.0 as usize].pull * 60.0).sum::<f32>() * has(h.facts, F::BeastsPull) as i32 as f32;
+        // Light things first.
+        let mut gear = std::mem::take(&mut h.gear);
+        gear.sort_unstable_by(|a, b| self.n.t.get(a.d).can.kg.partial_cmp(&self.n.t.get(b.d).can.kg).unwrap());
+        for i in gear {
+            let kg = self.n.t.get(i.d).can.kg * i.n.max(1.0);
+            if kg <= can && self.n.t.get(i.d).can.room < 2.0 {
+                can -= kg;
+                h.gear.push(i);
+            }
+        }
+        for f in 0..FOODS {
+            h.food[f] = h.food[f].min(can.max(0.0));
+            can -= h.food[f];
+        }
+        for s in 0..SOWN {
+            h.seed[s] = h.seed[s].min(can.max(0.0));
+            can -= h.seed[s];
+        }
+        self.mouths_at[h.sq as usize] -= h.mouths;
+        self.mouths_at[sq as usize] += h.mouths;
+        h.sq = sq;
+        h.since = self.month;
+        h.doing = None;
+        h.stale = true;
+        h.speed = HANDS;
+        let place = self.place(sq);
+        self.grip(h, &place);
+        self.ready_again(h);
+    }
+
+    fn bodies(&mut self, slot: u32, _m: usize) {
+        let a = ages();
+        let h = &self.hearths[slot as usize];
+        if !h.alive {
+            return;
+        }
+        let (fed, fat, spare, id) = (h.fed, h.fat, h.spare, h.id);
+        let who = h.who.clone();
+        let soft = h.gear.iter().any(|i| good_for(&self.n.t.get(i.d).can, 3, ALL_FACTS) > 0.0) as i32 as f32 * h.has_fire as i32 as f32;
+        let mut l = self.luck(id as u64, 2);
+        let mut born = vec![];
+        let mut dead = vec![];
+        for &i in &who {
+            let p = &self.people[i as usize];
+            let age = ((self.month - p.born).max(0) as usize).min(OLDEST - 1);
+            let weak = 1.0 - p.health;
+            let mut die = a.dying[age] * (if age < 180 { 4.5 } else { 3.5 } * weak - 0.45).exp();
+            if fed < 0.75 {
+                die += (0.75 - fed) * if age < 60 || age > 660 { 0.25 } else { 0.10 };
+            }
+            if l.chance(die.min(0.9)) {
+                dead.push((i, fed < 0.75));
+                continue;
+            }
+            if !p.woman {
+                continue;
+            }
+            if p.due == self.month {
+                born.push(i);
+                if l.chance(0.012) {
+                    dead.push((i, false));
+                }
+            } else if p.due < 0 && p.mate != NOBODY && self.people[p.mate as usize].hearth == slot {
+                let since = (self.month - p.gave_birth) as f32;
+                if since > crate::body::nursing(0.5 * soft) {
+                    let well = if fed < 0.95 { 0.1 } else { 0.35 + 0.65 * fat } * if spare < 0.05 { 0.6 } else { 1.0 };
+                    if l.chance(a.conceive[age] * well) {
+                        self.people[i as usize].due = self.month + 9;
+                    }
+                }
+            }
+        }
+        for mother in born {
+            let (ma, pa) = (mother, self.people[mother as usize].mate);
+            let x = self.people[ma as usize].clone();
+            let y = if pa != NOBODY { self.people[pa as usize].clone() } else { x.clone() };
+            let mut mix = |p: f32, q: f32| (0.5 * (p + q) + 0.15 * l.bell() + 0.15 * (0.5 - 0.5 * (p + q))).clamp(0.02, 0.98);
+            let t = (mix(x.curious, y.curious), mix(x.bold, y.bold), mix(x.friendly, y.friendly));
+            let woman = l.chance(0.49);
+            let c = self.new_person(Person { born: self.month, woman, mother: x.id, father: y.id, mate: NOBODY, hearth: slot, curious: t.0, bold: t.1, friendly: t.2, health: 0.9, due: -1, gave_birth: -999, ..Default::default() });
+            self.people[ma as usize].due = -1;
+            self.people[ma as usize].gave_birth = self.month;
+            self.hearths[slot as usize].who.push(c);
+            self.log.now.born += 1;
+        }
+        for (i, hunger) in dead {
+            self.log.now.died += 1;
+            self.log.now.starved += hunger as u32;
+            self.gone(i);
+        }
+    }
+
+    /// Someone dies.
+    pub fn gone(&mut self, i: u32) {
+        let (mate, slot) = (self.people[i as usize].mate, self.people[i as usize].hearth);
+        if !self.people[i as usize].alive {
+            return;
+        }
+        if mate != NOBODY {
+            self.people[mate as usize].mate = NOBODY;
+        }
+        // A mother who loses her small child stops nursing.
+        let (ma, born) = (self.people[i as usize].mother, self.people[i as usize].born);
+        if self.month - born < 26 {
+            for &p in &self.hearths[slot as usize].who {
+                if self.people[p as usize].id == ma {
+                    self.people[p as usize].gave_birth = self.people[p as usize].gave_birth.min(self.month - 25);
+                    break;
+                }
+            }
+        }
+        self.people[i as usize].alive = false;
+        self.people[i as usize].ways = vec![];
+        self.free_people.push(i);
+        self.hearths[slot as usize].who.retain(|&x| x != i);
+        self.gather_heads(slot);
+        let grown = self.hearths[slot as usize].who.iter().any(|&p| self.month - self.people[p as usize].born > 14 * 12);
+        if !grown {
+            self.break_up(slot);
+        }
+    }
+
+    /// No grown-up is left: the children go to whoever takes them, their things with them.
+    pub fn break_up(&mut self, slot: u32) {
+        let h = std::mem::take(&mut self.hearths[slot as usize]);
+        let sq = h.sq as usize;
+        let mut to: Option<(f32, u32)> = None;
+        for s in std::iter::once(sq).chain(self.land.near(sq)) {
+            for &o in &self.here[s] {
+                let x = &self.hearths[o as usize];
+                if o != slot && x.alive {
+                    let v = h.tie(o, x.id).map_or(0.0, |t| t.fond) + if s == sq { 0.3 } else { 0.0 } + 0.2 * x.spare - 0.03 * x.who.len() as f32;
+                    if to.map_or(true, |t| v > t.0) {
+                        to = Some((v, o));
+                    }
+                }
+            }
+        }
+        self.free_hearths.push(slot);
+        self.here[sq].retain(|&x| x != slot);
+        match to {
+            Some((_, o)) => {
+                for &p in &h.who {
+                    self.people[p as usize].hearth = o;
+                    self.hearths[o as usize].who.push(p);
+                }
+                for g in &h.gear {
+                    self.hearths[o as usize].give_gear(g.d, g.n);
+                }
+                for f in 0..FOODS {
+                    self.hearths[o as usize].food[f] += h.food[f];
+                }
+                if !h.who.is_empty() {
+                    self.gather_heads(o);
+                }
+            }
+            None => {
+                for &p in &h.who {
+                    self.people[p as usize].alive = false;
+                    self.free_people.push(p);
+                    self.log.now.died += 1;
+                }
+            }
+        }
+    }
+
+    /// Single people find a partner, and mostly light a fire of their own.
+    fn pair_up(&mut self) {
+        let mut l = self.luck(0, 6);
+        let (w, hgt) = (self.land.w as i32, self.land.h as i32);
+        let mut men: Vec<Vec<u32>> = vec![vec![]; self.land.sq.len()];
+        let mut women = vec![];
+        for (i, p) in self.people.iter().enumerate() {
+            if p.alive && p.mate == NOBODY {
+                let age = (self.month - p.born) as f32 / 12.0;
+                let sq = self.hearths[p.hearth as usize].sq as usize;
+                if p.woman && (16.0..43.0).contains(&age) {
+                    women.push(i as u32);
+                } else if !p.woman && (17.0..55.0).contains(&age) {
+                    men[sq].push(i as u32);
+                }
+            }
+        }
+        for i in (1..women.len()).rev() {
+            women.swap(i, l.below(i + 1));
+        }
+        for a in women {
+            let x = &self.people[a as usize];
+            let sq = self.hearths[x.hearth as usize].sq as i32;
+            let mut best: Option<(f32, u32, usize)> = None;
+            for r in [2i32, 5, 9] {
+                for dy in -r..=r {
+                    for dx in -r..=r {
+                        let (cx, cy) = (sq % w + dx, sq / w + dy);
+                        if cx < 0 || cy < 0 || cx >= w || cy >= hgt {
+                            continue;
+                        }
+                        let s = (cy * w + cx) as usize;
+                        for &b in &men[s] {
+                            let y = &self.people[b as usize];
+                            let kin = x.mother != NOBODY && x.mother == y.mother || x.father != NOBODY && x.father == y.father || x.mother == y.id || y.mother == x.id || x.father == y.id;
+                            if kin {
+                                continue;
+                            }
+                            let v = -((x.born - y.born) as f32 / 12.0 - 3.0).abs() * 0.08 - 0.1 * (dx * dx + dy * dy) as f32 / 4.0 + 0.5 * y.health + 0.4 * l.unit() + 0.3 * self.hearths[y.hearth as usize].spare;
+                            if best.map_or(true, |t| v > t.0) {
+                                best = Some((v, b, s));
+                            }
+                        }
+                    }
+                }
+                if best.is_some() {
+                    break;
+                }
+            }
+            let Some((_, b, s)) = best else { continue };
+            men[s].retain(|&q| q != b);
+            self.people[a as usize].mate = b;
+            self.people[b as usize].mate = a;
+            self.new_home(a, b, &mut l);
+        }
+    }
+
+    /// Where will a new pair live? With his people, with hers, or at a fire of their own.
+    fn new_home(&mut self, a: u32, b: u32, l: &mut Luck) {
+        let (ha, hb) = (self.people[a as usize].hearth, self.people[b as usize].hearth);
+        let grown = |w: &World, h: u32| w.hearths[h as usize].who.iter().filter(|&&p| w.month - w.people[p as usize].born > 15 * 12).count();
+        let (ga, gb) = (grown(self, ha), grown(self, hb));
+        // Their children come along.
+        let kids = |w: &World, p: u32| -> Vec<u32> {
+            let id = w.people[p as usize].id;
+            let h = w.people[p as usize].hearth;
+            w.hearths[h as usize].who.iter().copied().filter(|&c| (w.people[c as usize].mother == id || w.people[c as usize].father == id) && w.month - w.people[c as usize].born < 15 * 12).collect()
+        };
+        let (mut from_a, mut from_b) = (kids(self, a), kids(self, b));
+        from_a.push(a);
+        from_b.push(b);
+        // Someone who lives alone already has a fire.
+        if gb == 1 && ha != hb {
+            self.go_live_with(&from_a, hb);
+            return;
+        }
+        if ga == 1 && ha != hb {
+            self.go_live_with(&from_b, ha);
+            return;
+        }
+        // Small households keep their young; full ones do not.
+        let (small, size) = if self.hearths[ha as usize].who.len() < self.hearths[hb as usize].who.len() { (ha, self.hearths[ha as usize].who.len()) } else { (hb, self.hearths[hb as usize].who.len()) };
+        if size <= 4 && l.chance(0.5) {
+            if small == ha { self.go_live_with(&from_b, ha) } else { self.go_live_with(&from_a, hb) }
+            return;
+        }
+        let base = if l.chance(0.5) { ha } else { hb };
+        let sq = self.hearths[base as usize].sq;
+        let mut who = from_a;
+        who.extend(from_b.iter().filter(|x| !who.contains(x)).copied().collect::<Vec<_>>());
+        let new = self.new_hearth(sq, vec![]);
+        // What they take along: a fair part of the food, some tools, and what their hands have learned.
+        for old in [ha, hb] {
+            if old == hb && ha == hb {
+                break;
+            }
+            let part = who.iter().filter(|&&p| self.people[p as usize].hearth == old).count() as f32 / self.hearths[old as usize].who.len().max(1) as f32;
+            let mut o = std::mem::take(&mut self.hearths[old as usize]);
+            let mut h = std::mem::take(&mut self.hearths[new as usize]);
+            for f in 0..FOODS {
+                let q = o.food[f] * part;
+                o.food[f] -= q;
+                h.food[f] += q;
+            }
+            for s in 0..SOWN {
+                let q = o.seed[s] * part;
+                o.seed[s] -= q;
+                h.seed[s] += q;
+                h.yields[s] = h.yields[s].max(o.yields[s]);
+            }
+            for g in &mut o.gear {
+                if g.n >= 2.0 {
+                    let q = g.n * part;
+                    g.n -= q;
+                    h.give_gear(g.d, q);
+                }
+            }
+            for c in 0..BROAD {
+                h.craft[c] = h.craft[c].max(o.craft[c] * 0.7);
+            }
+            for x in &o.special {
+                if !h.special.iter().any(|y| y.0 == x.0) {
+                    h.special.push((x.0, x.1 * 0.6));
+                }
+            }
+            for i in 0..12 {
+                h.lean[i] = o.lean[i];
+            }
+            for (b, n) in &mut o.herd {
+                let q = (*n * part).floor();
+                if q >= 1.0 {
+                    *n -= q;
+                    match h.herd.iter_mut().find(|y| y.0 == *b) { Some(y) => y.1 += q, None => h.herd.push((*b, q)) }
+                }
+            }
+            h.has_fire |= o.has_fire;
+            h.moves = o.moves;
+            h.fat = o.fat;
+            h.load = o.load;
+            h.safe = o.safe;
+            h.round = o.round;
+            h.seen_fine = o.seen_fine;
+            for t in &o.ties {
+                h.feel(t.slot, t.id, t.fond * 0.6, t.trust * 0.6, t.last);
+            }
+            o.feel(new, h.id, 0.8, 0.8, self.month);
+            h.feel(old, o.id, 0.8, 0.8, self.month);
+            self.hearths[old as usize] = o;
+            self.hearths[new as usize] = h;
+        }
+        self.go_live_with(&who, new);
+    }
+
+    /// These people move to another fire.
+    pub fn go_live_with(&mut self, who: &[u32], to: u32) {
+        let mut left = vec![];
+        for &p in who {
+            let old = self.people[p as usize].hearth;
+            if old == to && self.hearths[to as usize].who.contains(&p) {
+                continue;
+            }
+            if self.hearths[old as usize].alive {
+                self.hearths[old as usize].who.retain(|&x| x != p);
+                if !left.contains(&old) {
+                    left.push(old);
+                }
+            }
+            self.people[p as usize].hearth = to;
+            self.hearths[to as usize].who.push(p);
+        }
+        self.gather_heads(to);
+        for old in left {
+            if old == to {
+                continue;
+            }
+            self.gather_heads(old);
+            let grown = self.hearths[old as usize].who.iter().any(|&p| self.month - self.people[p as usize].born > 14 * 12);
+            if !grown {
+                // The last ones follow, with everything there is.
+                let mut h = std::mem::take(&mut self.hearths[old as usize]);
+                self.here[h.sq as usize].retain(|&x| x != old);
+                self.free_hearths.push(old);
+                for &p in &h.who {
+                    self.people[p as usize].hearth = to;
+                    self.hearths[to as usize].who.push(p);
+                }
+                for g in h.gear.drain(..) {
+                    self.hearths[to as usize].give_gear(g.d, g.n);
+                }
+                for f in 0..FOODS {
+                    self.hearths[to as usize].food[f] += h.food[f];
+                }
+                for c in 0..BROAD {
+                    let x = &mut self.hearths[to as usize].craft[c];
+                    *x = x.max(h.craft[c]);
+                }
+                self.gather_heads(to);
+            }
+        }
+    }
+
+    fn year_end(&mut self) {
+        let mut c = std::mem::take(&mut self.log.now);
+        c.year = self.month / 12;
+        let mut squares = vec![0u32; self.land.sq.len()];
+        let mut facts = [0u32; 64];
+        for x in &mut self.ideas.list {
+            x.users = 0;
+        }
+        let mut used: std::collections::HashSet<IdeaId> = Default::default();
+        for h in self.hearths.iter().filter(|h| h.alive) {
+            c.hearths += 1;
+            c.people += h.who.len() as u32;
+            c.fed += h.fed;
+            c.spare += h.spare;
+            c.moves += h.moves;
+            squares[h.sq as usize] += h.who.len() as u32;
+            for (f, x) in facts.iter_mut().enumerate() {
+                *x += (h.facts >> f & 1) as u32;
+            }
+            used.clear();
+            for g in &h.gear {
+                self.ideas_behind(h, g.d, &mut used);
+            }
+            for &i in &used {
+                self.ideas.list[i as usize].users += 1;
+            }
+        }
+        let n = c.hearths.max(1) as f32;
+        c.fed /= n;
+        c.spare /= n;
+        c.moves /= n;
+        c.squares = squares.iter().filter(|x| **x > 0).count() as u32;
+        c.biggest = squares.iter().copied().max().unwrap_or(0);
+        c.facts = facts.iter().filter(|x| **x as f32 >= 0.05 * n && **x > 0).count() as u32;
+        for x in &mut self.ideas.list {
+            if x.users > 0 {
+                c.ways += 1;
+                x.peak = x.peak.max(x.users);
+                x.last = c.year;
+                if x.first < 0 {
+                    x.first = c.year;
+                }
+            }
+        }
+        let e = self.log.eaten.max(1.0);
+        c.sown = (self.log.eaten_sown / e) as f32;
+        c.kept = (self.log.eaten_kept / e) as f32;
+        c.stored = (self.log.eaten_stored / e) as f32;
+        self.log.eaten = 0.0;
+        self.log.eaten_sown = 0.0;
+        self.log.eaten_kept = 0.0;
+        self.log.eaten_stored = 0.0;
+        self.log.years.push(c);
+        self.log.now = Count::default();
+        self.n.tidy(3_000_000);
+    }
+
+    /// All ways that went into a thing, as this hearth would make it.
+    pub fn ideas_behind(&self, h: &Hearth, d: DesignId, out: &mut std::collections::HashSet<IdeaId>) {
+        let mut todo = vec![d];
+        while let Some(d) = todo.pop() {
+            let Ok(i) = h.plan.cost.binary_search_by_key(&d, |m| m.d) else { continue };
+            let x = &h.plan.cost[i];
+            if !out.insert(x.idea) {
+                continue;
+            }
+            let t = &x.way;
+            for y in [t.on, t.also, t.with, t.fuel] {
+                if y < ANY {
+                    todo.push(y);
+                }
+            }
+        }
+    }
+
+    /// Skill of a hearth in a craft, as a factor on the time it takes.
+    pub fn ease_of(h: &Hearth, c: usize) -> f32 {
+        practised(h.craft[c])
+    }
+}

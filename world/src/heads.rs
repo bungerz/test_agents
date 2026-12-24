@@ -1,0 +1,1005 @@
+//! What goes on in heads: noticing how nature works, imagining things that do not exist yet,
+//! trying them for real, learning from others with mistakes, and forgetting.
+
+use crate::acts::{Act, Nature, Try, Why};
+use crate::facts::{bit, has, Facts, ALL_FACTS, F, FACT_COUNT};
+use crate::ideas::*;
+use crate::log::Event;
+use crate::luck::Luck;
+use crate::matter::{Kind, StuffId};
+use crate::people::*;
+use crate::place::Place;
+use crate::plan::*;
+use crate::step::Traces;
+use crate::things::*;
+use crate::ways::practised;
+use crate::world::World;
+
+/// A piece of something in the mind's eye: one that exists, or one that could be made.
+#[derive(Clone, Copy, Debug)]
+enum Bit {
+    Old(DesignId),
+    New(StuffId, Form, u8),
+}
+#[derive(Clone, Copy, Debug)]
+enum Dream {
+    One(Bit),
+    Two(Bit, Bit, Joint),
+    Lots(Bit, u8),
+    Room(Bit, Option<Bit>, u8),
+    Fire(DesignId, DesignId, u8, u8),
+    Mix(DesignId, DesignId, u8),
+    Soak(DesignId, DesignId),
+}
+
+/// Facts that say something about what a thing can do.
+const ABOUT_THINGS: [F; 27] = [
+    F::Sharp, F::HardSoft, F::Heavy, F::LongSwing, F::Tough, F::RoughRubs, F::Springs, F::Twisting, F::Crossing, F::Hollow, F::Tight, F::Rolling, F::Turning, F::Floating, F::WideCatches,
+    F::FurWarms, F::CoverDry, F::WideDigs, F::AirHotter, F::ClosedHotter, F::HammerHard, F::Quench, F::WaterPushes, F::WindPushes, F::BeastsPull, F::MixHarder, F::GlassyBreaks,
+];
+
+struct Thinker<'a> {
+    n: &'a mut Nature,
+    h: &'a Hearth,
+    l: &'a mut Luck,
+    know: Facts,
+    power: Power,
+    settled: bool,
+    /// loose stuffs at hand
+    stuffs: Vec<DesignId>,
+    /// things they have or know how to make
+    pieces: Vec<DesignId>,
+    fires: Vec<DesignId>,
+    fuels: Vec<DesignId>,
+}
+
+impl World {
+    /// Now and then someone notices what nature does, when it happens in front of them.
+    pub(crate) fn notice(&mut self, slot: u32, h: &mut Hearth, place: &Place, m: usize, tr: &Traces, l: &mut Luck) {
+        // Fire comes from lightning, and goes out on the way if nobody can make a new one.
+        let makes_fire = has(h.facts, F::RubFire);
+        if !h.has_fire {
+            if makes_fire || (4..9).contains(&m) && l.chance(0.003) {
+                h.has_fire = true;
+                h.stale = true;
+            }
+        } else if !makes_fire && l.chance(0.02 + 0.05 * h.moves) {
+            h.has_fire = false;
+            h.stale = true;
+        }
+        let k = h.facts;
+        if k.count_ones() as usize >= FACT_COUNT {
+            return;
+        }
+        let fire = h.has_fire;
+        let near = |w: &World, name: &str| place.raws.iter().any(|(d, r)| matches!(r, crate::place::Raw::Stone { km, .. } if *km < 8.0) && w.n.name(*d) == name);
+        let have = |w: &World, f: &dyn Fn(&Can) -> bool| h.gear.iter().any(|i| f(&w.n.t.get(i.d).can));
+        let used = |t: Task| tr.used[t as usize];
+        let made = |lo: usize, hi: usize| (lo..=hi).any(|c| tr.craft[c] > 0.0);
+        let stays = self.month - h.since;
+        let mut seen: Vec<(F, f32)> = Vec::with_capacity(60);
+        let mut s = |f: F, p: f32| {
+            if p > 0.0 && !has(k, f) {
+                seen.push((f, p));
+            }
+        };
+        let yes = |b: bool| b as i32 as f32;
+        s(F::Sharp, 0.01 + 0.03 * yes(made(0, 4)));
+        s(F::LongSwing, 0.001 + 0.004 * yes(used(Task::Pound) > 0.0 || used(Task::Chop) > 0.0));
+        s(F::Tough, 0.006 * yes(tr.made));
+        s(F::GlassyBreaks, 0.012 * yes(near(self, "flint") || near(self, "obsidian")));
+        s(F::RoughRubs, 0.004);
+        s(F::Springs, 0.0015 + 0.004 * yes(used(Task::Chop) > 0.0));
+        s(F::Twisting, 0.002 + 0.01 * yes(made(8, 9)));
+        s(F::Crossing, 0.002 + 0.01 * yes(made(9, 9)));
+        s(F::Hollow, 0.006);
+        s(F::Tight, 0.004);
+        s(F::Rolling, 0.0008 + 0.004 * yes(used(Task::Chop) > 3.0));
+        s(F::Turning, 0.0003 + 0.002 * yes(have(self, &|c| c.turn > 0.0) || made(4, 4)));
+        s(F::Floating, 0.008 * yes(place.water));
+        s(F::WideCatches, 0.0004 + 0.002 * yes(have(self, &|c| c.flat > 0.5) && (place.water || place.power.wind > 15.0)));
+        s(F::FurWarms, 0.03 * yes(tr.meat) * place.warmth[m].min(12.0).max(0.0).mul_add(-0.08, 1.0));
+        s(F::CoverDry, 0.02);
+        s(F::WideDigs, 0.004 * yes(used(Task::Dig) > 0.0));
+        s(F::RubFire, 0.0006 + 0.002 * yes(fire) + 0.002 * yes(made(2, 4)));
+        s(F::FireCooks, 0.08 * yes(fire));
+        s(F::FireHardens, 0.004 * yes(fire && near(self, "clay")));
+        s(F::ClosedHotter, 0.0015 * yes(fire) + 0.004 * yes(made(13, 14)));
+        s(F::AirHotter, 0.0025 * yes(fire) + 0.004 * yes(made(13, 14)));
+        s(F::SmotherChar, 0.003 * yes(fire));
+        s(F::StoneChanges, yes(fire) * (0.0004 + 0.0015 * yes(near(self, "green stone") || near(self, "red iron stone") || near(self, "limestone") || near(self, "lead stone")) + 0.006 * yes(made(13, 14))));
+        s(F::Pouring, 0.0002 * yes(fire) + 0.02 * yes(made(6, 7)) + 0.01 * yes(made(14, 14)));
+        s(F::MixHarder, 0.006 * yes(made(6, 7)));
+        s(F::HammerHard, 0.015 * yes(made(6, 6)));
+        s(F::Quench, 0.008 * yes(made(6, 6)));
+        s(F::SandMelts, 0.001 * yes(made(13, 14)));
+        s(F::LimeSets, 0.0006 * yes(fire && near(self, "limestone")) + 0.003 * yes(made(14, 14)));
+        s(F::SeedsGrow, 0.0015 * yes(tr.seeds) * (1.0 + (stays as f32 / 12.0).min(5.0)));
+        s(F::WaterGrows, 0.0015 + 0.004 * yes(tr.craft[TEND] > 0.0));
+        s(F::BareGrows, 0.001 * yes(used(Task::Dig) > 5.0) + 0.012 * yes(tr.craft[TEND] > 0.0 || tr.craft[BREAK_GROUND] > 0.0));
+        s(F::FeedSoil, 0.0003 + 0.002 * yes(tr.craft[TEND] > 0.0) + 0.004 * yes(!h.herd.is_empty() && tr.craft[TEND] > 0.0));
+        s(F::LikeParents, 0.0008 + 0.003 * yes(!h.herd.is_empty() || tr.craft[TEND] > 0.0));
+        s(F::FedStay, 0.0008 * yes(tr.meat) * (1.0 + (stays as f32 / 12.0).min(3.0)));
+        s(F::DryKeeps, 0.006 * yes(tr.seeds || tr.meat));
+        s(F::SaltSmoke, 0.003 * yes(fire && tr.meat));
+        s(F::MiceGnaw, 0.03 * yes(tr.stored > 0.0));
+        s(F::Souring, 0.004 * yes(have(self, &|c| c.wet > 0.5)));
+        s(F::Soaking, 0.002 * yes(place.water));
+        s(F::BarkKeepsHide, 0.0008 * yes(tr.meat));
+        s(F::BeastsPull, 0.006 * yes(!h.herd.is_empty()));
+        s(F::WaterPushes, 0.0015 * yes(place.power.water > 0.0));
+        s(F::WindPushes, 0.0008 + 0.002 * yes(have(self, &|c| c.flat > 0.5)));
+        s(F::SteamPushes, 0.0003 * yes(fire && have(self, &|c| c.wet > 0.5 && c.heat_ok > 700.0)));
+        s(F::SeasonsReturn, 0.012);
+        s(F::Practice, 0.01);
+        s(F::CrowdSick, 0.001 * (self.mouths_at[h.sq as usize] / 50.0).min(3.0));
+        s(F::PressMoulds, 0.002 * yes(near(self, "clay")) + 0.006 * yes(made(5, 5)));
+        let heads = (h.hands / 2.0).min(4.0);
+        for (f, p) in seen {
+            if l.chance(p * self.knobs.notice * heads) {
+                // Whoever is most curious sees it first, mostly.
+                let Some(p) = self.someone(h, l) else { return };
+                if l.chance(self.people[p as usize].curious) {
+                    self.learn_fact(slot, h, p, f as u8);
+                }
+            }
+        }
+    }
+
+    /// One of the grown or half-grown people of a hearth, the curious ones more often.
+    fn someone(&self, h: &Hearth, l: &mut Luck) -> Option<u32> {
+        let mut best = None;
+        let mut v = -1.0;
+        for &p in &h.who {
+            let x = &self.people[p as usize];
+            if self.month - x.born > 11 * 12 {
+                let w = x.curious * l.unit();
+                if w > v {
+                    v = w;
+                    best = Some(p);
+                }
+            }
+        }
+        best
+    }
+
+    fn learn_fact(&mut self, _slot: u32, h: &mut Hearth, p: u32, f: u8) {
+        if h.facts >> f & 1 == 0 {
+            let who = self.people[p as usize].id;
+            self.log.events.push((self.month, h.sq, Event::Noticed { fact: f, who }));
+            h.stale = true;
+        }
+        self.people[p as usize].facts |= 1 << f;
+        h.facts |= 1 << f;
+    }
+
+    /// With time to spare, someone imagines a few things and tries the most promising one.
+    pub(crate) fn wonder(&mut self, slot: u32, h: &mut Hearth, place: &Place, left: &mut f32, tr: &mut Traces, l: &mut Luck) {
+        if *left < 6.0 {
+            return;
+        }
+        let Some(p) = self.someone(h, l) else { return };
+        let curious = self.people[p as usize].curious;
+        h.tries += self.knobs.wonder * curious * (0.35 + (*left / 200.0).min(1.5)) * (h.hands / 2.0).min(3.0);
+        let mut times = 0;
+        while h.tries >= 1.0 && times < 4 && *left > 4.0 {
+            h.tries -= 1.0;
+            times += 1;
+            self.log.tries += 1;
+            self.one_try(slot, h, place, p, left, tr, l);
+        }
+        h.tries = h.tries.min(2.0);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn one_try(&mut self, slot: u32, h: &mut Hearth, place: &Place, p: u32, left: &mut f32, tr: &mut Traces, l: &mut Luck) {
+        let know = h.facts;
+        let beasts: f32 = h.herd.iter().filter(|x| self.k.beasts[x.0 as usize].pull >= 1.0).map(|x| x.1).sum();
+        let settled = h.moves < 0.1;
+        let power = if settled { Power { beasts: if has(know, F::BeastsPull) { beasts } else { 0.0 }, ..place.power } } else { Power::default() };
+        let mut stuffs: Vec<DesignId> = h.plan.raw.iter().filter(|r| r.1 < 60.0).map(|r| r.0).collect();
+        let mut pieces: Vec<DesignId> = h.gear.iter().map(|g| g.d).collect();
+        let mut fires = vec![NONE];
+        let mut fuels = vec![];
+        for m in &h.plan.cost {
+            if self.n.t.is_bulk(m.d) {
+                stuffs.push(m.d);
+            } else if m.hours < 80.0 {
+                pieces.push(m.d);
+            }
+            let c = &self.n.t.get(m.d).can;
+            if c.closed >= 0.5 && c.heat_ok >= 700.0 && c.room >= 0.005 && m.hours < 300.0 {
+                fires.push(m.d);
+            }
+        }
+        for f in [self.hard_wood, self.soft_wood, self.charcoal, self.stone_coal] {
+            if stuffs.contains(&f) {
+                fuels.push(f);
+            }
+        }
+        if stuffs.is_empty() {
+            return;
+        }
+        let mark = self.n.mark();
+        let mut th = Thinker { n: &mut self.n, h, l, know, power, settled, stuffs, pieces, fires, fuels };
+        let Some((dream, aim, hoped)) = th.imagine() else { return };
+        let made = th.make(dream);
+        let Some((steps, d)) = made else {
+            self.n.undo(mark);
+            *left -= 0.5;
+            return;
+        };
+        // What it cost, with the tools they have.
+        let (cost, _) = self.price_steps(h, &steps);
+        let cost = cost.min(FAR);
+        let spent = cost.min(*left * 0.7) + 0.3;
+        *left -= spent;
+        if cost > *left + spent {
+            self.n.undo(mark);
+            return;
+        }
+        for s in &steps {
+            tr.craft[craft_of(&self.n, s)] += spent / steps.len() as f32;
+        }
+        // Better than what they have?
+        let gain = self.gain(h, place, d, cost, &power, settled);
+        // Did it go better than their idea of nature said it would? Then something is there to be learned.
+        if let Some(t) = aim {
+            let c = self.n.t.get(d).can;
+            let truth = speeds(&c, ALL_FACTS, &power, settled)[t];
+            if truth > h.speed[t] * 1.1 && truth > hoped * 1.12 {
+                let shape = self.n.t.get(d).shape;
+                let mut best = (0.02, None);
+                for f in ABOUT_THINGS {
+                    if !has(know, f) {
+                        let with = know | bit(f);
+                        let c = self.n.t.can(&self.n.m, shape, with);
+                        let v = (speeds(&c, with, &power, settled)[t] - hoped) / truth;
+                        if v > best.0 {
+                            best = (v, Some(f));
+                        }
+                    }
+                }
+                if let Some(f) = best.1 {
+                    if l.chance(0.5 * self.knobs.notice.min(2.0)) {
+                        self.learn_fact(slot, h, p, f as u8);
+                    }
+                }
+            }
+        }
+        if gain <= 0.0 {
+            self.n.undo(mark);
+            return;
+        }
+        let who = self.people[p as usize].id;
+        let mut last = [NO_IDEA; 2];
+        // What gave rise to it: the ways behind the parts it was built from.
+        let known: Vec<IdeaId> = steps.iter().flat_map(|s| [s.on, s.also]).filter_map(|x| h.plan.cost.binary_search_by_key(&x, |m| m.d).ok().map(|i| h.plan.cost[i].idea)).take(2).collect();
+        for (i, x) in known.iter().enumerate() {
+            last[i] = *x;
+        }
+        for s in &steps {
+            let Ok(o) = self.n.look(s) else { continue };
+            let made = self.n.outcome(o).made[0].0;
+            let way = general(&self.n, s);
+            let before = self.ideas.list.len();
+            let id = self.ideas.add(&self.n, way, made, last, who, self.month, h.sq, Origin::Tried);
+            if self.ideas.list.len() > before {
+                self.log.events.push((self.month, h.sq, Event::Found { idea: id, who }));
+            }
+            last = [id, last[0]];
+            learn_way(&mut self.people[p as usize], id);
+            if let Err(i) = h.ways.binary_search(&id) {
+                h.ways.insert(i, id);
+            }
+        }
+        h.stale = true;
+    }
+
+    /// Hours for a chain of steps, with this hearth's tools and skill, and the last thing made.
+    fn price_steps(&mut self, h: &Hearth, steps: &[Try]) -> (f32, DesignId) {
+        let mut new: Vec<(DesignId, f32)> = vec![];
+        let mut last = (FAR, NONE);
+        let special = |x: u16| h.special.iter().find(|s| s.0 == x).map_or(practised(0.0), |s| practised(s.1));
+        for t in steps {
+            let Ok(o) = self.n.look(t) else { return (FAR, NONE) };
+            let o = self.n.outcome(o);
+            let get = |d: DesignId| new.iter().find(|x| x.0 == d).map_or(FAR, |x| x.1).min(h.price(d)).min(if h.has(d) > 0.3 { 2.0 } else { FAR });
+            let mut c = o.hours * (h.ease[craft_of(&self.n, t)] * special(special_of(&self.n, t) as u16)).sqrt();
+            for &(d, q) in &o.uses {
+                c += q * if d == t.fuel && self.n.t.stuff_of(d).map_or(false, |s| self.n.m.get(s).kind == Kind::Living) { get(d).min(0.1) } else { get(d) };
+            }
+            for &(d, u) in &o.wears {
+                c += get(d) * u / self.n.t.get(d).can.life.max(0.2);
+            }
+            let (d, q) = o.made[0];
+            last = (c / q.max(0.001), d);
+            new.push(last_pair(last));
+        }
+        last
+    }
+
+    /// Hours a month this thing would save the hearth. Zero or less: not worth keeping in mind.
+    fn gain(&mut self, h: &Hearth, place: &Place, d: DesignId, cost: f32, power: &Power, settled: bool) -> f32 {
+        let x = self.n.t.get(d);
+        let c = x.can;
+        let sp = speeds(&c, ALL_FACTS, power, settled);
+        let months = self.n.t.months(d).min(if c.kg > 6.0 { 1.0 / h.moves.max(0.001) } else { 1e9 });
+        let mut best = 0.0f32;
+        for t in 0..TASKS {
+            if sp[t] > HANDS[t] * 1.02 {
+                let load = h.load[t].max(1.0);
+                let new = (1.0 + cost * share(c.life, months, load)) / sp[t];
+                let old = h.plan.each[t].min(1.0 / h.speed[t].max(1e-6));
+                if new < old * 0.97 {
+                    best = best.max(h.plan.hope[t].max(0.1) * ((old / new).ln() / 0.405).min(4.0));
+                }
+            }
+        }
+        for (g, (units, trouble)) in wants(h, place).into_iter().enumerate() {
+            let v = good_for(&c, g, ALL_FACTS);
+            if v > 0.0 {
+                let count = (units / v).ceil().max(1.0);
+                let month = cost * count / months + trouble * (1.0 - (v * count / units).min(1.0));
+                if month < h.plan.want[g] * 0.96 {
+                    best = best.max(h.plan.want[g] - month);
+                }
+            }
+        }
+        // A hotter fire than any they know.
+        if c.closed >= 0.5 && c.heat_ok >= 700.0 && c.room >= 0.005 && h.has_fire {
+            let fuel = if h.price(self.charcoal) < FAR { self.charcoal } else { self.hard_wood };
+            let heat = self.n.fire(d, fuel, 1).0;
+            let known = h.plan.cost.iter().filter(|m| { let c = &self.n.t.get(m.d).can; c.closed >= 0.5 && c.heat_ok >= 700.0 && c.room >= 0.005 }).map(|m| self.n.fire(m.d, fuel, 1).0).fold(self.n.fire(NONE, fuel, 1).0, f32::max);
+            if heat > known + 15.0 {
+                best = best.max(1.0);
+            }
+        }
+        // A new stuff that beats all others they have in something.
+        if self.n.t.is_bulk(d) && h.price(d) >= FAR {
+            let s = self.n.t.stuff_of(d).unwrap();
+            let p = self.n.m.get(s).p;
+            let kind = self.n.m.get(s).kind;
+            let others: Vec<crate::matter::Props> = h.plan.raw.iter().map(|r| r.0).chain(h.plan.cost.iter().map(|m| m.d)).filter(|&x| self.n.t.is_bulk(x)).map(|x| self.n.m.get(self.n.t.stuff_of(x).unwrap()).p).collect();
+            let top = |f: &dyn Fn(&crate::matter::Props) -> f32| others.iter().map(f).fold(0.0f32, f32::max);
+            let beats = |v: f32, o: f32| v > o * 1.08 + 1e-3;
+            if beats(p.burn, top(&|x| x.burn)) || beats(p.shine, top(&|x| x.shine)) || beats(p.sticky, top(&|x| x.sticky)) || beats(p.sets, top(&|x| x.sets))
+                || beats(p.ductile, top(&|x| x.ductile)) || (kind == Kind::Metal && beats(p.hard, top(&|x| if x.ductile > 0.0 || x.softens > 0.0 { x.hard } else { 0.0 })))
+                || (kind == Kind::Metal && beats(p.tough, top(&|x| if x.hard > 300.0 { x.tough } else { 0.0 }))) || (kind == Kind::Glass && beats(p.tight, top(&|x| if x.hard > 3000.0 { x.tight } else { 0.0 })))
+            {
+                best = best.max(1.0);
+            }
+        }
+        best
+    }
+
+    /// Two hearths meet: they look at what the other has, show, tell, and grow used to each other.
+    pub(crate) fn meet(&mut self, slot: u32) {
+        let (sq, id) = (self.hearths[slot as usize].sq as usize, self.hearths[slot as usize].id);
+        let mut l = self.luck(id as u64, 7);
+        let mut other = NOBODY;
+        if self.here[sq].len() > 1 {
+            other = self.here[sq][l.below(self.here[sq].len())];
+        }
+        if (other == NOBODY || other == slot) && l.chance(0.4) {
+            let near: Vec<usize> = self.land.near(sq).filter(|&j| !self.here[j].is_empty()).collect();
+            if let Some(&j) = l.pick(&near) {
+                other = self.here[j][l.below(self.here[j].len())];
+            }
+        }
+        if other == NOBODY || other == slot || !self.hearths[other as usize].alive {
+            return;
+        }
+        let month = self.month;
+        let mut h = std::mem::take(&mut self.hearths[slot as usize]);
+        let o = std::mem::take(&mut self.hearths[other as usize]);
+        // Being together without harm makes people a little fonder, up to a point.
+        let t = h.tie(other, o.id).copied().unwrap_or_default();
+        if t.fond > -0.1 && t.fond < 0.4 {
+            h.feel(other, o.id, 0.015, 0.01, month);
+        }
+        // They tell each other where it was good to be.
+        if t.fond > -0.3 {
+            let m = l.below(12);
+            let (theirs, mine) = (o.round[m], h.round[m]);
+            if theirs.1 * 1.15 < mine.1 {
+                h.round[m] = (theirs.0, theirs.1 * 1.15);
+            }
+        }
+        if !self.knobs.still && t.fond > -0.3 {
+            let open = 0.5 + 0.5 * t.fond.max(0.0);
+            if o.has_fire && !h.has_fire && l.chance(0.7) {
+                h.has_fire = true;
+                h.stale = true;
+            }
+            // A fact of nature told or seen.
+            let new = o.facts & !h.facts;
+            if new != 0 && l.chance(0.25 * self.knobs.learn * open) {
+                let c = l.below(new.count_ones() as usize);
+                let f = (0..64).filter(|f| new >> f & 1 == 1).nth(c).unwrap() as u8;
+                if let Some(p) = self.someone(&h, &mut l) {
+                    self.people[p as usize].facts |= 1 << f;
+                    h.facts |= 1 << f;
+                    h.stale = true;
+                }
+            }
+            self.look_and_copy(&mut h, &o, &mut l, open);
+        }
+        h.seen_fine += 0.08 * (fine(&self.n, &o) - h.seen_fine);
+        self.hearths[slot as usize] = h;
+        self.hearths[other as usize] = o;
+    }
+
+    /// Sees what the other uses and tries to do the same.
+    fn look_and_copy(&mut self, h: &mut Hearth, o: &Hearth, l: &mut Luck, open: f32) {
+        if !l.chance(0.5 * self.knobs.learn * open) || o.gear.is_empty() {
+            return;
+        }
+        let place = self.place(h.sq);
+        let settled = h.moves < 0.1;
+        let power = if settled { place.power } else { Power::default() };
+        // Of a few things seen, the one that would help most.
+        let mut best = (0.05, NONE);
+        for _ in 0..4 {
+            let g = o.gear[l.below(o.gear.len())];
+            if h.plan.cost.binary_search_by_key(&g.d, |m| m.d).is_ok() || g.d as usize >= self.n.t.list.len() {
+                continue;
+            }
+            let cost = o.price(g.d) * 1.2;
+            if cost >= FAR {
+                continue;
+            }
+            let v = self.gain(h, &place, g.d, cost, &power, settled);
+            if v > best.0 {
+                best = (v, g.d);
+            }
+        }
+        if best.1 == NONE {
+            return;
+        }
+        let mut behind = Default::default();
+        self.ideas_behind(o, best.1, &mut behind);
+        let mut missing: Vec<IdeaId> = behind.into_iter().filter(|i| h.ways.binary_search(i).is_err()).collect();
+        missing.sort_unstable();
+        let Some(p) = self.someone(h, l) else { return };
+        let mut got = 0;
+        for i in missing {
+            if got >= 3 || !l.chance(0.75) {
+                break;
+            }
+            got += 1;
+            let i = if l.chance(self.knobs.slip) { self.slip(h, i, p, l).unwrap_or(i) } else { i };
+            learn_way(&mut self.people[p as usize], i);
+            if let Err(x) = h.ways.binary_search(&i) {
+                h.ways.insert(x, i);
+            }
+            h.stale = true;
+        }
+    }
+
+    /// Remembers it a little differently. Sometimes that still gives something.
+    fn slip(&mut self, h: &Hearth, i: IdeaId, p: u32, l: &mut Luck) -> Option<IdeaId> {
+        let mut t = self.ideas.get(i).way;
+        if by_fire(&t) {
+            return None;
+        }
+        match l.below(3) {
+            0 => t.size = (t.size as i32 + if l.chance(0.5) { 1 } else { -1 }).clamp(0, 12) as u8,
+            1 => t.joint = JOINTS[l.below(5)],
+            _ => {
+                if let Some(&(d, _)) = l.pick(&h.plan.raw) {
+                    if self.n.t.is_bulk(t.on) {
+                        t.on = d;
+                    }
+                }
+            }
+        }
+        if let Some(x) = self.ideas.find(&t) {
+            return Some(x);
+        }
+        let mark = self.n.mark();
+        let mut real = t;
+        let work = crate::ways::tool_work(&self.n, &t);
+        if let Some(w) = work {
+            if real.with == NONE {
+                real.with = h.plan.tool[w as usize];
+            }
+        }
+        match self.n.attempt_once(&real) {
+            Ok(o) => {
+                let who = self.people[p as usize].id;
+                Some(self.ideas.add(&self.n, t, o.made[0].0, [i, NO_IDEA], who, self.month, h.sq, Origin::Miscopied))
+            }
+            Err(_) => {
+                self.n.undo(mark);
+                None
+            }
+        }
+    }
+
+    /// Once a year: the young learn from those they live with, everyone forgets what is never used.
+    pub(crate) fn raise(&mut self, slot: u32) {
+        let h = std::mem::take(&mut self.hearths[slot as usize]);
+        let mut l = self.luck(h.id as u64, 8);
+        let mut used = std::collections::HashSet::new();
+        for g in &h.gear {
+            self.ideas_behind(&h, g.d, &mut used);
+        }
+        for w in &h.plan.wish {
+            self.ideas_behind(&h, w.d, &mut used);
+        }
+        let mut used: Vec<IdeaId> = used.into_iter().collect();
+        used.sort_unstable();
+        let facts = h.facts;
+        for &p in &h.who {
+            let x = &mut self.people[p as usize];
+            let age = (self.month - x.born) / 12;
+            if age < 3 {
+                continue;
+            }
+            x.facts |= bit(F::Heavy) | bit(F::HardSoft);
+            for w in &mut x.ways {
+                w.1 = if used.binary_search(&w.0).is_ok() { 255 } else { w.1.saturating_sub(9) };
+            }
+            x.ways.retain(|w| w.1 > 0);
+            // Children take in much, grown-ups less.
+            let many = if age < 18 { 9.0 } else { 3.0 } * self.knobs.learn;
+            for _ in 0..l.count(many) {
+                let i = if !used.is_empty() && l.chance(0.8) { used[l.below(used.len())] } else if !h.ways.is_empty() { h.ways[l.below(h.ways.len())] } else { break };
+                if !x.ways.iter().any(|w| w.0 == i) {
+                    learn_way(x, i);
+                }
+            }
+            let tell = if age < 18 { 0.3 } else { 0.12 } * self.knobs.learn;
+            let mut new = facts & !x.facts;
+            while new != 0 {
+                let f = new.trailing_zeros();
+                new &= new - 1;
+                if l.chance(tell) {
+                    x.facts |= 1 << f;
+                }
+            }
+        }
+        let old = (h.facts, h.ways.len());
+        self.hearths[slot as usize] = h;
+        let was = self.hearths[slot as usize].stale;
+        self.gather_heads(slot);
+        let h = &mut self.hearths[slot as usize];
+        h.stale = was || old != (h.facts, h.ways.len());
+    }
+}
+
+fn last_pair(x: (f32, DesignId)) -> (DesignId, f32) {
+    (x.1, x.0)
+}
+
+/// How fine a hearth looks: kg of shining things for each mouth.
+pub fn fine(n: &Nature, h: &Hearth) -> f32 {
+    h.gear.iter().map(|i| good_for(&n.t.get(i.d).can, 4, ALL_FACTS) * i.n).sum::<f32>() / h.mouths.max(0.5)
+}
+
+pub fn learn_way(p: &mut Person, i: IdeaId) {
+    if let Some(w) = p.ways.iter_mut().find(|w| w.0 == i) {
+        w.1 = 255;
+        return;
+    }
+    if p.ways.len() >= HEAD {
+        let j = (0..p.ways.len()).min_by_key(|&j| p.ways[j].1).unwrap();
+        p.ways.swap_remove(j);
+    }
+    p.ways.push((i, 200));
+}
+
+/// The way as it is remembered: "with the best tool there is", "in whatever fire is hot enough".
+fn general(n: &Nature, t: &Try) -> Try {
+    let mut t = *t;
+    t.place = 0;
+    match t.act {
+        Act::Strike if t.form == Form::Lump => {}
+        Act::Strike | Act::Cut | Act::Press | Act::Twist | Act::Cross => t.with = NONE,
+        Act::Rub if n.t.is_bulk(t.on) => t.with = NONE,
+        Act::Join if !matches!(t.joint, Joint::Tied | Joint::Glued) => t.with = NONE,
+        Act::Hammer => {
+            t.with = NONE;
+            if t.fuel != NONE {
+                t.fuel = ANY;
+                t.also = NONE;
+            }
+        }
+        Act::Heat | Act::Pour | Act::Dip => {
+            t.with = ANY;
+            t.fuel = ANY;
+        }
+        _ => {}
+    }
+    t
+}
+
+const FORMS: [Form; 11] = MAKEABLE;
+
+impl<'a> Thinker<'a> {
+    fn can(&self, b: Bit) -> Can {
+        match b {
+            Bit::Old(d) => self.n.t.get(d).can,
+            Bit::New(s, form, size) => {
+                let p = &self.n.m.get(s).p;
+                let sharp = match form {
+                    Form::Flake => (10.0 * p.grain).round().max(4.0) as u8,
+                    Form::Rod => 5,
+                    _ => 0,
+                };
+                a_piece(&self.n.m, s, form, size, sharp, 0, 1, self.know)
+            }
+        }
+    }
+    fn see(&self, d: &Dream) -> Can {
+        match *d {
+            Dream::One(a) => self.can(a),
+            Dream::Two(a, b, j) => together(&self.can(a), &self.can(b), j, self.know),
+            Dream::Lots(a, n) => many_of(&self.can(a), n),
+            Dream::Room(Bit::Old(a), Some(Bit::Old(b)), s) => self.n.t.shell(&self.n.m, a, b, s, self.know),
+            Dream::Room(Bit::Old(a), None, s) => self.n.t.shell(&self.n.m, a, NONE, s, self.know),
+            Dream::Room(a, _, s) => {
+                // Only a rough picture: a room of this size.
+                let r = room_m3(s);
+                let k = self.know;
+                Can { room: r, dry: r * 600.0, closed: 0.6, cover: if has(k, F::CoverDry) { 1.2 * r.powf(2.0 / 3.0) } else { 0.0 }, heat_ok: self.can(a).heat_ok, rots: self.can(a).rots, life: 1e6, holds: 0.9, ..Default::default() }
+            }
+            _ => Can::default(),
+        }
+    }
+
+    fn stuff(&mut self) -> StuffId {
+        let d = self.stuffs[self.l.below(self.stuffs.len())];
+        self.n.t.stuff_of(d).unwrap()
+    }
+    fn some_piece(&mut self) -> Bit {
+        if self.pieces.is_empty() || self.l.chance(0.45) {
+            let form = FORMS[self.l.below(FORMS.len())];
+            // What the hand can hold comes to mind first.
+            let size = (self.l.below(5) + self.l.below(4)) as u8;
+            Bit::New(self.stuff(), form, size)
+        } else {
+            Bit::Old(self.pieces[self.l.below(self.pieces.len())])
+        }
+    }
+    /// The thing they use now for this kind of work.
+    fn in_use(&self, t: usize) -> DesignId {
+        let mut best = (HANDS[t] * 1.01, NONE);
+        for g in &self.h.gear {
+            let s = self.n.t.get(g.d).speed[t];
+            if s > best.0 {
+                best = (s, g.d);
+            }
+        }
+        if best.1 == NONE { self.h.plan.tool[t] } else { best.1 }
+    }
+    /// The same thing with one part changed.
+    fn vary(&mut self, d: DesignId, deep: u8) -> Bit {
+        match self.n.t.get(d).shape {
+            Shape::Piece { stuff, form, size, .. } if form != Form::Bulk => match self.l.below(5) {
+                0 | 1 => Bit::New(self.stuff(), form, size),
+                2 => Bit::New(stuff, FORMS[self.l.below(FORMS.len())], size),
+                _ => Bit::New(stuff, form, (size as i32 + if self.l.chance(0.5) { 1 } else { -1 }).clamp(0, 9) as u8),
+            },
+            Shape::Joined { a, b, .. } if deep < 4 => {
+                if self.l.chance(0.5) { self.vary(a, deep + 1) } else { self.vary(b, deep + 1) }
+            }
+            _ => self.some_piece(),
+        }
+    }
+
+    /// Pictures a few things for the greatest need and returns the most promising, what it is for, and how well it should do.
+    fn imagine(&mut self) -> Option<(Dream, Option<usize>, f32)> {
+        // What is on their mind? What takes most time, or what they go without.
+        let h = self.h;
+        let fire = if h.has_fire { 0.6 + if has(self.know, F::StoneChanges) { 2.5 } else { 0.0 } + if has(self.know, F::FireHardens) { 0.8 } else { 0.0 } + if has(self.know, F::SmotherChar) { 0.6 } else { 0.0 } } else { 0.0 };
+        let hot = if h.has_fire && (has(self.know, F::ClosedHotter) || has(self.know, F::AirHotter)) { 1.2 } else { 0.0 };
+        let mix = 0.3 + if has(self.know, F::MixHarder) { 1.0 } else { 0.0 };
+        let tasks: f32 = h.plan.hope.iter().map(|x| x.sqrt()).sum();
+        let wants: f32 = h.plan.want.iter().map(|x| x.max(0.0).sqrt()).sum();
+        let mut r = self.l.unit() * (tasks + wants + fire + hot + mix);
+        if r < fire {
+            // Put some stone or earth in the fire and see. Those who know that stones change pick heavy, coloured, shining ones.
+            let mut on = self.stuffs[self.l.below(self.stuffs.len())];
+            if has(self.know, F::StoneChanges) {
+                for _ in 0..3 {
+                    let x = self.stuffs[self.l.below(self.stuffs.len())];
+                    let w = |d: DesignId, n: &Nature| { let s = n.m.get(n.t.stuff_of(d).unwrap()); if matches!(s.kind, Kind::Rock | Kind::Earth) { s.p.dens / 2600.0 + s.p.shine } else { 0.0 } };
+                    if w(x, self.n) > w(on, self.n) {
+                        on = x;
+                    }
+                }
+            }
+            let also = if self.l.chance(0.3) { self.stuffs[self.l.below(self.stuffs.len())] } else { NONE };
+            let part = self.l.below(5) as u8;
+            let smother = has(self.know, F::SmotherChar) && self.l.chance(0.3) || self.l.chance(0.05);
+            return Some((Dream::Fire(on, also, part, !smother as u8), None, 0.0));
+        }
+        r -= fire;
+        if r < mix {
+            let (a, b) = (self.stuffs[self.l.below(self.stuffs.len())], self.stuffs[self.l.below(self.stuffs.len())]);
+            return Some((if self.l.chance(0.7) { Dream::Mix(a, b, self.l.below(4) as u8) } else { Dream::Soak(a, b) }, None, 0.0));
+        }
+        r -= mix;
+        let mut task = None;
+        let mut want = None;
+        if r < hot {
+            // A better place for a fire.
+        } else {
+            r -= hot;
+            for t in 0..TASKS {
+                let w = h.plan.hope[t].sqrt();
+                if r < w {
+                    task = Some(t);
+                    break;
+                }
+                r -= w;
+            }
+            if task.is_none() {
+                for g in 0..WANTS {
+                    let w = h.plan.want[g].max(0.0).sqrt();
+                    if r < w {
+                        want = Some(g);
+                        break;
+                    }
+                    r -= w;
+                }
+            }
+        }
+        let units = want.map(|g| crate::plan::wants(h, &blank_place()).get(g).map_or(1.0, |x| x.0.max(0.01)));
+        let base = task.map_or(NONE, |t| self.in_use(t));
+        let mut best: (f32, Option<Dream>, f32) = (0.0, None, 0.0);
+        let mut wild = None;
+        for _ in 0..24 {
+            let x = self.l.unit();
+            let d = if task.is_none() && (want.is_none() || matches!(want, Some(1) | Some(2))) && x < 0.7 {
+                // Close in a space.
+                let skin = if self.l.chance(0.6) { Bit::Old(self.stuffs[self.l.below(self.stuffs.len())]) } else { self.some_piece() };
+                let frame = if self.l.chance(0.6) { Some(if self.l.chance(0.5) { Bit::New(self.stuff(), Form::Rod, 2 + self.l.below(5) as u8) } else { self.some_piece() }) } else { None };
+                Dream::Room(skin, frame, self.l.below(9) as u8)
+            } else if x < 0.35 {
+                Dream::One(self.some_new(task, want))
+            } else if base != NONE && x < 0.55 {
+                match self.n.t.get(base).shape {
+                    Shape::Joined { a, b, joint } => {
+                        let j = if self.l.chance(0.7) { joint } else { JOINTS[self.l.below(5)] };
+                        if self.l.chance(0.5) { Dream::Two(self.vary(a, 1), Bit::Old(b), j) } else { Dream::Two(Bit::Old(a), self.vary(b, 1), j) }
+                    }
+                    _ => Dream::One(self.vary(base, 0)),
+                }
+            } else if x < 0.93 {
+                let a = if base != NONE && self.l.chance(0.6) { Bit::Old(base) } else { self.some_piece() };
+                let b = self.some_piece();
+                let j = JOINTS[self.l.below(5)];
+                if self.l.chance(0.5) { Dream::Two(a, b, j) } else { Dream::Two(b, a, j) }
+            } else {
+                Dream::Lots(self.some_piece(), 1 + self.l.below(4) as u8)
+            };
+            let c = self.see(&d);
+            // How well would it do, as far as they can tell, for the trouble it looks like?
+            let effort = 1.0 + c.kg.max(0.0) * 0.05 + if matches!(d, Dream::Two(..)) { 0.3 } else { 0.0 };
+            let (v, t) = if let Some(t) = task {
+                let s = speeds(&c, self.know, &self.power, self.settled)[t];
+                ((s / h.speed[t].max(1e-6)).ln().max(0.0) * h.plan.hope[t].max(0.3) / effort.sqrt(), s)
+            } else if let Some(g) = want {
+                let v = good_for(&c, g, self.know);
+                (if v > 0.0 { h.plan.want[g].max(0.1) * (v / units.unwrap_or(1.0)).min(1.5).sqrt() * (c.rots / 24.0).min(1.0).max(0.05).sqrt() / effort.sqrt() } else { 0.0 }, v)
+            } else {
+                (if c.closed > 0.4 && c.heat_ok > 700.0 { 1.0 / effort.sqrt() + 0.5 * self.l.unit() + c.puff * 20.0 } else { 0.0 }, 0.0)
+            };
+            let v = v * self.l.between(0.6, 1.4);
+            if v > best.0 {
+                best = (v, Some(d), t);
+            }
+            if wild.is_none() || self.l.chance(0.1) {
+                wild = Some(d);
+            }
+        }
+        // Nothing promising: some just try anything.
+        if best.1.is_none() || self.l.chance(0.12) {
+            return wild.map(|d| (d, task, 0.0f32.max(task.map_or(0.0, |t| { let c = self.see(&d); speeds(&c, self.know, &self.power, self.settled)[t] }))));
+        }
+        best.1.map(|d| (d, task, best.2))
+    }
+    fn some_new(&mut self, task: Option<usize>, _want: Option<usize>) -> Bit {
+        // Children of the hand: edges for cutting, points for hunting, once they know that sharp cuts.
+        if let Some(t) = task {
+            if has(self.know, F::Sharp) && self.l.chance(0.4) {
+                let f = match ALL_TASKS[t] { Task::CutSoft | Task::Chop | Task::Carve => Form::Flake, Task::Near | Task::Far | Task::Dig => Form::Rod, Task::Pound | Task::Peck => Form::Lump, _ => FORMS[self.l.below(FORMS.len())] };
+                return Bit::New(self.stuff(), f, self.l.below(6) as u8);
+            }
+        }
+        let form = FORMS[self.l.below(FORMS.len())];
+        Bit::New(self.stuff(), form, (self.l.below(5) + self.l.below(4)) as u8)
+    }
+
+    /// Tries it with real hands and real stuff. Returns the steps that worked, or nothing.
+    fn make(&mut self, d: Dream) -> Option<(Vec<Try>, DesignId)> {
+        let mut steps = vec![];
+        let made = match d {
+            Dream::One(Bit::Old(_)) => return None,
+            Dream::One(a) => self.bit(a, &mut steps)?,
+            Dream::Two(a, b, j) => {
+                let (x, y) = (self.bit(a, &mut steps)?, self.bit(b, &mut steps)?);
+                self.join(x, y, j, &mut steps)?
+            }
+            Dream::Lots(a, n) => {
+                let x = self.bit(a, &mut steps)?;
+                self.go(Try { size: n, ..Try::new(Act::Lay, x) }, &mut steps)?
+            }
+            Dream::Room(a, b, s) => {
+                let x = self.bit(a, &mut steps)?;
+                let y = match b { Some(b) => self.bit(b, &mut steps)?, None => NONE };
+                self.go(Try { also: y, size: s, ..Try::new(Act::Enclose, x) }, &mut steps)?
+            }
+            Dream::Fire(on, also, part, air) => {
+                let t = self.a_fire(Try { also, size: part, air, ..Try::new(Act::Heat, on) })?;
+                self.go(t, &mut steps)?
+            }
+            Dream::Mix(a, b, s) => self.go(Try { also: b, size: s, ..Try::new(Act::Mix, a) }, &mut steps)?,
+            Dream::Soak(a, b) => self.go(Try { also: b, ..Try::new(Act::Soak, a) }, &mut steps)?,
+        };
+        if steps.is_empty() { None } else { Some((steps, made)) }
+    }
+    fn go(&mut self, t: Try, steps: &mut Vec<Try>) -> Option<DesignId> {
+        let o = self.n.look(&t).ok()?;
+        let d = self.n.outcome(o).made[0].0;
+        steps.push(t);
+        Some(d)
+    }
+    fn tool(&self, t: Task) -> DesignId {
+        self.in_use(t as usize)
+    }
+    fn a_fire(&mut self, t: Try) -> Option<Try> {
+        if !self.h.has_fire || self.fuels.is_empty() {
+            return None;
+        }
+        let with = self.fires[self.l.below(self.fires.len())];
+        let fuel = self.fuels[self.l.below(self.fuels.len())];
+        Some(Try { with, fuel, ..t })
+    }
+    fn hottest(&mut self) -> Option<(DesignId, DesignId)> {
+        if !self.h.has_fire || self.fuels.is_empty() {
+            return None;
+        }
+        let mut best = (0.0, (NONE, self.fuels[0]));
+        for &f in &self.fires {
+            for &u in &self.fuels {
+                let h = self.n.fire(f, u, 1).0;
+                if h > best.0 {
+                    best = (h, (f, u));
+                }
+            }
+        }
+        Some(best.1)
+    }
+    fn join(&mut self, a: DesignId, b: DesignId, joint: Joint, steps: &mut Vec<Try>) -> Option<DesignId> {
+        let with = match joint {
+            Joint::Tied => {
+                let c: Vec<DesignId> = self.pieces.iter().copied().filter(|&p| self.n.t.get(p).can.bind > 60.0 && self.n.t.get(p).can.kg < 3.0).collect();
+                if c.is_empty() { NONE } else { c[self.l.below(c.len())] }
+            }
+            Joint::Glued => self.stuffs.iter().copied().find(|&d| self.n.m.get(self.n.t.stuff_of(d).unwrap()).p.sticky > 0.4).unwrap_or(NONE),
+            _ => {
+                let t = if self.l.chance(0.6) { Task::Carve } else { Task::Peck };
+                self.tool(t)
+            }
+        };
+        self.go(Try { also: b, with, joint, ..Try::new(Act::Join, a) }, steps)
+    }
+
+    fn bit(&mut self, b: Bit, steps: &mut Vec<Try>) -> Option<DesignId> {
+        let (stuff, form, size) = match b {
+            Bit::Old(d) => return Some(d),
+            Bit::New(s, f, z) => (s, f, z),
+        };
+        let raw = self.n.t.bulk(&self.n.m, stuff);
+        let (kind, p) = (self.n.m.get(stuff).kind, self.n.m.get(stuff).p);
+        let t = |act: Act, with: DesignId| Try { with, form, size, ..Try::new(act, raw) };
+        let made = match (kind, form) {
+            (_, Form::Cord) if p.fibre >= 0.3 => self.go(t(Act::Twist, self.tool(Task::Spin)), steps)?,
+            (_, Form::Cloth) | (_, Form::Vessel) if p.fibre >= 0.15 && p.fibre < 0.75 && kind == Kind::Living && p.bendy < 0.9 => self.go(t(Act::Cross, self.tool(Task::Weave)), steps)?,
+            (_, Form::Cloth) | (_, Form::Net) if p.fibre > 0.3 => {
+                let z = if form == Form::Cloth { 0 } else { 1 };
+                let cord = self.go(Try { form: Form::Cord, size: z, ..t(Act::Twist, self.tool(Task::Spin)) }, steps)?;
+                return self.go(Try { with: self.tool(Task::Weave), form, size, ..Try::new(Act::Cross, cord) }, steps);
+            }
+            (Kind::Living, _) => self.go(t(Act::Cut, self.tool(if p.bendy > 0.5 { Task::CutSoft } else { Task::Carve })), steps)?,
+            (Kind::Rock, Form::Lump) => return self.go(t(Act::Strike, NONE), steps),
+            (Kind::Rock, Form::Flake) if p.grain > 0.3 && size <= 4 => {
+                // The first blow needs a stone in the hand.
+                let mut hammer = self.tool(Task::Pound);
+                if hammer == NONE {
+                    let s = self.stone(|p| p.hard > 3000.0)?;
+                    hammer = self.go(Try { form: Form::Lump, size: 3, ..Try::new(Act::Strike, s) }, steps)?;
+                }
+                return self.go(t(Act::Strike, hammer), steps);
+            }
+            (Kind::Rock | Kind::Fired | Kind::Glass, _) => {
+                let mut with = self.tool(Task::Peck);
+                if with == NONE {
+                    let s = self.stone(|p| p.hard > 5000.0)?;
+                    with = self.go(Try { form: Form::Lump, size: 3, ..Try::new(Act::Strike, s) }, steps)?;
+                }
+                return self.go(t(Act::Rub, with), steps);
+            }
+            (Kind::Metal, _) => {
+                if !matches!(form, Form::Cord | Form::Tube) && has(self.know, F::Pouring) && self.l.chance(0.5) {
+                    return self.cast(raw, stuff, form, size, steps);
+                }
+                let mut with = self.tool(Task::Pound);
+                if with == NONE {
+                    let s = self.stone(|p| p.hard > 3000.0)?;
+                    with = self.go(Try { form: Form::Lump, size: 3, ..Try::new(Act::Strike, s) }, steps)?;
+                }
+                let hot = p.ductile < 0.3 || self.l.chance(0.3);
+                let coal = if hot { *self.fuels.iter().find(|f| self.n.name(**f) == "charcoal")? } else { NONE };
+                let made = self.go(Try { with, form, size, fuel: coal, also: if hot { self.tool(Task::Air) } else { NONE }, ..Try::new(Act::Hammer, raw) }, steps)?;
+                if has(self.know, F::Quench) && self.l.chance(0.5) {
+                    if let Some((f, u)) = self.hottest() {
+                        if let Some(d) = self.go(Try { with: f, fuel: u, ..Try::new(Act::Dip, made) }, steps) {
+                            return Some(d);
+                        }
+                    }
+                }
+                made
+            }
+            (Kind::Earth, _) => {
+                let wet = self.go(t(Act::Press, self.tool(Task::Wheel)), steps)?;
+                if !self.h.has_fire {
+                    return Some(wet);
+                }
+                let f = if self.l.chance(0.5) { let (a, b) = self.hottest()?; Try { with: a, fuel: b, ..Try::new(Act::Heat, wet) } } else { self.a_fire(Try::new(Act::Heat, wet))? };
+                return self.go(f, steps).or(Some(wet));
+            }
+            _ => return None,
+        };
+        // An edge or a point.
+        if matches!(form, Form::Rod | Form::Flake) && self.l.chance(0.7) {
+            let knife = self.tool(Task::Carve);
+            if let Some(d) = self.go(Try { with: knife, ..Try::new(Act::Cut, made) }, steps) {
+                return Some(d);
+            }
+            let rough = self.pieces.iter().copied().find(|&p| self.n.t.get(p).can.rough > 0.4);
+            let rough = match rough {
+                Some(r) => Some(r),
+                None => self.stone(|p| p.rough > 0.4).and_then(|s| self.go(Try { form: Form::Lump, size: 3, ..Try::new(Act::Strike, s) }, steps)),
+            };
+            if let Some(r) = rough {
+                if let Some(d) = self.go(Try { with: r, ..Try::new(Act::Rub, made) }, steps) {
+                    return Some(d);
+                }
+            }
+        }
+        Some(made)
+    }
+    fn stone(&mut self, ok: impl Fn(&crate::matter::Props) -> bool) -> Option<DesignId> {
+        self.stuffs.iter().copied().find(|&d| { let s = self.n.m.get(self.n.t.stuff_of(d).unwrap()); s.kind == Kind::Rock && ok(&s.p) && s.p.big > 1.0 })
+    }
+    fn cast(&mut self, raw: DesignId, _stuff: StuffId, form: Form, size: u8, steps: &mut Vec<Try>) -> Option<DesignId> {
+        let clay = self.stuffs.iter().copied().find(|&d| self.n.name(d) == "clay")?;
+        let wood = self.stuffs.iter().copied().find(|&d| d == self.fuels[0])?;
+        let model = self.go(Try { with: self.tool(Task::Carve), form, size, ..Try::new(Act::Cut, wood) }, steps)?;
+        let print = self.go(Try { also: model, ..Try::new(Act::Press, clay) }, steps)?;
+        let (f, u) = self.hottest()?;
+        let mould = self.go(Try { with: f, fuel: u, ..Try::new(Act::Heat, print) }, steps)?;
+        let made = self.go(Try { with: f, fuel: u, also: mould, ..Try::new(Act::Pour, raw) }, steps)?;
+        if form == Form::Flake {
+            if let Some(r) = self.pieces.iter().copied().find(|&p| self.n.t.get(p).can.rough > 0.4) {
+                if let Some(d) = self.go(Try { with: r, ..Try::new(Act::Rub, made) }, steps) {
+                    return Some(d);
+                }
+            }
+        }
+        Some(made)
+    }
+}
+
+/// Only for the size of wants, which do not depend on the place here.
+fn blank_place() -> Place {
+    Place { made: 0, near: vec![], raws: vec![], parts: vec![], beasts: vec![], fields: vec![], warmth: [10.0; 12], worst: 1.0, chill: 0.5, open: 0.5, soil: 1.0, rain: 800.0, power: Power::default(), water: false, stuffs: vec![] }
+}
+
+#[allow(dead_code)]
+fn nature_says(_: Why) {}

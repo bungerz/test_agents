@@ -4,7 +4,7 @@
 use crate::matter::{Kind, Matter, StuffId};
 use crate::things::*;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use crate::luck::FastMap;
 
 /// Ways of working on matter that a pair of hands is capable of.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize, PartialOrd, Ord)]
@@ -104,17 +104,21 @@ pub struct Outcome {
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Nature {
-    #[serde(skip)]
     pub m: Matter,
     pub t: Things,
     #[serde(skip)]
-    cache: HashMap<Try, Result<Outcome, Why>>,
+    cache: FastMap<Try, Result<u32, Why>>,
+    #[serde(skip)]
+    pub outcomes: Vec<Outcome>,
+    /// questions asked since the last `mark`
+    #[serde(skip)]
+    asked: Vec<Try>,
     pub refused: std::collections::BTreeMap<Why, u64>,
 }
 
 impl Nature {
     pub fn new() -> Self {
-        let mut n = Nature { m: Matter::new(), t: Things::new(), cache: HashMap::new(), refused: Default::default() };
+        let mut n = Nature { m: Matter::new(), t: Things::new(), cache: Default::default(), outcomes: vec![], asked: vec![], refused: Default::default() };
         for i in 0..n.m.stuffs.len() {
             n.t.bulk(&n.m, i as StuffId);
         }
@@ -130,14 +134,22 @@ impl Nature {
 
     /// Do it and see. The same act always gives the same result, so it is worked out once.
     pub fn attempt(&mut self, t: &Try) -> Result<Outcome, Why> {
+        self.look(t).map(|i| self.outcomes[i as usize].clone())
+    }
+    /// The same, but gives only the number of the outcome (see `outcome`).
+    pub fn look(&mut self, t: &Try) -> Result<u32, Why> {
         if t.on == NONE {
             return Err(Why::NothingHappens);
         }
         let r = match self.cache.get(t) {
-            Some(r) => r.clone(),
+            Some(r) => *r,
             None => {
-                let r = self.work_out(t);
-                self.cache.insert(*t, r.clone());
+                let r = self.work_out(t).map(|o| {
+                    self.outcomes.push(o);
+                    self.outcomes.len() as u32 - 1
+                });
+                self.cache.insert(*t, r);
+                self.asked.push(*t);
                 r
             }
         };
@@ -145,6 +157,21 @@ impl Nature {
             *self.refused.entry(w).or_default() += 1;
         }
         r
+    }
+    #[inline]
+    pub fn outcome(&self, i: u32) -> &Outcome {
+        &self.outcomes[i as usize]
+    }
+    /// Clears the remembered outcomes when there are too many. They are worked out again when needed.
+    /// Returns true if numbers given by `look` before are no longer good.
+    pub fn tidy(&mut self, most: usize) -> bool {
+        if self.cache.len() > most {
+            self.asked.clear();
+            self.cache.clear();
+            self.outcomes.clear();
+            return true;
+        }
+        false
     }
 
     /// The same without remembering the answer.
@@ -156,10 +183,15 @@ impl Nature {
         r
     }
     /// How many designs and stuffs there are now, and back to that number: for tries nobody kept.
-    pub fn mark(&self) -> (usize, usize) {
-        (self.t.list.len(), self.m.stuffs.len())
+    pub fn mark(&mut self) -> (usize, usize, usize) {
+        self.asked.clear();
+        (self.t.list.len(), self.m.stuffs.len(), self.outcomes.len())
     }
-    pub fn undo(&mut self, mark: (usize, usize)) {
+    pub fn undo(&mut self, mark: (usize, usize, usize)) {
+        for t in self.asked.drain(..) {
+            self.cache.remove(&t);
+        }
+        self.outcomes.truncate(mark.2);
         self.t.undo(mark.0);
         self.m.undo(mark.1);
     }

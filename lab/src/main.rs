@@ -9,9 +9,15 @@ fn arg(name: &str, default: f64) -> f64 {
     a.iter().position(|x| x == name).and_then(|i| a.get(i + 1)).and_then(|v| v.parse().ok()).unwrap_or(default)
 }
 
+fn flag(name: &str) -> bool {
+    std::env::args().any(|x| x == name)
+}
+
 fn main() {
     let what = std::env::args().nth(1).unwrap_or_default();
     match what.as_str() {
+        "run" => run(),
+        "bodies" => bodies(),
         "stairs" => {
             let seed = arg("--seed", 1.0) as u64;
             let mut n = Nature::new();
@@ -57,7 +63,7 @@ fn main() {
             let site = Site::from_map(&n, &k, &land, &life, home, 2);
             trials::earth::together(&mut n, &k, &site, arg("--per-km2", 10.0) as f32, arg("--rich", 3.0) as f32);
         }
-        _ => println!("lab stairs | earth | together"),
+        _ => println!("lab run | stairs | earth | together"),
     }
 }
 
@@ -74,4 +80,129 @@ fn good_home(land: &Land, life: &Life) -> usize {
             v(a).partial_cmp(&v(b)).unwrap()
         })
         .unwrap()
+}
+
+/// Grows one world and prints what happens.
+fn run() {
+    use world::facts::FACT_TEXT;
+    use world::log::Event;
+    use world::world::{Knobs, World};
+    let size = arg("--size", 48.0) as usize;
+    let knobs = Knobs { still: flag("--still"), notice: arg("--notice", 1.0) as f32, wonder: arg("--wonder", 1.0) as f32, learn: arg("--learn", 1.0) as f32, ..Default::default() };
+    let mut w = World::new(arg("--seed", 1.0) as u64, size, size, knobs);
+    w.settle(arg("--families", 8.0) as usize);
+    let years = arg("--years", 100.0) as i32;
+    let every = arg("--every", (years as f64 / 20.0).max(1.0)) as i32;
+    let home = w.alive().next().unwrap().sq as usize;
+    let s = w.land.sq[home];
+    println!("seed {}: home {:.1} C ({:.0} to {:.0}), {:.0} mm, river {:.1}, soil {:.2}, open {:.2}", w.seed, s.warm, w.land.warmth(home, 0), w.land.warmth(home, 6), s.rain, s.river, s.soil, s.open);
+    let t = std::time::Instant::now();
+    let mut seen = 0;
+    for y in 0..years {
+        for _ in 0..12 {
+            w.step();
+            if (y as f64) < arg("--months", 0.0) {
+                months(&w);
+            }
+        }
+        if flag("--story") {
+            for (m, _, e) in &w.log.events[seen..] {
+                match e {
+                    Event::Noticed { fact, .. } => println!("      year {:>4}: noticed that {}", m / 12, FACT_TEXT[*fact as usize]),
+                    Event::Found { idea, .. } => println!("      year {:>4}: {}", m / 12, w.ideas.say(&w.n, *idea)),
+                }
+            }
+        }
+        seen = w.log.events.len();
+        let c = w.log.years.last().unwrap();
+        if y % every == every - 1 || c.people == 0 {
+            println!("{:>5}: {:>5} people {:>4} hearths {:>3} squares (most {:>3}) | born {:>3} died {:>3} hungry {:>3} | fed {:.2} spare {:.2} moves {:.2} | sown {:.2} kept {:.2} stored {:.2} | {:>2} facts {:>3} ways | {:.0} s",
+                c.year, c.people, c.hearths, c.squares, c.biggest, c.born, c.died, c.starved, c.fed, c.spare, c.moves, c.sown, c.kept, c.stored, c.facts, c.ways, t.elapsed().as_secs_f32());
+        }
+        if c.people == 0 {
+            break;
+        }
+    }
+    println!("{} designs, {} outcomes, {} ideas, {} tries, {} plans", w.n.t.list.len(), w.n.outcomes.len(), w.ideas.list.len(), w.log.tries, w.log.plans);
+    if flag("--gear") {
+        gear(&w);
+    }
+}
+
+/// What people use, and which ways lie behind it.
+fn gear(w: &world::world::World) {
+    let mut count: std::collections::HashMap<u32, u32> = Default::default();
+    for h in w.alive() {
+        for g in &h.gear {
+            *count.entry(g.d).or_default() += 1;
+        }
+    }
+    let mut v: Vec<(u32, u32)> = count.into_iter().map(|(d, c)| (c, d)).collect();
+    v.sort_by(|a, b| b.cmp(a));
+    for (c, d) in v.iter().take(arg("--top", 40.0) as usize) {
+        println!("  {c:>4} hearths: {}", w.n.name(*d));
+    }
+}
+
+/// One line for each hearth, for reading closely.
+fn months(w: &world::world::World) {
+    let m = (w.month - 1).rem_euclid(12);
+    let only = arg("--hearth", -1.0) as i64;
+    for h in w.alive() {
+        if only >= 0 && h.id as i64 != only {
+            continue;
+        }
+        let health: f32 = h.who.iter().map(|&p| w.people[p as usize].health).sum::<f32>() / h.who.len().max(1) as f32;
+        let ages: Vec<String> = h.who.iter().map(|&p| format!("{}{}", if w.people[p as usize].woman { "w" } else { "m" }, (w.month - w.people[p as usize].born) / 12)).collect();
+        println!("  y{} m{:>2} hearth {:>3} at {:>4}: mouths {:.1} hands {:.1} fed {:.2} fat {:.2} spare {:.2} lean {:.2} health {:.2} plan food {:.0} h | {} | {}",
+            (w.month - 1) / 12, m, h.id, h.sq, h.mouths, h.hands, h.fed, h.fat, h.spare, h.lean[m as usize], health, h.plan.hours, ages.join(" "),
+            h.plan.food.iter().map(|f| format!("{:?} {:.0}k", f.0, f.1 / 1000.0)).collect::<Vec<_>>().join(", "));
+    }
+}
+
+/// Births, deaths and pairs over many years, against what is known of living gatherers.
+fn bodies() {
+    use world::world::{Knobs, World};
+    let knobs = Knobs { still: flag("--still"), ..Default::default() };
+    let mut w = World::new(arg("--seed", 1.0) as u64, 48, 48, knobs);
+    w.settle(arg("--families", 8.0) as usize);
+    let (mut women, mut paired, mut births, mut deaths, mut people, mut kids, mut kid_deaths) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
+    let (mut health, mut fat, mut fed) = ([0.0f64; 12], [0.0f64; 12], [0.0f64; 12]);
+    let mut n = 0.0;
+    for _ in 0..(arg("--years", 100.0) as usize * 12) {
+        let before: std::collections::HashMap<u32, i32> = w.people.iter().filter(|p| p.alive).map(|p| (p.id, p.born)).collect();
+        w.step();
+        let now: std::collections::HashSet<u32> = w.people.iter().filter(|p| p.alive).map(|p| p.id).collect();
+        for (id, born) in &before {
+            if !now.contains(id) {
+                deaths += 1.0;
+                if w.month - born < 15 * 12 { kid_deaths += 1.0; }
+            }
+        }
+        births += now.iter().filter(|i| !before.contains_key(i)).count() as f64;
+        let m = (w.month - 1).rem_euclid(12) as usize;
+        for h in w.alive() {
+            fat[m] += h.fat as f64 * h.who.len() as f64;
+            fed[m] += h.fed as f64 * h.who.len() as f64;
+        }
+        for p in w.people.iter().filter(|p| p.alive) {
+            let a = (w.month - p.born) as f32 / 12.0;
+            people += 1.0;
+            health[m] += p.health as f64;
+            if a < 15.0 { kids += 1.0; }
+            if p.woman && (16.0..45.0).contains(&a) {
+                women += 1.0;
+                if p.mate != u32::MAX { paired += 1.0; }
+            }
+        }
+        n += 1.0;
+        if w.count() == 0 { break; }
+    }
+    println!("mean people {:.0}; children per woman living from 16 to 45: {:.1}; paired {:.0}%; births {:.1}% a year, deaths {:.1}% a year; children under 15 dying {:.1}% a year",
+        people / n, births / women * 12.0 * 29.0, 100.0 * paired / women, births / people * 1200.0, deaths / people * 1200.0, kid_deaths / kids * 1200.0);
+    let per = people / 12.0;
+    println!("month    {}", (0..12).map(|m| format!("{m:>5}")).collect::<String>());
+    for (name, v) in [("health", health), ("reserve", fat), ("fed", fed)] {
+        println!("{name:<9}{}", v.iter().map(|x| format!("{:>5.2}", x / per)).collect::<String>());
+    }
 }

@@ -69,7 +69,7 @@ pub struct Stuff {
     pub fired: f32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 enum Class {
     Gas,
     Carbon,
@@ -86,7 +86,7 @@ const ELEMENTS: [&str; 17] = ["H", "C", "O", "Na", "K", "Ca", "Al", "Si", "S", "
 const WEIGHTS: [f64; 17] = [1.008, 12.011, 15.999, 22.99, 39.098, 40.078, 26.982, 28.085, 32.06, 35.45, 55.845, 63.546, 118.71, 207.2, 107.868, 196.967, 65.38];
 const E: usize = 17;
 
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Compound {
     pub name: String,
     atoms: [f64; E],
@@ -110,7 +110,7 @@ pub struct RawPlace {
 }
 
 /// All stuffs known to nature so far. New ones are added when a fire or a mix makes them.
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Matter {
     pub compounds: Vec<Compound>,
     pub stuffs: Vec<Stuff>,

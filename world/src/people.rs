@@ -1,0 +1,209 @@
+//! Persons, and the hearths they live at.
+//! A hearth is whoever sleeps around the same fire and eats from the same food. Who lives where is up to them.
+
+use crate::acts::Try;
+use crate::facts::Facts;
+use crate::ideas::IdeaId;
+use crate::things::*;
+use crate::ways::Ready;
+use serde::{Deserialize, Serialize};
+
+pub const NOBODY: u32 = u32::MAX;
+/// One head holds about this many ways of doing things. What is used least is forgotten first.
+pub const HEAD: usize = 100;
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Person {
+    /// never used twice
+    pub id: u32,
+    pub alive: bool,
+    pub born: i32,
+    pub woman: bool,
+    pub mother: u32,
+    pub father: u32,
+    /// slot of the partner (NOBODY: none)
+    pub mate: u32,
+    pub hearth: u32,
+    pub facts: Facts,
+    /// ways of doing things, and how fresh each is in the mind (255 = used all the time)
+    pub ways: Vec<(IdeaId, u8)>,
+    /// tempers, 0 to 1, a little like the parents'
+    pub curious: f32,
+    pub bold: f32,
+    pub friendly: f32,
+    pub health: f32,
+    /// month when a child is due (-1: none), and month of the last birth
+    pub due: i32,
+    pub gave_birth: i32,
+}
+
+/// Things of one kind that a hearth has. `n` goes down with wear; below a third of one it is broken.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Item {
+    pub d: DesignId,
+    pub n: f32,
+}
+
+/// What someone remembers of another hearth.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+pub struct Tie {
+    pub slot: u32,
+    pub id: u32,
+    /// -1 hate, 0 stranger, 1 as close as a brother
+    pub fond: f32,
+    pub trust: f32,
+    pub last: i32,
+}
+
+/// Something worth making or getting: how many, what it saves in hours a month, what it costs in hours.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Wish {
+    pub d: DesignId,
+    pub n: f32,
+    pub gain: f32,
+    pub cost: f32,
+}
+
+/// Where a year's food would best come from.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+pub enum From {
+    Part(u8),
+    Beast(u8),
+    Field(u8),
+    Kept(u8),
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Plan {
+    pub month: i32,
+    pub sq: u16,
+    /// best tool for each kind of work among those the hearth could make, and hours for one unit of work with it
+    pub tool: [DesignId; TASKS],
+    pub each: [f32; TASKS],
+    pub wish: Vec<Wish>,
+    /// hours it takes this hearth to make each thing it knows how to make, and the way it would do it
+    pub cost: Vec<Made>,
+    /// hours for 1 kg of each raw stuff
+    pub raw: Vec<(DesignId, f32)>,
+    /// hours a month that a tool half as fast again would save, by kind of work
+    pub hope: [f32; TASKS],
+    /// hours a month that each want costs now, or the trouble of going without
+    pub want: [f32; crate::plan::WANTS],
+    /// kcal a year by source
+    pub food: Vec<(From, f32)>,
+    /// hours a month that food would take, and everything
+    pub hours: f32,
+}
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Made {
+    pub d: DesignId,
+    pub hours: f32,
+    pub idea: IdeaId,
+    pub way: Try,
+}
+
+pub const FOODS: usize = 16;
+pub const SOWN: usize = 16;
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Hearth {
+    pub id: u32,
+    pub alive: bool,
+    pub born: i32,
+    pub sq: u16,
+    /// month they came to this square
+    pub since: i32,
+    pub who: Vec<u32>,
+    pub gear: Vec<Item>,
+    /// kg of each food in store, and seed put aside for sowing by plant
+    pub food: [f32; FOODS],
+    pub seed: [f32; SOWN],
+    /// hours a month of practice, slowly averaged: broad crafts, and the special ones
+    pub craft: Vec<f32>,
+    pub special: Vec<(u16, f32)>,
+    /// how much longer (or shorter) each broad craft takes than for someone who does it 20 hours a month
+    pub ease: Vec<f32>,
+    /// hours a month each kind of tool is used
+    pub load: [f32; TASKS],
+    /// how fast each kind of work really goes with what they have
+    pub speed: [f32; TASKS],
+    pub ready: Vec<Ready>,
+    /// hours that 1,000 kcal more would have cost, by month of the year, as remembered
+    pub lean: [f32; 12],
+    /// for each month of the year, the best place they know to be then, and what 1,000 kcal cost there
+    pub round: [(u16, f32); 12],
+    /// reserve in the bodies, in months of food
+    pub fat: f32,
+    pub fed: f32,
+    /// share of the time that was left over
+    pub spare: f32,
+    /// how often they move, a month
+    pub moves: f32,
+    pub plan: Plan,
+    pub stale: bool,
+    pub has_fire: bool,
+    pub facts: Facts,
+    pub ways: Vec<IdeaId>,
+    pub ties: Vec<Tie>,
+    /// what they think a hectare gives, by plant, and the share of it they really get
+    pub yields: [f32; SOWN],
+    pub safe: f32,
+    /// kept animals: kind, number
+    pub herd: Vec<(u8, f32)>,
+    /// kg a year of hide, bone, sinew, horn, fat that came with the hunt
+    pub game: [f32; 5],
+    /// the thing they are busy with and the hours still to go
+    pub doing: Option<(DesignId, f32)>,
+    /// how fine others look, in kg x shine for each mouth
+    pub seen_fine: f32,
+    pub mouths: f32,
+    pub hands: f32,
+    pub tries: f32,
+}
+
+impl Hearth {
+    /// What one of these (or 1 kg) would cost this hearth, in hours.
+    pub fn price(&self, d: DesignId) -> f32 {
+        if let Ok(i) = self.plan.cost.binary_search_by_key(&d, |m| m.d) {
+            return self.plan.cost[i].hours;
+        }
+        self.plan.raw.iter().find(|r| r.0 == d).map_or(crate::plan::FAR, |r| r.1)
+    }
+    pub fn has(&self, d: DesignId) -> f32 {
+        self.gear.iter().find(|i| i.d == d).map_or(0.0, |i| i.n)
+    }
+    pub fn give_gear(&mut self, d: DesignId, n: f32) {
+        match self.gear.iter_mut().find(|i| i.d == d) {
+            Some(i) => i.n += n,
+            None => self.gear.push(Item { d, n }),
+        }
+    }
+    pub fn tie(&self, slot: u32, id: u32) -> Option<&Tie> {
+        self.ties.iter().find(|t| t.slot == slot && t.id == id)
+    }
+    /// Feelings for another hearth change by this much. Only about 40 are remembered.
+    pub fn feel(&mut self, slot: u32, id: u32, fond: f32, trust: f32, month: i32) {
+        let t = match self.ties.iter_mut().position(|t| t.slot == slot) {
+            Some(i) => {
+                if self.ties[i].id != id {
+                    self.ties[i] = Tie { slot, id, ..Default::default() };
+                }
+                &mut self.ties[i]
+            }
+            None => {
+                if self.ties.len() >= 40 {
+                    let i = (0..self.ties.len()).min_by(|&a, &b| {
+                        let w = |t: &Tie| t.fond.abs() + t.trust.abs() - (month - t.last) as f32 / 240.0;
+                        w(&self.ties[a]).partial_cmp(&w(&self.ties[b])).unwrap()
+                    });
+                    self.ties.swap_remove(i.unwrap());
+                }
+                self.ties.push(Tie { slot, id, ..Default::default() });
+                self.ties.last_mut().unwrap()
+            }
+        };
+        t.fond = (t.fond + fond).clamp(-1.0, 1.0);
+        t.trust = (t.trust + trust).clamp(-1.0, 1.0);
+        t.last = month;
+    }
+}
