@@ -1,6 +1,6 @@
 # Where the work stands, and what comes next
 
-Written on 24 December 2026, when the work was paused in the middle of step 2. Read this first, then DIARY.md.
+Written on 24 December 2026, in step 4 of 5. Read this first, then DIARY.md. How to run worlds at home: AT_HOME.md.
 
 ## The goal and its rules
 
@@ -18,53 +18,46 @@ Grow a civilisation from a few people who only gather food and move when hungry.
 
 | Where | What |
 |---|---|
-| `world/src` `matter` `things` `acts` `facts` | heat and stone, what things can do, what hands can do, 52 facts of nature |
-| `land` `life` `body` `place` | map, seasons, plants, animals, sown ground, bodies |
-| `people` `ideas` `plan` | persons, hearths, ways of making things, planning with one's own knowledge |
-| `step` `heads` `world` `log` | the month, noticing and trying and copying, the whole world, the record |
-| `trials/src` | tireless search, Earth's ladder, one against many (test scenes only) |
-| `lab` | the commands below |
+| `world/src` `matter` `things` `acts` `facts` | heat and stone, what things can do, what hands can do, 55 facts of nature |
+| `land` `life` `body` `place` `ills` | map, seasons, plants, animals, sown ground, bodies, sickness |
+| `people` `ideas` `plan` `heads` `habits` `marks` | persons, homes, ways of making things, planning, noticing and trying, habits, signs |
+| `deal` `pact` `force` | swapping and owing, agreements and groups, taking by force |
+| `step` `world` `log` | the month, the whole world, the record |
+| `trials/src` | tireless search, Earth's ladder, one against many, the 41 ways of living together (test scenes only) |
+| `watch` | reads worlds: height, names, records for the page |
+| `page` | the page to explore |
 
 ```
-cargo test --release -p world
-./target/release/lab run --seed 1 --years 200 --gear --story     # a whole world
-./target/release/lab run --seed 1 --years 200 --still            # nobody learns
-./target/release/lab run ... --notice 0.1 --wonder 0.3           # slower heads
-./target/release/lab bodies --seed 1 --years 100 --still         # births, deaths, hunger by month
-./target/release/lab stairs | earth | together --seed 1          # the early tests
+cargo test --release
+./target/release/lab many --seeds 1-12 --years 2000 --out worlds   # many worlds, carries on when stopped
+./target/release/lab run --seed 1 --years 200 --gear --story       # one world, told
+./target/release/lab run --load FILE --years 1 --work              # where the hours go, and what better tools would save
+./target/release/lab reach --load FILE                             # can they think of the next step?
+./target/release/lab herds FILE                                    # which animals they keep
+./target/release/lab same --seed 5 --years 100                     # the same history twice
+./target/release/lab room | stairs | earth | together              # the early tests
 ```
 
 ## The early tests
 
 | Test | Mark | State |
 |---|---|---|
-| Staircase | 15 storeys or more, each paying, still climbing | 21, 20, 14 on seeds 1 to 3 |
-| Together | 10 live 30% better than 1, 100 than 10, 1,000 than 100 | first yes, second only high up, third no |
-| Alive | gatherers last 1,000 years on 8 of 10 maps | not run; even over 100 years on 3 maps |
+| Staircase | 15 storeys or more, each paying, still climbing | between 13 and 22 on seeds 1 to 3, depending on the version |
+| Together | 10 live 30% better than 1, 100 than 10, 1,000 than 100 | first yes, second about 20%, third 3 to 4%: missed |
+| Alive | gatherers last 1,000 years on 8 of 10 maps | not run in full |
 | Next problem | each of the first ten steps brings a new shortage or danger | not run |
-| Speed | 5,000 people for 1,000 years under 10 minutes on one core | not run; about 9 minutes by estimate |
-| Reach | the next storey turns up within a tenth of a century's tries | not run |
+| Speed | 5,000 people for 1,000 years under 10 minutes on one core | missed |
+| Reach | the next storey turns up within a tenth of a century's tries | measured by `lab reach`; better since long thoughts, no pass mark checked |
 | Kept | a skill known to 1 in 50 is still there after 300 years in 8 of 10 worlds | not run |
-| Room | about 40 ways of living together can be set up by hand | not built |
+| Room | about 40 ways of living together can be set up by hand | passes: 40 of 41 over three scenes |
 | Look-alikes | staged false successes are rejected | not built |
 
-## Known problems, in this order
+## The wall, and what to look at next
 
-1. **People learn far too quickly,** and slowing down noticing and trying hardly helps. Not yet checked: in `heads.rs` a try that goes better than foreseen teaches a fact half the time, and facts spread at meetings. The land should fill with people before metals come.
-2. **Nobody sows.** The land was not full yet and two thirds of the time was free, which may be the whole reason. Needs longer runs once 1 is solved.
-3. **Some things in use are odd,** such as a copper sheet glued to a pot, or a stone turning on a cord. Look at `joined` in `things.rs`.
-4. **Not in yet:** watering and fencing fields, dung on fields, giving away meat that would spoil, saving and loading a world, a check that `world` contains none of the never-given words.
+Height stands at 5 to 7 storeys from year 200 on, while people, ways and groups grow.
 
-## Then: living together (step 3)
-
-- One general question for every head: what would make them do that? A gift, a return, a threat, or a reminder of a promise.
-- Swaps are found from what is cheap for one and dear for the other, work with someone else's tool included. What a thing is worth when passed on is learned.
-- **Pact:** members (persons, hearths or other pacts), clauses, a store, a place, named roles, parents.
-- **Clause:** when (now, each month, each year, when something happens, when another clause is broken), who (each, a role, all, outsiders), does what (give, take, hit, work, drive out, shun, teach, decide, keep away, let use, name for a role), how much, to whom.
-- People keep to a clause if that costs less than breaking it, plus their wish to keep promises. They propose clauses for troubles they remember, copy pacts that live better, and change one part at a time.
-- A pact decides through the members it listens to. It can join a bigger one, split, outlive its founders or fade.
-- Anyone can take ripe fields and things left behind. A sower only feels the loss of what was expected.
-- Fights: numbers, weapons, health, walls, fear and fondness. Loot is limited by what can be carried.
-
-After that: whole worlds with the watcher and the first page (step 4), then rounds (step 5).
-Still to write: `BUILT_IN.md` (all that is given, and why) and `WHAT_COUNTS.md` (what counts as farming, trade and so on, fixed before fresh worlds run).
+1. **Do long thoughts and tame oxen lift it?** Grow fresh worlds for 1,000 years or more and look at `--work`: ploughs, carts and mills should appear if they pay.
+2. **If not,** ask the four questions for the next step with `--work` and `reach`: can it exist, does it pay, can someone think of it, is it passed on? One candidate: a try that takes longer than one month's free time is given up and forgotten.
+3. **Energy** for each person is flat because burned wood is a fixed amount and the pull of animals is not yet counted (`log.pulled`).
+4. **More of real nature** above about 15 storeys: steam that pushes, lenses, magnets, acids, springs.
+5. Then rounds (step 5): many futures, proof by four sets of 20 futures, one separate reviewer after each round, a short plain report, the page.

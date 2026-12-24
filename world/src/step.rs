@@ -1122,15 +1122,16 @@ impl World {
             let part = (*left / care.max(0.01)).clamp(0.0, 1.0);
             *left -= care * part;
             tr.craft[HERDING] += care * part;
-            // Wild ones run off when they can.
-            *n += *n * (breeds(x, *tame) / 12.0 * (2.0 * fed - 1.0) * part - 0.004 - 0.05 * (1.0 - part) - 0.02 * (1.0 - q));
+            // Wild ones run off when they can. A fence of thorns stops most of them.
+            let off = if has(h.facts, F::ThornsStop) { 0.005 } else { 0.02 } * (1.0 - q);
+            *n += *n * (breeds(x, *tame) / 12.0 * (2.0 * fed - 1.0) * part - 0.004 - 0.05 * (1.0 - part) - off);
             // The ones that fight or flee are eaten first, so the young are a little quieter each time.
             let pick = if has(h.facts, F::LikeParents) { 0.03 } else { 0.01 };
             *tame += pick / 12.0 * (x.young / 0.3).min(1.5) * (1.0 - *tame);
             // As many as they have hands, grass and use for.
             let plan = h.plan.food.iter().find(|f| f.0 == From::Kept(*b)).map_or(0.0, |f| f.1);
             let aim = (plan / kept(x, *tame, h).0).max(if h.moves < 0.3 { 3.0 } else { 0.0 });
-            let kill = if h.fed < 0.95 { (*n * 0.3).max(1.0).min(*n) } else if *n > aim * 1.15 + 1.0 { *n - aim } else { *n * 0.2 * x.young / 12.0 };
+            let kill = if h.fed < 0.95 { (*n * 0.3).max(1.0).min(*n) } else if *n > aim * 1.15 + 1.0 { *n - aim } else if *n >= aim { *n * 0.2 * x.young / 12.0 } else { 0.0 };
             let kill = if kill < 1.0 { l.count(kill) as f32 } else { kill.floor() }.min(*n);
             if kill >= 1.0 {
                 *n -= kill;

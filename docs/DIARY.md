@@ -42,3 +42,30 @@ With learning switched off:
 With learning switched on, learning is far too quick. On seed 1 people went from bare hands to hardened iron in 200 years. Making them notice 33 times less and try 10 times less (seed 2) hardly helped: 50 of 52 facts of nature were still known by year 240. I have not found out why.
 
 What did not happen: nobody sowed anything. Some kept animals after about 240 years.
+
+## 24 December 2026: habits, exchange, groups, and the first whole worlds
+
+- How people behave (how much to sow, store, give) is no longer set by me. They have habits, try others, compare the year with their neighbours', and pass them on.
+- People now swap, owe, agree, threaten, form groups and groups of groups. All of it is made of general words that they put together themselves.
+- *Room* passes: 40 of 41 ways of living together work in staged scenes when people are willing, 24 are kept up by these families by themselves. The one that never works is a company with pay: it owes wages before it has sold anything.
+- Two worlds were grown for about 1,000 years with an early version. Height rose from 6 to 10 storeys between years 400 and 900, people to between 16,000 and 22,000. After about year 700 people and ways of making things stopped growing.
+
+Mistakes found on the way, all of which had given away hard work for free: raw bark worn as clothes, huts used as sledges, cords as axles, lumps as wheels, and food swapped in circles. All repaired. Worlds climb more slowly since.
+
+## 24 December 2026: sickness and marks
+
+- Sickness, foul water and marks that stand for thoughts are in. In one world grown both ways, sickness left 24,900 people in year 360 instead of 27,700. It wiped nobody out.
+- In four worlds with everything on, height stood at 5 to 7 storeys from year 200 to 600, while people, ways and groups kept growing. **That is the wall now.**
+
+## 24 December 2026: why nobody built a cart
+
+Families spend most hard hours on grinding (46 a month), digging (41) and carrying (40). Tools that do five to seven times as much are possible in this nature. Nobody had them. Two reasons, both mine:
+
+1. People could only picture two parts put together. A cart needs wheel, axle and boards, and no half of it is of use. Now they can picture a whole of up to four parts. In one world, ideas that would save 5 hours a month became 5.5 times as frequent (1.65 instead of 0.30 in 1,000).
+2. The code did not let a family add a second wild ox to its first, nor keep more than three kinds of animals. It also let them slaughter their last two for no reason. With that repaired, oxen doubled in 50 years in both futures tried, instead of dying out.
+
+The worlds have not climbed higher from this yet. After 100 years with the longer thoughts alone, world 3 stood at 5 storeys, the same as without.
+
+Also repaired:
+- A rare crash. Families short of time could herd for less than zero hours, which made their practice meaningless. It took a replay of the exact old world to see it; my first guess was wrong.
+- Watching a world changed it a little. Now a test makes sure that it does not.
