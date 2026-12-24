@@ -6,7 +6,7 @@
 # With grinding and soaking this gives about 1,100 to 1,500 kcal an hour for acorns and 1,000 for good wild grain, as measured
 # (Allen 2024, Economic History Review: acorns 1,149, wild einkorn on the best slopes 1,093, everything counted; husking 0.6 hours a kg).
 # bitter: 1 = makes ill unless soaked. keeps: months until about two thirds of it is spoilt though it is kept dry (mice and insects come on top, see MiceGnaw: together about a third
-# of a year's grain is lost in an open store and a sixth in a closed one; measured on farms: De Groote 2023 21 to 36% of maize in Kenya; Hill 1983: barley in sealed pits keeps for a winter with little loss). stuff: which material it is, if not food. src: M measured range, E estimate
+# of a year's grain is lost in an open store and a sixth in a closed one; measured in village stores: De Groote 2023 21 to 36% of maize in Kenya; Hill 1983: barley in sealed pits keeps for a winter with little loss). stuff: which material it is, if not food. src: M measured range, E estimate
 part,of,stuff,per_km2,m0,m1,hand,free,by,raw,cooked,grind,bitter,keeps,src
 acorns,oak,,700,8,10,6,0.8,none,1000,3000,1,1,24,M
 hazelnuts,hazel,,120,8,9,1.5,0.65,none,2500,2500,0,0,18,M
