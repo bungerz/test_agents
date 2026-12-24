@@ -1,0 +1,7 @@
+[package]
+name = "watch"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+world = { path = "../world" }

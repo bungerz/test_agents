@@ -1,0 +1,60 @@
+//! Chance. Every random number depends only on the world's seed, the month and who is asking.
+//! So a seed always gives the same history, on one core or on many.
+
+#[derive(Clone, Debug)]
+pub struct Luck(u64);
+
+/// Stirs a number until nothing of its pattern is left (splitmix64).
+#[inline]
+pub fn stir(mut x: u64) -> u64 {
+    x = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    x ^ (x >> 31)
+}
+
+impl Luck {
+    /// `stream` keeps separate uses in the same month apart.
+    pub fn new(seed: u64, month: u32, who: u64, stream: u64) -> Self {
+        Luck(stir(stir(stir(seed) ^ month as u64) ^ who.rotate_left(17)) ^ stream.wrapping_mul(0xD6E8_FEB8_6659_FD93))
+    }
+    #[inline]
+    pub fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut x = self.0;
+        x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        x ^ (x >> 31)
+    }
+    /// From 0 up to, but not including, 1.
+    #[inline]
+    pub fn unit(&mut self) -> f32 {
+        (self.next() >> 40) as f32 / (1u64 << 24) as f32
+    }
+    #[inline]
+    pub fn between(&mut self, a: f32, b: f32) -> f32 {
+        a + (b - a) * self.unit()
+    }
+    /// A whole number from 0 to n-1 (0 when n is 0).
+    #[inline]
+    pub fn below(&mut self, n: usize) -> usize {
+        if n == 0 { 0 } else { ((self.next() >> 32).wrapping_mul(n as u64) >> 32) as usize }
+    }
+    #[inline]
+    pub fn chance(&mut self, p: f32) -> bool {
+        self.unit() < p
+    }
+    /// Bell-shaped, middle 0, typical size 1.
+    pub fn bell(&mut self) -> f32 {
+        let (u, v) = (self.unit().max(1e-7), self.unit());
+        (-2.0 * u.ln()).sqrt() * (std::f32::consts::TAU * v).cos()
+    }
+    /// A whole number whose average is `mean`.
+    pub fn count(&mut self, mean: f32) -> u32 {
+        let whole = mean.floor();
+        whole as u32 + self.chance(mean - whole) as u32
+    }
+    pub fn pick<'a, T>(&mut self, v: &'a [T]) -> Option<&'a T> {
+        if v.is_empty() { None } else { Some(&v[self.below(v.len())]) }
+    }
+}

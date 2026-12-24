@@ -1,0 +1,9 @@
+[package]
+name = "lab"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+world = { path = "../world" }
+trials = { path = "../trials" }
+watch = { path = "../watch" }

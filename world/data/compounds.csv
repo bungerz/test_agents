@@ -1,0 +1,64 @@
+# Pure minerals, metals and gases. H: heat of formation in kJ/mol, S: entropy in J/mol/K (both at 25 C, from standard tables).
+# melts, wakes: K. "wakes" is where it starts to react in practice (estimate, about half the melting point, or where it breaks down).
+# dens kg/m3, hard MPa, tough MPa*m^0.5, strong MPa, stiff GPa, conduct W/m/K, shine 0-1 (looks, estimate).
+# src: W = checked against its Wikipedia data box, T = standard table value, E = estimate
+name,atoms,kind,H,S,melts,wakes,dens,hard,tough,strong,stiff,conduct,shine,src
+oxygen,O2,gas,0,205.15,0,0,1,0,0,0,0,0,0,T
+hydrogen,H2,gas,0,130.68,0,0,1,0,0,0,0,0,0,T
+steam,H2 O1,gas,-241.83,188.84,0,0,1,0,0,0,0,0,0,T
+carbon monoxide,C1 O1,gas,-110.5,197.7,0,0,1,0,0,0,0,0,0,W
+carbon dioxide,C1 O2,gas,-393.5,213.8,0,0,1,0,0,0,0,0,0,W
+sulphur dioxide,S1 O2,gas,-296.81,248.2,0,0,1,0,0,0,0,0,0,W
+chlorine,Cl2,gas,0,223.1,0,0,1,0,0,0,0,0,0,T
+carbon,C1,carbon,0,5.74,3900,700,2000,300,1,10,10,5,0.05,T
+sulphur,S1,salt,0,32.05,388,388,2070,250,0.3,2,15,0.2,0.4,T
+copper,Cu1,metal,0,33.15,1358,600,8960,500,120,210,120,400,0.8,T
+tin,Sn1,metal,0,51.2,505,400,7290,60,30,15,50,67,0.7,T
+iron,Fe1,metal,0,27.3,1811,900,7870,1000,120,250,211,80,0.4,T
+lead,Pb1,metal,0,64.8,601,450,11340,45,10,15,16,35,0.3,T
+silver,Ag1,metal,0,42.6,1235,600,10490,250,100,140,83,429,1.0,T
+gold,Au1,metal,0,47.4,1337,600,19300,220,100,120,79,318,1.0,T
+zinc,Zn1,metal,0,41.6,693,600,7140,300,60,30,108,116,0.6,T
+silicon,Si1,oxide,0,18.8,1687,1500,2330,9500,1,50,150,150,0.5,T
+aluminium,Al1,metal,0,28.3,933,700,2700,170,30,70,70,237,0.8,T
+calcium,Ca1,metal,0,41.6,1115,700,1550,170,20,50,20,200,0.5,T
+sodium,Na1,metal,0,51.3,371,300,970,1,5,1,10,142,0.5,T
+potassium,K1,metal,0,64.7,337,300,860,1,5,1,4,102,0.5,T
+black copper oxide,Cu1 O1,oxide,-157.3,42.6,1599,650,6315,2000,1,20,80,20,0.1,W
+red copper oxide,Cu2 O1,oxide,-168.6,93.1,1505,650,6000,1900,1,20,30,6,0.4,T
+malachite,Cu2 C1 O5 H2,oxide,-1051.4,186.2,0,470,4000,1900,0.6,10,40,2,0.6,T
+copper sulphide,Cu2 S1,sulphide,-79.5,120.9,1403,700,5600,800,0.5,10,80,8,0.3,T
+chalcopyrite,Cu1 Fe1 S2,sulphide,-190.4,125,1223,750,4200,1900,0.5,10,100,8,0.7,T
+tin oxide,Sn1 O2,oxide,-577.6,49.0,1903,1050,6950,11000,1.2,40,230,30,0.3,T
+wuestite,Fe1 O1,oxide,-266.3,57.6,1650,800,5745,5000,1,20,130,5,0.1,T
+magnetite,Fe3 O4,oxide,-1118.4,146.4,1870,900,5170,6500,1,25,175,5,0.4,T
+red iron oxide,Fe2 O3,oxide,-824.2,87.4,1838,900,5250,9500,1,30,210,10,0.4,W
+goethite,Fe1 O2 H1,oxide,-559.3,60.4,0,550,4250,6500,0.8,15,100,3,0.2,T
+iron carbide,Fe3 C1,metal,25.1,104.6,1500,900,7690,10500,3,60,200,8,0.2,T
+iron slag,Fe2 Si1 O4,silicate,-1479.9,145.2,1478,900,4390,6700,1,30,130,3,0.1,T
+iron sulphide,Fe1 S1,sulphide,-100.0,60.3,1461,750,4840,2800,0.5,10,80,5,0.3,T
+pyrite,Fe1 S2,sulphide,-178.2,52.9,0,750,5000,12000,0.8,20,290,20,0.9,T
+yellow lead oxide,Pb1 O1,oxide,-217.3,68.7,1161,600,9530,300,0.5,5,60,2,0.4,W
+galena,Pb1 S1,sulphide,-100.4,91.2,1391,750,7600,750,0.4,5,70,3,0.9,T
+silver sulphide,Ag2 S1,sulphide,-32.59,143.9,1109,600,7234,250,1,10,60,1,0.5,W
+quartz,Si1 O2,silicate,-910.7,41.5,1986,1000,2650,11000,1.5,50,90,3,0.2,W
+alumina,Al2 O3,oxide,-1675.7,50.9,2327,1300,3990,20000,3.5,300,380,30,0.2,W
+kaolinite,Al2 Si2 O9 H4,clay,-4119.6,205,0,780,2650,350,0.3,1.5,10,1,0.1,T
+burnt kaolinite,Al2 Si2 O7,oxide,-3481,139,0,800,2500,2500,0.4,3,12,0.6,0.1,E
+mullite,Al6 Si2 O13,silicate,-6816.2,254.9,2123,1400,3160,14700,2.2,180,220,5,0.1,T
+calcite,Ca1 C1 O3,salt,-1207.6,91.7,0,950,2710,1350,0.8,8,55,2.5,0.3,T
+quicklime,Ca1 O1,lime,-634.9,38.1,2886,280,3340,500,0.3,2,30,3,0.2,T
+slaked lime,Ca1 O2 H2,lime,-985.2,83.4,0,700,2210,300,0.3,1.5,20,1,0.2,T
+lime silicate,Ca1 Si1 O3,silicate,-1634.9,81.9,1813,1100,2900,5500,1,50,100,2.5,0.1,T
+dicalcium silicate,Ca2 Si1 O4,silicate,-2307.5,127.7,2403,1200,3280,6500,1,60,130,3,0.1,T
+anorthite,Ca1 Al2 Si2 O8,silicate,-4227.9,199.3,1826,1100,2760,7000,0.9,60,100,1.7,0.2,T
+gypsum,Ca1 S1 O6 H4,salt,-2022.6,194.1,0,390,2310,450,0.5,3,25,0.5,0.3,T
+plaster,Ca1 S1 O4,salt,-1434.5,106.5,1733,1100,2700,800,0.5,4,40,1,0.3,T
+soda,Na2 C1 O3,salt,-1130.7,135.0,1124,750,2540,200,0.3,2,20,1,0.2,T
+soda silicate,Na2 Si1 O3,silicate,-1561.4,113.7,1361,800,2610,4500,0.7,40,60,1,0.4,W
+soda glass,Na2 Si2 O5,silicate,-2470.1,164.1,1147,750,2490,5000,0.75,50,65,1,0.6,T
+potash,K2 C1 O3,salt,-1151.0,155.5,1164,750,2430,150,0.3,2,20,1,0.2,W
+potash silicate,K2 Si1 O3,silicate,-1548.1,146.1,1249,800,2470,4000,0.7,40,50,1,0.4,T
+salt,Na1 Cl1,salt,-411.1,72.1,1074,600,2170,200,0.2,2,40,6,0.4,W
+zinc oxide,Zn1 O1,oxide,-350.5,43.7,2247,900,5600,2000,1.4,80,110,25,0.2,W
+zinc carbonate,Zn1 C1 O3,salt,-812.8,82.4,0,570,4400,2200,0.6,10,60,2,0.3,T
