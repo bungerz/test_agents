@@ -15,4 +15,6 @@ I expect a yes to the first question. For the second I expect no big change: in 
 ## While it runs
 
 - In the year 400: 8,902 to 11,775 people in each world. 69 to 93% of homes chop with a handled tool, 4 to 33% have a bow. Nine in ten of the things they use every day are taken for at most 15% better than they are. In round 2 that was up to 32%.
+- By the years 550 to 600: 38,392 to 48,924 people. An hour of food work brings 711 to 826 kcal. So it falls here too as the land fills up, about as in round 1.
+- The machine restarted at about 15:50 UTC on 25 December 2026. The worlds went on from their last save (1431 and 1433 from the year 500, 1432 and 1434 from the year 600), with the same program.
 - **For afterwards:** looking for reasons harms their tools. What is known about it: [reasons/](reasons/README.md).
