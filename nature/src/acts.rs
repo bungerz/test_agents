@@ -233,7 +233,7 @@ impl Nature {
         self.m.undo(mark.1);
     }
 
-    fn piece(&mut self, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8, fine: u8) -> DesignId {
+    pub fn piece(&mut self, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8, fine: u8) -> DesignId {
         self.t.add(&self.m, Shape::Piece { stuff, form, size, sharp, worked, fine })
     }
 
@@ -586,7 +586,7 @@ impl Nature {
                 if t.also != NONE {
                     let f = self.t.get(t.also).can;
                     let need = 0.6 * room_m3(t.size).cbrt();
-                    if f.flat > 0.0 || f.long < need || f.long < 5.0 * f.wide {
+                    if f.flat > 0.0 || f.bind > 0.0 || f.bendy > 0.5 || f.long < need || f.long < 5.0 * f.wide {
                         return Err(Why::DoesNotStand);
                     }
                 }
@@ -925,6 +925,46 @@ impl Nature {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn piece(n: &mut Nature, stuff: &str, form: Form, size: u8, sharp: u8) -> DesignId { let id = n.m.id(stuff); n.piece(id, form, size, sharp, 0, 0) }
+
+    /// A string holds nothing up.
+    #[test]
+    fn no_house_stands_on_a_string() {
+        let mut n = Nature::new();
+        let grass = { let id = n.m.id("grass"); n.t.bulk(&n.m, id) };
+        let cord = piece(&mut n, "bast fibre", Form::Cord, 5, 0);
+        let rod = piece(&mut n, "hard wood", Form::Rod, 7, 0);
+        let house = |also| Try { also, size: 8, ..Try::new(Act::Enclose, grass) };
+        assert_eq!(n.attempt_once(&house(cord)).err(), Some(Why::DoesNotStand));
+        assert!(n.attempt_once(&house(rod)).is_ok());
+    }
+    /// A bark bowl burns, whatever it is fixed to. A clay room beside it does not help.
+    #[test]
+    fn a_bowl_of_bark_does_not_stand_in_the_fire() {
+        let mut n = Nature::new();
+        let clay = { let id = n.m.id("clay"); n.t.bulk(&n.m, id) };
+        let bark = piece(&mut n, "bark", Form::Vessel, 6, 0);
+        let room = n.t.add(&n.m, Shape::Shell { skin: clay, frame: NONE, size: 3 });
+        let both = n.t.add(&n.m, Shape::Joined { a: bark, b: room, joint: Joint::Socket });
+        assert!(n.t.get(bark).can.wet > 1.0 && n.t.get(both).can.pot == 0.0);
+        let stone = piece(&mut n, "limestone", Form::Vessel, 8, 0);
+        assert!(n.t.get(stone).can.pot > 0.5);
+    }
+    /// A blade on a stick is no frame to weave on, a second stick makes it no better, and a mat of twigs is no spade.
+    #[test]
+    fn handles_frames_and_mats_are_different_things() {
+        let mut n = Nature::new();
+        let (blade, rod, twigs) = (piece(&mut n, "bone", Form::Flake, 3, 8), piece(&mut n, "hard wood", Form::Rod, 5, 0), piece(&mut n, "green branch", Form::Cloth, 7, 0));
+        let put = |n: &mut Nature, a, b| n.t.add(&n.m, Shape::Joined { a, b, joint: Joint::Socket });
+        let (axe, frame) = (put(&mut n, rod, blade), put(&mut n, rod, rod));
+        let twice = put(&mut n, rod, axe);
+        let does = |n: &Nature, d: DesignId, t: Task| n.t.get(d).speed[t as usize];
+        assert!(does(&n, frame, Task::Weave) > 0.02);
+        assert!(does(&n, axe, Task::Weave) <= HANDS[Task::Weave as usize] && does(&n, twice, Task::Weave) <= HANDS[Task::Weave as usize]);
+        assert!(does(&n, axe, Task::Chop) > does(&n, blade, Task::Chop) && does(&n, twice, Task::Chop) <= does(&n, axe, Task::Chop));
+        assert!(does(&n, twigs, Task::Dig) <= HANDS[Task::Dig as usize]);
+    }
     use crate::things::Form::*;
 
     fn go(n: &mut Nature, t: Try) -> (DesignId, f32) {

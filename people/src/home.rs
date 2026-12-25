@@ -121,8 +121,6 @@ pub struct Home {
     /// what they were trying when something stood in the way, and what they set out to do next
     pub stuck: Option<(Try, Why, u8)>,
     pub next: Option<(Try, u8)>,
-    /// what they saw before them when something last came of a try
-    pub last_try: u64,
     pub since: i32,
     /// this season: hours used, hunger stilled, kcal an hour of the last food they had to go for
     pub used: f32,

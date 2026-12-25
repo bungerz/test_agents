@@ -309,7 +309,7 @@ pub fn make_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32) {
         h.items.retain_mut(|i| { if i.left <= 0.0 { i.n -= 1.0; i.left = 1.0; } i.n >= 0.5 });
         h.stale = true;
     }
-    if h.stale { refresh(s, &sq.place, h); } else if !(s.now + h.id as i32).rem_euclid(4) == 0 { return; }
+    if h.stale { refresh(s, &sq.place, h); }
     // For each use: is there something they know that would be better by more than it costs?
     for _ in 0..3 {
         let mut best: Option<(f32, DesignId, usize, f32)> = None;
@@ -551,8 +551,9 @@ fn before(s: &Shared, t: &Try) -> u64 {
     let b = |d: DesignId| if d == NONE { 0 } else { s.nature.t.bits[d as usize] };
     let (on, with) = (b(t.on), b(t.with));
     let hard = |d: DesignId| s.nature.t.stuff_of(d).map_or(0.0, |x| s.nature.m.get(x).p.hard);
-    let mut v = on & ((1 << 48) - 1);
-    if !matches!(t.act, Act::Join | Act::Lay | Act::Soak | Act::Dip | Act::Mix) && (t.act != Act::Heat) { v |= (form_bit(t.form) >> 23) << 48; }
+    // (A lump is what there is when no other form is meant: it needs no sign of its own.)
+    let mut v = on & ((1 << 49) - 1);
+    if !matches!(t.act, Act::Join | Act::Lay | Act::Soak | Act::Dip | Act::Mix) && (t.act != Act::Heat) { v |= (form_bit(t.form) >> 24) << 49; }
     v |= ((t.with != NONE) as u64) << 59 | ((with >> 38 & 1) << 60) | (((t.with != NONE && hard(t.with) >= hard(t.on)) as u64) << 61) | ((with >> 41 & 1) << 62) | (((t.also != NONE) as u64) << 63);
     v
 }
@@ -563,7 +564,7 @@ pub fn about_act(a: Act) -> u8 { 48 + a as u8 }
 fn clean(_s: &Shared, _h: &Home, mut t: Try) -> Try {
     let fire = matches!(t.act, Act::Heat | Act::Pour) || t.act == Act::Hammer && t.fuel != NONE || t.act == Act::Dip;
     if !fire { t.fuel = NONE; t.air = 1; }
-    if !matches!(t.act, Act::Join | Act::Enclose | Act::Mix | Act::Press | Act::Heat | Act::Pour | Act::Hammer) { t.also = NONE; }
+    if !matches!(t.act, Act::Join | Act::Enclose | Act::Soak | Act::Mix | Act::Press | Act::Heat | Act::Pour | Act::Hammer) { t.also = NONE; }
     if t.act != Act::Join { t.joint = Joint::Tied; }
     if matches!(t.act, Act::Join | Act::Heat | Act::Soak | Act::Dip | Act::Mix | Act::Pour) { t.form = Form::Lump; }
     if matches!(t.act, Act::Join | Act::Soak | Act::Dip) || t.act == Act::Heat && t.also == NONE { t.size = 0; }
@@ -591,7 +592,7 @@ pub fn see(s: &Shared, sq: &mut Square, h: &mut Home, t: &Try, u: usize, left: &
     let o = match r {
         Ok(o) => s.nature.outcome(o),
         Err(why) => {
-            if s.opts.ideas { learn(&mut h.ideas, about_act(t.act), before(s, t), h.last_try, -0.7, s.now, s.opts.words, l); }
+            if s.opts.ideas { learn(&mut h.ideas, about_act(t.act), before(s, t), last_time(&mut h.lately, about_act(t.act), before(s, t)), -0.7, s.now, s.opts.words, l); }
             *left -= 2.0;
             h.used += 2.0;
             h.stuck = Some((*t, why, u as u8));
@@ -655,8 +656,7 @@ pub fn see(s: &Shared, sq: &mut Square, h: &mut Home, t: &Try, u: usize, left: &
         if !loose { h.add_item(d, amount.max(1.0).floor()); }
         h.stale = true;
     }
-    if s.opts.ideas { learn(&mut h.ideas, about_act(t.act), before(s, t), h.last_try, joy, s.now, s.opts.words, l); }
-    h.last_try = before(s, t);
+    if s.opts.ideas { learn(&mut h.ideas, about_act(t.act), before(s, t), last_time(&mut h.lately, about_act(t.act), before(s, t)), joy, s.now, s.opts.words, l); }
     h.forget(s.now);
 }
 
@@ -674,7 +674,11 @@ pub fn come_across(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, l:
             let wood = sq.place.raws.iter().find(|r| matches!(r.1, Raw::Wood)).map_or(NONE, |r| r.0);
             Try { fuel: wood, also: if l.chance(0.3) { *l.pick(&raws).unwrap() } else { NONE }, ..Try::new(Act::Heat, on) }
         }
-        _ => Try::new(Act::Soak, on),
+        // Something lies in a puddle with something else.
+        _ => {
+            let mine: Vec<DesignId> = h.items.iter().map(|i| i.d).collect();
+            Try { also: if l.chance(0.5) { *l.pick(&raws).unwrap() } else { NONE }, ..Try::new(Act::Soak, if l.chance(0.5) { l.pick(&mine).copied().unwrap_or(on) } else { on }) }
+        }
     };
     if t.act == Act::Strike && t.form == Form::Flake {
         // Another stone falls on it.
@@ -701,5 +705,40 @@ pub fn try_food(s: &Shared, sq: &Square, h: &mut Home, l: &mut Luck) {
         h.know.push(Known::new(Way::Prep(f as u8, bits), kcal, s.now));
         h.stale = true;
         h.forget(s.now);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::world::World;
+
+    fn world() -> World { World::new(7, 8, 1, Default::default()) }
+
+    /// Hide and bark in a puddle become leather, and people can think of it and come across it.
+    #[test]
+    fn leather_can_be_found() {
+        let mut w = world();
+        let (hide, bark) = (w.s.nature.m.id("hide"), w.s.nature.m.id("bark"));
+        let n = &mut w.s.nature;
+        let (hide, bark) = (n.t.bulk(&n.m, hide), n.t.bulk(&n.m, bark));
+        let t = Try { also: bark, ..Try::new(Act::Soak, hide) };
+        let h = w.homes().next().unwrap().clone();
+        assert_eq!(clean(&w.s, &h, t).also, bark);
+        let made = w.s.nature.attempt(&clean(&w.s, &h, t)).unwrap().made[0].0;
+        assert_eq!(w.s.nature.t.stuff_of(made), Some(w.s.nature.m.id("leather")));
+    }
+    /// What they have before their eyes says whether it holds water, and no two different views look the same.
+    #[test]
+    fn every_sign_is_seen_before_a_try() {
+        let mut w = world();
+        let n = &mut w.s.nature;
+        let id = n.m.id("limestone");
+        let (bowl, lump) = (n.piece(id, Form::Vessel, 8, 0, 0, 0), n.piece(id, Form::Lump, 8, 0, 0, 0));
+        let look = |on, form| before(&w.s, &Try { form, ..Try::new(Act::Strike, on) });
+        assert!(look(bowl, Form::Lump) >> 48 & 1 == 1 && look(lump, Form::Lump) >> 48 & 1 == 0);
+        let mut all: Vec<u64> = FORMS.iter().map(|&f| look(lump, f)).collect();
+        all.sort(); all.dedup();
+        assert_eq!(all.len(), FORMS.len());
     }
 }

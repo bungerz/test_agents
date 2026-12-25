@@ -100,7 +100,7 @@ pub fn yields(m: &Matter, shape: Shape, c: &Can, speed: &[f32; TASKS], u: usize)
         // m2 kept dry. In a small hut one can only crouch.
         ROOF => if c.room > 2.0 { c.cover * (c.room / 20.0).min(1.0).powf(0.33) } else { 0.0 },
         KEEP => if c.closed > 0.5 || c.kg < 60.0 { c.dry.min(20000.0) } else { 0.0 },
-        COOK => if c.heat_ok > 650.0 { c.wet } else { 0.0 },
+        COOK => c.pot,
         // K
         OVEN => if c.closed > 0.5 && c.room >= 0.005 && c.heat_ok > 700.0 {
             let flow = 0.1 + 0.02 * c.closed + c.puff / (0.5 * c.room.max(0.005).powf(2.0 / 3.0));

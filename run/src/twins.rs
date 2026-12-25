@@ -12,8 +12,6 @@ pub struct Life {
     pub people: f32,
     /// hours of toil and loss for each person in a year: work, and deaths counted as hours
     pub toil: f32,
-    pub died: f32,
-    pub work: f32,
 }
 /// Reads "use:cutting soft stuff", "work:3", "act:Heat", "fields", "herds", "things", "groups", "large:20", "words", "nothing", "harm:0.1", "say:goes hungry".
 pub fn apply(w: &mut World, what: &str) -> Result<(), String> {
@@ -59,7 +57,7 @@ fn live(b: &[u8], luck: u64, cut: Option<&str>, years: i32) -> Life {
     for _ in 0..(years - half) * 4 { w.season(); }
     let l = &w.log;
     let lives = (l.lives / 4.0).max(1.0);
-    Life { people: w.people() as f32, toil: (l.used + LIFE * l.died as f32) / lives, died: l.died as f32 / lives, work: l.used / lives }
+    Life { people: w.people() as f32, toil: (l.used + LIFE * l.died as f32) / lives }
 }
 /// Mean difference as a share, how many times larger it is than luck makes it, and how often luck alone would do that.
 #[derive(Clone, Copy)]
@@ -97,10 +95,12 @@ pub fn judge(a: &[Life], b: &[Life]) -> Verdict {
 pub fn run(b: &[u8], cuts: &[String], pairs: u64, years: i32) -> Vec<(String, Verdict)> {
     // Pair by pair, so that whoever waits sees how far it is. Every comparison has lives of its own to compare with:
     // if all shared the same ones, one unlucky set would make all of them look alike.
+    // The two lives of a pair have the same luck, as long as nothing makes them differ. Only where nothing at all is taken away
+    // they need luck of their own: otherwise they would be one and the same.
     let t = std::time::Instant::now();
     let mut got: Vec<(usize, Life, Life)> = vec![];
     for p in 0..pairs {
-        let lives: Vec<Life> = (0..2 * cuts.len()).into_par_iter().map(|x| { let luck = p + 1000 * (x as u64 + 1); live(b, luck, if x % 2 == 0 { None } else { Some(&cuts[x / 2]) }, years) }).collect();
+        let lives: Vec<Life> = (0..2 * cuts.len()).into_par_iter().map(|x| { live(b, p + 1000 * (x as u64 / 2 + 1) + if x % 2 == 1 && cuts[x / 2].starts_with("nothing") { 500_000 } else { 0 }, if x % 2 == 0 { None } else { Some(&cuts[x / 2]) }, years) }).collect();
         for c in 0..cuts.len() { got.push((c, lives[2 * c], lives[2 * c + 1])); }
         eprintln!("  pair {} of {pairs} lived ({:.0} s)", p + 1, t.elapsed().as_secs_f32());
     }

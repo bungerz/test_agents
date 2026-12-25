@@ -29,7 +29,7 @@ pub fn planted(seed: u64) -> bool {
     let v = crate::twins::run(&w.bytes(), &cuts, 16, 24);
     for (c, x) in &v { println!("  {}", crate::twins::text(c, x)); }
     let awake = &v[v.len() - 1].1;
-    println!("everybody thinks about everything anew each season, instead of only when something surprises them: {}", if awake.missed || awake.hindrance { "it makes a difference" } else { "no difference" });
+    println!("what homes know about their own tools is worked out anew each season, instead of only when something changed: {}", if awake.missed || awake.hindrance { "it makes a difference" } else { "no difference" });
     let wrong = v[1..v.len() - 1].iter().filter(|x| x.1.missed || x.1.hindrance).count();
     println!("planted cause (food a fifth harder to get): {}; causes that are not there, taken for one: {wrong} of 5, allowed 0", if v[0].1.missed { "found" } else { "not found" });
     v[0].1.missed && wrong == 0 && !awake.missed && !awake.hindrance

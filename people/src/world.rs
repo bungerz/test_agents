@@ -478,8 +478,8 @@ impl World {
                 let o = &mut self.sq[sq].homes[o];
                 let part = 1.0 / o.who.len().max(2) as f32 * if sq == at { 1.0 } else { 0.3 };
                 for f in 0..FOODS { let kg = o.food[f] * part; o.food[f] -= kg; h.food[f] += kg; }
-                for it in &mut o.items { if it.n >= 2.0 { it.n -= 1.0; h.items.push(Item { d: it.d, n: 1.0, left: it.left }); } }
-                if o.herd.iter().any(|b| b.n >= 4.0) { for b in &mut o.herd { let n = (b.n * part).floor(); b.n -= n; if n > 0.0 { h.herd.push(Herd { n, ..*b }); } } }
+                for it in &mut o.items { if it.n >= 2.0 { it.n -= 1.0; match h.items.iter_mut().find(|x| x.d == it.d) { Some(x) => { x.left = (x.left * x.n + it.left) / (x.n + 1.0); x.n += 1.0; } None => h.items.push(Item { d: it.d, n: 1.0, left: it.left }) } } }
+                if o.herd.iter().any(|b| b.n >= 4.0) { for b in &mut o.herd { let n = (b.n * part).floor(); b.n -= n; if n > 0.0 { match h.herd.iter_mut().find(|x| x.kind == b.kind) { Some(x) => { x.tame = (x.tame * x.n + b.tame * n) / (x.n + n); x.n += n; } None => h.herd.push(Herd { n, ..*b }) } } } }
             }
             out.push((i, j, w.id));
             out.push((a, b, m.id));

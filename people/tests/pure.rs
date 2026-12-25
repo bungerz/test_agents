@@ -2,7 +2,7 @@
 
 const FILES: [&str; 2] = ["src", "../nature/src"];
 const NEVER: [&str; 30] = [
-    "owner", "owns", "property", "leader", "ruler", "king", "chief", "tax", "tribute", "law", "crime", "court", "state_", "country", "empire", "army", "soldier", "city", "money", "price", "market", "wage", "rent", "slave",
+    "owner", "owns", "property", "leader", "ruler", "king", "chief", "tax", "tribute", "law", "crime", "court", "state", "country", "empire", "army", "soldier", "city", "money", "price", "market", "wage", "rent", "slave",
     "heir", "inherit", "company", "science", "priest", "religion",
 ];
 
@@ -80,21 +80,117 @@ fn numbers_stay_numbers() {
 fn whoever_uses_a_thing_finds_out_how_good_it_is() {
     use nature::things::TASKS;
     use people::mind::Way;
-    let mut w = people::world::World::new(5, 16, 12, people::world::Opts::default());
-    for _ in 0..80 * 4 { w.season(); }
-    // Somebody told them all that everything is three times as good as it is.
-    for q in &mut w.sq { for h in &mut q.homes { for k in &mut h.know { if let Way::Use(..) = k.way { k.v[0] *= 3.0; } } } }
-    for _ in 0..3 * 4 { w.season(); }
+    // Several small worlds, so that enough things are in use to tell.
     let mut off: Vec<f32> = vec![];
-    for h in w.homes() {
-        for k in &h.know {
-            let Way::Use(u, d) = k.way else { continue };
-            let u = u as usize;
-            if u < TASKS && h.best[u] == d && h.work[u] > 10.0 { off.push(k.v[0] / h.speed[u]); }
+    for seed in 5..9 {
+        let mut w = people::world::World::new(seed, 16, 12, people::world::Opts::default());
+        for _ in 0..80 * 4 { w.season(); }
+        // Somebody told them all that everything is three times as good as it is.
+        for q in &mut w.sq { for h in &mut q.homes { for k in &mut h.know { if let Way::Use(..) = k.way { k.v[0] *= 3.0; } } } }
+        for _ in 0..3 * 4 { w.season(); }
+        for h in w.homes() {
+            // No new home has the same thing on its list twice.
+            assert!((1..h.items.len()).all(|i| h.items[..i].iter().all(|x| x.d != h.items[i].d)), "{:?}", h.items);
+            for k in &h.know {
+                let Way::Use(u, d) = k.way else { continue };
+                let u = u as usize;
+                if u < TASKS && h.best[u] == d && h.work[u] > 10.0 { off.push(k.v[0] / h.speed[u]); }
+            }
         }
     }
     off.sort_by(|a, b| a.partial_cmp(b).unwrap());
     assert!(off.len() > 30, "only {} things in use", off.len());
     let half = off[off.len() / 2];
     assert!(half < 1.2, "after three years of using it they still take it for {half} times as good as it is");
+}
+
+// Agreements: what counts as kept has to have happened.
+
+use people::together::{Act, Group, News, Now, Said, Say, Table, Tally, What, Who, NOBODY, THEM};
+
+/// Ten homes at one place. The first five have agreed on one thing. Everybody has as much to eat as `store` says (in seasons).
+fn ten(say: Say, store: f32) -> (people::world::World, usize) {
+    use nature::luck::Luck;
+    let mut w = people::world::World::new(7, 8, 1, Default::default());
+    for q in &mut w.sq { q.homes.clear(); }
+    let i = (0..w.sq.len()).find(|&i| w.s.land.sq[i].land && !w.sq[i].place.raws.is_empty()).unwrap();
+    let mut l = Luck::new(7, 0, 0, 40);
+    for _ in 0..10 { w.new_home(i, &mut l); }
+    let (now, fat) = (w.s.now, w.s.fat);
+    let said = Said { say, by: 0, since: now, kept: 0.7, used: 1, from: 0, why: Default::default() };
+    w.s.groups.insert(1, Group { id: 1, says: vec![said], since: now, homes: 5, ..Default::default() });
+    { let sq = &mut w.sq[i]; for h in &mut sq.homes { people::craft::refresh(&w.s, &sq.place, h); } }
+    for (k, h) in w.sq[i].homes.iter_mut().enumerate() {
+        if k < 5 { h.social.of = vec![1]; }
+        h.margin = 1000.0;
+        h.social.time = 200.0;
+        h.food = [0.0; people::home::FOODS];
+        h.food[fat] = people::together::need(h, now) * store / h.kcal[fat].max(1.0);
+    }
+    // Here everybody does what was agreed, whatever it costs them.
+    w.s.opts.obey = true;
+    (w, i)
+}
+/// Something happens there. How many times did somebody do as agreed, and what is told of it?
+fn then(w: &mut people::world::World, i: usize, what: What, by: usize, to: usize) -> (u32, usize) {
+    let mut t = Tally::default();
+    let l = nature::luck::Luck::new(7, w.s.now as u32, 1, 20);
+    let sq = &mut w.sq[i];
+    let mut news = vec![];
+    Table::new(&w.s, &mut sq.homes, &mut sq.heaps, &mut news, &mut t, l).happens(Now { what, by, to, n: 200_000.0, gain: 0.0, loss: 50.0, deep: 0 });
+    (t.kept, news.iter().filter(|n| matches!(n, News::Kept(..))).count())
+}
+fn say(when: What, who: Who, act: Act, toward: Who) -> Say { Say { when, by: 0, to: 0, who, who_is: 0, act, toward, toward_is: 0, much: 2 } }
+
+#[test]
+fn whoever_has_nothing_cannot_give() {
+    let x = say(What::Hungry, Who::All, Act::Give, Who::Other);
+    let (mut w, i) = ten(x, 1.0);
+    let (kept, told) = then(&mut w, i, What::Hungry, NOBODY, 0);
+    assert!(kept >= 4 && told == 1, "with full stores they give: {kept} {told}");
+    let (mut w, i) = ten(x, 0.0);
+    assert_eq!(then(&mut w, i, What::Hungry, NOBODY, 0), (0, 0));
+}
+#[test]
+fn an_empty_heap_gives_nothing() {
+    let (mut w, i) = ten(say(What::Hungry, Who::Heap, Act::Give, Who::Other), 1.0);
+    w.sq[i].heaps.push((1, vec![]));
+    assert_eq!(then(&mut w, i, What::Hungry, NOBODY, 0), (0, 0));
+    let fat = w.s.fat;
+    w.sq[i].heaps[0].1.push((fat, 100.0, 8000.0));
+    assert_eq!(then(&mut w, i, What::Hungry, NOBODY, 0).1, 1);
+}
+#[test]
+fn turning_away_from_strangers_means_something_and_happens_once() {
+    let mut x = say(What::Took, Who::All, Act::Away, Who::Doer);
+    x.by = THEM;
+    let (mut w, i) = ten(x, 1.0);
+    let (kept, told) = then(&mut w, i, What::Took, 7, 0);
+    assert!(kept == 5 && told == 1, "{kept} {told}");
+    let (now, thief) = (w.s.now, w.sq[i].homes[7].id);
+    assert!(w.sq[i].homes[..5].iter().all(|h| h.social.shuns(thief, now) && !h.social.shuns(thief, now + 4)));
+    // They already have nothing to do with them: the second time there is nothing more to do.
+    assert_eq!(then(&mut w, i, What::Took, 7, 0), (0, 0));
+}
+/// A second thing agreed on for the same case is not forgotten because of the first.
+#[test]
+fn turning_away_does_not_end_the_matter() {
+    let mut x = say(What::Took, Who::All, Act::Away, Who::Doer);
+    x.by = THEM;
+    let (mut w, i) = ten(x, 1.0);
+    let mut y = w.s.groups[&1].says[0].clone();
+    y.say = say(What::Took, Who::All, Act::Give, Who::Other);
+    w.s.groups.get_mut(&1).unwrap().says.push(y);
+    assert_eq!(then(&mut w, i, What::Took, 7, 0).1, 2);
+}
+/// People who are in groups can agree on something with people of other groups.
+#[test]
+fn people_of_several_groups_can_agree_on_something() {
+    let mut w = people::world::World::new(6, 16, 12, Default::default());
+    let mut wide = 0;
+    for _ in 0..150 * 4 {
+        w.season();
+        wide = wide.max(w.s.groups.values().filter(|g| g.parts >= 2).count());
+    }
+    assert!(wide > 0, "no group ever had two smaller ones in it");
 }
