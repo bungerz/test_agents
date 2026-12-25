@@ -36,14 +36,21 @@ One way of learning for everything:
 
 ## Between people
 
-- They see who is hungry, has plenty, is strong, old, new here, took, hit or gave before, broke their word.
+- **What they can see of a home, or know about it, and can use as a word in a sentence**: hungry, with plenty, strong, weak, with many people, old, new here, whom many owe something, who took before, who hit before, who gave before, who broke their word, with many things, with fields, with animals, of us, not of us. In their own dealings also: kin, stronger than me, I owe something, I am angry with. "Whom many owe something" comes close to a sign for an important person. That one can see it is my choice; that such people exist, and what follows from it, is not given.
+- **Ten kinds of events** that can be in a sentence: somebody goes hungry, brings in a lot, takes, hits, gives, comes to live here, loses somebody, breaks their word, works at something that stays; and a year is over.
+- **Five parties** that can do something or have it done to them: the one who did it, the one it happened to, all of us, those who look like this, and a heap that belongs to all of us.
 - **Four acts towards others**: give (food or a thing), take, hit, turn away. And one act for a place: work at something that stays.
-- **Swapping is given too**: "I give you this if you give me that." One home with one other, a thing for a thing or a thing for food, and only if both would rather have it so. They remember what was given for a thing. Whoever saw others give much for it may take it to pass it on, even without a use for it (it then counts half of what others gave).
+- **Swapping is given too**: "I give you this if you give me that." One home with one other, a thing for a thing or a thing for food, and only if both would rather have it so. They remember what was given for a thing in their own swaps. Whoever once swapped it for much may take it to pass it on, even without a use for it (it then counts half of that).
 - For each other home one balance of what was done to them and what they did: below zero they are angry, above it grateful. It fades.
 - Whoever belongs to other people is seen as one of them: four tenths of what one does to them they hold against all of that group, or in its favour.
 - They love their kin: what they give them, they feel four tenths of as done for themselves.
 - A loss weighs twice as much as a gain of the same size.
-- **They can say "when this happens, let those do that"**, put together from what happens, those acts, and signs or words for people. None of these sentences is given, and none is marked as good. Whoever thinks of one goes through what they remember and asks what they would have gained or lost. Half counts what it would have done to them, half what it does to any one of those who agree (next time it may be them). Others do the same and say yes or no.
+- **They can say "when this happens, let those do that"**, put together from these events, acts, signs and parties. None of these sentences is given, and none is marked as good. Whoever thinks of one goes through what they remember and asks what they would have gained or lost. Half counts what it would have done to them, half what it does to any one of those who agree (next time it may be them). Others do the same and say yes or no. They say yes more easily to somebody they owe something.
+- **When they think a sentence through they go by what they saw**: how many hungry, strong or new homes there were then, how many strangers, and what a bit of food was worth then to the hungry, to those with plenty and to the others.
+- **They put themselves in the place of whoever did it**: would I still do it if I knew what follows? How sure they are that this holds others back they learn, from themselves and from seeing it done all the same. At first they give it one chance in two. If it does not hold others back, they have to do what they said, and that costs them something.
+- A loss to strangers does not count for them. That strangers may hit back or take back, they have to learn.
+- Nobody can promise what others will do. An agreement is about cases in which one of those who agreed is involved, unless it says that it is about others.
+- What was never needed in twenty years is forgotten.
 - Whoever agreed decides each time anew whether to keep to it: is it worth it, and what do the others do to those who do not?
 - People who agreed on something are a group. A group most of whose people here agree with others comes in as a whole (from 8 in 10 on). Those who do not like a new sentence part ways. Smaller groups can form within a larger one.
 - Food, hours of work and harm are the only things that have a worth. A life counts for 20,000 hours.
@@ -54,29 +61,32 @@ These are simplifications or choices of mine. Each could be wrong.
 
 1. **The smallest unit is a home** that shares one store. Within it nobody quarrels.
 2. A new pair starts its own home, and takes along a share of the food and of the things there are several of.
-3. Children without parents go to the best-fed home near by.
+3. Small children stay with their mother when she finds a new partner, or with their father if she is not there. Children without parents go to the best-fed home near by. What a home leaves behind when its last one is gone lies there, and whoever comes first takes it.
 4. Young people look for a partner near by first, then farther away.
 5. A field stays with whoever worked it last as long as something grows on it. Nobody can take the harvest from the field, only from the store.
 6. **Five things that can be done to a field**: loosen the ground, pull out other plants, pour water, lay dung, close it off. That any of them helps, people have to find out.
-7. People learn that a plant comes up where its seeds lay by noticing it near their hearth. The chance of noticing is a number of mine. They then sow where they saw it come up: on bare ground, as long as some is left.
-8. A common heap lies in one square, and part of it spoils.
-9. Somebody who owes much to a home that leaves may go with it.
-10. When a thing is given, the other home learns at once what it is good for.
-11. The people of two squares next to each other meet in some seasons, not in all. Good paths make it more often.
-12. That people swap at all, and that a thing can be worth something because others want it (see above). Which things, for how much, and whether one of them ends up being taken by everybody, is not given.
-13. People can tell roughly how much work went into something, and what it brought them.
+7. **Whoever has understood that seeds come up gets a whole package**: they sow at the right time of year, as much for each hectare as that plant needs, keep back that much from eating, begin with a small piece, leave tired ground, and keep the best of the harvest as seed. Whether it pays, how to work the ground, and what to sow they have to find out. Only four plants can be sown.
+8. **Keeping animals is a package too**: now and then a hunter brings young ones home alive (4% of the hunts of somebody very curious). How to feed, milk and slaughter them they know. Whether it pays they have to find out.
+9. People learn that a plant comes up where its seeds lay by noticing it near their hearth. The chance of noticing is a number of mine. They look for the reason among what they did there lately; that these are the same plants makes it three times as likely that they think of the right one. They can also think of the wrong one, and then lay out those seeds. They then sow where they saw it come up: on bare ground, as long as some is left.
+10. A common heap lies in one square and spoils as in an ordinary store.
+11. Somebody who owes much to a home that leaves may go with it.
+12. When a thing is given, the other home learns at once what it is good for.
+13. The people of two squares next to each other meet in some seasons, not in all. Good paths make it more often.
+14. That people swap at all, and that a thing can be worth something because others want it (see above). Which things, for how much, and whether one of them ends up being taken by everybody, is not given.
+15. People can tell roughly how much work went into something, and what it brought them.
 
 ## Not given
 
-No field, herd, market, common measure of worth, gift that must be returned, promise, office, rank, punishment, border or law. No goal for a group. No number in the program belongs to one kind of sentence. Words such as owner, leader or tax do not stand in the code of nature and people (a test fails if they do).
+No field or herd to begin with (but see 7 and 8 above), and no market, common measure of worth, gift that must be returned, promise, office, rank, punishment, border or law. No goal for a group. No number in the program belongs to one kind of sentence. Words such as owner, leader or tax do not stand in the code of nature and people (a test fails if they do; it only looks for 30 words and cannot prove that no rule is hidden there).
 
 If one of these words is used in a report or a talk, it is ours, for something that people did.
 
 ## How this is checked
 
-- **The mixed-up Earth**: it is mixed up which stuff has which properties. If my knowledge of the real Earth had leaked in, people would do much worse there.
+- **The mixed-up Earth**: it is mixed up which stuff has which properties. If my knowledge of the real Earth had leaked in, people would do much worse there. This only tests how good their tools get, not how they live together.
 - **Scenes with a known answer**: bad luck that hits one at a time, bad luck that hits all, theft.
-- **Take it away and compare** (`twins`), with a cause that was planted, and with eight that are not there.
+- **Take it away and compare** (`twins`), with a cause that was planted, and with five that are not there.
+- **A separate reader** (a second Claude) who tried to prove all this wrong. What came of it is in the diary.
 - Tests: no word of people's rules in the code; one core and four give the same history; a saved world goes on as if nothing had happened.
 
 What passed and what did not is in [DIARY.md](DIARY.md).

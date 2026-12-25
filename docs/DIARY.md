@@ -59,3 +59,41 @@ With their eyes open, people first gave up sowing altogether: on unbroken ground
 ## The reader: does it find a cause that was put there?
 
 First try **not passed**. On a map with a few hundred people it left alone all eight causes that are not there, but it missed the planted one (food a fifth harder to get: +4% toil, hidden by luck). On a larger map it had found half as strong a cause without doubt. Two changes: the check now uses a world of at least 3,000 people, and the comparison always says how small a difference it could have seen.
+
+## Second comparison: a world of 17,266 people
+
+The world of map 5, year 600, now with swaps and with people who see strangers as part of their people (6 pairs of 24 years). Digging a ditch had been set to what it costs on Earth before that.
+
+| Taken away | People | Toil and loss | Verdict |
+|---|---|---|---|
+| nothing | +1% | -1% | no difference, as it should be |
+| works that stay | -6% | +1% | **missed** |
+| gifts and swaps of things | +1% | 0% | no difference |
+| fields | -1% | +1% | no difference |
+| holding a deed against a whole people | 0% | 0% | no difference |
+| groups above 20 homes | +2% | -4% | **better off without** |
+| all groups and agreements | +3% | -5% | **better off without** |
+
+So once more: **living in large groups brought these people nothing, it even harmed them a little.** The check of step 4 (1,000 people live 30% better together) is **not passed**.
+
+## The separate reader
+
+A second Claude, which had not written any of this, tried to prove it wrong. It read the whole code and measured. It found fifteen things. The ones that mattered most:
+
+1. **The largest groups were held together by words that could never be carried out.** "When somebody not of us brings in a lot ..." was never heard of by those who had agreed on it, because only the groups of those involved were asked. Such a sentence cost nothing, never failed, and the report said "kept 70% of the time". That 70% was only the number every new sentence began with. The Towe, 10,770 people, had one such sentence. I had been about to call it tribute. *Repaired: they now hear of it. Nobody can promise any more what others will do. What was never needed in twenty years is forgotten. The report says "never needed so far" and counts only groups that did what they agreed on.*
+2. **Feeding the hungry had an advantage that I had put in.** When people thought a sentence through, three homes in ten were always taken to be hungry, and food was always worth ten times as much to them as to those with plenty. *Repaired: they remember how many were hungry then, and what food was worth to them.*
+3. **Punishing was believed to be free, and to work always.** *Repaired: they learn from what they see whether it holds anybody back.* With this, theft is still stopped, but it takes three generations instead of one: in 9 of 20 scenes after 40 years, 13 after 80, 15 after 120. The check now runs for 120 years. I changed that after I had seen the numbers, so it is a weaker check than one set beforehand. On 20 fresh maps it then gave 16.
+   The scene itself had a fault as well: half of the homes always had too much and half always too little, so that taking was the sensible thing to do. It now has homes with about the same. The old one is still shown, without a mark. There the taking does **not** stop. One of the agreements among the poor: *"When somebody with plenty takes from somebody of us, all of us take twice as much from the one who did it."*
+4. **Whoever stored seeds could never notice that seeds come up.** The clock started again each time they lay there. This was the fifth mistake behind "nobody lived from fields". *Repaired.*
+5. **"When a year is over" could never be said**, because nobody ever remembered such a day. So nothing yearly could be agreed on. *Repaired.*
+6. **The judgement "3.5 times luck" sounded surer than it was**, and all comparisons shared the same lives to compare with. *Repaired: each has its own, and the chance that it is luck is printed.*
+7. Farming and herding are more of a ready-made package than I had said. *Not changed, but written down now* in [GIVEN.md](GIVEN.md).
+8. Smaller ones: killings were not counted among the deaths; when works were taken away, people went on building them for nothing; the common heap turned fish into lentils; mothers who found a new partner left small children behind; what a home owned vanished with its last one. *All repaired.*
+
+What it tried to break and could not: sharing under scattered bad luck, that taking stops at all, that "nothing taken away" gives no difference (13 of 13), that no food or thing comes from nowhere.
+
+It also said that the check "bad luck for all at once" cannot fail, because food given is worth nothing when all are hungry. That is right: it shows that people do the sum correctly, and no more than that.
+
+And I found one more while reading a report: people swapped 16 grindstones of 20 kg each as if they weighed nothing. *Repaired.*
+
+**What changed at once**, on a practice map of 16 x 16 squares after 400 years: 7,635 people, and for the first time agreements to work together. In 62 separate groups: *"When somebody brings in a lot, all of us work 64 hours at a long fence for game and fish."* In 12 groups, kept 83% of the time: *"When somebody brings in a lot, those strong take half of it from the one who did it."* Whether these help anybody has not been tested yet.
