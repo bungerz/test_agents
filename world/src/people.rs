@@ -118,6 +118,9 @@ pub struct Plan {
     pub hours: f32,
     /// costly things: hours to make one, and hours a year it would save this hearth if it were there to use
     pub together: Vec<(f32, f32)>,
+    /// the kinds of things they can make (see `Things::kin`); worked out again after loading
+    #[serde(skip)]
+    pub kinds: Vec<DesignId>,
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct Made {
@@ -305,6 +308,21 @@ pub struct Hearth {
 
 impl Hearth {
     /// Can they make this themselves?
+    /// Can they make such a thing, be it a little more or less exact?
+    pub fn knows(&self, t: &Things, d: DesignId) -> bool {
+        self.plan.kinds.binary_search(&t.kin(d)).is_ok()
+    }
+    /// The one of this kind that they themselves make: this very one, or else what costs them least.
+    pub fn own(&self, t: &Things, d: DesignId) -> Option<DesignId> {
+        if self.makes(d) {
+            return Some(d);
+        }
+        if !self.knows(t, d) {
+            return None;
+        }
+        let k = t.kin(d);
+        self.plan.cost.iter().filter(|m| m.idea != crate::plan::BOUGHT && m.hours < crate::plan::FAR && t.kin(m.d) == k).min_by(|a, b| a.hours.total_cmp(&b.hours)).map(|m| m.d)
+    }
     pub fn makes(&self, d: DesignId) -> bool {
         self.plan.cost.binary_search_by_key(&d, |m| m.d).map_or(false, |i| self.plan.cost[i].idea != crate::plan::BOUGHT && self.plan.cost[i].hours < crate::plan::FAR)
     }

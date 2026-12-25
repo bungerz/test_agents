@@ -1178,9 +1178,78 @@ fn spread() {
                 lack[steps.len() - k] += 1;
             }
         }
+        let mut why: BTreeMap<String, u32> = BTreeMap::new();
+        for &i in &homes {
+            if places.contains(&w.hearths[i as usize].sq) && !who.contains(&i) && w.worth_to(i, d, cost * 1.2) > 5.0 {
+                let mut b = blocked(&mut w, i, d, 0);
+                if b == "could make it" {
+                    let c = w.hearths[i as usize].cost_of(d);
+                    let g = w.worth_to(i, d, c);
+                    b = format!("could make it for {}, {}", if c < 1.5 * cost { "as little" } else if c < 5.0 * cost { "up to 5 times as much" } else { "far more" }, if g <= 0.5 { "and that does not pay" } else if w.hearths[i as usize].plan.wish.iter().any(|x| x.d == d) { "and wants to" } else { "it would pay, but it is not on their list" });
+                }
+                *why.entry(b).or_default() += 1;
+            }
+        }
+        let mut why: Vec<(u32, String)> = why.into_iter().map(|x| (x.1, x.0)).collect();
+        why.sort_by(|a, b| b.cmp(a));
+        for x in why.iter().take(arg("--why", 6.0) as usize) {
+            println!("        {:>4} {}", x.0, x.1);
+        }
         let year = w.ideas.list.iter().filter(|y| y.made == d).map(|y| y.month / 12).min().unwrap_or(-1);
         println!("since year {year}, saves {save:.0} h a month, costs {cost:.0} h, {} steps: {} homes in {} places have it. {near} others live there, {gain} of them would gain {:.0} h; of these {all} know every step, {part} some; steps missing 0,1,2..: {lack:?} | {}", steps.len(), who.len(), places.len(), hours / gain.max(1) as f32, w.n.name(d).chars().take(70).collect::<String>());
     }
+}
+
+/// Why can this home not make this thing? Goes down the steps to the first one that fails.
+fn blocked(w: &mut world::world::World, i: u32, d: u32, deep: usize) -> String {
+    use world::things::NONE;
+    let h = &w.hearths[i as usize];
+    if h.has(d) >= 0.34 {
+        return "has it".into();
+    }
+    if let Some(m) = h.plan.cost.iter().find(|m| m.d == d && m.hours < 5000.0) {
+        return if m.idea == world::plan::BOUGHT { "could buy it".into() } else { "could make it".into() };
+    }
+    if h.plan.raw.iter().any(|r| r.0 == d && r.1 < 5000.0) {
+        return "lies about".into();
+    }
+    let name = w.n.name(d).chars().take(90).collect::<String>();
+    let ways: Vec<u32> = h.ways.iter().copied().filter(|&x| w.ideas.get(x).made == d).collect();
+    if ways.is_empty() || deep > 12 {
+        return if w.n.t.is_bulk(d) { format!("no such stuff here: {name}") } else { format!("does not know how: {name}") };
+    }
+    let tools = h.plan.tool;
+    let mut why = String::new();
+    for x in ways {
+        let idea = *w.ideas.get(x);
+        let mut t = idea.way;
+        let mut all = true;
+        for part in [t.on, t.also, if idea.work == 255 { t.with } else { NONE }] {
+            if part != NONE && part != world::ideas::ANY {
+                let b = blocked(w, i, part, deep + 1);
+                if !["has it", "could make it", "could buy it", "lies about"].contains(&b.as_str()) {
+                    why = b;
+                    all = false;
+                    break;
+                }
+            }
+        }
+        if all {
+            if idea.work != 255 && t.with == NONE {
+                t.with = tools[idea.work as usize];
+            }
+            why = match w.n.look(&t) {
+                Ok(o) => {
+                    let o = w.n.outcome(o).clone();
+                    let h = &w.hearths[i as usize];
+                    format!("nothing in the way?: {name} {:?} on {} with {}: hours {:.1} uses {:?} makes {:?} wears {:?}; home's idea {x}", t.act, w.n.name(t.on), if t.with == NONE { "bare hands".into() } else { w.n.name(t.with) }, o.hours, o.uses.iter().map(|u| (w.n.name(u.0), u.1, h.plan.cost.iter().find(|m| m.d == u.0).map(|m| m.hours), h.plan.raw.iter().find(|m| m.0 == u.0).map(|m| m.1), h.has(u.0))).collect::<Vec<_>>(), o.made.iter().map(|u| (w.n.name(u.0), u.1, u.0 == d)).collect::<Vec<_>>(), o.wears.iter().map(|u| (w.n.name(u.0), u.1, h.plan.cost.iter().find(|m| m.d == u.0).map(|m| m.hours), h.has(u.0))).collect::<Vec<_>>())
+                }
+                Err(e) => format!("{e:?} with {}: {name}", if t.with == NONE { "bare hands".into() } else { w.n.name(t.with) }),
+            };
+            break;
+        }
+    }
+    why
 }
 
 /// Who makes this themselves with the least work: hours and home.

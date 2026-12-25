@@ -9,7 +9,7 @@ saved worlds and the record. The world's own code cannot see it, and none of the
 
 | | How |
 |---|---|
-| Storeys | The longest chain of things in daily use where each can only be made with something from the one before, counted along the *shortest* way from bare hands. In use: at least 1 hearth in 100 has it (and at least 3) |
+| Storeys | The longest chain of things in daily use where each can only be made with something from the one before, counted along the *shortest* way from bare hands. In use: at least 1 hearth in 100 has it (and at least 3). A thing stands no higher than the simplest one of its kind that does every kind of work at least 95% as fast and is at least 90% as good otherwise: a mat cut very exactly by a machine is still a mat (added on 25 December 2026, when people began to make things more exactly) |
 | Ways | Ways of making things that lie behind what people have in their hands |
 | Layers | Groups within groups within groups. A family round one fire is layer 0 |
 | Acting as one | People in the largest group whose sentences are kept more often than broken |

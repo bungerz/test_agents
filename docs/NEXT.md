@@ -72,6 +72,7 @@ Nearly every answer was a mistake of mine that stood between people and somethin
 | Things were made from stuff nobody had | up to 247 tonnes a year from nothing |
 | New sicknesses jumped from animals 400 times too often | a plague every 15 years |
 | People looked for the last crumb of the month and crossed off their own crop | five sixths of the harvest was left on the fields |
+| A part cut with a better tool counted as another thing than the one a way asked for | better tools made people forget what they could build. Height was held at 6 to 8 storeys. After the repair: 10 and 11 within 25 years |
 
 Since the last repair four new worlds are growing from year 0. Look at next, in this order:
 

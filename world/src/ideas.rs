@@ -109,26 +109,35 @@ pub fn special_of(n: &Nature, t: &Try) -> usize {
     BROAD + ((t.act as usize) * 8 + k) * 12 + f
 }
 
+/// Two ways are the same if they do the same with the same kinds of things.
+fn same_way(n: &Nature, t: &Try) -> Try {
+    let k = |d: DesignId| if d < ANY { n.t.kin(d) } else { d };
+    Try { on: k(t.on), also: k(t.also), with: k(t.with), fuel: k(t.fuel), ..*t }
+}
+
 impl Ideas {
     pub fn get(&self, i: IdeaId) -> &Idea {
         &self.list[i as usize]
     }
-    pub fn reindex(&mut self) {
-        self.index = self.list.iter().enumerate().map(|(i, x)| (x.way, i as u32)).collect();
+    pub fn reindex(&mut self, n: &Nature) {
+        self.index.clear();
+        for (i, x) in self.list.iter().enumerate() {
+            self.index.entry(same_way(n, &x.way)).or_insert(i as u32);
+        }
     }
-    pub fn find(&self, t: &Try) -> Option<IdeaId> {
-        self.index.get(t).copied()
+    pub fn find(&self, n: &Nature, t: &Try) -> Option<IdeaId> {
+        self.index.get(&same_way(n, t)).copied()
     }
     /// Files a way of making. If someone had it before, it keeps the first one who did.
     #[allow(clippy::too_many_arguments)]
     pub fn add(&mut self, n: &Nature, way: Try, made: DesignId, from: [IdeaId; 2], who: u32, month: i32, sq: u16, origin: Origin) -> IdeaId {
-        if let Some(i) = self.find(&way) {
+        if let Some(i) = self.find(n, &way) {
             return i;
         }
         let i = self.list.len() as IdeaId;
         let work = tool_work(n, &way).map_or(255, |w| w as u8);
         self.list.push(Idea { way, made, work, craft: craft_of(n, &way) as u8, special: special_of(n, &way) as u16, from, who, month, sq, origin, users: 0, peak: 0, first: -1, last: -1 });
-        self.index.insert(way, i);
+        self.index.insert(same_way(n, &way), i);
         i
     }
     /// The thought as a sentence.

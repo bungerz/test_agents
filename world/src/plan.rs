@@ -6,7 +6,6 @@ use crate::acts::{Act, Nature, Try};
 use crate::facts::{has, Facts, ALL_FACTS, F};
 use crate::ideas::*;
 use crate::life::{How, Kinds};
-use crate::matter::Kind;
 use crate::people::*;
 use crate::place::{Place, Raw};
 use crate::things::*;
@@ -31,6 +30,10 @@ pub struct Notes {
     pub src: Vec<Src>,
     /// stuff that lies ready at home, kg
     pub home: Vec<(DesignId, f32)>,
+    /// of each kind of thing (see `Things::kin`) the one they get with the least work, and the most exact one
+    pub cheap: Vec<DesignId>,
+    pub fine: Vec<DesignId>,
+    pub kinds: Vec<DesignId>,
 }
 #[derive(Clone, Copy, Debug)]
 pub struct Src {
@@ -42,12 +45,16 @@ pub struct Src {
 }
 
 impl Notes {
-    fn begin(&mut self, designs: usize) {
+    fn begin(&mut self, t: &Things) {
+        self.grow(t.list.len());
         for d in self.seen.drain(..) {
             self.cost[d as usize] = FAR;
             self.idea[d as usize] = NO_IDEA;
         }
-        self.grow(designs);
+        for k in self.kinds.drain(..) {
+            self.cheap[k as usize] = NONE;
+            self.fine[k as usize] = NONE;
+        }
         if self.special.is_empty() {
             self.special = vec![practised(0.0); CRAFTS];
         }
@@ -59,10 +66,22 @@ impl Notes {
             self.cost.resize(designs, FAR);
             self.idea.resize(designs, NO_IDEA);
             self.way.resize(designs, Try::new(Act::Strike, NONE));
+            self.cheap.resize(designs, NONE);
+            self.fine.resize(designs, NONE);
         }
     }
+    /// What they would take where a way asks for this: whatever of its kind is easiest to get, or the most exact.
     #[inline]
-    fn better(&mut self, d: DesignId, c: f32, idea: IdeaId, way: &Try) {
+    fn fit(&self, t: &Things, d: DesignId, exact: bool) -> DesignId {
+        if d >= ANY {
+            return d;
+        }
+        let k = t.kin(d) as usize;
+        let x = if exact { self.fine[k] } else { self.cheap[k] };
+        if x == NONE { d } else { x }
+    }
+    #[inline]
+    fn better(&mut self, t: &Things, d: DesignId, c: f32, idea: IdeaId, way: &Try) {
         let i = d as usize;
         if c < self.cost[i] * 0.999 {
             if self.cost[i] >= FAR {
@@ -73,6 +92,18 @@ impl Notes {
             if idea < BOUGHT {
                 self.way[i] = *way;
             }
+            let k = t.kin(d);
+            let (a, b) = (self.cheap[k as usize], self.fine[k as usize]);
+            if a == NONE {
+                self.kinds.push(k);
+            }
+            if a == NONE || c < self.cost[a as usize] {
+                self.cheap[k as usize] = d;
+            }
+            let fine = |d: DesignId| t.get(d).can.fine;
+            if b == NONE || fine(d) > fine(b) + 0.01 || fine(d) > fine(b) - 0.01 && c < self.cost[b as usize] {
+                self.fine[k as usize] = d;
+            }
         }
     }
 }
@@ -82,6 +113,14 @@ impl Notes {
 #[inline]
 pub fn share(life: f32, months: f32, hours: f32) -> f32 {
     (1.0 / life.max(0.2)).max(1.0 / (months * hours.max(0.05)))
+}
+
+/// Which kinds of things they can make, sorted.
+pub fn kinds_made(t: &Things, cost: &[Made], out: &mut Vec<DesignId>) {
+    out.clear();
+    out.extend(cost.iter().filter(|m| m.idea != BOUGHT && m.hours < FAR).map(|m| t.kin(m.d)));
+    out.sort_unstable();
+    out.dedup();
 }
 
 pub const WANTS: usize = 5;
@@ -366,7 +405,7 @@ impl World {
         let year = Year { k: &self.k, foods: &self.foods, food_of: &self.food_of, place: &place, know, crowd: self.crowd_near(h.sq as usize), ground: self.ground(h), grass: self.grass(h) };
         let region = self.region(h.sq as usize);
         let (n, ideas, s, rares) = (&mut self.n, &self.ideas, &mut self.notes, &self.rares);
-        s.begin(n.t.list.len());
+        s.begin(&n.t);
         for &(c, x) in &h.special {
             s.special[c as usize] = practised(x);
         }
@@ -380,6 +419,9 @@ impl World {
         let mut hard_each = [FAR; TASKS];
         let (hard_wood, soft_wood, coal) = (self.hard_wood, self.soft_wood, self.charcoal);
         let load: [f32; TASKS] = std::array::from_fn(|i| h.load[i].max(1.0));
+        // the tool that gives the most exact forms, and how exact its own parts are
+        let (mut guide, mut exact);
+        guide = NONE;
         let idle = Try::new(Act::Strike, NONE);
         let stay = 1.0 / h.moves.max(0.001);
         let lasts = |n: &Nature, d: DesignId| {
@@ -422,17 +464,16 @@ impl World {
                         t + scarce * 0.8 / part
                     }
                 };
-                s.better(*d, c, NO_IDEA, &idle);
+                s.better(&n.t, *d, c, NO_IDEA, &idle);
             }
             for o in &h.offers {
                 if let crate::deal::Good::Thing(d) = o.what {
-                    s.better(d, o.asks, BOUGHT, &idle);
+                    s.better(&n.t, d, o.asks, BOUGHT, &idle);
                 }
             }
             let dead_wood = 0.03 + haul * 0.8 * wood_km;
             for (wi, &w) in h.ways.iter().enumerate() {
                 let x = ideas.get(w);
-                let mut t = x.way;
                 let asks = |n: &Nature, s: &Notes, t: &Try, o: u32| -> (f32, DesignId) {
                     let o = n.outcome(o);
                     let mut c = o.hours * (h.ease[x.craft as usize] * s.special[x.special as usize]).sqrt();
@@ -452,76 +493,101 @@ impl World {
                         c += s.cost[d as usize] * u * share(n.t.get(d).can.life, lasts(n, d), hours);
                     }
                     // The same way in another fire may give something else.
-                    let made = o.made.iter().find(|m| m.0 == x.made).or_else(|| o.made.first().filter(|m| by_fire(&x.way) && alike(n, m.0, x.made)));
+                    let kin = n.t.kin(x.made);
+                    let made = o.made.iter().find(|m| n.t.kin(m.0) == kin);
                     made.map_or((FAR, NONE), |m| (c / m.1.max(0.001), m.0))
                 };
-                let mut best = (FAR, NONE, t);
-                if t.act == Act::Hammer && t.fuel == ANY {
-                    if !h.has_fire {
+                // Any part of the right kind will do. First with those they get most easily, then with the most exact ones they know,
+                // then with the tool that works most exactly. What comes of it is as good as what went in, and nature says what that is good for.
+                let mut before = (NONE, NONE, NONE);
+                for turn in 0..3 {
+                    let mut t = x.way;
+                    let free = x.work != 255 && t.with == NONE;
+                    if turn == 2 && !(guide != NONE && free && matches!(t.act, Act::Cut | Act::Rub) && n.t.is_bulk(t.on) && guide != tool[x.work as usize]) {
+                        break;
+                    }
+                    t.on = s.fit(&n.t, t.on, turn == 1);
+                    t.also = s.fit(&n.t, t.also, turn == 1);
+                    if !by_fire(&t) {
+                        t.with = s.fit(&n.t, t.with, turn == 1);
+                    }
+                    if turn == 1 && before == (t.on, t.also, t.with) {
                         continue;
                     }
-                    t.fuel = coal;
-                    t.with = tool[Task::Pound as usize];
-                    t.also = tool[Task::Air as usize];
-                    if let Ok(o) = n.look(&t) {
-                        let (c, d) = asks(n, s, &t, o);
-                        best = (c, d, t);
-                    }
-                } else if by_fire(&t) {
-                    if !h.has_fire {
-                        continue;
-                    }
-                    if round == 1 || s.chosen[wi].1 == NONE {
-                        let fires = std::mem::take(&mut s.fires);
-                        for f in std::iter::once(&NONE).chain(&fires) {
-                            for fuel in [hard_wood, soft_wood, coal, self.stone_coal] {
-                                if s.cost[fuel as usize] >= FAR {
-                                    continue;
-                                }
-                                t.with = *f;
-                                t.fuel = fuel;
-                                if let Ok(o) = n.look(&t) {
-                                    let (c, d) = asks(n, s, &t, o);
-                                    if c < best.0 {
-                                        best = (c, d, t);
-                                    }
-                                }
-                            }
+                    before = (t.on, t.also, t.with);
+                    let mut best = (FAR, NONE, t);
+                    if t.act == Act::Hammer && t.fuel == ANY {
+                        if !h.has_fire {
+                            continue;
                         }
-                        s.fires = fires;
-                        s.chosen[wi] = (best.2.with, if best.0 < FAR { best.2.fuel } else { NONE });
-                    } else {
-                        t.with = s.chosen[wi].0;
-                        t.fuel = s.chosen[wi].1;
+                        t.fuel = coal;
+                        t.with = tool[Task::Pound as usize];
+                        t.also = tool[Task::Air as usize];
                         if let Ok(o) = n.look(&t) {
                             let (c, d) = asks(n, s, &t, o);
                             best = (c, d, t);
                         }
-                    }
-                } else {
-                    if x.work != 255 && t.with == NONE {
-                        t.with = tool[x.work as usize];
-                        if t.with != NONE && n.t.get(t.with).can.turn > 0.0 {
+                    } else if by_fire(&t) {
+                        if !h.has_fire {
+                            continue;
+                        }
+                        if turn == 0 && (round == 1 || s.chosen[wi].1 == NONE) {
+                            let fires = std::mem::take(&mut s.fires);
+                            for f in std::iter::once(&NONE).chain(&fires) {
+                                for fuel in [hard_wood, soft_wood, coal, self.stone_coal] {
+                                    if s.cost[fuel as usize] >= FAR {
+                                        continue;
+                                    }
+                                    t.with = *f;
+                                    t.fuel = fuel;
+                                    if let Ok(o) = n.look(&t) {
+                                        let (c, d) = asks(n, s, &t, o);
+                                        if c < best.0 {
+                                            best = (c, d, t);
+                                        }
+                                    }
+                                }
+                            }
+                            s.fires = fires;
+                            s.chosen[wi] = (best.2.with, if best.0 < FAR { best.2.fuel } else { NONE });
+                        } else {
+                            t.with = s.chosen[wi].0;
+                            t.fuel = s.chosen[wi].1;
+                            if let Ok(o) = n.look(&t) {
+                                let (c, d) = asks(n, s, &t, o);
+                                best = (c, d, t);
+                            }
+                        }
+                    } else {
+                        if turn == 2 {
+                            t.with = guide;
                             t.place = code;
+                        } else if x.work != 255 && t.with == NONE {
+                            t.with = tool[x.work as usize];
+                            if t.with != NONE && n.t.get(t.with).can.turn > 0.0 {
+                                t.place = code;
+                            }
+                        }
+                        let mut r = n.look(&t);
+                        if r.is_err() && x.work != 255 && hard[x.work as usize] != NONE {
+                            t.with = hard[x.work as usize];
+                            t.place = if n.t.get(t.with).can.turn > 0.0 { code } else { 0 };
+                            r = n.look(&t);
+                        }
+                        if let Ok(o) = r {
+                            let (c, d) = asks(n, s, &t, o);
+                            best = (c, d, t);
                         }
                     }
-                    let mut r = n.look(&t);
-                    if r.is_err() && x.work != 255 && hard[x.work as usize] != NONE {
-                        t.with = hard[x.work as usize];
-                        t.place = if n.t.get(t.with).can.turn > 0.0 { code } else { 0 };
-                        r = n.look(&t);
+                    if best.0 < FAR {
+                        s.grow(n.t.list.len());
+                        s.better(&n.t, best.1, best.0, w, &best.2);
                     }
-                    if let Ok(o) = r {
-                        let (c, d) = asks(n, s, &t, o);
-                        best = (c, d, t);
-                    }
-                }
-                if best.0 < FAR {
-                    s.grow(n.t.list.len());
-                    s.better(best.1, best.0, w, &best.2);
                 }
             }
             // The best tool for each kind of work, counting what it costs to make and how soon it is gone.
+            guide = NONE;
+            exact = 0.0;
             s.fires.clear();
             s.fires.extend(shared.iter().filter(|&&d| { let c = &n.t.get(d).can; c.closed >= 0.5 && c.heat_ok >= 700.0 && c.room >= 0.005 }));
             for i in 0..s.seen.len() {
@@ -537,6 +603,10 @@ impl World {
                 let machine = driven(&g.can, &power);
                 let sp = if machine { speeds(&g.can, ALL_FACTS, &power, settled) } else { g.speed };
                 let (life, months) = (g.can.life, lasts(n, d));
+                if g.can.turn_kg > 0.3 && g.can.turn > 0.0 && (g.can.saw > 0.0 || g.can.mill > 0.0) && sp[Task::Carve as usize] > 0.03 && (g.can.fine > exact + 0.01 || g.can.fine > exact - 0.01 && guide != NONE && c < s.cost[guide as usize]) {
+                    exact = g.can.fine;
+                    guide = d;
+                }
                 if round == 2 && c > 15.0 && !shared.contains(&d) {
                     if let Some(b) = COSTLY.iter().position(|x| c <= *x) {
                         let saves: f32 = 12.0 * (0..TASKS).filter(|&t| sp[t] > h.speed[t] * 1.05).map(|t| h.load[t] * (1.0 - h.speed[t] / sp[t])).sum::<f32>();
@@ -682,13 +752,15 @@ impl World {
             }
         }
         cost.sort_unstable_by_key(|m| m.d);
+        let mut kinds = std::mem::take(&mut h.plan.kinds);
+        kinds_made(&self.n.t, &cost, &mut kinds);
         let mut raw = std::mem::take(&mut h.plan.raw);
         raw.clear();
         raw.extend(place.raws.iter().map(|r| (r.0, s.cost[r.0 as usize])));
         for &(c, _) in &h.special {
             s.special[c as usize] = practised(0.0);
         }
-        h.plan = Plan { month: self.month, sq: h.sq, tool, each, wish, cost, raw, hope, want, food, hours, parts: vec![], together: together.into_iter().filter(|x| x.1 > 1.0).collect() };
+        h.plan = Plan { month: self.month, sq: h.sq, tool, each, wish, cost, raw, hope, want, food, hours, parts: vec![], together: together.into_iter().filter(|x| x.1 > 1.0).collect(), kinds };
         h.stale = false;
         h.news = false;
         if h.plan.cost.iter().any(|c| c.idea == BOUGHT) || !self.notes.home.is_empty() {
@@ -701,16 +773,3 @@ impl World {
     }
 }
 
-/// Near enough the same stuff: the same kind with the same name.
-pub fn alike(n: &Nature, a: DesignId, b: DesignId) -> bool {
-    match (n.t.stuff_of(a), n.t.stuff_of(b)) {
-        (Some(x), Some(y)) => {
-            let (x, y) = (n.m.get(x), n.m.get(y));
-            x.kind == y.kind && x.kind != Kind::Living && plain(&x.name) == plain(&y.name)
-        }
-        _ => false,
-    }
-}
-fn plain(s: &str) -> &str {
-    s.split(" #").next().unwrap()
-}

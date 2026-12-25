@@ -99,10 +99,37 @@ pub fn chain(w: &mut World) -> (u16, DesignId, Vec<u16>) {
     let mut depth = storeys(&mut w.n, &book, 0);
     w.n.undo(mark);
     depth.truncate(w.n.t.list.len());
+    as_good(w, &mut depth);
     let need = (hearths / 100).max(3);
     let best = count.iter().filter(|x| *x.1 >= need).filter_map(|x| depth.get(*x.0 as usize).filter(|d| **d < u16::MAX).map(|d| (*d, *x.0))).max();
     let (s, d) = best.unwrap_or((0, NONE));
     (s, d, depth)
+}
+
+/// A thing stands no higher than a simpler one of the same kind that does everything as well.
+/// Whoever cuts a mat with a very exact machine has an exact mat, but would live no worse with a rough one.
+fn as_good(w: &World, depth: &mut [u16]) {
+    let mut kinds: BTreeMap<DesignId, Vec<DesignId>> = BTreeMap::new();
+    for d in 0..depth.len() {
+        if depth[d] < u16::MAX && !w.n.t.is_bulk(d as DesignId) {
+            kinds.entry(w.n.t.kin(d as DesignId)).or_default().push(d as DesignId);
+        }
+    }
+    let all = Power { beasts: 1.0, water: 100.0, wind: 5.0 };
+    for v in kinds.values_mut().filter(|v| v.len() > 1) {
+        v.sort_by_key(|&d| depth[d as usize]);
+        let can: Vec<([f32; TASKS], [f32; 7])> = v.iter().map(|&d| {
+            let c = &w.n.t.get(d).can;
+            let good = |g: usize| world::plan::good_for(c, g, world::facts::ALL_FACTS);
+            (speeds(c, world::facts::ALL_FACTS, &all, true), [good(0), good(1), good(2), good(3), c.shine.max(c.clear), c.life, w.n.t.months(d)])
+        }).collect();
+        for i in (1..v.len()).rev() {
+            let enough = |j: usize| (0..TASKS).all(|t| can[i].0[t] <= HANDS[t] * 1.02 || can[j].0[t] >= 0.95 * can[i].0[t]) && (0..7).all(|k| can[j].1[k] >= 0.9 * can[i].1[k]);
+            if let Some(j) = (0..i).find(|&j| enough(j)) {
+                depth[v[i] as usize] = depth[v[j] as usize];
+            }
+        }
+    }
 }
 
 /// Is there something that follows when the word is broken, done by someone other than the one who suffered?

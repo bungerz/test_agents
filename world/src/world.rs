@@ -169,7 +169,10 @@ impl World {
         let f = std::io::BufReader::new(std::fs::File::open(file)?);
         let mut w: World = bincode::deserialize_from(f).map_err(std::io::Error::other)?;
         w.n.wake();
-        w.ideas.reindex();
+        w.ideas.reindex(&w.n);
+        for h in &mut w.hearths {
+            crate::plan::kinds_made(&w.n.t, &h.plan.cost, &mut h.plan.kinds);
+        }
         Ok(w)
     }
     /// A number that is the same only if everything that matters is the same.

@@ -202,3 +202,20 @@ After the repair, 25 years from the same moment, one future each:
 | 4 | 20,400 and 27,000 | |
 
 Hunger fell to between 0 and 3 in 1,000 a year. The habit of storing, which had run up to ten times the plan, came down by itself to 0.7. So the habits were not wrong: they had pushed against a door that my program held shut. All worlds before this one had the mistake in them. New ones are growing from year 0.
+
+**Better tools that made people forget.** The new worlds passed 20,000 people sooner, but stood at 6 to 8 storeys all the same. A cart of wood and bark took 26 hours to make and would have saved an average home 29 hours a month, and 72 of 4,399 homes had one. I had thought that such things were not passed on. But 376 homes beside a cart knew how to cut the bark for it, nothing in nature stood in their way, and still they reckoned that they could not.
+
+The reason: a piece cut with a better blade is more exact. My program took it for another thing, and the way to the cart asked for the rough one. So whenever a home got better tools, it lost everything that it had learned to build with the old ones. Iron from another furnace is a little different, too, and with it every way that began with iron failed. That comes just when people go from stone to metal, at about 5 to 6 storeys, where all worlds had been stuck.
+
+Now any part of the right kind will do, and what comes of it is as good as what went in. From the same moment (year 350), 25 years later, one future each:
+
+| World | Storeys before the repair | after |
+|---|---|---|
+| 2 | 6 | 10 |
+| 3 | 6 | 11 |
+
+At first I counted 12 for world 3. A mat of grass had been counted as high as the fine machine that cut it. Now a thing stands no higher than the simplest one of its kind that does as well.
+
+What stands on top now: wheels and turning machines with exact parts, which cut the parts for the next and more exact machine. One home in world 2 makes cast iron.
+
+This one had been there since exactness came into the world's code. The early test *Staircase* could not see it, because its searchers try everything anew and remember nothing. So a test of nature alone says nothing about what people can hold on to.

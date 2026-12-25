@@ -576,8 +576,8 @@ impl World {
         // Something they have set their mind on: every other month they go back to who can show it, as long as that is near.
         if let Some(a) = self.hearths[slot as usize].after {
             let (h, o) = (&self.hearths[slot as usize], &self.hearths[a.slot as usize]);
-            let there = o.alive && o.id == a.id && o.makes(a.d) && self.land.km(sq, o.sq as usize) < 16.0 && h.tie(a.slot, a.id).map_or(true, |t| t.fond > -0.3);
-            if h.cost_of(a.d) < FAR || self.month - a.since > 36 {
+            let there = o.alive && o.id == a.id && o.knows(&self.n.t, a.d) && self.land.km(sq, o.sq as usize) < 16.0 && h.tie(a.slot, a.id).map_or(true, |t| t.fond > -0.3);
+            if h.cost_of(a.d) < FAR || h.knows(&self.n.t, a.d) || self.month - a.since > 36 {
                 self.hearths[slot as usize].after = None;
             } else if !there {
                 // Is there someone else who can?
@@ -629,7 +629,7 @@ impl World {
             let d = o.plan.tool[t];
             if d != NONE && o.has(d) >= 0.34 {
                 thing = Some(d);
-                if !o.makes(d) && !self.hearths[slot as usize].makes(d) {
+                if !o.knows(&self.n.t, d) && !self.hearths[slot as usize].knows(&self.n.t, d) {
                     let h = std::mem::take(&mut self.hearths[slot as usize]);
                     let place = self.place(h.sq);
                     let (power, settled) = self.power_of(&h, &place);
@@ -654,7 +654,7 @@ impl World {
             for &x in &self.here[sq] {
                 let o = &self.hearths[x as usize];
                 if o.alive {
-                    v.extend(o.gear.iter().filter(|g| g.n >= 0.34 && !self.n.t.is_bulk(g.d)).map(|g| (g.d, !o.makes(g.d), x)));
+                    v.extend(o.gear.iter().filter(|g| g.n >= 0.34 && !self.n.t.is_bulk(g.d)).map(|g| (g.d, !o.knows(&self.n.t, g.d), x)));
                 }
             }
             v.sort_unstable();
@@ -674,10 +674,11 @@ impl World {
         let mut best: (f32, Option<(DesignId, bool, u32)>) = (0.3, None);
         for _ in 0..4 {
             let x = self.about[sq][l.below(self.about[sq].len())];
-            if x.2 == slot || h.cost_of(x.0) < FAR || h.has(x.0) >= 0.34 {
+            if x.2 == slot || h.cost_of(x.0) < FAR || h.has(x.0) >= 0.34 || h.knows(&self.n.t, x.0) {
                 continue;
             }
-            let cost = if x.1 { 20.0 } else { self.hearths[x.2 as usize].cost_of(x.0) * 1.2 };
+            let o = &self.hearths[x.2 as usize];
+            let cost = o.own(&self.n.t, x.0).map_or(20.0, |d| o.cost_of(d) * 1.2);
             let v = self.gain(&h, &place, x.0, cost, &power, settled);
             if v > best.0 {
                 best = (v, Some(x));
@@ -698,7 +699,7 @@ impl World {
                 continue;
             }
             let from = l.below(v.len());
-            if let Some(&o) = v[from..].iter().chain(&v[..from]).find(|&&o| o != but && self.hearths[o as usize].alive && self.hearths[o as usize].makes(d)) {
+            if let Some(&o) = v[from..].iter().chain(&v[..from]).find(|&&o| o != but && self.hearths[o as usize].alive && self.hearths[o as usize].knows(&self.n.t, d)) {
                 return Some(o);
             }
         }
@@ -781,13 +782,12 @@ impl World {
             if let (0, Some(d)) = (i, aim) {
                 g.d = d;
             }
-            if h.plan.cost.binary_search_by_key(&g.d, |m| m.d).is_ok() || g.d as usize >= self.n.t.list.len() {
+            if g.d as usize >= self.n.t.list.len() || h.plan.cost.binary_search_by_key(&g.d, |m| m.d).is_ok() || h.knows(&self.n.t, g.d) {
                 continue;
             }
             // Whoever got it from someone else cannot show how it is made.
-            if !o.makes(g.d) {
-                continue;
-            }
+            let Some(d) = o.own(&self.n.t, g.d) else { continue };
+            g.d = d;
             let cost = o.cost_of(g.d) * 1.2;
             let v = self.gain(h, &place, g.d, cost, &power, settled);
             if v > best.0 {
@@ -804,7 +804,7 @@ impl World {
         missing.sort_unstable();
         let Some(p) = self.someone(h, l) else { return };
         let mut got = 0;
-        if h.after.map_or(true, |a| h.cost_of(a.d) < FAR) {
+        if h.after.map_or(true, |a| h.cost_of(a.d) < FAR || h.knows(&self.n.t, a.d)) {
             h.after = Some(After { d: best.1, slot: o.slot, id: o.id, since: self.month });
         }
         for i in missing {
@@ -838,7 +838,7 @@ impl World {
                 }
             }
         }
-        if let Some(x) = self.ideas.find(&t) {
+        if let Some(x) = self.ideas.find(&self.n, &t) {
             return Some(x);
         }
         let mark = self.n.mark();

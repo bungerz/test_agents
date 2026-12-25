@@ -8,7 +8,7 @@
 use crate::facts::{has, Facts, ALL_FACTS, F};
 use crate::matter::{Kind, Matter, Props, StuffId};
 use serde::{Deserialize, Serialize};
-use crate::luck::FastMap;
+use crate::luck::{stir, FastMap};
 
 pub type DesignId = u32;
 pub const NONE: DesignId = u32::MAX;
@@ -237,6 +237,12 @@ pub struct Things {
     pub list: Vec<Design>,
     #[serde(skip)]
     index: FastMap<Shape, DesignId>,
+    /// For each design the first one of the same kind: made in the same way of the same stuffs, only more or less exact,
+    /// or of a metal that came a little different out of the fire. Whoever can use the one can use the other.
+    #[serde(skip)]
+    kin: Vec<DesignId>,
+    #[serde(skip)]
+    kins: FastMap<u64, DesignId>,
 }
 
 const SOIL: f32 = 60.0; // MPa, how hard firm soil is to a blade
@@ -253,18 +259,48 @@ impl Things {
         Self::default()
     }
     /// The lookup table is not saved. Call this after loading.
-    pub fn reindex(&mut self) {
+    pub fn reindex(&mut self, m: &Matter) {
         self.index = self.list.iter().enumerate().map(|(i, d)| (d.shape, i as DesignId)).collect();
+        self.kin.clear();
+        self.kins.clear();
+        for i in 0..self.list.len() {
+            let k = self.kind_key(m, self.list[i].shape);
+            self.kin.push(*self.kins.entry(k).or_insert(i as DesignId));
+        }
+    }
+    fn kind_key(&self, m: &Matter, s: Shape) -> u64 {
+        let stuff = |s: StuffId| {
+            let x = m.get(s);
+            if x.kind == Kind::Living { s as u64 } else { x.name.split(" #").next().unwrap().bytes().fold(x.kind as u64 + 1000, |a, b| stir(a ^ (b as u64) << 8)) }
+        };
+        let kin = |d: DesignId| if d == NONE { u64::MAX } else { self.kin[d as usize] as u64 };
+        let all: [u64; 5] = match s {
+            Shape::Piece { stuff: x, form, size, sharp, worked, .. } => [1, stuff(x), form as u64, size as u64, (sharp as u64) << 8 | worked as u64],
+            Shape::Hollow { stuff: x, of, size } => [2, stuff(x), of as u64, size as u64, 0],
+            Shape::Joined { a, b, joint } => [3, kin(a), kin(b), joint as u64, 0],
+            Shape::Many { of, n } => [4, kin(of), n as u64, 0, 0],
+            Shape::Shell { skin, frame, size } => [5, kin(skin), kin(frame), size as u64, 0],
+        };
+        all.iter().fold(77, |a, b| stir(a ^ b).wrapping_add(*b))
+    }
+    /// The first thing of the same kind that anyone made.
+    #[inline]
+    pub fn kin(&self, d: DesignId) -> DesignId {
+        self.kin.get(d as usize).copied().unwrap_or(d)
     }
     #[inline]
     pub fn get(&self, id: DesignId) -> &Design {
         &self.list[id as usize]
     }
     /// Forgets the designs added after there were `count` of them.
-    pub fn undo(&mut self, count: usize) {
+    pub fn undo(&mut self, m: &Matter, count: usize) {
         while self.list.len() > count {
+            let k = self.kind_key(m, self.list[self.list.len() - 1].shape);
             let d = self.list.pop().unwrap();
             self.index.remove(&d.shape);
+            if self.kin.pop() == Some(self.list.len() as DesignId) {
+                self.kins.remove(&k);
+            }
         }
     }
     pub fn find(&self, s: &Shape) -> Option<DesignId> {
@@ -277,6 +313,8 @@ impl Things {
         let can = self.can(m, shape, ALL_FACTS);
         let speed = speeds(&can, ALL_FACTS, &Power::default(), false);
         let id = self.list.len() as DesignId;
+        let k = self.kind_key(m, shape);
+        self.kin.push(*self.kins.entry(k).or_insert(id));
         self.list.push(Design { shape, can, speed });
         self.index.insert(shape, id);
         id

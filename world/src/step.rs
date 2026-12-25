@@ -2167,7 +2167,7 @@ impl World {
     pub fn ideas_behind(&self, h: &Hearth, d: DesignId, but: Option<&Hearth>, out: &mut std::collections::HashSet<IdeaId>) {
         let mut todo = vec![d];
         while let Some(d) = todo.pop() {
-            if but.map_or(false, |b| b.makes(d)) {
+            if but.map_or(false, |b| b.knows(&self.n.t, d)) {
                 continue;
             }
             let Ok(i) = h.plan.cost.binary_search_by_key(&d, |m| m.d) else { continue };

@@ -126,7 +126,7 @@ impl Nature {
     }
     /// After loading: files things by shape again.
     pub fn wake(&mut self) {
-        self.t.reindex();
+        self.t.reindex(&self.m);
     }
     pub fn bulk(&mut self, name: &str) -> DesignId {
         let s = self.m.id(name);
@@ -196,7 +196,7 @@ impl Nature {
             self.cache.remove(&t);
         }
         self.outcomes.truncate(mark.2);
-        self.t.undo(mark.0);
+        self.t.undo(&self.m, mark.0);
         self.m.undo(mark.1);
     }
 

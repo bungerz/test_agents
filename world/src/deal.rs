@@ -340,11 +340,17 @@ impl World {
         let offer = |what: Good, asks: f32| Offer { what, asks, slot, id: o.id, month };
         for i in 0..h.plan.wish.len() {
             let w = h.plan.wish[i];
-            let c = self.has_for(o, w.d).0;
-            if c < FAR && (h.sq == o.sq || !self.stands(w.d)) {
-                let p = ask(c) + far * h.ease_carry() / w.n.max(1.0) + self.carry(h, o.sq, self.n.t.get(w.d).can.kg);
+            let (mut d, mut c) = (w.d, self.has_for(o, w.d).0);
+            if c >= FAR {
+                // Not this very one, but one of the same kind that is at least as exact.
+                if let Some(x) = o.own(&self.n.t, w.d).filter(|&x| self.n.t.get(x).can.fine > self.n.t.get(w.d).can.fine - 0.01) {
+                    (d, c) = (x, self.has_for(o, x).0);
+                }
+            }
+            if c < FAR && (h.sq == o.sq || !self.stands(d)) {
+                let p = ask(c) + far * h.ease_carry() / w.n.max(1.0) + self.carry(h, o.sq, self.n.t.get(d).can.kg);
                 if p < 0.8 * w.cost / w.n {
-                    h.remember_offer(offer(Good::Thing(w.d), p), w.cost - p * w.n);
+                    h.remember_offer(offer(Good::Thing(d), p), w.cost - p * w.n);
                 }
             }
         }
@@ -677,7 +683,7 @@ impl World {
                         o.learn_passed(d, v * p.q / q, 1.0);
                     }
                 }
-                Good::Word if o.makes(d) => o.learn_passed(d, hours / q, 0.3),
+                Good::Word if o.knows(&self.n.t, d) => o.learn_passed(d, hours / q, 0.3),
                 _ => {}
             }
         }
