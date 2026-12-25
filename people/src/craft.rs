@@ -455,14 +455,19 @@ pub fn try_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, l: 
         let makes: Vec<Known> = h.know.iter().filter(|k| k.gives != NONE).copied().collect();
         let burns: Vec<DesignId> = h.know.iter().filter_map(|k| match k.way { Way::Use(x, d) if x as usize == FUEL => Some(d), _ => None }).collect();
         // Some of what is at hand looks more promising for this than the rest.
-        let look: Vec<f32> = hand.iter().map(|&d| if s.opts.ideas && d != NONE { guess(&h.ideas, u as u8, s.nature.t.bits[d as usize]) } else { 0.0 }).collect();
+        let look: Vec<f32> = hand.iter().map(|&d| if s.opts.ideas && d != NONE { { let b = s.nature.t.bits[d as usize]; guess(&h.ideas, u as u8, b) + s.opts.wonder / 3.0 * unsure(&h.ideas, u as u8, b) * l.bell() } } else { 0.0 }).collect();
         let top = h.know.iter().filter_map(|k| match k.way { Way::Use(x, d) if x as usize == u => Some((d, k.v[0])), _ => None }).max_by(|a, b| a.1.partial_cmp(&b.1).unwrap()).map(|x| x.0);
         let mut best: Option<(f32, Try)> = None;
         for _ in 0..s.opts.thoughts {
             let Some(t) = think_of(s, h, u, &hand, &look, &makes, &burns, top, l) else { continue };
             if makes.iter().any(|k| k.way == Way::Make(t)) { continue; }
             // Will anything come of it? And would it be any good?
-            let g = if s.opts.ideas { guess(&h.ideas, about_act(t.act), before(s, &t)).clamp(-1.5, 1.5) * 1.5 + guess(&h.ideas, u as u8, expected(s, &t)).clamp(-3.0, 6.0) * 0.5 } else { 0.0 } + 0.5 * l.bell();
+            // Where they are not sure, a hunch decides: that is how they get to know what they do not know.
+            let g = if s.opts.ideas {
+                let (a, b, e) = (about_act(t.act), before(s, &t), expected(s, &t));
+                guess(&h.ideas, a, b).clamp(-1.5, 1.5) * 1.5 + guess(&h.ideas, u as u8, e).clamp(-3.0, 6.0) * 0.5
+                    + s.opts.wonder * (unsure(&h.ideas, a, b) * l.bell() + 0.7 * unsure(&h.ideas, u as u8, e) * l.bell())
+            } else { 0.0 } + 0.5 * l.bell();
             if best.map_or(true, |b| g > b.0) { best = Some((g, t)); }
         }
         let Some((_, t)) = best else { continue };

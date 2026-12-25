@@ -45,6 +45,8 @@ pub struct Opts {
     /// how often a curious person with time tries something in a season, and how many thoughts come before a deed
     pub tries: f32,
     pub thoughts: usize,
+    /// how much a hunch counts where they are not sure
+    pub wonder: f32,
     /// how likely a curious person notices that a plant stands thick where they live
     pub notice: f32,
     /// everyone thinks again every season (only to check that habits change nothing)
@@ -61,7 +63,7 @@ pub struct Opts {
 }
 impl Default for Opts {
     fn default() -> Self {
-        Opts { ideas: true, words: true, tries: 2.0, thoughts: 12, notice: 0.05, awake: false, social: true, mixed_up: 0, says: true, obey: false, blame: true, cut: Cut::default() }
+        Opts { ideas: true, words: true, tries: 2.0, thoughts: 12, wonder: 3.0, notice: 0.05, awake: false, social: true, mixed_up: 0, says: true, obey: false, blame: true, cut: Cut::default() }
     }
 }
 

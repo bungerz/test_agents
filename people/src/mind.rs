@@ -38,6 +38,13 @@ pub fn guess(ideas: &[Idea], of: u8, bits: u64) -> f32 {
     ideas.iter().filter(|i| i.of == of && i.sign & bits == i.sign).map(|i| i.w).sum()
 }
 
+/// How unsure they are of such a guess: much where they have seen little, or nothing like it at all.
+pub fn unsure(ideas: &[Idea], of: u8, bits: u64) -> f32 {
+    let (mut n, mut v) = (0, 0.0);
+    for i in ideas.iter().filter(|i| i.of == of && i.sign & bits == i.sign) { n += 1; v += 1.0 / (1.0 + i.n as f32); }
+    if n > 0 { v.sqrt() } else { 1.0 }
+}
+
 /// Saw `y` where something with these signs was tried. `like`: the signs of what they knew before, to compare with.
 /// Until something surprises them they expect nothing in particular (0). Returns how surprising it was.
 pub fn learn(ideas: &mut Vec<Idea>, of: u8, bits: u64, like: u64, y: f32, now: i32, words: bool, l: &mut Luck) -> f32 {
