@@ -2,7 +2,7 @@
 
 25 December 2026. The question came from the user: without other land and other people to encounter, do they run out of ideas?
 
-## Decided before anything was seen (20:10 UTC)
+## Decided before anything was seen (19:57 UTC)
 
 A test in a private copy of version 0071a4e. The world of round 4 is not touched. 16 fresh maps (1701 to 1716), 16 x 16 squares, 16 bands, 400 years. Each map is lived four times, with the same land and the same people at the start:
 
