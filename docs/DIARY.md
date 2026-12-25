@@ -219,3 +219,32 @@ At first I counted 12 for world 3. A mat of grass had been counted as high as th
 What stands on top now: wheels and turning machines with exact parts, which cut the parts for the next and more exact machine. One home in world 2 makes cast iron.
 
 This one had been there since exactness came into the world's code. The early test *Staircase* could not see it, because its searchers try everything anew and remember nothing. So a test of nature alone says nothing about what people can hold on to.
+
+## 25 December, later: the old wall is broken, and the next one is that nobody needs anything
+
+**How far the worlds got.** With the forgetting repaired, four worlds (practice seeds 1 to 4, one run each) grew from year 0:
+
+| World | Year | People | Storeys | Ways in use |
+|---|---|---|---|---|
+| 1 | 325 | 32,800 | 13 | 1,700 |
+| 2 | 400 | 31,900 | 10 | 1,200 |
+| 3 | 375 | 41,200 | 12 | 1,900 |
+| 4 | 325 | 27,900 | 14 | 1,800 |
+
+Before, every world had stopped at 6 to 9 storeys and 18,000 to 31,000 people. In world 4 the top thing at year 250 was a mill with woven sails on stacked granite stones, made of parts turned to measure on other machines. Half of all homes had one, and it saved them about 13 hours a month. I stopped these four while they were still growing.
+
+**Steam.** I added it as a fact of nature, before anyone is near it, since it must be open to everyone from the start. Nobody has built an engine yet.
+
+**Why should they?** I looked at what homes do with their days. More than half of all hours were free. Clothes, roof, store, pots and fine things together took a few hours a month. Homes wore hundreds of scraps of grass the size of a postcard and lived in clay huts of 3 m3. A machine that saves work is of no use to someone who has 300 free hours a month. So the wall was not that people could not build more. They wanted nothing more.
+
+Real people get used to what they have. Comfort is felt in steps, where each doubling feels like one step more. An hour of rest means less to whoever has many. And people want to look finer than those around them. I put these three in as traits of the mind. They say nothing about what to make. Scraps no longer count as clothes either.
+
+**Then nothing much happened, for three reasons.** All were mistakes of mine:
+
+- *Talks fell through.* Each month a home made 1.4 of the things it wished for and gave up on 3 others, because a neighbour no longer had the part, had no hour left, or because the price they remembered was wrong. Now people ask around, learn from a failed talk what it would really take, can put off a week of their own work for a deal, and a maker fetches parts from others for something that was asked for.
+- *They set their mind on the first small thing they saw*, for up to three years, and looked at only four things a month among hundreds. A grinding stone in a frame that would have saved its neighbours 73 hours a month stood in 101 of 7,180 homes after 78 years.
+- *They admired pebbles.* Anything rare was fine, even a lump of stone glued to another lump. So homes filled up with cheap trinkets: 4 to 5 times as many ways in use as before, but no storey more. Now what anyone could have in an hour impresses nobody.
+
+New worlds with all of this are growing from year 0.
+
+**A faster program.** The same history now takes about a third less computing.

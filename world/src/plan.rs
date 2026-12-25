@@ -711,10 +711,10 @@ impl World {
                     }
                     let look = n.t.look(d);
                     let have: f32 = h.gear.iter().filter(|i| n.t.look(i.d) == look).map(|i| i.n).sum();
-                    let v = b * rares.get(&(region, look)).copied().unwrap_or(NEW);
                     let c = s.cost[d as usize];
+                    let v = b * crate::heads::admired(rares, &n.t, region, d, c);
                     for count in amounts(g, units, v, 0.0) {
-                        let more = v * ((have + count).min(9.0).sqrt() - have.min(9.0).sqrt());
+                        let more = v * v * ((have + count).min(9.0) - have.min(9.0));
                         let month = c * count / lasts(n, d);
                         let x = (more / month.max(1e-6), d, count, more, month);
                         let e = looks.entry(look).or_insert(x);
@@ -725,11 +725,11 @@ impl World {
                 }
                 let mut looks: Vec<_> = looks.into_values().collect();
                 looks.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-                let mut q = finery;
-                let (mut spent, mut now) = (0.0, lacking(g, trouble, q / units));
+                let mut q = finery * finery;
+                let (mut spent, mut now) = (0.0, lacking(g, trouble, finery / units));
                 let mut some = 0;
                 for (_, d, count, more, month) in looks {
-                    let then = lacking(g, trouble, (q + more) / units);
+                    let then = lacking(g, trouble, (q + more).sqrt() / units);
                     if now - then < month * 1.05 {
                         continue;
                     }

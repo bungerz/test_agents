@@ -528,14 +528,14 @@ impl World {
             }
         }
         for (g, (units, trouble)) in wants(h, place).into_iter().enumerate() {
-            let v = good_for(&c, g, ALL_FACTS) * if g == FINE { self.rare(h.sq as usize, d) } else { 1.0 };
+            let v = good_for(&c, g, ALL_FACTS) * if g == FINE { self.admired(h.sq as usize, d, cost) } else { 1.0 };
             if v <= 0.0 {
                 continue;
             }
             let have = if g == FINE { self.finery(h) } else { h.gear.iter().map(|i| self.n.t.good(i.d)[g] * i.n.min(1e6)).sum::<f32>() } / units;
             let now = lacking(g, trouble, have).min(if g == FINE { FAR } else { h.plan.want[g] });
             for count in amounts(g, units, v, have) {
-                let month = cost * count / months + lacking(g, trouble, have + v * if g == FINE { count.sqrt() } else { count } / units);
+                let month = cost * count / months + lacking(g, trouble, if g == FINE { (have * have + v * v * count / (units * units)).sqrt() } else { have + v * count / units });
                 if month < now * 0.96 {
                     best = best.max(now - month);
                 }
@@ -588,7 +588,7 @@ impl World {
                 return;
             }
         }
-        if self.hearths[slot as usize].after.is_none() && !self.knobs.still {
+        if !self.knobs.still {
             self.look_about(slot, &mut l);
         }
         // Mostly people from here. Once or twice a year they go and see the next place, those who live alone more often.
@@ -661,6 +661,14 @@ impl World {
         }
         self.about = all;
     }
+    /// At a glance: does this make light of something that wears them out, or is it something they miss?
+    fn catches_eye(&self, h: &Hearth, d: DesignId, power: &Power, settled: bool) -> f32 {
+        let x = self.n.t.get(d);
+        let sp = if driven(&x.can, power) { speeds(&x.can, ALL_FACTS, power, settled) } else { x.speed };
+        let work: f32 = bits(helps(&sp)).filter(|&t| sp[t] > 1.1 * h.speed[t]).map(|t| h.load[t] * (1.0 - h.speed[t] / sp[t])).sum();
+        let good = self.n.t.good(d);
+        (0..WANTS).filter(|&g| good[g] > 0.0).map(|g| 0.2 * h.plan.want[g]).fold(work, f32::max)
+    }
     /// Going about their place they see what others have. Would that be something for us?
     fn look_about(&mut self, slot: u32, l: &mut Luck) {
         let sq = self.hearths[slot as usize].sq as usize;
@@ -670,12 +678,27 @@ impl World {
         let h = std::mem::take(&mut self.hearths[slot as usize]);
         let place = self.place(h.sq);
         let (power, settled) = self.power_of(&h, &place);
-        let mut best: (f32, Option<(DesignId, bool, u32)>) = (0.3, None);
-        for _ in 0..4 {
-            let x = self.about[sq][l.below(self.about[sq].len())];
-            if x.2 == slot || h.cost_of(x.0) < FAR || h.has(x.0) >= 0.34 || h.knows(&self.n.t, x.0) {
+        // Of all that passes before their eyes they think over the few things that would help them most.
+        let mut top = [(0.05, usize::MAX); 3];
+        for _ in 0..GLANCES.min(2 * self.about[sq].len()) {
+            let i = l.below(self.about[sq].len());
+            let x = self.about[sq][i];
+            if x.2 == slot || top.iter().any(|y| y.1 == i) {
                 continue;
             }
+            let v = self.catches_eye(&h, x.0, &power, settled);
+            if v > top[2].0 && h.cost_of(x.0) >= FAR && h.has(x.0) < 0.34 && !h.knows(&self.n.t, x.0) {
+                top[2] = (v, i);
+                top.sort_by(|a, b| b.0.total_cmp(&a.0));
+            }
+        }
+        // They give up what they had in mind only for something much better.
+        let mut best: (f32, Option<(DesignId, bool, u32)>) = (h.after.map_or(0.3, |a| 1.5 * a.gain), None);
+        for (_, i) in top {
+            if i == usize::MAX {
+                continue;
+            }
+            let x = self.about[sq][i];
             let o = &self.hearths[x.2 as usize];
             let cost = o.own(&self.n.t, x.0).map_or(20.0, |d| o.cost_of(d) * 1.2);
             let v = self.gain(&h, &place, x.0, cost, &power, settled);
@@ -688,7 +711,7 @@ impl World {
         // Got from someone else? Then: who makes these?
         let Some(who) = (if bought { self.who_makes(sq, d, slot, l) } else { Some(who) }) else { return };
         let id = self.hearths[who as usize].id;
-        self.hearths[slot as usize].after = Some(After { d, slot: who, id, since: self.month });
+        self.hearths[slot as usize].after = Some(After { d, slot: who, id, since: self.month, gain: best.0 });
     }
     /// Somebody who can make this, here or in the next places.
     fn who_makes(&self, at: usize, d: DesignId, but: u32, l: &mut Luck) -> Option<u32> {
@@ -792,11 +815,30 @@ impl World {
         // Of a few things seen, the one that would help most. What they came to look at is among them.
         let mut best = (0.05, NONE);
         let back = h.after.map_or(false, |a| Some(a.d) == aim);
-        for i in 0..if back { 1 } else { 4 } {
-            let mut g = o.gear[l.below(o.gear.len())];
-            if let (0, Some(d)) = (i, aim) {
-                g.d = d;
+        let mut look = [NONE; 4];
+        look[0] = aim.unwrap_or(NONE);
+        if !back {
+            // What stands in their home is seen at a glance.
+            let mut top = [(0.05, NONE); 3];
+            for g in &o.gear {
+                if top.iter().any(|x| x.1 == g.d) || self.n.t.is_bulk(g.d) && !l.chance(0.1) {
+                    continue;
+                }
+                let v = if self.n.t.is_bulk(g.d) { 1.0 } else { self.catches_eye(h, g.d, &power, settled) };
+                if v > top[2].0 && h.plan.cost.binary_search_by_key(&g.d, |m| m.d).is_err() && !h.knows(&self.n.t, g.d) {
+                    top[2] = (v, g.d);
+                    top.sort_by(|a, b| b.0.total_cmp(&a.0));
+                }
             }
+            for (i, x) in top.iter().enumerate() {
+                look[i + 1] = x.1;
+            }
+        }
+        for d in look {
+            if d == NONE {
+                continue;
+            }
+            let mut g = Item { d, n: 1.0, got: 0.0 };
             if g.d as usize >= self.n.t.list.len() || h.plan.cost.binary_search_by_key(&g.d, |m| m.d).is_ok() || h.knows(&self.n.t, g.d) {
                 continue;
             }
@@ -819,8 +861,8 @@ impl World {
         missing.sort_unstable();
         let Some(p) = self.someone(h, l) else { return };
         let mut got = 0;
-        if h.after.map_or(true, |a| h.cost_of(a.d) < FAR || h.knows(&self.n.t, a.d)) {
-            h.after = Some(After { d: best.1, slot: o.slot, id: o.id, since: self.month });
+        if h.after.map_or(true, |a| h.cost_of(a.d) < FAR || h.knows(&self.n.t, a.d) || best.0 > 1.5 * a.gain) {
+            h.after = Some(After { d: best.1, slot: o.slot, id: o.id, since: self.month, gain: best.0 });
         }
         for i in missing {
             if got >= 3 || !l.chance(0.75) {
@@ -939,17 +981,21 @@ impl World {
     pub fn region(&self, sq: usize) -> u16 {
         ((sq / self.land.w / 4) * (self.land.w / 4 + 1) + sq % self.land.w / 4) as u16
     }
-    /// How much is made of a thing here: what everybody has catches nobody's eye.
+    /// How much is made of a thing here: what everybody has catches nobody's eye, nor does what anyone could have in an hour.
+    /// `hours`: what it would cost those who ask, in case nobody around here has seen such a thing.
     #[inline]
-    pub fn rare(&self, sq: usize, d: DesignId) -> f32 {
-        self.rares.get(&(self.region(sq), self.n.t.look(d))).copied().unwrap_or(NEW)
+    pub fn admired(&self, sq: usize, d: DesignId, hours: f32) -> f32 {
+        admired(&self.rares, &self.n.t, self.region(sq), d, hours)
     }
-    /// How fine this hearth looks to others: many of the same impress less than things that all look different.
+    /// How fine this hearth looks to others. The finest things count most: ten small ones do not add up to a great one,
+    /// and many that look the same count for less than their number.
     pub fn finery(&self, h: &Hearth) -> f32 {
         let mut looks: Vec<(DesignId, f32, f32)> = vec![];
+        let r = self.region(h.sq as usize);
         for i in h.gear.iter().filter(|i| i.n >= 0.34 && !self.n.t.is_bulk(i.d)) {
             let b = self.n.t.good(i.d)[FINE];
             if b > 0.0 {
+                let b = b * admired(&self.rares, &self.n.t, r, i.d, h.cost_of(i.d));
                 let l = self.n.t.look(i.d);
                 match looks.iter_mut().find(|x| x.0 == l) {
                     Some(x) => { x.1 = x.1.max(b); x.2 += i.n; }
@@ -957,26 +1003,53 @@ impl World {
                 }
             }
         }
-        let r = self.region(h.sq as usize);
-        looks.iter().map(|x| x.1 * self.rares.get(&(r, x.0)).copied().unwrap_or(NEW) * x.2.min(9.0).sqrt()).sum()
+        looks.iter().map(|x| x.1 * x.1 * x.2.min(9.0)).sum::<f32>().sqrt()
     }
-    /// Twice a year: what has become common, and what is seldom seen?
+    /// Twice a year: what has become common, what is seldom seen, and how much work do people here know it to be?
     pub(crate) fn count_what_is_seen(&mut self) {
         let mut all: std::collections::BTreeMap<u16, f32> = Default::default();
-        let mut count: std::collections::BTreeMap<(u16, DesignId), f32> = Default::default();
+        // homes that have it; hours of work and how many said so
+        let mut count: std::collections::BTreeMap<(u16, DesignId), [f32; 3]> = Default::default();
+        let mut looks: Vec<DesignId> = vec![];
         for h in self.hearths.iter().filter(|h| h.alive) {
             let r = self.region(h.sq as usize);
             *all.entry(r).or_default() += 1.0;
-            let mut looks: Vec<DesignId> = h.gear.iter().filter(|g| g.n >= 0.34 && !self.n.t.is_bulk(g.d) && self.n.t.good(g.d)[FINE] > 0.0).map(|g| self.n.t.look(g.d)).collect();
+            looks.clear();
+            looks.extend(h.gear.iter().filter(|g| g.n >= 0.34 && !self.n.t.is_bulk(g.d) && self.n.t.good(g.d)[FINE] > 0.0).map(|g| self.n.t.look(g.d)));
             looks.sort_unstable();
             looks.dedup();
-            for l in looks {
-                *count.entry((r, l)).or_default() += 1.0;
+            for &l in &looks {
+                count.entry((r, l)).or_default()[0] += 1.0;
             }
         }
-        self.rares = count.into_iter().map(|(k, n)| (k, (0.1 / (n / all[&k.0] + 0.01)).powf(0.4).clamp(0.35, NEW))).collect();
+        for h in self.hearths.iter().filter(|h| h.alive) {
+            let r = self.region(h.sq as usize);
+            for m in h.plan.cost.iter().filter(|m| m.idea != BOUGHT && m.hours < FAR && self.n.t.good(m.d)[FINE] > 0.0) {
+                if let Some(x) = count.get_mut(&(r, self.n.t.look(m.d))) {
+                    x[1] += m.hours / self.n.t.get(m.d).can.kg.max(0.001).sqrt();
+                    x[2] += 1.0;
+                }
+            }
+        }
+        self.rares = count.into_iter().map(|(k, [n, hours, said])| (k, [(0.1 / (n / all[&k.0] + 0.01)).powf(0.4).clamp(0.35, NEW), if said > 0.0 { hours / said } else { 0.0 }])).collect();
     }
 }
+
+/// Hours of work people think of when they see something that nobody around them can make.
+const WONDER: f32 = 60.0;
+/// Who wants to look fine shows what others could not easily have. What takes ten times the work impresses five times as much.
+#[inline]
+pub fn impresses(hours: f32) -> f32 {
+    (hours / 10.0).clamp(0.02, 20.0).powf(0.7)
+}
+pub fn admired(rares: &Rares, t: &Things, region: u16, d: DesignId, hours: f32) -> f32 {
+    match rares.get(&(region, t.look(d))) {
+        Some(&[rare, x]) => rare * impresses(if x > 0.0 { x * t.get(d).can.kg.sqrt() } else { WONDER }),
+        None => NEW * impresses(if hours < FAR { hours } else { WONDER }),
+    }
+}
+/// For each part of the land and each look: how seldom it is seen, and the hours of work it is known to take, for the root of 1 kg.
+pub type Rares = crate::luck::FastMap<(u16, DesignId), [f32; 2]>;
 
 pub fn learn_way(p: &mut Person, i: IdeaId) {
     if let Some(w) = p.ways.iter_mut().find(|w| w.0 == i) {
@@ -1016,6 +1089,8 @@ pub fn general(n: &Nature, t: &Try) -> Try {
 }
 
 const FORMS: [Form; 11] = MAKEABLE;
+/// How many different things of others pass before their eyes each month at the place where they live.
+const GLANCES: usize = 24;
 
 impl<'a> Thinker<'a> {
     fn can(&self, b: Bit) -> Can {

@@ -49,13 +49,13 @@ fn line(name: &str, s: &Snapshot) -> String {
     let h = &s.height;
     let all = NAMES.get().map_or(&[][..], |v| &v[..]);
     let names: Vec<&str> = s.names.iter().zip(all).filter(|(n, _)| n.0).map(|(_, x)| *x).collect();
-    format!("{name:>8} {:>6} {:>7} {:>8} {:>6} {:>7} {:>8} {:>7.0}   {}", h.year, h.people, h.storeys, h.ways, h.layers, h.as_one, h.energy, names.join(", "))
+    format!("{name:>8} {:>6} {:>7} {:>8} {:>5} {:>6} {:>7} {:>8} {:>7.0}   {}", h.year, h.people, h.storeys, h.tall, h.ways, h.layers, h.as_one, h.energy, names.join(", "))
 }
 
 fn table(all: &BTreeMap<String, Snapshot>, waiting: usize) -> String {
     let mut v: Vec<_> = all.iter().collect();
     v.sort_by_key(|(_, s)| std::cmp::Reverse((s.height.storeys, s.height.ways)));
-    let head = format!("{:>8} {:>6} {:>7} {:>8} {:>6} {:>7} {:>8} {:>7}   what fits today's words", "world", "year", "people", "storeys", "ways", "layers", "as one", "energy");
+    let head = format!("{:>8} {:>6} {:>7} {:>8} {:>5} {:>6} {:>7} {:>8} {:>7}   what fits today's words", "world", "year", "people", "storeys", "tall", "ways", "layers", "as one", "energy");
     let mut t = format!("{} worlds begun, {waiting} still waiting. Highest first.\n\n{head}\n", all.len());
     for (n, s) in v {
         t += &line(n, s);

@@ -160,6 +160,8 @@ pub struct After {
     pub slot: u32,
     pub id: u32,
     pub since: i32,
+    /// hours a month they think it would save them
+    pub gain: f32,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

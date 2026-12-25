@@ -21,6 +21,9 @@ pub struct Height {
     /// longest chain of things in use, and the thing on top
     pub storeys: u16,
     pub top: String,
+    /// the highest storey on which at least 1 hearth in 100 has something, whatever it is
+    #[serde(default)]
+    pub tall: u16,
     pub ways: u32,
     pub layers: u32,
     /// people in the largest group that keeps its word
@@ -42,8 +45,11 @@ pub fn height(w: &mut World) -> Height {
     let y = w.log.years.last().cloned().unwrap_or_default();
     h.people = w.alive().map(|x| x.who.len() as u32).sum();
     h.ways = y.ways;
-    let (s, top, _) = chain(w);
+    let (s, top, depth) = chain(w);
     h.storeys = s;
+    let mut most: Vec<u16> = w.alive().map(|x| x.gear.iter().filter(|g| g.n >= 0.34).map(|g| g.d).chain(x.shared.iter().map(|y| y.1)).filter_map(|d| depth.get(d as usize).copied().filter(|d| *d < u16::MAX)).max().unwrap_or(0)).collect();
+    most.sort_unstable_by(|a, b| b.cmp(a));
+    h.tall = most.get((most.len() / 100).max(3) - 1).copied().unwrap_or(0);
     h.top = if top == NONE { String::new() } else { w.n.name(top) };
     for p in w.pacts.iter().filter(|p| p.alive) {
         h.layers = h.layers.max(layers(w, p));
@@ -106,6 +112,17 @@ pub fn chain(w: &mut World) -> (u16, DesignId, Vec<u16>) {
     (s, d, depth)
 }
 
+/// How fast each kind of work goes with it, and how good it is otherwise.
+type Worth = ([f32; TASKS], [f32; 7]);
+fn worth(w: &World, power: &Power, d: DesignId) -> Worth {
+    let c = &w.n.t.get(d).can;
+    let good = |g: usize| world::plan::good_for(c, g, world::facts::ALL_FACTS);
+    (speeds(c, world::facts::ALL_FACTS, power, true), [good(0), good(1), good(2), good(3), c.shine.max(c.clear), c.life, w.n.t.months(d)])
+}
+fn does_as_well(simple: &Worth, other: &Worth) -> bool {
+    (0..TASKS).all(|t| other.0[t] <= HANDS[t] * 1.02 || simple.0[t] >= 0.95 * other.0[t]) && (0..7).all(|k| simple.1[k] >= 0.9 * other.1[k])
+}
+
 /// A thing stands no higher than a simpler one of the same kind that does everything as well.
 /// Whoever cuts a mat with a very exact machine has an exact mat, but would live no worse with a rough one.
 fn as_good(w: &World, depth: &mut [u16]) {
@@ -116,16 +133,27 @@ fn as_good(w: &World, depth: &mut [u16]) {
         }
     }
     let all = Power { beasts: 1.0, water: 100.0, wind: 5.0, fire: 0.03 };
+    // Something put onto a thing that makes it no better is no storey more.
+    for d in 0..depth.len() {
+        if depth[d] == u16::MAX {
+            continue;
+        }
+        let parts = match w.n.t.get(d as DesignId).shape {
+            world::things::Shape::Joined { a, b, .. } => [a, b],
+            _ => continue,
+        };
+        let me = worth(w, &all, d as DesignId);
+        for p in parts {
+            if depth[p as usize] < depth[d] && does_as_well(&worth(w, &all, p), &me) {
+                depth[d] = depth[p as usize];
+            }
+        }
+    }
     for v in kinds.values_mut().filter(|v| v.len() > 1) {
         v.sort_by_key(|&d| depth[d as usize]);
-        let can: Vec<([f32; TASKS], [f32; 7])> = v.iter().map(|&d| {
-            let c = &w.n.t.get(d).can;
-            let good = |g: usize| world::plan::good_for(c, g, world::facts::ALL_FACTS);
-            (speeds(c, world::facts::ALL_FACTS, &all, true), [good(0), good(1), good(2), good(3), c.shine.max(c.clear), c.life, w.n.t.months(d)])
-        }).collect();
+        let can: Vec<Worth> = v.iter().map(|&d| worth(w, &all, d)).collect();
         for i in (1..v.len()).rev() {
-            let enough = |j: usize| (0..TASKS).all(|t| can[i].0[t] <= HANDS[t] * 1.02 || can[j].0[t] >= 0.95 * can[i].0[t]) && (0..7).all(|k| can[j].1[k] >= 0.9 * can[i].1[k]);
-            if let Some(j) = (0..i).find(|&j| enough(j)) {
+            if let Some(j) = (0..i).find(|&j| does_as_well(&can[j], &can[i])) {
                 depth[v[i] as usize] = depth[v[j] as usize];
             }
         }

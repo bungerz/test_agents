@@ -124,7 +124,7 @@ pub struct World {
     #[serde(skip)]
     pub about: Vec<Vec<(DesignId, bool, u32)>>,
     /// how much is made of each fine thing, by part of the land
-    pub rares: crate::luck::FastMap<(u16, DesignId), f32>,
+    pub rares: crate::heads::Rares,
     pub hard_wood: DesignId,
     pub soft_wood: DesignId,
     pub charcoal: DesignId,

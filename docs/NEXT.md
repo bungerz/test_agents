@@ -18,7 +18,7 @@ Grow a civilisation from a few people who only gather food and move when hungry.
 
 | Where | What |
 |---|---|
-| `world/src` `matter` `things` `acts` `facts` | heat and stone, what things can do, what hands can do, 55 facts of nature |
+| `world/src` `matter` `things` `acts` `facts` | heat and stone, what things can do, what hands can do, 56 facts of nature |
 | `land` `life` `body` `place` `ills` | map, seasons, plants, animals, sown ground, bodies, sickness |
 | `people` `ideas` `plan` `heads` `habits` `marks` | persons, homes, ways of making things, planning, noticing and trying, habits, signs |
 | `deal` `pact` `force` | swapping and owing, agreements and groups, taking by force |

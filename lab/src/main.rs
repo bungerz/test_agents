@@ -595,7 +595,7 @@ fn sources(w: &mut world::world::World) {
 /// Height and names, as the watcher sees them.
 fn look(w: &mut world::world::World) {
     let h = watch::height(w);
-    println!("year {}: {} people | storeys {} ({}) | ways {} | layers {} | acting as one {} | energy {:.0} kcal a day", h.year, h.people, h.storeys, h.top, h.ways, h.layers, h.as_one, h.energy);
+    println!("year {}: {} people | tall {} | storeys {} ({}) | ways {} | layers {} | acting as one {} | energy {:.0} kcal a day", h.year, h.people, h.tall, h.storeys, h.top, h.ways, h.layers, h.as_one, h.energy);
     for n in watch::names(w) {
         println!("  {} {:<30} {}", if n.fits { "YES" } else { " no" }, n.name, n.how);
     }
@@ -1326,6 +1326,22 @@ fn days() {
             println!("    has {:>6.1} of {:>6.1}, gain {:>6.1} hours a month, cost {:>6.1} hours: {}", h.has(x.d), x.n, x.gain, x.cost, w.n.name(x.d).chars().take(130).collect::<String>());
         }
     }
+    // How full are heads, and with what?
+    let mut fill = [0usize; 6];
+    let (mut ways, mut strong, mut grown, mut home) = (0, 0, 0, 0);
+    for h in w.alive() {
+        home += h.ways.len();
+        for &p in &h.who {
+            let p = &w.people[p as usize];
+            if (w.month - p.born) / 12 >= 18 {
+                grown += 1;
+                ways += p.ways.len();
+                strong += p.ways.iter().filter(|x| x.1 == 255).count();
+                fill[(p.ways.len() * 5 / world::people::HEAD).min(5)] += 1;
+            }
+        }
+    }
+    println!("a grown head holds {:.0} ways on average, {:.0} of them in use (room for {}); fullness by fifths, last one full: {:?} of {grown}; a home knows {:.0}", ways as f32 / grown as f32, strong as f32 / grown as f32, world::people::HEAD, fill, home as f32 / w.alive().count() as f32);
     println!("finery {:.2} on average, seen around them {:.2}; wishes for each home {:.1}, gain {:.1} hours a month, cost {:.0} hours, already there {:.0}%", hs.iter().map(|h| w.finery(h)).sum::<f32>() / m, mean(&|h| h.seen_fine), mean(&|h| h.plan.wish.len() as f32),
         mean(&|h| h.plan.wish.iter().map(|x| x.gain).sum::<f32>()), mean(&|h| h.plan.wish.iter().map(|x| x.cost).sum::<f32>()), 100.0 * mean(&|h| h.plan.wish.iter().filter(|x| h.has(x.d) >= x.n * 0.9).count() as f32 / h.plan.wish.len().max(1) as f32));
     let mut n: std::collections::HashMap<u32, (u32, f32, f32)> = Default::default();
