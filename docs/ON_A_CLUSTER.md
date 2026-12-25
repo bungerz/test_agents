@@ -1,6 +1,6 @@
 # Growing worlds on a cluster
 
-For any cluster that uses Slurm. One file does everything: `cluster/start.sh`. Only processors are used, one core for each world.
+For any cluster that uses Slurm. One file does everything: `cluster/start.sh`. Only worth it for a version whose rules have stood still for a whole round (see NEXT.md). Only processors are used, one core for each world.
 
 On the login node, once:
 

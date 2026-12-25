@@ -140,7 +140,9 @@ impl World {
         let years = stays as f32 / 12.0;
         s(F::SeedsGrow, 0.0015 * yes(tr.seeds) * (1.0 + years.min(5.0)));
         s(F::WaterGrows, 0.001 * yes(tr.seeds) + 0.004 * yes(tr.craft[TEND] > 0.0));
-        s(F::BareGrows, 0.0012 * yes(used(Task::Dig) > 5.0) + 0.01 * yes(tr.craft[TEND] > 0.0 || tr.craft[BREAK_GROUND] > 0.0));
+        // Seeds spilled around a home where people dig come up thicker there than out in the wild: as plain to see as that seeds grow at all.
+        let spilled = 0.0015 * yes(tr.seeds && has(k, F::SeedsGrow)) * (1.0 + years.min(5.0)) * (used(Task::Dig) / 20.0).min(1.0);
+        s(F::BareGrows, 0.0012 * yes(used(Task::Dig) > 5.0) + spilled + 0.01 * yes(tr.craft[TEND] > 0.0 || tr.craft[BREAK_GROUND] > 0.0));
         s(F::FeedSoil, 0.002 * yes(tr.craft[TEND] > 0.0) + 0.003 * yes(!h.herd.is_empty() && tr.craft[TEND] > 0.0));
         s(F::LikeParents, 0.003 * yes(!h.herd.is_empty() || tr.craft[TEND] > 0.0));
         s(F::FedStay, 0.0008 * yes(tr.meat) * (1.0 + years.min(3.0)));

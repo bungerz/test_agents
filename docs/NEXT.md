@@ -75,10 +75,22 @@ Nearly every answer was a mistake of mine that stood between people and somethin
 | People looked for the last crumb of the month and crossed off their own crop | five sixths of the harvest was left on the fields |
 | A part cut with a better tool counted as another thing than the one a way asked for | better tools made people forget what they could build. Height was held at 6 to 8 storeys. After the repair: 10 and 11 within 25 years |
 
-Since the last repair four new worlds are growing from year 0. Look at next, in this order:
+## Round 1: the rules stand still
 
-1. Do people grow past 30,000, and does height follow? If numbers rise and height does not, the reason above is wrong.
-2. `lab climb` on the best worlds, then the first real use of `lab remove`.
-3. *Kept*, *Next problem* and the staged scenes of a group that changes its goal, splits and outlives its founders.
-4. **More of real nature** above about 15 storeys: steam that pushes, lenses, magnets, acids, springs. Not before worlds get near it.
-5. Then rounds (step 5): many futures, proof by four sets of 20 futures, one separate reviewer after each round, a short plain report, the page.
+Between 24 and 25 December the rules of the world were changed about 35 times, and in step 4 no version ever ran longer than 500 years. Worlds that are thrown away every few hours show mistakes in the program, but not what a people does in the long run. So from the version of 25 December, 06:45 UTC on:
+
+1. **Nothing in `world/src` or `world/data` changes while a round runs.** What looks wrong goes on the list below. Only a mistake that makes the world impossible (things from nothing, a crash) ends a round early, and then all its worlds start again.
+2. Four small lands (`--size 12`, seeds 1 to 4) grow with this version to year 1,500 or further.
+3. Then everything on the list is weighed together, by one question: what holds back the climb most? At most a few changes, all at once, facts of nature or abilities of the head only. Then the next round.
+4. **Many worlds on a big computer** (`ON_A_CLUSTER.md`) only make sense for a version that has stood for a whole round and has a question that needs many worlds: how often does a step come, and did A make B possible?
+
+What the worlds before showed (version `091643e`, four small lands, 400 to 500 years): 15 to 16, 13 to 14, 11 and 10 storeys. World 4 held 15 to 16 from year 150 to 500 with about 4,000 hungry people, no farming, iron tools and hand mills. Height does not follow numbers.
+
+### To weigh after round 1
+
+- Lifted water has no use, though people can build what lifts it. In nature it brings river water to fields that lie higher, and keeps deep mines dry.
+- Ore costs the same to dig at any depth. In nature, deep ore is harder to reach, and below the water table pits fill up.
+- The best tools stay with one to three homes, though neighbours would gain by them. Do they not see them, or can nobody afford them?
+- Of 1,078 homes in world 4 nobody ever noticed that dung feeds the soil or that sickness jumps between people.
+- After that: saltpetre, magnets, lenses, medicine.
+- `lab climb` and the first real use of `lab remove`; *Kept* and *Next problem*; one separate reviewer; the page with new worlds.
