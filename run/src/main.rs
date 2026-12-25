@@ -50,7 +50,7 @@ fn main() {
         Some("look") => {}
         _ => { println!("{HELP}"); return; }
     }
-    let opts = Opts { tries: arg("tries", 2.0) as f32, mixed_up: arg("mixed", 0.0) as u64, words: arg("words", 1.0) > 0.0, ideas: arg("ideas", 1.0) > 0.0, ..Opts::default() };
+    let opts = Opts { tries: arg("tries", 2.0) as f32, mixed_up: arg("mixed", 0.0) as u64, words: arg("words", 1.0) > 0.0, ideas: arg("ideas", 1.0) > 0.0, lands: arg("lands", 1.0) as u8, ..Opts::default() };
     let mut w = if let Some(f) = text("--load") { let mut w = World::load(&f).unwrap(); w.s.opts = opts; w } else { World::new(arg("seed", 1.0) as u64, arg("size", 48.0) as usize, arg("bands", 20.0) as usize, opts) };
     let every = arg("every", 50.0) as i32;
     let t = Instant::now();
@@ -88,7 +88,7 @@ fn main() {
 /// Lets a world live. Every 100 years it is saved, with its report beside it, so nothing is lost if the machine stops.
 fn grow(old: Option<World>, dir: &str) {
     let seed = arg("seed", 1.0) as u64;
-    let mut w = old.unwrap_or_else(|| { let mut w = World::new(seed, arg("size", 48.0) as usize, arg("bands", 20.0) as usize, Opts::default()); w.book.version = env!("WORLD_VERSION").into(); w });
+    let mut w = old.unwrap_or_else(|| { let mut w = World::new(seed, arg("size", 48.0) as usize, arg("bands", 20.0) as usize, Opts { lands: arg("lands", 1.0) as u8, ..Opts::default() }); w.book.version = env!("WORLD_VERSION").into(); w });
     if w.book.version != env!("WORLD_VERSION") { println!("This world was grown by version {}, this program is version {}: histories of two versions must not be mixed. Stopped.", w.book.version, env!("WORLD_VERSION")); return; }
     std::fs::create_dir_all(dir).unwrap();
     let file = format!("{dir}/world-{}", w.s.seed);

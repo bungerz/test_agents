@@ -124,6 +124,8 @@ pub struct Home {
     pub spoilt: f32,
     /// layers of clothing each of them wears
     pub worn: f32,
+    /// how cold it is where they live, over the year and at its worst, and how wet
+    pub sky: [f32; 3],
     /// what they were trying when something stood in the way, and what they set out to do next
     pub stuck: Option<(Try, Why, u8)>,
     pub next: Option<(Try, u8)>,

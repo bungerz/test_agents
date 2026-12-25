@@ -34,7 +34,7 @@ It prints a line every 50 years and saves the world and its report every 100 yea
 ./target/release/run grow --load worlds/world-1501.bin --years 500 --dir worlds
 ```
 
-`--size` is the width of the map in squares of 10 km, `--bands` the number of groups of about ten people it starts with. Smaller maps are quicker: `--size 16 --bands 12` instead of the usual `--size 48 --bands 20`. A program uses all processors. If you grow several worlds at once, give each its share, for example `RAYON_NUM_THREADS=2` in front of the command.
+`--size` is the width of the map in squares of 10 km, `--bands` the number of groups of about ten people it starts with. `--lands 4` makes four lands with sea between them (usual is 1). Smaller maps are quicker: `--size 16 --bands 12` instead of the usual `--size 48 --bands 20`. A program uses all processors. If you grow several worlds at once, give each its share, for example `RAYON_NUM_THREADS=2` in front of the command.
 
 **3. Read.** The report is `worlds/world-1501.md`. It is written by the program in plain words. Read it from top to bottom, above all "What did not come".
 

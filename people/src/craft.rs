@@ -278,21 +278,35 @@ pub fn use_up(sq: &mut Square, h: &mut Home, take: &[(DesignId, f32)], n: f32) {
 
 /// How much trouble it is, in hours a season, to be without anything for this use. These are troubles of the body.
 /// `y`: how much they would have.
-pub fn trouble(s: &Shared, p: &Place, h: &Home, u: usize, y: f32) -> f32 {
+pub fn trouble(s: &Shared, h: &Home, u: usize, y: f32) -> f32 {
     let m = h.mouths(s.now).max(0.5);
-    let year = (0..4).map(|q| p.cold[q]).sum::<f32>() / 4.0;
-    let worst = p.cold.iter().fold(0.0f32, |a, b| a.max(*b));
+    let [year, worst, rain] = h.sky;
     match u {
         WEAR => m * (15.0 * worst + 36.0 * year) * (1.0 - (y / (1.6 * (0.2 + worst))).min(1.0)),
-        ROOF => m * (9.0 + 15.0 * (p.rain / 800.0).min(2.0) + 12.0 * worst) * (1.0 - (y / (4.0 * m)).min(1.0)),
+        ROOF => m * (9.0 + 15.0 * (rain / 800.0).min(2.0) + 12.0 * worst) * (1.0 - (y / (4.0 * m)).min(1.0)),
         // What spoils has to be found again.
         KEEP => (h.spoilt / h.margin.max(300.0)).min(200.0) * (1.0 - (y / (150.0 * m)).min(1.0)),
         COOK => m * 6.0 * (1.0 - (y / (2.0 * m)).min(1.0)),
         _ => 0.0,
     }
 }
+impl Home {
+    /// Hours of trouble one more thing of this kind would spare them in a season, if it is as good as they are told.
+    pub fn easier(&self, s: &Shared, u: usize, d: DesignId, y: f32) -> f32 {
+        let (now, then) = if u == WEAR {
+            // It goes to whoever has nothing on, or takes the place of something thinner.
+            let heads = enough(self, s.now, WEAR).max(1.0);
+            let have: f32 = self.items.iter().filter(|i| self.know.iter().any(|k| k.way == Way::Use(WEAR as u8, i.d))).map(|i| i.n).sum();
+            (self.worn, self.worn + if have < heads { y } else { (y - self.worn).max(0.0) } / heads)
+        } else {
+            if self.has(d) { return 0.0; }
+            (self.speed[u], y.max(self.speed[u]))
+        };
+        trouble(s, self, u, now) - trouble(s, self, u, then)
+    }
+}
 /// How many of these they have use for at once.
-fn enough(h: &Home, now: i32, u: usize) -> f32 {
+pub fn enough(h: &Home, now: i32, u: usize) -> f32 {
     if u == WEAR { h.who.iter().filter(|p| p.age(now) > 1.0).count() as f32 } else { 1.0 }
 }
 
@@ -324,7 +338,7 @@ pub fn make_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32) {
             let (gain, count) = if u < TASKS {
                 (h.work[u] * (1.0 - h.speed[u] / y) + h.wish[u] * (y / (h.speed[u] + y) - 0.45), 1.0)
             } else if u <= COOK {
-                (trouble(s, &sq.place, h, u, h.speed[u] * if u == WEAR { have / most } else { 1.0 }) - trouble(s, &sq.place, h, u, y), (most - have).max(1.0))
+                (trouble(s, h, u, h.speed[u] * if u == WEAR { have / most } else { 1.0 }) - trouble(s, h, u, y), (most - have).max(1.0))
             } else {
                 (h.wish[u] * 0.2, 1.0)
             };
@@ -358,22 +372,29 @@ pub fn make_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32) {
         refresh(s, &sq.place, h);
     }
 }
-/// Somebody here would be glad of a thing they know how to make. With time left they make one more.
+/// Others would be glad of things they know how to make. With time left they make some, first what saves the others most
+/// for each hour it takes. What nobody took last time still lies there: that many fewer.
 pub fn make_for(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32) {
-    let Some((d, good)) = h.social.wanted.take() else { return };
-    let thought = about(s, sq, h, d);
-    if thought > (*left * 0.3).min(good) { return; }
-    let c = cost(s, sq, h, d, 6, None);
-    remember_cost(h, d, c);
-    if c > (*left * 0.5).min(good) { return; }
-    let mut take = vec![];
-    cost(s, sq, h, d, 6, Some(&mut take));
-    use_up(sq, h, &take, 1.0);
-    *left -= c;
-    h.used += c;
-    note_work(s, h, d, 1.0);
-    h.add_item(d, 1.0);
-    refresh(s, &sq.place, h);
+    let mut wanted: Vec<(f32, DesignId, f32, u8)> = std::mem::take(&mut h.social.wanted).into_iter().map(|(d, good, n)| (good / about(s, sq, h, d).max(0.1), d, good, n)).collect();
+    wanted.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap().then(a.1.cmp(&b.1)));
+    for (_, d, good, n) in wanted {
+        if about(s, sq, h, d) > (*left * 0.5).min(good) { continue; }
+        let c = cost(s, sq, h, d, 6, None);
+        remember_cost(h, d, c);
+        if c > good { continue; }
+        let own = if h.best[WEAR] == d { enough(h, s.now, WEAR) } else if h.best.contains(&d) { 1.0 } else { 0.0 };
+        let lie = (h.items.iter().find(|x| x.d == d).map_or(0.0, |x| x.n) - own).max(0.0);
+        let n = (n as f32 - lie).min((*left * 0.5 / c.max(0.1)).floor());
+        if n < 1.0 { continue; }
+        let mut take = vec![];
+        cost(s, sq, h, d, 6, Some(&mut take));
+        use_up(sq, h, &take, n);
+        *left -= c * n;
+        h.used += c * n;
+        note_work(s, h, d, n);
+        h.add_item(d, n);
+    }
+    if h.stale { refresh(s, &sq.place, h); }
 }
 /// Remember which kinds of work went into making this, so that better tools for them are worth something.
 fn note_work(s: &Shared, h: &mut Home, d: DesignId, n: f32) {
@@ -441,7 +462,7 @@ pub fn try_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, l: 
         // What troubles them most, or anything at all.
         let mut w = [0.0f32; USES];
         for u in 0..USES {
-            w[u] = 1.0 + h.wish[u] * 0.5 + if u < TASKS { h.work[u] } else if u <= COOK { trouble(s, &sq.place, h, u, h.speed[u]) } else { 0.0 };
+            w[u] = 1.0 + h.wish[u] * 0.5 + if u < TASKS { h.work[u] } else if u <= COOK { trouble(s, h, u, h.speed[u]) } else { 0.0 };
         }
         let total: f32 = w.iter().sum();
         let mut x = l.unit() * total;
@@ -690,7 +711,7 @@ pub fn come_across(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, l:
         t.with = h.items.iter().map(|i| i.d).find(|&d| matches!(s.nature.t.get(d).shape, Shape::Piece { form: Form::Lump, .. })).unwrap_or(NONE);
     }
     let mut w = 0;
-    for u in 0..=COOK { if (if u < TASKS { h.work[u] } else { trouble(s, &sq.place, h, u, h.speed[u]) }) > (if w < TASKS { h.work[w] } else { trouble(s, &sq.place, h, w, h.speed[w]) }) && l.chance(0.7) { w = u; } }
+    for u in 0..=COOK { if (if u < TASKS { h.work[u] } else { trouble(s, h, u, h.speed[u]) }) > (if w < TASKS { h.work[w] } else { trouble(s, h, w, h.speed[w]) }) && l.chance(0.7) { w = u; } }
     if s.nature.known(&t).is_some() { if matches!(s.nature.known(&t), Some(Ok(_))) { see(s, sq, h, &t, w, left, l, true); } } else { sq.asked.push(t); }
 }
 

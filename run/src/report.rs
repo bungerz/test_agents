@@ -46,8 +46,18 @@ pub fn write(w: &World) -> String {
             Event::Field { plant, homes } => writeln!(s, "- **Year {y}**: {homes} homes have sown {} and harvested it.", w.s.kinds.plants[*plant as usize].name),
             Event::Herd { kind, homes } => writeln!(s, "- **Year {y}**: {homes} homes keep {}.", w.s.kinds.beasts[*kind as usize].name),
             Event::Group { id, people, squares, parts } => writeln!(s, "- **Year {y}**: the {} are {people} people in {}{}.", name(*id), many(*squares, "square"), if *parts > 0 { format!(", with {} in them", many(*parts, "smaller group")) } else { String::new() }),
+            Event::First { .. } => Ok(()),
             Event::Say { say, homes, by } => writeln!(s, "- **Year {y}**, {homes} homes keep to this, first said by {}: \"{}\"", name(*by), say.text()),
         };
+    }
+    let _ = writeln!(s, "\n## Whether new things keep coming\n\nCounted is every look of a thing, for one use, that at least ten homes had for the first time anywhere. Other stuff in the same form counts as new here.\n\n| Years | New | In use at the end of it |\n|---|---|---|");
+    let first: Vec<(i32, usize, DesignId, u8)> = b.events.iter().filter_map(|(y, e)| if let Event::First { of, d, land } = e { Some((*y, *of as usize, *d, *land)) } else { None }).collect();
+    for c in 0..(p.year + 99) / 100 { let _ = writeln!(s, "| {} to {} | {} | {} |", c * 100 + 1, (c * 100 + 100).min(p.year), first.iter().filter(|x| (x.0 - 1) / 100 == c).count(), b.pages.iter().filter(|x| (x.year - 1) / 100 == c).last().map_or(0, |x| x.kinds)); }
+    if first.iter().any(|x| x.0 > 600) { let _ = writeln!(s, "\nAfter the year 600:\n"); for (y, u, d, land) in first.iter().filter(|x| x.0 > 600) { let _ = writeln!(s, "- new in {y}, {}: {}{}", USE_NAMES[*u], thing(*d), if p.lands.len() > 1 { format!(" (land {})", land + 1) } else { String::new() }); } }
+
+    if p.lands.len() > 1 || p.crossed > 0.0 {
+        let _ = writeln!(s, "\n## The lands and the sea\n\n| Year | People by land | Homes that can cross | Trips a year | Drowned a year |\n|---|---|---|---|---|");
+        for (i, x) in b.pages.iter().enumerate() { if i % every == 0 || i + 1 == b.pages.len() { let _ = writeln!(s, "| {} | {} | {} | {:.1} | {:.2} |", x.year, x.lands.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(", "), pct(x.boats), x.crossed * x.people as f32, x.drowned * x.people as f32); } }
     }
     let _ = writeln!(s, "\n## How they do things now\n\n| What for | What most of them use | Better than bare hands |\n|---|---|---|");
     let homes: Vec<_> = w.homes().collect();
@@ -91,6 +101,8 @@ pub fn write(w: &World) -> String {
 
     let _ = writeln!(s, "\n## What changes hands\n");
     let _ = writeln!(s, "For each 100 people and year: {:.1} swaps, {:.1} things given.", 100.0 * p.swaps, 100.0 * p.things);
+    let top = b.pages.iter().max_by(|a, b| a.quarter.partial_cmp(&b.quarter).unwrap()).unwrap();
+    let _ = writeln!(s, "\nFor things they gave away {} of the homes get at least a quarter of what they eat, and {} at least half. Most ever: {} in the year {}.\n", pct(p.quarter), pct(p.half), pct(top.quarter), top.year);
     let mut c: std::collections::BTreeMap<DesignId, (u32, u32, f32)> = Default::default();
     for h in &homes { for &(d, hours) in &h.social.passes {
         let e = c.entry(d).or_default();

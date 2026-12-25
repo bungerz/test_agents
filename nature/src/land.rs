@@ -47,7 +47,16 @@ pub struct Land {
     pub h: usize,
     pub sq: Vec<Square>,
     pub stones: Vec<Vec<Deposit>>,
+    /// how many lands with a nature of their own lie here, and to which of them each square belongs
+    pub lands: u8,
+    pub part: Vec<u8>,
+    /// squares that one can walk to from each other have the same number here (0: sea)
+    pub isle: Vec<u16>,
+    /// from the shore of each square: other shores in sight across the water that cannot be reached on foot
+    pub across: Vec<Vec<u32>>,
 }
+/// How many squares of sea one can see across.
+const SIGHT: f32 = 3.0;
 
 pub const ROCKS: [&str; 7] = ["granite", "lava", "chalk", "sand", "mud", "dry", "river"];
 
@@ -83,7 +92,9 @@ impl Bumps {
 }
 
 impl Land {
-    pub fn new(seed: u64, w: usize, h: usize, m: &Matter) -> Self {
+    /// `lands`: 1 for one land where everything can grow and lie everywhere. More: straits between them, and what lives and
+    /// lies in one need not be found in another.
+    pub fn new(seed: u64, w: usize, h: usize, m: &Matter, lands: u8) -> Self {
         let b = |k: u64| Bumps::new(crate::luck::stir(seed ^ k.wrapping_mul(0x5851_F42D)));
         let (hills, wet, warm, soil) = (b(1), b(2), b(3), b(4));
         let mut l = Luck::new(seed, 0, 0, 1);
@@ -103,6 +114,27 @@ impl Land {
         let top = *sorted.last().unwrap();
         for v in &mut raw {
             *v = (*v - sea) / (top - sea);
+        }
+        // Which land is it? The nearest middle, with crooked borders. Along the borders runs the sea.
+        let lands = lands.max(1);
+        let mut part = vec![0u8; w * h];
+        if lands > 1 {
+            let mut l = Luck::new(seed, 0, 0, 30);
+            let cols = (lands as f32).sqrt().ceil() as usize;
+            let rows = (lands as usize).div_ceil(cols);
+            let mid: Vec<(f32, f32)> = (0..lands as usize).map(|k| ((((k % cols) as f32 + l.between(0.3, 0.7)) / cols as f32) * w as f32, (((k / cols) as f32 + l.between(0.3, 0.7)) / rows as f32) * h as f32)).collect();
+            let (bx, by) = (b(31), b(32));
+            for i in 0..w * h {
+                let (x, y) = ((i % w) as f32, (i / w) as f32);
+                let (x, y) = (x + (bx.get(x, y, size / 5.0, 3) - 0.5) * size * 0.25, y + (by.get(x, y, size / 5.0, 3) - 0.5) * size * 0.25);
+                let far = |k: usize| (mid[k].0 - x).powi(2) + (mid[k].1 - y).powi(2);
+                part[i] = (0..mid.len()).min_by(|&a, &b| far(a).partial_cmp(&far(b)).unwrap()).unwrap() as u8;
+            }
+            for i in 0..w * h {
+                let (x, y) = ((i % w) as i32, (i / w) as i32);
+                let edge = (0..9).any(|k| { let (a, b) = (x + k % 3 - 1, y + k / 3 - 1); a >= 0 && b >= 0 && a < w as i32 && b < h as i32 && part[b as usize * w + a as usize] > part[i] });
+                if edge { raw[i] = raw[i].min(-0.01); }
+            }
         }
         let lat_warm = l.between(10.5, 15.5); // a temperate to warm part of the Earth
         let mut sq: Vec<Square> = (0..w * h)
@@ -161,7 +193,8 @@ impl Land {
             }
             s.soil = (s.soil * (1.0 - s.steep / 1800.0).max(0.25) + if s.river > 2.0 { 0.15 } else { 0.0 }).clamp(0.1, 1.2);
         }
-        // Rocks: each kind lies in broad patches.
+        // Rocks: each kind lies in broad patches. What is not common everywhere is missing in some lands altogether.
+        let has = Self::natives(seed, 33, lands, m.raw.len(), 0.6);
         let kinds: Vec<Bumps> = (0..7).map(|k| b(100 + k)).collect();
         let mut stones = vec![vec![]; w * h];
         for i in 0..w * h {
@@ -186,13 +219,56 @@ impl Land {
                 // Clay and sand turn up nearly everywhere in small amounts.
                 let here = r >> k & 1 == 1;
                 let spare = !here && (p.rock == "mud" || p.rock == "sand") && common && l.chance(0.6);
-                if (here && (common || l.chance(p.share))) || spare {
+                let there = (here && (common || l.chance(p.share))) || spare;
+                if there && (common || has[part[i] as usize][n]) {
                     let f = (l.bell() * 0.8).exp() * if spare { 0.02 } else { 1.0 };
                     stones[i].push(Deposit { raw: n as u16, top: p.near_top * f * KM2 / 25.0, deep: p.deep * f * KM2 / 25.0 });
                 }
             }
         }
-        Land { w, h, sq, stones }
+        let mut land = Land { w, h, sq, stones, lands, part, isle: vec![0; w * h], across: vec![vec![]; w * h] };
+        land.shores();
+        land
+    }
+    /// By land: which of so many kinds are found there. Every kind is found somewhere.
+    pub fn natives(seed: u64, tag: u64, lands: u8, kinds: usize, share: f32) -> Vec<Vec<bool>> {
+        let mut has = vec![vec![true; kinds]; lands as usize];
+        if lands < 2 { return has; }
+        let mut l = Luck::new(seed, 0, 0, tag);
+        for k in 0..kinds {
+            for h in &mut has { h[k] = l.chance(share); }
+            if has.iter().all(|h| !h[k]) { let a = l.below(lands as usize); has[a][k] = true; }
+        }
+        has
+    }
+    fn shores(&mut self) {
+        let mut next = 0u16;
+        for i in 0..self.sq.len() {
+            if !self.sq[i].land || self.isle[i] > 0 { continue; }
+            next += 1;
+            let mut todo = vec![i];
+            self.isle[i] = next;
+            while let Some(a) = todo.pop() {
+                let v: Vec<usize> = self.near(a).filter(|&b| self.isle[b] == 0).collect();
+                for b in v { self.isle[b] = next; todo.push(b); }
+            }
+        }
+        let far = SIGHT as i32;
+        for i in 0..self.sq.len() {
+            if !self.sq[i].land { continue; }
+            let (x, y) = ((i % self.w) as i32, (i / self.w) as i32);
+            for dy in -far..=far {
+                for dx in -far..=far {
+                    let (a, b) = (x + dx, y + dy);
+                    if a < 0 || b < 0 || a >= self.w as i32 || b >= self.h as i32 || ((dx * dx + dy * dy) as f32) > SIGHT * SIGHT { continue; }
+                    let j = b as usize * self.w + a as usize;
+                    if !self.sq[j].land || self.isle[j] == self.isle[i] { continue; }
+                    // Nothing but water on the way.
+                    let clear = (1..6).all(|k| { let f = k as f32 / 6.0; let c = (y as f32 + dy as f32 * f).round() as usize * self.w + (x as f32 + dx as f32 * f).round() as usize; c == i || c == j || !self.sq[c].land });
+                    if clear { self.across[i].push(j as u32); }
+                }
+            }
+        }
     }
 
     /// The land squares next to this one.
@@ -224,5 +300,33 @@ impl Land {
         let v = if s.river > 0.4 { (0.8 + (s.steep / 250.0).min(1.7)) * (s.river / 5.0).min(1.0).powf(0.3) } else { 0.0 };
         let wind = if s.coast { 6.5 } else { 3.6 + s.open * 1.2 + (s.height / 1500.0).min(1.0) };
         (500.0 * v.powi(3) * 0.25, 0.6 * wind.powi(3) * 0.2)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::acts::Nature;
+    use crate::life::{Kinds, Life};
+
+    /// With several lands there is sea between any two of them, each has something the others lack, and nothing is missing everywhere.
+    #[test]
+    fn lands_lie_apart_and_differ() {
+        let mut n = Nature::new();
+        let k = Kinds::new(&mut n.m);
+        for seed in 1..9 {
+            let l = Land::new(seed, 32, 32, &n.m, 4);
+            for i in 0..l.sq.len() {
+                if l.sq[i].land { for j in l.near(i) { assert_eq!(l.part[i], l.part[j]); } }
+                for &j in &l.across[i] { assert!(l.isle[i] != l.isle[j as usize] && l.km(i, j as usize) >= 2.0 * SIDE && l.across[j as usize].contains(&(i as u32)) ); }
+            }
+            assert!(l.across.iter().any(|x| !x.is_empty()));
+            let life = Life::new(&k, &l, seed);
+            let grows = |p: usize, x: usize| (0..l.sq.len()).any(|i| l.part[i] == p as u8 && life.plant_fit[i * life.npl + x] > 0.0);
+            assert!((0..k.plants.len()).any(|x| grows(0, x) != grows(1, x)));
+            for has in [Land::natives(seed, 34, 4, 30, 0.5)] { assert!((0..30).all(|x| has.iter().any(|h| h[x]))); }
+        }
+        // One land is what it always was: everything can be anywhere.
+        assert!(Land::natives(1, 34, 1, 30, 0.5)[0].iter().all(|x| *x));
     }
 }

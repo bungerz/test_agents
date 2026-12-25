@@ -34,6 +34,8 @@ pub enum Event {
     /// a group grew past 100, 300, 1000 … people
     Group { id: Gid, people: u32, squares: u32, parts: u32 },
     Say { say: Say, homes: u32, by: Id },
+    /// for the first time anywhere at least ten homes use something that looks like this for this
+    First { of: u8, d: DesignId, land: u8 },
 }
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Page {
@@ -60,6 +62,16 @@ pub struct Page {
     pub marked: f32,
     pub read: f32,
     pub with_marks: f32,
+    /// trips over the water and drowned, for each person in a year; share of homes with something that crosses it
+    pub crossed: f32,
+    pub drowned: f32,
+    pub boats: f32,
+    /// share of homes that get at least a quarter of what they eat, and at least half, for things they gave away
+    pub quarter: f32,
+    pub half: f32,
+    /// how many looks of things, each for one use, at least ten homes use now; people by land
+    pub kinds: u32,
+    pub lands: Vec<u32>,
     pub groups: u32,
     pub largest: u32,
     pub largest_id: Gid,
@@ -73,6 +85,7 @@ pub struct Book {
     pub pages: Vec<Page>,
     pub events: Vec<(i32, Event)>,
     top: Vec<DesignId>,
+    first: std::collections::BTreeSet<(u8, DesignId)>,
     seen_works: [bool; works::WORKS],
     seen_fields: u32,
     seen_herds: u32,
@@ -98,9 +111,18 @@ impl World {
             fed: mean(&|h| h.fed), spare: mean(&|h| h.spare), cold: mean(&|h| h.cold), died: l.died as f32 / lives, work: l.used / lives, kcal_hour: l.kcal / l.food_hours.max(1.0), field: l.field / l.kcal.max(1.0),
             took: l.deals.took as f32 / lives, answered: l.deals.answered as f32 / (l.deals.took as f32).max(1.0), killed: l.deals.killed as f32 / lives, filled: l.deals.filled / l.deals.lack.max(1.0), things: l.deals.things as f32 / lives, swaps: l.deals.swaps as f32 / lives, toil: l.deals.toil / lives,
             marked: l.marked as f32 / lives, read: l.read as f32 / lives, with_marks: mean(&|h| !h.rows.is_empty() as u8 as f32),
+            crossed: l.crossed as f32 / lives, drowned: l.drowned as f32 / lives, boats: mean(&|h| crate::world::crosses(h) as u8 as f32),
+            quarter: mean(&|h| (earned(self, h) >= 0.25) as u8 as f32), half: mean(&|h| (earned(self, h) >= 0.5) as u8 as f32), kinds: 0,
+            lands: (0..self.s.land.lands).map(|k| homes.iter().filter(|h| self.s.land.part[h.sq as usize] == k).map(|h| h.who.len() as u32).sum()).collect(),
             groups: self.s.groups.values().filter(|g| g.lives()).count() as u32, largest: big.map_or(0, |g| g.people), largest_id: big.map_or(0, |g| g.id), works: std::array::from_fn(|k| self.sq.iter().filter(|s| s.done[k] > 0.5).count() as u32),
             better: (0..USES).map(|u| mean(&|h| (h.speed[u] / without(u)).max(1.0))).collect(),
         });
+        // What at least ten homes take for something, by how it looks.
+        let mut c: BTreeMap<(u8, DesignId), (u32, u8)> = Default::default();
+        for h in &homes { for u in 0..USES - 1 { if h.best[u] != NONE && h.speed[u] > without(u) * 1.05 && (u >= TASKS || h.work[u] > 1.0) { let e = c.entry((u as u8, self.s.nature.t.look(h.best[u]))).or_insert((0, self.s.land.part[h.sq as usize])); e.0 += 1; } } }
+        c.retain(|_, x| x.0 >= 10);
+        if let Some(p) = book.pages.last_mut() { p.kinds = c.len() as u32; }
+        for ((of, d), (_, land)) in c { if book.first.insert((of, d)) { book.events.push((year, Event::First { of, d, land })); } }
         // What they take for each use.
         if book.top.is_empty() { book.top = vec![NONE; USES]; }
         for u in 0..USES {
@@ -146,6 +168,8 @@ impl World {
         self.book = book;
     }
 }
+/// Which part of what they eat they get for things they gave away, lately.
+fn earned(w: &World, h: &Home) -> f32 { h.social.earned / (h.mouths(w.s.now).max(0.3) * 198_000.0) }
 /// How this thing is made here, step by step, going by what one home knows. The last step is the thing itself.
 pub fn steps(w: &World, h: &Home, d: DesignId, out: &mut Vec<DesignId>) -> usize {
     if out.contains(&d) || out.len() > 40 { return 0; }

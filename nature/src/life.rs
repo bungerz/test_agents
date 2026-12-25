@@ -266,6 +266,8 @@ impl Life {
         let n = land.sq.len();
         let mut l = Life { np: k.parts.len(), nb: k.beasts.len(), npl: k.plants.len(), ..Default::default() };
         let mut luck = Luck::new(seed, 0, 0, 2);
+        // What lives in one land need not live in another. Fish swim everywhere.
+        let (grow, live) = (Land::natives(seed, 34, land.lands, k.plants.len(), 0.55), Land::natives(seed, 35, land.lands, k.beasts.len(), 0.55));
         for i in 0..n {
             let s = land.sq[i];
             for p in &k.plants {
@@ -289,6 +291,19 @@ impl Life {
                 l.beast_full.push((f * b.per_km2 * KM2).max(0.0));
             }
             l.wood_full.push(if s.land { (1.0 - s.open * 0.93) * KM2 * 1.2e7 * fits(s.warm, (-2.0, 26.0)) } else { 0.0 });
+        }
+        // Where one kind is missing others take its room: a land with fewer kinds is not a poorer one.
+        let plant_kcal: Vec<f32> = (0..l.npl).map(|x| k.parts.iter().filter(|p| p.plant as usize == x).map(|p| p.per_km2 * k.food(p.stuff).cooked).sum()).collect();
+        for here in 0..if land.lands > 1 { land.lands as usize } else { 0 } {
+            let sq: Vec<usize> = (0..n).filter(|&i| land.part[i] as usize == here).collect();
+            let stays = |x: usize| grow[here][x] || k.plants[x].shore;
+            let sum = |all: bool| sq.iter().map(|&i| (0..l.npl).filter(|&x| all || stays(x)).map(|x| l.plant_fit[i * l.npl + x] * plant_kcal[x]).sum::<f32>()).sum::<f32>();
+            let more = (sum(true) / sum(false).max(1.0)).min(4.0);
+            for &i in &sq { for x in 0..l.npl { l.plant_fit[i * l.npl + x] *= if !stays(x) { 0.0 } else if k.plants[x].shore { 1.0 } else { more }; } }
+            let stays = |x: usize| live[here][x] || k.beasts[x].place == 2;
+            let sum = |all: bool| sq.iter().map(|&i| (0..l.nb).filter(|&x| k.beasts[x].place != 2 && (all || stays(x))).map(|x| l.beast_full[i * l.nb + x] * k.beasts[x].young).sum::<f32>()).sum::<f32>();
+            let more = (sum(true) / sum(false).max(1.0)).min(4.0);
+            for &i in &sq { for x in 0..l.nb { l.beast_full[i * l.nb + x] *= if !stays(x) { 0.0 } else if k.beasts[x].place == 2 { 1.0 } else { more }; } }
         }
         l.parts = vec![0.0; n * l.np];
         l.beasts = l.beast_full.clone();
@@ -515,7 +530,7 @@ mod tests {
         let mut n = Nature::new();
         let k = Kinds::new(&mut n.m);
         for seed in 1..=4 {
-            let land = Land::new(seed, 48, 48, &n.m);
+            let land = Land::new(seed, 48, 48, &n.m, 1);
             let mut life = Life::new(&k, &land, seed);
             let sq = land.sq.iter().filter(|s| s.land).count();
             // kcal of wild food that grows in a year on all the land

@@ -11,6 +11,7 @@
 use crate::home::*;
 use crate::mind::*;
 use crate::works;
+use nature::senses::COOK;
 use nature::things::{DesignId, TASKS};
 use crate::world::Shared;
 use nature::luck::Luck;
@@ -230,8 +231,10 @@ pub struct Social {
     pub toil_good: f32,
     pub place: [u64; works::WORKS],
     pub thanks: [f32; works::WORKS],
-    /// a thing somebody here would be glad of, and hours it would save them
-    pub wanted: Option<(DesignId, f32)>,
+    /// things others would be glad of, hours each would save them, and how many of them asked
+    pub wanted: Vec<(DesignId, f32, u8)>,
+    /// kcal they got for things they gave away, a season, lately
+    pub earned: f32,
     /// what somebody gave for such a thing lately, in hours
     pub passes: Vec<(DesignId, f32)>,
     /// Does it hold people back to know what follows? 0: they have no idea (one half). They learn it from themselves, and
@@ -251,6 +254,20 @@ impl Social {
     pub fn learn_from(&mut self, o: &Social, l: &mut Luck) {
         if let Some(x) = l.pick(&o.says) {
             if l.chance(0.4) { self.keep_in_mind(x.0, 0.0); }
+        }
+    }
+    /// Somebody would be glad of such a thing.
+    fn asked_for(&mut self, d: DesignId, hours: f32) {
+        match self.wanted.iter_mut().find(|x| x.0 == d) {
+            Some(x) => { x.1 += (hours - x.1) / (x.2 as f32 + 1.0); x.2 = x.2.saturating_add(1); }
+            None => {
+                if self.wanted.len() >= 6 {
+                    let i = (0..6).min_by(|&a, &b| (self.wanted[a].1 * self.wanted[a].2 as f32).partial_cmp(&(self.wanted[b].1 * self.wanted[b].2 as f32)).unwrap()).unwrap();
+                    if self.wanted[i].1 * self.wanted[i].2 as f32 > hours { return; }
+                    self.wanted.swap_remove(i);
+                }
+                self.wanted.push((d, hours, 1));
+            }
         }
     }
     pub fn keep_in_mind(&mut self, say: Say, worth: f32) {
@@ -1102,8 +1119,11 @@ impl<'a> Table<'a> {
         }
         let h = &self.homes[i];
         if !self.s.opts.cut.swaps && h.social.time > 4.0 && others.len() > others.contains(&i) as usize && self.l.chance(0.5) {
-            let t = others.start + self.l.below(others.len());
-            if t != i { self.swap(i, t); }
+            // As long as it pays they go on to somebody else.
+            while self.homes[i].social.time > 4.0 {
+                let t = others.start + self.l.below(others.len());
+                if t == i || !self.swap(i, t) { break; }
+            }
         }
         let h = &self.homes[i];
         let busy = 0.35 + 0.5 * (h.social.looks & HUNGRY > 0) as u8 as f32;
@@ -1167,7 +1187,7 @@ impl<'a> Table<'a> {
             }
         }
         if held_back { self.homes[i].social.heeds(true); }
-        self.homes[i].social.wanted = wanted;
+        if let Some((d, good)) = wanted { self.homes[i].social.asked_for(d, good); }
         if let Some((y, t, d, good, cost, signs)) = thing {
             if best.map_or(true, |b| y > b.0) {
                 let id = self.homes[t].id;
@@ -1211,12 +1231,12 @@ impl<'a> Table<'a> {
     /// One of the two wants nothing to do with the other.
     fn apart(&self, i: usize, t: usize) -> bool { let now = self.s.now; self.homes[i].social.shuns(self.homes[t].id, now) || self.homes[t].social.shuns(self.homes[i].id, now) }
     /// "I give you this if you give me that." It is done if both would rather have it so.
-    fn swap(&mut self, i: usize, t: usize) {
+    fn swap(&mut self, i: usize, t: usize) -> bool {
         let now = self.s.now;
-        if self.apart(i, t) || self.homes[t].who.is_empty() || self.homes[t].social.time < 2.0 || self.owes(i, t) < -30.0 || self.owes(t, i) < -30.0 { return; }
+        if self.apart(i, t) || self.homes[t].who.is_empty() || self.homes[t].social.time < 2.0 || self.owes(i, t) < -30.0 || self.owes(t, i) < -30.0 { return false; }
         let ((mine, want), (theirs, their_want)) = (self.thing_for(&self.homes[i], &self.homes[t]), self.thing_for(&self.homes[t], &self.homes[i]));
         // Next time they could bring what these people lack.
-        for (a, w) in [(i, want), (t, their_want)] { if let Some((d, good)) = w { if self.homes[a].social.wanted.map_or(true, |x| x.1 < good * 0.5) { self.homes[a].social.wanted = Some((d, good * 0.5)); } } }
+        for (a, w) in [(i, want), (t, their_want)] { if let Some((d, good)) = w { self.homes[a].social.asked_for(d, good * 0.5); } }
         // A thing for a thing.
         if let (Some((d, good, cost)), Some((e, good2, cost2))) = (mine, theirs) {
             if d != e && good2 > cost + 1.0 && good > cost2 + 1.0 {
@@ -1225,7 +1245,7 @@ impl<'a> Table<'a> {
                 self.passed(d, cost.max(good2), i, t);
                 self.passed(e, cost2.max(good), i, t);
                 self.after_swap(i, t, good2 - cost, good - cost2);
-                return;
+                return true;
             }
         }
         // A thing for food: whoever has the thing asks for something between what it cost them and what it is worth to the other.
@@ -1244,11 +1264,13 @@ impl<'a> Table<'a> {
                 self.hand_over(a, b, d);
                 let v = take_food(&mut self.homes[b], n);
                 put_food(&mut self.homes[a], now, &v);
+                self.homes[a].social.earned += 0.25 * n;
                 self.passed(d, back, a, b);
                 self.after_swap(a, b, ga, gb);
-                return;
+                return true;
             }
         }
+        false
     }
     /// Both keep in mind what was given for it.
     fn passed(&mut self, d: DesignId, hours: f32, i: usize, t: usize) {
@@ -1292,14 +1314,14 @@ impl<'a> Table<'a> {
             let Way::Use(u, d) = k.way else { continue };
             let u = u as usize;
             let y = k.v[0];
-            if u >= TASKS { continue; }
+            if u > COOK { continue; }
             let t = &self.s.nature.t;
             // Too heavy to be brought over.
             if t.get(d).can.kg > 25.0 * h.hands(self.s.now).min(o.hands(self.s.now)) { continue; }
-            let lasts = (t.months(d) / 3.0).min(t.get(d).can.life / o.work[u].max(1.0)).clamp(0.3, 16.0);
+            let lasts = (t.months(d) / 3.0).min(if u < TASKS { t.get(d).can.life / o.work[u].max(1.0) } else { 40.0 }).clamp(0.3, 16.0);
             // Nobody gives more for it than making one themselves would cost.
             let own = o.know.iter().find(|x| x.gives == d).map_or(f32::MAX, |x| 1.2 * x.v[0] + 1.0);
-            let used = if o.work[u] < 2.0 || y < o.speed[u] * 1.15 || o.has(d) { 0.0 } else { o.work[u] * (1.0 - o.speed[u] / y) * lasts };
+            let used = if u >= TASKS { o.easier(self.s, u, d, y) * lasts } else if o.work[u] < 2.0 || y < o.speed[u] * 1.15 || o.has(d) { 0.0 } else { o.work[u] * (1.0 - o.speed[u] / y) * lasts };
             // Whoever once swapped it for much takes it to pass it on.
             let known = |x: &Home| x.social.passes.iter().find(|x| x.0 == d).map_or(0.0, |x| x.1);
             let good = used.max(0.5 * known(o)).min(own);
@@ -1307,8 +1329,8 @@ impl<'a> Table<'a> {
             let again = h.know.iter().find(|x| x.gives == d).map_or(1e4, |x| x.v[0]);
             let n = h.items.iter().find(|x| x.d == d).map_or(0.0, |x| x.n);
             if n >= 1.0 {
-                let used = h.best.iter().enumerate().any(|(v, x)| *x == d && v < TASKS && h.work[v] > 1.0);
-                let cost = if n >= 2.0 || !used { (0.1 * again.min(50.0)).max(0.4 * known(h)) } else { again };
+                let used = h.best.iter().enumerate().filter(|(v, x)| **x == d && (*v >= TASKS || h.work[*v] > 1.0)).map(|(v, _)| crate::craft::enough(h, self.s.now, v)).fold(0.0, f32::max);
+                let cost = if n >= used + 1.0 { (0.1 * again.min(50.0)).max(0.4 * known(h)) } else { again };
                 if give.map_or(true, |g| good - cost > g.1 - g.2) { give = Some((d, good, cost)); }
             } else if again < good && want.map_or(true, |w| good > w.1) { want = Some((d, good)); }
         }
@@ -1626,6 +1648,32 @@ mod tests {
         k.gives = d;
         homes[1].know.push(k);
         assert!(worth_of(&mut homes).unwrap() < 6.0);
+    }
+    /// Whoever freezes gives something for a coat, whoever is dressed does not, and all who asked for one are remembered.
+    #[test]
+    fn a_coat_is_worth_something_to_the_cold() {
+        let mut w = crate::world::World::new(7, 8, 1, Default::default());
+        let n = &mut w.s.nature;
+        let id = n.m.id("hide");
+        let d = n.piece(id, Form::Sheet, 6, 0, 0, 0);
+        let mut homes: Vec<Home> = w.homes().take(2).cloned().collect();
+        let now = w.s.now;
+        for h in &mut homes { h.sky = [0.8, 1.5, 500.0]; }
+        homes[0].know.push(Known::new(Way::Use(nature::senses::WEAR as u8, d), 1.5, now));
+        homes[0].best[nature::senses::WEAR] = d;
+        homes[0].add_item(d, 9.0);
+        let worth_of = |homes: &mut Vec<Home>| {
+            let (mut heaps, mut news, mut tally) = (vec![], vec![], Tally::default());
+            let t = Table::new(&w.s, homes, &mut heaps, &mut news, &mut tally, Luck::new(1, 1, 1, 1));
+            t.thing_for(&t.homes[0], &t.homes[1]).0.map(|x| x.1)
+        };
+        assert!(worth_of(&mut homes).unwrap() > 20.0);
+        homes[1].worn = 5.0;
+        assert!(worth_of(&mut homes).is_none());
+        let mut s = Social::default();
+        for _ in 0..3 { s.asked_for(d, 10.0); }
+        s.asked_for(d + 1, 40.0);
+        assert_eq!(s.wanted, vec![(d, 10.0, 3), (d + 1, 40.0, 1)]);
     }
     /// Two squares hear of the same new group. It is founded once, and what was agreed in between stays.
     #[test]

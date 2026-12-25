@@ -18,6 +18,8 @@ Worked out from numbers measured on Earth, not from a list of what can be found.
 - **Works that stay in a place**: water led to fields, a bank round the homes, cleared paths, a long fence for game and fish, a deep pit. For each, nature says how many hours it takes here (it differs from place to place), that half a work helps little, what it does, and how fast it falls apart. **That there are these five, and no others, is my choice.**
 
 - **A scratch stays** (added before round 4): an edge scratches what is softer than it, and the scratch stays on that thing for as long as the thing lasts. It goes where the thing goes.
+- **Several lands** (added before round 5, only when asked for with `--lands`): straits of 10 to 30 km between them. A kind of wild plant or animal lives in a given land with a chance of 55%, a rare stone or ore with 60%, and everything is found somewhere. Where a kind is missing the others take its room. **How many lands there are is my choice.**
+- **The sea**: only something that carries at least 80 kg over water takes people across. They see land up to 30 km away. On each trip somebody may drown: about 1 in 250 for 10 km with something that floats well, up to four times that with something that hardly does.
 
 ## Bodies
 
@@ -37,6 +39,7 @@ One way of learning for everything:
 - They wish for what they are doing with trouble, and try things out when they have time. How curious and how bold somebody is, they are born with.
 - Joy: a new look of a thing pleases a little, a useful thing more. A failure annoys.
 - **Curiosity is not in**: trying above all where one is unsure was tested before round 4, did not hold on fresh maps, and is switched off (`wonder`, 0).
+- Whoever is curious and sees land across the water would like to be over there (added before round 5). That this wish exists is given, not how to get there. Those who can cross go now and then, look at how the others live, swap, and may move there if it looks better.
 - They visit others, look at what those who live better do, and copy it, sometimes wrongly. Children know what was known at home.
 - They go by what a thing cost them last time.
 
@@ -58,7 +61,7 @@ What is not given: which mark stands for what (each home begins with whatever it
 - **Ten kinds of events** that can be in a sentence: somebody goes hungry, brings in a lot, takes, hits, gives, comes to live here, loses somebody, breaks their word, works at something that stays; and a year is over.
 - **Five parties** that can do something or have it done to them: the one who did it, the one it happened to, all of us, those who look like this, and a heap that belongs to all of us.
 - **Four acts towards others**: give (food or a thing), take, hit, turn away. And one act for a place: work at something that stays.
-- **Swapping is given too**: "I give you this if you give me that." One home with one other, a thing for a thing or a thing for food, and only if both would rather have it so. They remember what was given for a thing in their own swaps. Whoever once swapped it for much may take it to pass it on, even without a use for it (it then counts half of that).
+- **Swapping is given too**: "I give you this if you give me that." One home with one other, a thing for a thing or a thing for food, and only if both would rather have it so. Whoever has just swapped well goes on to the next, as long as there is time. They keep in mind up to six things others would be glad of and how many asked, and with time left make some (since round 5; before it was one thing, one other home a season, and no clothes, pots or containers). They remember what was given for a thing in their own swaps. Whoever once swapped it for much may take it to pass it on, even without a use for it (it then counts half of that).
 - For each other home one balance of what was done to them and what they did: below zero they are angry, above it grateful. It fades.
 - Whoever belongs to other people is seen as one of them: four tenths of what one does to them they hold against all of that group, or in its favour.
 - They love their kin: what they give them, they feel four tenths of as done for themselves.

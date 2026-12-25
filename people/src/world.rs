@@ -14,7 +14,7 @@ use nature::life::{Kinds, Life, Patch, NO_KIND};
 use nature::luck::Luck;
 use nature::matter::StuffId;
 use nature::senses::USES;
-use nature::things::{DesignId, NONE};
+use nature::things::{DesignId, Task, NONE};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -63,11 +63,13 @@ pub struct Opts {
     pub obey: bool,
     /// what one of a group did, they hold against (or in favour of) all of them
     pub blame: bool,
+    /// how many lands with a nature of their own, with sea between them
+    pub lands: u8,
     pub cut: Cut,
 }
 impl Default for Opts {
     fn default() -> Self {
-        Opts { ideas: true, words: true, tries: 2.0, thoughts: 12, wonder: 0.0, marks: true, notice: 0.05, awake: false, social: true, mixed_up: 0, says: true, obey: false, blame: true, cut: Cut::default() }
+        Opts { ideas: true, words: true, tries: 2.0, thoughts: 12, wonder: 0.0, marks: true, notice: 0.05, awake: false, social: true, mixed_up: 0, says: true, obey: false, blame: true, lands: 1, cut: Cut::default() }
     }
 }
 
@@ -138,13 +140,16 @@ pub struct Log {
     /// rows of marks made, and things that came to mind from marks which those who saw them did not know
     pub marked: u32,
     pub read: u32,
+    /// trips over the water, and how many drowned
+    pub crossed: u32,
+    pub drowned: u32,
     pub deals: Tally,
 }
 
 impl Log {
     pub fn add(&mut self, o: &Log) {
         self.born += o.born; self.died += o.died; self.food_hours += o.food_hours; self.kcal += o.kcal; self.field += o.field; self.fed += o.fed; self.moved += o.moved;
-        self.lives += o.lives; self.used += o.used; self.tried += o.tried; self.worked += o.worked; self.better += o.better; self.marked += o.marked; self.read += o.read; self.deals.add(&o.deals);
+        self.lives += o.lives; self.used += o.used; self.tried += o.tried; self.worked += o.worked; self.better += o.better; self.marked += o.marked; self.read += o.read; self.crossed += o.crossed; self.drowned += o.drowned; self.deals.add(&o.deals);
     }
 }
 
@@ -194,7 +199,7 @@ impl World {
         let mut k = Kinds::new(&mut n.m);
         if opts.mixed_up > 0 { k.mix_up(opts.mixed_up); }
         for i in 0..n.m.stuffs.len() { n.t.bulk(&n.m, i as StuffId); }
-        let land = Land::new(seed, size, size, &n.m);
+        let land = Land::new(seed, size, size, &n.m, opts.lands);
         let all = Life::new(&k, &land, seed);
         let mut foods: Vec<StuffId> = vec![];
         let food_of = |s: StuffId, foods: &mut Vec<StuffId>| foods.iter().position(|x| *x == s).unwrap_or_else(|| { foods.push(s); foods.len() - 1 });
@@ -296,7 +301,7 @@ impl World {
         for i in 0..self.sq.len() {
             for t in std::mem::take(&mut self.sq[i].asked) { self.s.nature.plain(&t); }
         }
-        if self.s.opts.social { self.meet(); self.news(); }
+        if self.s.opts.social { self.meet(); self.cross(); self.news(); }
         let mut tt = std::time::Instant::now();
         self.pair();
         live::tick(10, &mut tt);
@@ -356,6 +361,62 @@ impl World {
             self.sq[j].news.extend(news.into_iter().filter(|x| matches!(x, News::Join(..) | News::Leave(..) | News::Found(..))));
         }
     }
+    /// Whoever has something that carries them over the water now and then goes to see who lives on the other shore.
+    /// Some do not come back.
+    fn cross(&mut self) {
+        let now = self.s.now;
+        let mut trips: std::collections::BTreeMap<(usize, usize), Vec<Home>> = Default::default();
+        for i in 0..self.sq.len() {
+            if self.s.land.across[i].is_empty() { continue; }
+            let mut j = 0;
+            while j < self.sq[i].homes.len() {
+                let h = &self.sq[i].homes[j];
+                let mut l = Luck::new(self.s.luck, now as u32, h.id, 24);
+                let to = self.s.land.across[i][l.below(self.s.land.across[i].len())] as usize;
+                let hours = self.s.land.km(i, to);
+                if !crosses(h) || h.social.time < hours + 8.0 || !l.chance(0.5 * h.bold(now).max(h.curious(now))) || self.sq[to].homes.is_empty() { j += 1; continue; }
+                let mut h = self.sq[i].homes.swap_remove(j);
+                h.social.time -= hours;
+                h.used += hours;
+                h.work[Task::Float as usize] += 0.25 * hours;
+                h.skill[Task::Float as usize] += hours;
+                let lost = drown(&mut h, hours, now, &mut l);
+                self.sq[i].log.died += lost;
+                self.sq[i].log.drowned += lost;
+                self.sq[i].log.crossed += 1;
+                if lost > 0 || h.who.is_empty() { if !h.who.is_empty() { self.sq[i].homes.push(h); } } else { trips.entry((i, to)).or_default().push(h); }
+            }
+        }
+        for ((i, j), mut a) in trips {
+            let n = a.len();
+            // Those they wanted to see may be on the water themselves.
+            if self.sq[j].homes.is_empty() { self.sq[i].homes.append(&mut a); continue; }
+            a.append(&mut self.sq[j].homes);
+            let (mut news, mut tally, mut heaps) = (vec![], Tally::default(), vec![]);
+            let mut t = Table::new(&self.s, &mut a, &mut heaps, &mut news, &mut tally, Luck::new(self.s.luck, now as u32, (i * self.sq.len() + j) as u64, 25));
+            t.bank = [self.sq[i].done[works::BANK], self.sq[j].done[works::BANK]];
+            t.abroad(n, 3.0);
+            // They look at how the others live, and the others look at them.
+            let mut l = Luck::new(self.s.luck, now as u32, (i * self.sq.len() + j) as u64, 26);
+            for x in 0..n {
+                for _ in 0..3 {
+                    let y = n + l.below(a.len() - n);
+                    for (x, y) in [(x, y), (y, x)] {
+                        if a[x].who.is_empty() || a[y].who.is_empty() { continue; }
+                        let mut h = std::mem::take(&mut a[x]);
+                        self.sq[j].log.read += learn_from(&self.s, &self.sq[j], &mut h, &a[y], &mut l);
+                        a[x] = h;
+                    }
+                }
+            }
+            self.sq[j].homes = a.split_off(n);
+            self.sq[i].homes.append(&mut a);
+            self.sq[i].log.deals.add(&tally);
+            self.sq[i].log.died += tally.killed;
+            self.sq[i].news.extend(news.iter().cloned());
+            self.sq[j].news.extend(news.into_iter().filter(|x| matches!(x, News::Join(..) | News::Leave(..) | News::Found(..))));
+        }
+    }
     /// Who joined whom, who left, what was agreed. Then all groups are counted.
     pub fn news(&mut self) {
         let now = self.s.now;
@@ -401,6 +462,13 @@ impl World {
             v.sort_by(|a, b| b.0.cmp(&a.0));
             for (j, to) in v {
                 let mut h = self.sq[i].homes.swap_remove(j);
+                if self.s.land.isle[i] != self.s.land.isle[to as usize] {
+                    let mut l = Luck::new(self.s.luck, self.s.now as u32, h.id, 27);
+                    let lost = drown(&mut h, self.s.land.km(i, to as usize), self.s.now, &mut l);
+                    self.log.died += lost; self.page.died += lost;
+                    self.log.drowned += lost; self.page.drowned += lost;
+                    if h.who.is_empty() { continue; }
+                }
                 h.sq = to;
                 h.since = self.s.now;
                 h.plots.clear();
@@ -450,6 +518,8 @@ impl World {
                 if men[a].is_empty() { continue; }
                 let x = l.below(men[a].len());
                 let (b, c) = men[a][x];
+                // Over the water only if one of the two has something to cross it with.
+                if self.s.land.isle[a] != self.s.land.isle[i] && !crosses(&self.sq[i].homes[j]) && !crosses(&self.sq[a].homes[b]) { continue; }
                 let m = self.sq[a].homes[b].who[c];
                 if (a, b) == (i, j) || m.mother == w.mother && w.mother != 0 || (m.age(now) - w.age(now)).abs() > 15.0 { continue; }
                 found = Some((a, b, c, x));
@@ -514,6 +584,19 @@ impl World {
         w.s.nature.wake();
         Ok(w)
     }
+}
+
+/// Two people with what they carry float on it: about 80 kg at a walking pace.
+pub fn crosses(h: &Home) -> bool { h.speed[Task::Float as usize] >= 150.0 }
+/// The sea takes some of those who go: more on a long way, and with something that hardly floats.
+fn drown(h: &mut Home, km: f32, now: i32, l: &mut Luck) -> u32 {
+    let risk = 0.004 * km / 10.0 * (600.0 / h.speed[Task::Float as usize].max(1.0)).clamp(0.4, 4.0);
+    if !l.chance(risk) { return 0; }
+    let Some(k) = h.who.iter().position(|p| p.age(now) >= 13.0) else { return 0 };
+    let gone = h.who.swap_remove(k).id;
+    for p in &mut h.who { if p.with == gone { p.with = 0; } }
+    h.social.lost = h.social.lost.saturating_add(1);
+    1
 }
 
 /// One season in one square.
@@ -634,7 +717,8 @@ fn look_around(s: &Shared, sq: &Square, h: &Home, i: usize, fields: f32, l: &mut
     let _ = sq;
     let here = feeds(i) * (1.0 + fields * 2.0);
     let mut best = (here * if h.now_fed < 0.9 { 1.05 } else { 1.3 }, None);
-    for j in s.land.near(i) {
+    let over: &[u32] = if crosses(h) { &s.land.across[i] } else { &[] };
+    for j in s.land.near(i).chain(over.iter().map(|&j| j as usize)) {
         let v = feeds(j) * (1.0 + 0.2 * l.bell()).max(0.1);
         if v > best.0 { best = (v, Some(j as u32)); }
     }
@@ -662,8 +746,16 @@ fn visit(s: &Shared, sq: &mut Square, i: usize, j: usize) {
         let (a, b) = (pick(&mut l), pick(&mut l));
         Some(if well(a) > well(b) { a } else { b })
     };
-    let mut read = 0;
-    if let Some(o) = o {
+    let read = if let Some(o) = o { learn_from(s, sq, &mut h, o, &mut l) } else { 0 };
+    sq.log.read += read;
+    sq.homes[j] = h;
+}
+/// Going to see one home: what they have in use, how they work, what they think.
+fn learn_from(s: &Shared, sq: &Square, h: &mut Home, o: &Home, l: &mut Luck) -> u32 {
+    let now = s.now;
+    let well = |h: &Home| 2.0 * h.fed + h.spare - 0.2 * h.cold;
+    let read;
+    {
         if !o.know.is_empty() {
             // What they see in use catches the eye.
             let mut best: Option<Known> = None;
@@ -671,8 +763,8 @@ fn visit(s: &Shared, sq: &mut Square, i: usize, j: usize) {
                 let k = o.know[l.below(o.know.len())];
                 if h.knows(&k.way).is_none() && best.map_or(true, |b| k.good > b.good) { best = Some(k); }
             }
-            if let Some(k) = best { copy(s, &mut h, o, k, 3, &mut l); crate::marks::shown_with(s, &mut h, o, &k, &mut l); }
-            if let Some(k) = crate::marks::ask(s, &h, o, &mut l) { copy(s, &mut h, o, k, 3, &mut l); crate::marks::shown_with(s, &mut h, o, &k, &mut l); }
+            if let Some(k) = best { copy(s, h, o, k, 3, l); crate::marks::shown_with(s, h, o, &k, l); }
+            if let Some(k) = crate::marks::ask(s, h, o, l) { copy(s, h, o, k, 3, l); crate::marks::shown_with(s, h, o, &k, l); }
             // Whose field of the same plant stands better, they work theirs the same way.
             for k in &o.know {
                 let Way::Field(p) = k.way else { continue };
@@ -687,14 +779,13 @@ fn visit(s: &Shared, sq: &mut Square, i: usize, j: usize) {
             let d = o.ideas[l.below(o.ideas.len())];
             if !h.ideas.iter().any(|e| e.of == d.of && e.sign == d.sign) { h.ideas.push(Idea { w: d.w * l.between(0.6, 1.1), n: 1, ..d }); }
         }
-        read = crate::marks::see(s, sq, &mut h, o, &mut l);
+        read = crate::marks::see(s, sq, h, o, l);
         // Whoever lives better is worth copying in this too.
-        if well(o) > well(&h) { h.marking += 0.2 * (o.marking - h.marking); }
-        h.social.learn_from(&o.social, &mut l);
+        if well(o) > well(h) { h.marking += 0.2 * (o.marking - h.marking); }
+        h.social.learn_from(&o.social, l);
         h.forget(now);
     }
-    sq.log.read += read;
-    sq.homes[j] = h;
+    read
 }
 /// Shows how it is done, with what is needed for it.
 fn copy(s: &Shared, h: &mut Home, o: &Home, k: Known, most: usize, l: &mut Luck) {

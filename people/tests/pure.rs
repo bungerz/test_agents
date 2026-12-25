@@ -194,3 +194,29 @@ fn people_of_several_groups_can_agree_on_something() {
     }
     assert!(wide > 0, "no group ever had two smaller ones in it");
 }
+/// Homes on two shores in sight of each other. Whoever has something that floats goes over, nobody else does, and the
+/// history is the same on one core and on four.
+#[test]
+fn only_what_floats_crosses_the_sea() {
+    use nature::things::{Form, Task};
+    let grow = |cores: usize, boats: bool| rayon::ThreadPoolBuilder::new().num_threads(cores).build().unwrap().install(|| {
+        let mut w = people::world::World::new(181, 32, 0, people::world::Opts { lands: 4, ..Default::default() });
+        let n = &mut w.s.nature;
+        let bark = n.m.id("bark");
+        let boat = (6..14).find_map(|size| { let d = n.piece(bark, Form::Vessel, size, 0, 0, 0); (n.t.get(d).speed[Task::Float as usize] >= 400.0).then_some(d) }).expect("a large vessel of bark floats");
+        let i = (0..w.s.land.sq.len()).find(|&i| !w.s.land.across[i].is_empty()).unwrap();
+        let j = w.s.land.across[i][0] as usize;
+        let mut l = nature::luck::Luck::new(1, 2, 3, 4);
+        for _ in 0..8 { w.new_home(i, &mut l); w.new_home(j, &mut l); }
+        if boats { for h in w.sq[i].homes.iter_mut() {
+            h.know.push(people::mind::Known::new(people::mind::Way::Use(Task::Float as u8, boat), 400.0, 0));
+            h.add_item(boat, 1.0);
+        } }
+        for _ in 0..12 { w.season(); }
+        (w.log.crossed, print(&w))
+    });
+    let (one, four) = (grow(1, true), grow(4, true));
+    assert!(one.0 > 0);
+    assert!(one.1 == four.1);
+    assert_eq!(grow(4, false).0, 0);
+}

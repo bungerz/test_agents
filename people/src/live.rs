@@ -115,6 +115,8 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
     sq.log.died += d;
     h.social.lost = d.min(200) as u8;
     if !h.who.iter().any(|p| p.age(s.now) >= 13.0) { return; }
+    let cold = &sq.place.cold;
+    h.sky = [cold.iter().sum::<f32>() / 4.0, cold.iter().fold(0.0f32, |a, b| a.max(*b)), sq.place.rain];
     if h.stale { refresh(s, &sq.place, h); }
     let hands = h.hands(s.now);
     let total = hands * body::HOURS * 3.0;
@@ -322,16 +324,18 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
         h.wish[t] *= 0.85;
     }
     for u in TASKS..h.wish.len() { h.wish[u] *= 0.85; }
+    // Land in sight that one cannot walk to: whoever is curious would like to be over there.
+    if !s.land.across[i].is_empty() { h.wish[Task::Float as usize] += h.curious(s.now); }
     h.spare += 0.3 * ((left / total.max(1.0)).clamp(0.0, 1.0) - h.spare);
     sq.log.lives += h.who.len() as f32;
     sq.log.used += h.used;
     h.social.time = left.max(0.0);
+    h.social.earned *= 0.75;
     // Cold: what they wear, the roof, the fire.
     let roof = (h.speed[nature::senses::ROOF] / (4.0 * h.who.len().max(1) as f32)).min(1.0);
     h.cold = (sq.place.cold[q] - h.worn - 0.7 * warm - 0.5 * roof).max(0.0);
     for g in &mut h.game { *g *= 0.7; }
     tick(5, &mut tt);
-    let _ = i;
 }
 
 fn eat(s: &Shared, sq: &mut Square, h: &mut Home, need: f32, q: usize) {
