@@ -97,3 +97,20 @@ It also said that the check "bad luck for all at once" cannot fail, because food
 And I found one more while reading a report: people swapped 16 grindstones of 20 kg each as if they weighed nothing. *Repaired.*
 
 **What changed at once**, on a practice map of 16 x 16 squares after 400 years: 7,635 people, and for the first time agreements to work together. In 62 separate groups: *"When somebody brings in a lot, all of us work 64 hours at a long fence for game and fish."* In 12 groups, kept 83% of the time: *"When somebody brings in a lot, those strong take half of it from the one who did it."* Whether these help anybody has not been tested yet.
+
+## Checks of the last version (1dbb0b4)
+
+| Check | Result |
+|---|---|
+| Tests (15) | passed |
+| Scenes, 20 fresh maps (1241 to 1260), 120 years | **passed**: sharing 20 of 20, no sharing when all are hungry 19 of 20, theft answered or fallen to a third 16 of 20, robbers rewarded 0 of 20 |
+| Planted cause (practice map 7, 3,034 people) | **passed**: found (+4.4% toil), 0 of 5 false causes, and it makes no difference whether people think each season or only when something surprises them |
+| Mixed-up Earth, 8 fresh maps (1111 to 1118) | **passed**: 91% as far as on the real Earth, needed 70% |
+| Words of their own, same maps | **not passed**: 108%, needed 110% |
+| Speed, 100,000 people | **not passed**: about 3 seconds a year, wanted 2 |
+| Large groups live 30% better | see below |
+
+## Maps used so far
+
+1 to 999 are for practice. Fresh ones, each used once: 1000 to 1007, 1020, 1021, 1101 to 1108, 1111 to 1118, 1201 to 1260. **Take the next ones from 1305 on.** Round 1 uses 1301 to 1304.
+
