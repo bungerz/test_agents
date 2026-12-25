@@ -295,3 +295,5 @@ Two were still climbing slowly. World 4 had been at 14 to 17 since year 300, and
 **The rules stand still from here on** (`974eda8`). At 07:09 UTC the twenty worlds that count began (seeds 1000 to 1019).
 
 **A view from above.** The user asked how this would look as a game. `page/iso` draws one practice world (seed 1) in isometric view, every ten years, from what `lab see` reads. Every home, person, animal, group and field is from the world, and so is the 5 km square it stands in. Where things stand inside a square is drawn by me, and the page says so.
+
+**Things nobody has made before.** The user asked how the view could draw what no world has made yet. Every made thing is kept as its parts: twelve forms, five ways to join them, and the material. So `page/iso/things.js` holds no picture of a mill or a cart. It builds each thing from its parts, and a new alloy gets its colour from the metals in it. Tested on 32 things from world 1 and on four made up for the test. What it can't draw is what has no body, such as a rule or a debt: those show as roof colours and sentences.

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>The world from above</title>
-<meta name="claude:search" content="An isometric view of a simulated island where a few food gatherers grow into villages by themselves. Drag to move, zoom in, tap a home to see who lives there, and slide or play through the years. Looks like a small strategy or city-building game, with mountains, woods, huts, fields and herds.">
+<meta name="claude:search" content="An isometric view of a simulated island where a few food gatherers grow into villages by themselves. Drag to move, zoom in, tap a home to see who lives there, look at the tools and machines people made, and slide or play through the years. Looks like a small strategy or city-building game, with mountains, woods, huts, fields and herds.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:light dark;--ink:light-dark(#1d2a22,#f1ead9);--soft:light-dark(#4b5a50,#b9b8a8);--card:light-dark(#fffdf6,#16211f);--line:light-dark(#d8d3bf,#31413c);--sea:light-dark(#7fb8c4,#0c1f2b);--fire:light-dark(#b8400e,#ffa04d)}
@@ -28,6 +28,7 @@ details[open]>summary::after{content:"–"}
 #groups li{padding:0 0 10px 22px;position:relative}
 #groups i{position:absolute;left:0;top:3px;width:14px;height:14px;border-radius:4px}
 #groups q{display:block;color:var(--soft);quotes:none;margin-top:3px}
+#makes{display:grid;gap:10px}#makes li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:center;padding:0}#makes canvas{position:static;width:96px;height:96px;border-radius:10px;background:light-dark(#dcebe4,#24383a);cursor:default}#makes b{display:block}
 #bar{position:fixed;left:16px;right:16px;bottom:16px;display:flex;gap:8px;align-items:center;padding:8px 12px}
 #bar label{flex:1;display:flex;align-items:center}
 #t{width:100%;height:44px;accent-color:var(--fire);margin:0}
@@ -47,14 +48,16 @@ button{font:inherit;font-weight:700;min-width:44px;min-height:44px;border:0;bord
 <div id="wait" class="card" role="status">Loading the island…</div>
 <div id="side" class="card">
 <details id="dg"><summary>Who holds together</summary><p>A roof’s colour shows the largest group its home really does something with. Grey: a smaller group. Bark-brown: none.</p><ul id="groups"></ul></details>
+<details id="dm"><summary>What they make</summary><p>The most elaborate and the most common things in this year. Nobody drew these pictures: the page builds each one from its recipe, so it can also show things nobody has made before.</p><ul id="makes"></ul></details>
 <details><summary>What today’s words fit</summary><p id="fits"></p><p>What counts as farming, law or money was written down before. The simulation itself never sees these words.</p></details>
 <details id="dn"><summary>What is real here, what is drawn</summary>
-<p><b>From the simulation:</b> the land, its heights and woods; every home, person, animal, group and field, and the 5 km square each is in; how large the homes are; the area of the fields; the hours put into walls and roads.</p>
-<p><b>Drawn by me:</b> where exactly things stand inside a square, how people walk about, all shapes and colours. Homes, people, animals and trees are shown far too large, and heights are stretched, or you would see nothing.</p>
-<p>This is one practice world (seed 1), looked at every 10 years. It isn’t one of the twenty that count.</p></details></div>
+<p><b>From the simulation:</b> the land, its heights and woods; every home, person, animal, group and field, and the 5 km square each is in; how large the homes are; the area of the fields; the hours put into walls and roads; which things people have and what those are made of.</p>
+<p><b>Drawn by me:</b> where exactly things stand inside a square, how people walk about, and the shapes of homes, people and animals. Things people made are built from their real parts and materials, but I chose how parts sit together, and small parts are drawn larger. Homes, things, people, animals and trees are shown far too large, and heights are stretched, or you would see nothing.</p>
+<p>This is one practice world (seed 1), looked at every 10 years<span id="gap"></span>. It isn’t one of the twenty that count.</p></details></div>
 <div id="bar" class="card"><button id="play">Play</button><label><input id="t" type="range" min="0" max="0" value="0" aria-label="Year"></label><button id="left" aria-label="Turn left">↺</button><button id="right" aria-label="Turn right">↻</button><span id="zoom"><button id="out" aria-label="Zoom out">–</button> <button id="in" aria-label="Zoom in">+</button></span></div>
 <div id="tip" class="card" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="things.js"></script>
 <script>{
 const $=i=>document.getElementById(i),T=THREE,S=10,N=12,still=matchMedia('(prefers-reduced-motion:reduce)');
 const stir=h=>{h=Math.imul(h^(h>>>16),0x85ebca6b);h=Math.imul(h^(h>>>13),0xc2b2ae35);return h^(h>>>16)},rnd=(a,b=0,c=0)=>(stir(stir(stir(a+0x9e3779b9|0)+b*7919|0)+c*104729|0)>>>0)/4294967296;
@@ -117,21 +120,27 @@ const huts=many(geo.hut,mat({color:'#fff'}),peak),bodies=many(geo.body,mat({colo
 const halos=many(geo.halo,new T.MeshBasicMaterial({color:'#ff8a2b',transparent:true,opacity:.2,blending:T.AdditiveBlending,depthWrite:false}),peak,false);
 const trees=[];sq.forEach((s,i)=>{if(!s[0])return;const n=Math.round((1-s[5])*120);for(let k=0;k<n;k++){const x=(i%W+rnd(i,k,11))*S,z=((i/W|0)+rnd(i,k,12))*S,h=ground(x,z);if(h>.25&&h<6.4)trees.push([x,h,z,i,.7+rnd(i,k,13)*.7,s[2]<6||h>2.2])}});
 const firs=many(geo.tree,mat({color:'#2f6140'}),trees.length),oaks=many(geo.round,mat({color:'#5d8a3a'}),trees.length);
-let roads=null;
+let roads=null,own=[];
+// ---- things people made: built from their recipe. Beside each home stands the most elaborate thing it has
+const thing=mat({vertexColors:true,side:T.DoubleSide}),shapes=new Map(),shape=i=>{if(!shapes.has(i))shapes.set(i,drawThing.fit(D.made[i],.42));return shapes.get(i)};
+const mini=new T.WebGLRenderer({antialias:true,alpha:true});mini.setSize(192,192);const ms=new T.Scene(),mc=new T.OrthographicCamera(-.74,.74,.74,-.74,-10,20);mc.position.set(3,2.4,4);mc.lookAt(0,.47,0);{const d=new T.DirectionalLight('#fff3d6',2.6);d.position.set(-2,4,3);ms.add(d,new T.HemisphereLight('#dcefff','#7a6a4a',1.7))}
+const pictures=new Map(),picture=i=>{if(!pictures.has(i)){const g=drawThing.fit(D.made[i],1),m=new T.Mesh(g,thing);ms.add(m);mini.render(ms,mc);ms.remove(m);g.dispose();const c=document.createElement('canvas');c.width=c.height=192;c.getContext('2d').drawImage(mini.domElement,0,0);pictures.set(i,c)}return pictures.get(i)};
+const plain=n=>n.replace(/ #\d+/,'').replace('stone-hard baked clay','stoneware').replace('baked clay','fired clay').replace('carbon iron','steel').replace('bast fibre','bast').replace('green branch','fresh wood');
 const M=new T.Matrix4(),Q=new T.Quaternion(),P=new T.Vector3(),Z=new T.Vector3(),UP=new T.Vector3(0,1,0),K=new T.Color();
 const put=(m,x,y,z,s,turn=0,c,sy=s,sz=s)=>{m.setMatrixAt(m.count,M.compose(P.set(x,y,z),Q.setFromAxisAngle(UP,turn),Z.set(s,sy,sz)));if(c)m.setColorAt(m.count,K.set(c));return m.count++};
 const crops={'wild barley':'#ead27c','einkorn':'#d9ac3f','flax':'#8fa8dc','':'#8f6f4d'},hide={'wild pig':'#6d5044','wild goat':'#d8cdb8','wild sheep':'#f6f2e6','wild ox':'#5a3827','wild horse':'#94683d'};
 const hue=new Map();let walk=[],pick=[],cur=0;
 const paint=()=>{hue.clear();const used=new Set();// a group keeps its colour while it is among the six largest
  for(let i=0;i<=cur;i++){const ids=Y[i].groups.map(g=>g.id);for(const[k]of hue)if(!ids.includes(k))hue.delete(k);used.clear();hue.forEach(v=>used.add(v));for(const id of ids)if(!hue.has(id)){const c=HUES.find(c=>!used.has(c));hue.set(id,c);used.add(c)}}};
-function show(i){cur=i;const y=Y[i];paint();walk=[];pick=[];
+function show(i){cur=i;const y=Y[i],stand={};paint();walk=[];pick=[];
  for(const m of[huts,bodies,halls,gables,fires,halos,men,beasts,tiles,posts,firs,oaks])m.count=0;
  for(const h of y.homes){const[x,z]=spot(h[1],h.slot),g=ground(x,z),c=hue.get(h[3])||(h[3]<0?BARK:'#a89f8f'),turn=rnd(h[0])*6.28;h.xyz=[x,g,z];
   if(h[4]>40){const l=Math.min(1.25,.72+h[4]/500);put(halls,x,g,z,.62,turn,null,.62,.62*l);put(gables,x,g,z,.62,turn,c,.62,.62*l)}
   else{const s=h[4]<1?.34:.42+Math.min(.22,h[4]/180);put(bodies,x,g,z,s);put(huts,x,g,z,s,turn,c)}
-  put(fires,x+.3*Math.cos(turn),g,z+.3*Math.sin(turn),1);put(halos,x+.3*Math.cos(turn),g+.12,z+.3*Math.sin(turn),1);pick.push(h);
+  put(fires,x+.3*Math.cos(turn),g,z+.3*Math.sin(turn),1);if(h[6]>=0)(stand[h[6]]??=[]).push([x-.36*Math.cos(turn),z-.36*Math.sin(turn),turn]);put(halos,x+.3*Math.cos(turn),g+.12,z+.3*Math.sin(turn),1);pick.push(h);
   for(let k=0;k<h[2];k++){const s=h[0]*31+k,a=rnd(s,3)*6.28,r=.3+.22*rnd(s,2),u=x+r*Math.cos(a),v=z+r*Math.sin(a);walk.push([x,z,s,put(men,u,ground(u,v),v,1,0,['#6b4a35','#a4552f','#d8c49a','#54606a'][(h[0]+k)%4])])}
   let b=0;for(const[k,n]of h[5])for(let j=0;j<n;j++,b++){const a=rnd(h[0],b,3)*6.28,r=.28+.3*rnd(h[0],b,4),u=x+r*Math.cos(a),v=z+r*Math.sin(a);put(beasts,u,ground(u,v),v,k==='wild ox'||k==='wild horse'?1.6:k==='wildfowl'?.5:1,a*3,hide[k]||'#c9b28c')}}
+ for(const m of own){scene.remove(m);m.dispose()}own=Object.entries(stand).map(([i,l])=>{const m=many(shape(+i),thing,l.length);for(const[x,z,t]of l)put(m,x,ground(x,z),z,1,Math.PI/2-t);return m});
  // one tile of a field stands for 25 patches of a quarter hectare: 0.47 of our lengths is about 235 m
  const n={},seen=new Set();for(const[s,k,c]of y.fields){for(let j=0;j<Math.max(1,Math.round(c/25));j++){let u,v,g;const from=Math.ceil((y.reach[s]||.5)/.5);for(let q=n[s]??=0;;q++){n[s]=q+1;let r=from,m=q;while(m>=8*r){m-=8*r;r++}if(r>14){u=null;break}const e=m/(2*r)|0,f=m%(2*r)-r;const[a,b]=[[f,-r],[r,f],[-f,r],[-r,-f]][e];u=C[s][0]+a*.5;v=C[s][1]+b*.5;g=ground(u,v);if(g>.2&&Math.floor(u/S)===s%W&&Math.floor(v/S)===(s/W|0))break}if(u===null||tiles.count>=tiles.instanceMatrix.count)break;
    seen.add(Math.round(u*2)+','+Math.round(v*2));const dx=(ground(u+.24,v)-ground(u-.24,v))/.48,dz=(ground(u,v+.24)-ground(u,v-.24))/.48;const nrm=P.set(-dx,1,-dz).normalize();const q2=new T.Quaternion().setFromUnitVectors(UP,nrm);tiles.setMatrixAt(tiles.count,M.compose(new T.Vector3(u,g+.07,v),q2,Z.set(1,1,1)));tiles.setColorAt(tiles.count,K.set(crops[k]||'#a7bb58').offsetHSL(0,0,(rnd(s,j)-.5)*.07));tiles.count++}}
@@ -146,11 +155,14 @@ function show(i){cur=i;const y=Y[i];paint();walk=[];pick=[];
  const before=new Set(Y.slice(0,i).flatMap(o=>o.names)),fresh=y.names.filter(n=>!before.has(n));$('new').textContent=i&&fresh.length?'New: '+fresh.join(', '):'';
  $('fits').textContent=y.names.join(', ')+'.';
  $('groups').replaceChildren(...y.groups.map(g=>{const l=document.createElement('li'),b=document.createElement('i'),q=document.createElement('q');b.style.background=hue.get(g.id);q.textContent='“'+g.words[0]+'”'+(g.words.length>1?` and ${g.words.length-1} more`:'');l.append(b,`${F(g.homes)} homes, together since year ${g.since}. They say:`,q);return l}));
+ makes();
  if(!y.groups.length)$('groups').textContent='Nobody yet.';
  $('t').value=i;$('t').setAttribute('aria-valuetext','Year '+y.year);$('tip').hidden=true;dirty=true}
+const makes=()=>{if(!$('dm').open)return;$('makes').replaceChildren(...Y[cur].show.map(t=>{const l=document.createElement('li'),d=document.createElement('div'),b=document.createElement('b'),p=picture(t.r);p.setAttribute('role','img');const of=[...new Set(drawThing.stuffs(D.made[t.r]).map(plain))];p.setAttribute('aria-label','A thing made of '+of.join(', '));b.textContent=`In ${t.homes.toLocaleString('en')} homes`;d.append(b,'Made of '+of.join(', ')+'. ',t.storey>1?`${t.storey} steps up from bare hands.`:'');l.append(p,d);return l}))};
+$('dm').ontoggle=makes;
 // ---- looking around
 const view={x:W*S*.5,z:H*S*.5,size:64,turn:Math.PI/4};let dirty=true;
-function aim(){const w=innerWidth,h=innerHeight,a=w/h,s=view.size,o=w>760?s*a*.24*Math.min(1,1200/w):0;cam.left=-s*a+o;cam.right=s*a+o;cam.top=s;cam.bottom=-s;if(a<1){cam.left=-s*.8;cam.right=s*.8;cam.top=s*.8/a;cam.bottom=-s*.8/a}
+function aim(){const w=innerWidth,h=innerHeight,a=w/h,s=view.size,o=w>760?s*a*.24*Math.min(1,1200/w):0;cam.left=-s*a+o;cam.right=s*a+o;cam.top=s;cam.bottom=-s;if(a<1){const d=w>760?0:90*1.6*s/w;cam.left=-s*.8;cam.right=s*.8;cam.top=s*.8/a-d;cam.bottom=-s*.8/a-d}
  const y=view.size<25?Math.max(0,ground(view.x,view.z)):1,t=view.turn;cam.position.set(view.x+100*Math.cos(t),y+82,view.z+100*Math.sin(t));cam.lookAt(view.x,y,view.z);cam.updateProjectionMatrix();
  const d=Math.min(75,view.size*1.7);sun.position.set(view.x-60,y+75,view.z+25);sun.target.position.set(view.x,y,view.z);Object.assign(sun.shadow.camera,{left:-d,right:d,top:d,bottom:-d,near:1,far:260});sun.shadow.camera.updateProjectionMatrix();dirty=true}
 function size(){R.setPixelRatio(Math.min(2,devicePixelRatio));R.setSize(innerWidth,innerHeight,false);aim()}
@@ -169,10 +181,11 @@ const turn=d=>{view.turn+=d*Math.PI/4;$('tip').hidden=true;aim()};
 $('left').onclick=()=>turn(-1);$('right').onclick=()=>turn(1);$('in').onclick=()=>zoom(.7);$('out').onclick=()=>zoom(1.4);
 function tell(px,py){const v=new T.Vector3();let b=null;for(const h of pick){v.set(h.xyz[0],h.xyz[1]+.25,h.xyz[2]).project(cam);const d=Math.hypot((v.x+1)/2*innerWidth-px,(1-v.y)/2*innerHeight-py);if(d<26&&(!b||d<b[0]))b=[d,h]}if(!b)return;const h=b[1],y=Y[cur],n=y.homes.filter(o=>o[1]===h[1]).length,g=y.homes.filter(o=>o[3]===h[3]).length,t=$('tip'),B=document.createElement('b');
  B.textContent=h[2]===1?'One person lives here':h[2]+' people live here';const beasts=h[5].map(k=>k[1]+' '+k[0].replace('wild ','')+(k[1]>1&&!/sheep|fowl/.test(k[0])?k[0]==='wild ox'?'en':'s':'')).join(', ');
- t.replaceChildren(B,[h[4]?`Largest room: about ${h[4]} m³.`:'No closed room.',beasts?`Animals: ${beasts}.`:'No animals.',h[3]<0?'They act with nobody else.':g>1?`They act together with ${(g-1).toLocaleString('en')} other home${g>2?'s':''}.`:'The rest of their group is far away.',n>1?`${n-1} other home${n>2?'s':''} in this square.`:'Alone in this square.'].join(' '));
+ t.replaceChildren(B,[h[4]?`Largest room: about ${h[4]} m³.`:'No closed room.',beasts?`Animals: ${beasts}.`:'No animals.',h[3]<0?'They act with nobody else.':g>1?`They act together with ${(g-1).toLocaleString('en')} other home${g>2?'s':''}.`:'The rest of their group is far away.',n>1?`${n-1} other home${n>2?'s':''} in this square.`:'Alone in this square.'].join(' '));if(h[6]>=0){const p=document.createElement('p');p.style.margin='6px 0 0';p.textContent='Their most elaborate thing is made of '+[...new Set(drawThing.stuffs(D.made[h[6]]).map(plain))].join(', ')+'.';t.append(p)}
  t.hidden=false;t.style.left=Math.min(innerWidth-140,Math.max(140,px))+'px';t.style.top=Math.max(150,py)+'px'}
 let play=null;const stop=()=>{clearInterval(play);play=null;$('play').textContent='Play'};
 $('play').onclick=()=>{if(play)return stop();if(cur===Y.length-1)show(0);$('play').textContent='Pause';play=setInterval(()=>{if(cur>=Y.length-1)return stop();show(cur+1)},1500)};
+{const g=Y.findIndex((y,i)=>i&&y.year-Y[i-1].year>10);if(g>0)$('gap').textContent=` (years ${Y[g-1].year+10} to ${Y[g].year-10} are still missing)`}
 $('t').max=Y.length-1;$('t').oninput=e=>{stop();show(+e.target.value)};
 // ---- people walk about near home, a third of them moved on each frame
 let f=0;function frame(ms){requestAnimationFrame(frame);const near=view.size<30&&!still.matches;if(near){f++;for(let i=f%3;i<walk.length;i+=3){const w=walk[i],s=w[2],t=ms/1000*(.12+rnd(s)*.1)+rnd(s,1)*50,r=.3+.26*Math.abs(Math.sin(t*.7+rnd(s,2)*6)),a=rnd(s,3)*6.28+Math.sin(t)*1.6,x=w[0]+r*Math.cos(a),z=w[1]+r*Math.sin(a);men.setMatrixAt(w[3],M.makeTranslation(x,ground(x,z),z))}men.instanceMatrix.needsUpdate=true;dirty=true}
