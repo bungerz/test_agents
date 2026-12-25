@@ -72,6 +72,7 @@ facts! {
     ThornsStop = "animals eat what grows, and thorns keep them out",
     SignSounds = "a mark can stand for how a word sounds",
     FoulWater = "dirt in the water makes the belly ill",
+    CloseFit = "what fits closely in a pipe pushes and sucks what is in it",
 }
 
 pub const FACT_COUNT: usize = FACT_TEXT.len();

@@ -79,6 +79,7 @@ fn main() {
         "lessons" => lessons(),
         "balance" => balance(),
         "spread" => spread(),
+        "days" => days(),
         "stuck" => stuck(),
         "most" => most(),
         "kept" => kept::kept(),
@@ -1287,6 +1288,63 @@ fn balance() {
     println!("under 15: {:.0}%, over 50: {:.0}%; health {health:.2}", 100.0 * ages.iter().filter(|a| **a < 15.0).count() as f32 / ages.len() as f32, 100.0 * ages.iter().filter(|a| **a > 50.0).count() as f32 / ages.len() as f32);
 }
 
+/// What homes spend their days on, what they still go without, and what they mean to make.
+fn days() {
+    use world::things::{ALL_TASKS, TASKS};
+    let file = std::env::args().skip_while(|a| a != "--load").nth(1).expect("--load FILE");
+    let mut w = world::world::World::load(&file).unwrap();
+    w.log.hours = Default::default();
+    w.log.wishes = Default::default();
+    for _ in 0..12 {
+        w.step();
+    }
+    let sum = |i: usize| w.log.hours.iter().map(|c| c[i]).sum::<f64>();
+    let all = sum(10);
+    println!("year {}: {} people in {} homes, {:.0} hours a month for each home", w.month / 12, w.count(), w.alive().count(), all / sum(11));
+    for (i, name) in ["water, wood, carrying", "food", "animals", "fields", "making things", "thinking, trying, writing", "free"].iter().enumerate() {
+        println!("  {name:<28}{:>5.1}%", 100.0 * sum(i) / all);
+    }
+    println!("wishes for each home each month (how many, hours they take): {}", ["there already", "not worth it", "parts not to be had", "too long for this month", "made"].iter().enumerate().map(|(i, n)| format!("{n} {:.2} ({:.0} h)", w.log.wishes[i][0] / sum(11), w.log.wishes[i][1] / sum(11))).collect::<Vec<_>>().join(", "));
+    println!("talks for each home each month: {}", ["nobody offered it", "who offered is gone", "cannot be moved", "they have it no more", "they have no time", "they lack the stuff", "nothing to give for it", "too far", "agreed"].iter().enumerate().map(|(i, n)| format!("{n} {:.2}", w.log.talks[i] / sum(11))).collect::<Vec<_>>().join(", "));
+    let hs: Vec<_> = w.alive().collect();
+    let m = hs.len() as f32;
+    let mean = |f: &dyn Fn(&world::people::Hearth) -> f32| hs.iter().map(|h| f(h)).sum::<f32>() / m;
+    println!("hours a month for each kind of work: {}", (0..TASKS).map(|t| (mean(&|h| h.load[t]), t)).filter(|x| x.0 > 0.1).map(|x| format!("{:?} {:.1}", ALL_TASKS[x.1], x.0)).collect::<Vec<_>>().join(", "));
+    println!("what a better tool would save:       {}", (0..TASKS).map(|t| (mean(&|h| h.plan.hope[t]), t)).filter(|x| x.0 > 0.15).map(|x| format!("{:?} {:.1}", ALL_TASKS[x.1], x.0)).collect::<Vec<_>>().join(", "));
+    for g in 0..world::plan::WANTS {
+        let full = |h: &world::people::Hearth| w.places[h.sq as usize].as_ref().map_or(0.0, |p| {
+            let have: f32 = h.gear.iter().map(|i| world::plan::good_for(&w.n.t.get(i.d).can, g, world::facts::ALL_FACTS) * i.n.min(1e6)).sum();
+            have / world::plan::wants(h, p)[g].0
+        });
+        let mut x: Vec<f32> = hs.iter().map(|h| full(h)).collect();
+        x.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        println!("  {:<12} trouble or cost of it now {:>6.1} hours a month; they have {:.2} {:.2} {:.2} of what they have use for (a tenth, half, nine tenths of homes have less)", world::plan::WANT_NAMES[g], mean(&|h| h.plan.want[g]), x[x.len() / 10], x[x.len() / 2], x[x.len() * 9 / 10]);
+    }
+    for h in hs.iter().step_by(hs.len() / arg("--homes", 3.0) as usize + 1) {
+        println!("one home: {:.1} mouths, {:.0} hours free last month", h.mouths, h.free);
+        for x in &h.plan.wish {
+            println!("    has {:>6.1} of {:>6.1}, gain {:>6.1} hours a month, cost {:>6.1} hours: {}", h.has(x.d), x.n, x.gain, x.cost, w.n.name(x.d).chars().take(130).collect::<String>());
+        }
+    }
+    println!("finery {:.2} on average, seen around them {:.2}; wishes for each home {:.1}, gain {:.1} hours a month, cost {:.0} hours, already there {:.0}%", hs.iter().map(|h| w.finery(h)).sum::<f32>() / m, mean(&|h| h.seen_fine), mean(&|h| h.plan.wish.len() as f32),
+        mean(&|h| h.plan.wish.iter().map(|x| x.gain).sum::<f32>()), mean(&|h| h.plan.wish.iter().map(|x| x.cost).sum::<f32>()), 100.0 * mean(&|h| h.plan.wish.iter().filter(|x| h.has(x.d) >= x.n * 0.9).count() as f32 / h.plan.wish.len().max(1) as f32));
+    let mut n: std::collections::HashMap<u32, (u32, f32, f32)> = Default::default();
+    for h in &hs {
+        for x in &h.plan.wish {
+            if h.has(x.d) < x.n * 0.9 {
+                let e = n.entry(x.d).or_default();
+                *e = (e.0 + 1, e.1 + x.gain, e.2 + x.cost);
+            }
+        }
+    }
+    let mut n: Vec<_> = n.into_iter().collect();
+    n.sort_by(|a, b| b.1.0.cmp(&a.1.0).then(a.0.cmp(&b.0)));
+    println!("most wished for and not there yet:");
+    for (d, (k, gain, cost)) in n.into_iter().take(12) {
+        println!("  {k:>5} homes, gain {:>5.1} hours a month, cost {:>5.0} hours: {}", gain / k as f32, cost / k as f32, w.n.name(d).chars().take(150).collect::<String>());
+    }
+}
+
 /// What a year teaches each home about sowing and storing.
 fn lessons() {
     let file = std::env::args().skip_while(|a| a != "--load").nth(1).expect("--load FILE");
@@ -1670,7 +1728,7 @@ fn stuck() {
         println!("{}", w.n.name(d).chars().take(200).collect::<String>());
         let c = w.n.t.get(d).can;
         println!("  {:.0} kg, life {:.0}, lasts {:.0} months; costs the best maker {cost:.0} h", c.kg, c.life, w.n.t.months(d));
-        let sp = world::things::speeds(&c, world::facts::ALL_FACTS, &world::things::Power { beasts: 1.0, water: 1.0, wind: 1.0 }, true);
+        let sp = world::things::speeds(&c, world::facts::ALL_FACTS, &world::things::Power { beasts: 1.0, water: 1.0, wind: 1.0, fire: 0.03 }, true);
         let use_: Vec<usize> = (0..world::things::TASKS).filter(|&t| sp[t] > world::things::HANDS[t] * 1.5).collect();
         for &t in &use_ { println!("  {:?}: {:.2} an hour, hands {:.2}", world::things::ALL_TASKS[t], sp[t], world::things::HANDS[t]); }
         let who = have[&d].clone();

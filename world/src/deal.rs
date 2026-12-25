@@ -64,6 +64,8 @@ pub const MICE: f32 = 0.97;
 pub const MICE_CLOSED: f32 = 0.993;
 /// kg: the least of a stuff that can be told apart and handed over with bare hands and eyes.
 const PINCH: f32 = 0.01;
+/// How much of a month's work may be put off to the next for someone who gives something for it.
+const PUT_OFF: f32 = 0.25;
 const MOST_OFFERS: usize = 24;
 const MOST_PASSED: usize = 12;
 
@@ -181,20 +183,19 @@ impl Hearth {
 }
 
 impl World {
+    /// What one of these would bring them from others, less the more of it lies at home already.
+    /// `enough`: see `Hearth::enough`; `meal`: see `Hearth::meal`.
+    #[inline]
+    fn to_pass_on(h: &Hearth, p: &Passed, enough: f32, meal: f32) -> f32 {
+        let held = h.has(p.d) / (p.often * 2.0 + 1.0);
+        // Nobody thinks more of it than getting it themselves would cost.
+        0.8 * (p.brings * meal).min(1.2 * h.cost_of(p.d)) / (1.0 + held) * enough * (p.often / (p.often + 0.5))
+    }
     /// What one more of these is worth to this hearth, in its own hours.
     pub fn worth(&self, h: &Hearth, g: Good, m: usize) -> f32 {
         match g {
             Good::Food(f) => h.dear[f as usize] * h.plenty(),
-            Good::Thing(d) => {
-                let mut v = self.of_use(h, d).unwrap_or(0.0);
-                if let Some(p) = h.passed(d) {
-                    // The more of it lies at home already, the less one more is worth.
-                    let held = h.has(d) / (p.often * 2.0 + 1.0);
-                    // Nobody thinks more of it than getting it themselves would cost.
-                    v = v.max(0.8 * (p.brings * h.meal()).min(1.2 * h.cost_of(d)) / (1.0 + held) * h.enough() * (p.often / (p.often + 0.5)));
-                }
-                v
-            }
+            Good::Thing(d) => self.of_use(h, d).unwrap_or(0.0).max(h.passed(d).map_or(0.0, |p| Self::to_pass_on(h, p, h.enough(), h.meal()))),
             Good::Beast(b) => {
                 let x = &self.k.beasts[b as usize];
                 if !has(h.facts, F::FedStay) {
@@ -206,19 +207,21 @@ impl World {
                 let room = self.grass(h) / graze(x);
                 if have > room * 0.7 || h.herd.len() >= 3 && have == 0.0 { 0.0 } else { (year * 2.0).max(0.0) / (1.0 + have * 0.1) }
             }
-            // Rest is worth something too.
-            Good::Hands => (1.0 - 1.5 * h.spare).clamp(0.0, 0.8),
+            // One more pair of hands gives them an hour for an hour, less the time to show what is to be done.
+            Good::Hands => 0.8,
             Good::Work(_) | Good::Word => 0.0,
         }
     }
 
     /// What one more of these is worth to them for their own use, if they have any use for it.
     fn of_use(&self, h: &Hearth, d: DesignId) -> Option<f32> {
-        let w = h.plan.wish.iter().find(|w| w.d == d)?;
-        if h.has(d) >= w.n * 0.7 {
+        self.fills(h, h.plan.wish.iter().find(|w| w.d == d)?)
+    }
+    fn fills(&self, h: &Hearth, w: &Wish) -> Option<f32> {
+        if h.has(w.d) >= w.n * 0.7 {
             return None;
         }
-        let months = self.n.t.months(d).min(24.0);
+        let months = self.n.t.months(w.d).min(24.0);
         // Nobody gives more for it than getting it themselves would cost.
         Some((w.gain * months + w.cost * 0.5).min(w.cost * 1.2) / w.n)
     }
@@ -250,12 +253,13 @@ impl World {
                 best = Some(Pay { what, q, cost });
             }
         };
+        let (enough, meal, plenty) = (if o.passed.is_empty() { 1.0 } else { o.enough() }, o.meal(), o.plenty());
         for f in 0..self.foods.len() {
             // Food for food would fill nobody's store.
             if for_food || h.food[f] < 1.0 {
                 continue;
             }
-            let v = self.worth(o, Good::Food(f as u8), m);
+            let v = o.dear[f] * plenty;
             if v > 0.0 {
                 let q = need / v;
                 if q < h.food[f] * 0.5 && q < o.mouths * 120.0 {
@@ -265,7 +269,7 @@ impl World {
         }
         // Something they wish for.
         for w in &o.plan.wish {
-            let v = self.worth(o, Good::Thing(w.d), m);
+            let v = self.fills(o, w).unwrap_or(0.0).max(o.passed(w.d).map_or(0.0, |p| Self::to_pass_on(o, p, enough, meal)));
             if v <= 0.0 || h.sq != o.sq && self.stands(w.d) {
                 continue;
             }
@@ -277,7 +281,11 @@ impl World {
         }
         // Something that others will take from them again.
         for p in &o.passed {
-            let v = self.worth(o, Good::Thing(p.d), m);
+            // Those among their wishes have been looked at already.
+            if o.plan.wish.iter().any(|w| w.d == p.d) {
+                continue;
+            }
+            let v = Self::to_pass_on(o, p, enough, meal);
             if v <= 0.0 {
                 continue;
             }
@@ -487,7 +495,10 @@ impl World {
         if !(q > 1e-4) {
             return Some(0.0);
         }
-        let i = h.offers.iter().position(|x| x.what == what)?;
+        let Some(i) = h.offers.iter().position(|x| x.what == what).or_else(|| self.ask_around(h, what)) else {
+            self.log.talks[0] += 1.0;
+            return None;
+        };
         let of = h.offers[i];
         let gone = |w: &World| {
             let o = &w.hearths[of.slot as usize];
@@ -496,14 +507,22 @@ impl World {
         if gone(self) {
             h.offers.swap_remove(i);
             h.news = true;
+            self.log.talks[1] += 1.0;
             return None;
         }
         let m = self.month.rem_euclid(12) as usize;
         let mut o = std::mem::take(&mut self.hearths[of.slot as usize]);
+        self.heard = 0.0;
         let r = self.agree(h, &mut o, of, q, free, m, tr);
         self.hearths[of.slot as usize] = o;
         match r {
             Some(_) => h.offers[i].month = self.month,
+            // Now they know what it really takes, and can think about it.
+            None if self.heard > 0.0 => {
+                h.news |= self.heard > 1.3 * of.asks;
+                h.offers[i].asks = self.heard;
+                h.offers[i].month = self.month;
+            }
             None => {
                 h.offers[i].asks *= 1.25;
                 if h.offers[i].asks > 1.6 * of.asks || self.month - of.month > 6 {
@@ -515,21 +534,46 @@ impl World {
         r
     }
 
+    /// Who offered it before does so no more: they ask a few others who live near.
+    fn ask_around(&mut self, h: &mut Hearth, what: Good) -> Option<usize> {
+        let mut l = self.luck(h.id as u64, 31 + h.offers.len() as u64);
+        let mut best: Option<Offer> = None;
+        for _ in 0..4 {
+            let Some(&slot) = l.pick(&self.here[h.sq as usize]) else { break };
+            let o = &self.hearths[slot as usize];
+            if slot == h.slot || !o.alive || h.tie(slot, o.id).map_or(false, |t| t.fond < -0.3) {
+                continue;
+            }
+            let c = match what {
+                Good::Thing(d) => self.has_for(o, d).0 + 0.3,
+                Good::Work(t) if o.own_speed[t as usize] > 1.6 * h.own_speed[t as usize] => 1.1 / o.own_speed[t as usize],
+                _ => FAR,
+            } * (1.0 + o.margin);
+            if c < FAR && best.map_or(true, |b| c < b.asks) {
+                best = Some(Offer { what, asks: c, slot, id: o.id, month: self.month });
+            }
+        }
+        h.remember_offer(best?, 1.0);
+        h.offers.iter().position(|x| x.what == what)
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn agree(&mut self, h: &mut Hearth, o: &mut Hearth, of: Offer, q: f32, free: f32, m: usize, tr: &mut Traces) -> Option<f32> {
         let (hours, from_store) = match of.what {
             Good::Thing(d) => {
                 let c = self.has_for(o, d);
-                (c.0 * q, c.0 < FAR && c.1 >= c.0 * q * 0.99)
+                (if c.0 < FAR { c.0 * q } else { FAR }, c.0 < FAR && c.1 >= c.0 * q * 0.99)
             }
             Good::Work(t) => (q / o.own_speed[t as usize].max(1e-3), false),
             Good::Food(f) => (q * self.worth(o, of.what, m).max(0.05), o.food[f as usize] >= q),
             _ => return None,
         };
         if h.sq != o.sq && matches!(of.what, Good::Thing(d) if self.stands(d)) {
+            self.log.talks[2] += 1.0;
             return None;
         }
-        if hours >= FAR || !from_store && (hours > o.free || matches!(of.what, Good::Food(_))) {
+        if hours >= FAR || !from_store && (hours > o.free + PUT_OFF * HOURS * o.hands || matches!(of.what, Good::Food(_))) {
+            self.log.talks[if hours >= FAR { 3 } else { 4 }] += 1.0;
             return None;
         }
         let month = self.month;
@@ -538,10 +582,17 @@ impl World {
         // Nobody likes to see those they are fond of go hungry.
         let kind = if matches!(of.what, Good::Food(_)) { 1.0 - 0.9 * tie.fond.max(0.0) } else { 1.0 };
         let ask = hours * (1.0 + o.margin) * kind;
-        if matches!(of.what, Good::Thing(d) if !from_store && !self.all_there(o, d, q)) {
-            return None;
-        }
         let mut pay = self.best_pay(h, o, ask, m, matches!(of.what, Good::Food(_)), NONE);
+        if let Good::Thing(d) = of.what {
+            if !from_store && !self.all_there(o, d, q) {
+                self.log.talks[5] += 1.0;
+                // They cannot make it today, but they know now that someone would give something for it.
+                if pay.map_or(false, |p| p.cost <= 1.5 * of.asks * q) {
+                    o.learn_passed(d, ask / q, (0.5 * q).min(1.0));
+                }
+                return None;
+            }
+        }
         // Who offers to make something for it needs the stuff to make it of. If not, something else.
         if let Some(Pay { what: Good::Thing(d), q: n, .. }) = pay {
             let ready = (h.has(d) - h.plan.wish.iter().find(|w| w.d == d).map_or(0.0, |w| w.n)).max(0.0);
@@ -553,6 +604,7 @@ impl World {
             }
         }
         if pay.map_or(true, |p| p.cost > 1.5 * of.asks * q) {
+            self.heard = pay.map_or(0.0, |p| p.cost / q);
             // A word instead, if they know and trust each other.
             // What stands there in marks that both can read is not forgotten.
             let marked = if h.hand != 0 && h.hand == o.hand { 1.0 + crate::marks::can_say(h.signs.min(o.signs), h.facts & o.facts)[1] } else { 1.0 };
@@ -561,14 +613,17 @@ impl World {
         }
         let Some(p) = pay else {
             o.margin = (o.margin - 0.01).max(0.05);
+            self.log.talks[6] += 1.0;
             return None;
         };
         // Both have to be carried: heavy things far away cost a lot of hours.
         let weighs = |g: Good, q: f32| match g { Good::Thing(d) => self.n.t.get(d).can.kg * q, Good::Food(_) => q, _ => 0.0 };
         let way = self.carry(h, o.sq, weighs(of.what, q) + weighs(p.what, p.q));
         if way > free.max(0.0) {
+            self.log.talks[7] += 1.0;
             return None;
         }
+        self.log.talks[8] += 1.0;
         // What is asked for changes hands.
         let mut other = Traces::default();
         if from_store {
@@ -754,8 +809,32 @@ impl World {
         if best.1 != NONE {
             let q = (*left * (0.5 * h.way_of(crate::habits::OTHERS)).min(1.0) / best.2).min(h.passed(best.1).unwrap().often * 1.5 + 1.0);
             let q = if self.n.t.is_bulk(best.1) { q } else { q.floor() };
-            if q > 0.0 && self.leaves(h, best.1, q, true).is_empty() {
-                *left -= q * best.2;
+            if q <= 0.0 {
+                return;
+            }
+            // What they need for it from others is fetched first, if it can be had.
+            let mut hours = q * best.2;
+            for (d, n) in self.leaves(h, best.1, q, true) {
+                let have = if d == best.1 { 0.0 } else { h.has(d) };
+                if have >= 0.99 * n {
+                    continue;
+                }
+                let n = if self.n.t.is_bulk(d) { n - have } else { (n - have).ceil() };
+                if d == best.1 || n > 1e6 || h.cost_of(d) * n > 0.6 * *left {
+                    return;
+                }
+                let guess = h.cost_of(d) * n;
+                match self.buy(h, Good::Thing(d), n, *left, tr) {
+                    Some(now) => {
+                        *left = (*left - now).max(0.0);
+                        hours = (hours - guess).max(0.0);
+                    }
+                    None => return,
+                }
+            }
+            // One part may have gone for another in the meantime.
+            if hours <= *left && self.all_there(h, best.1, q) {
+                *left -= hours;
                 self.made_by(h, best.1, q, tr);
                 h.give_gear(best.1, q);
             }

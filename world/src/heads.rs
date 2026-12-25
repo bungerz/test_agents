@@ -156,7 +156,8 @@ impl World {
         // Seen in water, wind and steam.
         s(F::WaterPushes, 0.0015 * yes(place.power.water > 0.0));
         s(F::WindPushes, 0.0025 * yes(have(self, &|c| c.flat > 0.5)));
-        s(F::SteamPushes, 0.0005 * yes(fire && have(self, &|c| c.wet > 0.5 && c.heat_ok > 700.0)));
+        s(F::SteamPushes, 0.0005 * yes(fire && have(self, &|c| c.wet > 0.5 && c.heat_ok > 700.0)) + 0.003 * yes(fire && have(self, &|c| c.boil > 0.0 && c.closed >= 0.9)));
+        s(F::CloseFit, 0.0007 * yes(have(self, &|c| c.pipe > 0.0)) + 0.0015 * yes(have(self, &|c| c.puff > 0.0)));
         // Seen by those who look back.
         s(F::SeasonsReturn, 0.012);
         s(F::Practice, 0.01);
@@ -242,10 +243,7 @@ impl World {
 
     /// What someone has at hand to think and work with.
     fn at_hand(&self, h: &Hearth, place: &Place) -> (Power, bool, [Vec<DesignId>; 4]) {
-        let know = h.facts;
-        let beasts = pulling(&self.k, h);
-        let settled = h.moves < 0.1;
-        let power = if settled { Power { beasts: if has(know, F::BeastsPull) { beasts } else { 0.0 }, ..place.power } } else { Power::default() };
+        let (power, settled) = self.power_of(h, place);
         let mut stuffs: Vec<DesignId> = h.plan.raw.iter().filter(|r| r.1 < 60.0).map(|r| r.0).collect();
         let mut pieces: Vec<DesignId> = h.gear.iter().map(|g| g.d).collect();
         let mut fires = vec![NONE];
@@ -306,8 +304,7 @@ impl World {
     pub fn worth_to(&mut self, slot: u32, d: DesignId, cost: f32) -> f32 {
         let h = self.hearths[slot as usize].clone();
         let place = self.place(h.sq);
-        let settled = h.moves < 0.1;
-        let power = if settled { Power { beasts: if has(h.facts, F::BeastsPull) { pulling(&self.k, &h) } else { 0.0 }, ..place.power } } else { Power::default() };
+        let (power, settled) = self.power_of(&h, &place);
         self.gain(&h, &place, d, cost, &power, settled)
     }
 
@@ -326,9 +323,7 @@ impl World {
     pub fn why_not(&mut self, slot: u32, t: usize) -> (f32, f32, DesignId, &'static str) {
         let h = self.hearths[slot as usize].clone();
         let place = self.place(h.sq);
-        let beasts = pulling(&self.k, &h);
-        let settled = h.moves < 0.1;
-        let power = if settled { Power { beasts: if has(h.facts, F::BeastsPull) { beasts } else { 0.0 }, ..place.power } } else { Power::default() };
+        let (power, settled) = self.power_of(&h, &place);
         let now = h.speed[t];
         let mut best = (now * 1.3, NONE, NOBODY);
         for &o in &self.here[h.sq as usize] {
@@ -533,12 +528,16 @@ impl World {
             }
         }
         for (g, (units, trouble)) in wants(h, place).into_iter().enumerate() {
-            let (v, units) = if g == FINE { (good_for(&c, g, ALL_FACTS) * self.rare(h.sq as usize, d), units - self.finery(h)) } else { (good_for(&c, g, ALL_FACTS), units) };
-            if v > 0.0 && units > 0.02 {
-                let count = (units / v).ceil().max(1.0).min(if g == FINE { 2.0 } else { 1e9 });
-                let month = cost * count / months + trouble * (1.0 - (v * count / units).min(1.0));
-                if month < h.plan.want[g] * 0.96 {
-                    best = best.max(h.plan.want[g] - month);
+            let v = good_for(&c, g, ALL_FACTS) * if g == FINE { self.rare(h.sq as usize, d) } else { 1.0 };
+            if v <= 0.0 {
+                continue;
+            }
+            let have = if g == FINE { self.finery(h) } else { h.gear.iter().map(|i| self.n.t.good(i.d)[g] * i.n.min(1e6)).sum::<f32>() } / units;
+            let now = lacking(g, trouble, have).min(if g == FINE { FAR } else { h.plan.want[g] });
+            for count in amounts(g, units, v, have) {
+                let month = cost * count / months + lacking(g, trouble, have + v * if g == FINE { count.sqrt() } else { count } / units);
+                if month < now * 0.96 {
+                    best = best.max(now - month);
                 }
             }
         }
@@ -705,11 +704,27 @@ impl World {
         }
         None
     }
-    /// What drives tools where they live: water, wind and their own beasts.
+    /// Hours of work it takes a home to bring in fuel that burns like 1 kg of dry wood, and which fuel that is.
+    pub(crate) fn fuel_hours(&self, h: &Hearth) -> (f32, DesignId) {
+        if !h.has_fire {
+            return (0.0, NONE);
+        }
+        let haul = h.ease[CARRY] / h.speed[Task::Haul as usize];
+        let mut best = (0.03 + 0.8 * haul * self.wood_km(h.sq as usize), self.soft_wood);
+        let burns = |d: DesignId| self.n.t.stuff_of(d).map_or(0.0, |s| self.n.m.get(s).p.burn) / 16.0;
+        if let Some(r) = h.plan.raw.iter().find(|r| r.0 == self.stone_coal) {
+            let c = r.1 / burns(r.0).max(0.1);
+            if c < best.0 {
+                best = (c, r.0);
+            }
+        }
+        best
+    }
+    /// What drives tools where they live: water, wind, their own beasts and fire.
     pub(crate) fn power_of(&self, h: &Hearth, place: &Place) -> (Power, bool) {
         let settled = h.moves < 0.1;
         let beasts = if has(h.facts, F::BeastsPull) { pulling(&self.k, h) } else { 0.0 };
-        (if settled { Power { beasts, ..place.power } } else { Power::default() }, settled)
+        (if settled { Power { beasts, fire: self.fuel_hours(h).0, ..place.power } } else { Power::default() }, settled)
     }
     pub(crate) fn meet_with(&mut self, slot: u32, other: u32, aim: Option<DesignId>, l: &mut Luck) {
         let month = self.month;
@@ -927,11 +942,23 @@ impl World {
     /// How much is made of a thing here: what everybody has catches nobody's eye.
     #[inline]
     pub fn rare(&self, sq: usize, d: DesignId) -> f32 {
-        self.rares.get(&(self.region(sq), d)).copied().unwrap_or(NEW)
+        self.rares.get(&(self.region(sq), self.n.t.look(d))).copied().unwrap_or(NEW)
     }
-    /// How fine this hearth looks to others.
+    /// How fine this hearth looks to others: many of the same impress less than things that all look different.
     pub fn finery(&self, h: &Hearth) -> f32 {
-        h.gear.iter().filter(|i| i.n >= 0.34 && !self.n.t.is_bulk(i.d)).map(|i| { let b = beauty(&self.n.t.get(i.d).can); if b > 0.0 { b * self.rare(h.sq as usize, i.d) * i.n.min(9.0).sqrt() } else { 0.0 } }).sum()
+        let mut looks: Vec<(DesignId, f32, f32)> = vec![];
+        for i in h.gear.iter().filter(|i| i.n >= 0.34 && !self.n.t.is_bulk(i.d)) {
+            let b = self.n.t.good(i.d)[FINE];
+            if b > 0.0 {
+                let l = self.n.t.look(i.d);
+                match looks.iter_mut().find(|x| x.0 == l) {
+                    Some(x) => { x.1 = x.1.max(b); x.2 += i.n; }
+                    None => looks.push((l, b, i.n)),
+                }
+            }
+        }
+        let r = self.region(h.sq as usize);
+        looks.iter().map(|x| x.1 * self.rares.get(&(r, x.0)).copied().unwrap_or(NEW) * x.2.min(9.0).sqrt()).sum()
     }
     /// Twice a year: what has become common, and what is seldom seen?
     pub(crate) fn count_what_is_seen(&mut self) {
@@ -940,8 +967,11 @@ impl World {
         for h in self.hearths.iter().filter(|h| h.alive) {
             let r = self.region(h.sq as usize);
             *all.entry(r).or_default() += 1.0;
-            for g in h.gear.iter().filter(|g| g.n >= 0.34 && !self.n.t.is_bulk(g.d) && beauty(&self.n.t.get(g.d).can) > 0.0) {
-                *count.entry((r, g.d)).or_default() += 1.0;
+            let mut looks: Vec<DesignId> = h.gear.iter().filter(|g| g.n >= 0.34 && !self.n.t.is_bulk(g.d) && self.n.t.good(g.d)[FINE] > 0.0).map(|g| self.n.t.look(g.d)).collect();
+            looks.sort_unstable();
+            looks.dedup();
+            for l in looks {
+                *count.entry((r, l)).or_default() += 1.0;
             }
         }
         self.rares = count.into_iter().map(|(k, n)| (k, (0.1 / (n / all[&k.0] + 0.01)).powf(0.4).clamp(0.35, NEW))).collect();

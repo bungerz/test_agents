@@ -1548,7 +1548,8 @@ impl World {
         let some: Vec<&Hearth> = near.iter().step_by(step).map(|&x| &self.hearths[x as usize]).collect();
         let many = near.len() as f32 / some.len() as f32;
         let beasts = some.iter().map(|h| crate::plan::pulling(&self.k, h)).fold(0.0, f32::max);
-        let power = Power { beasts, ..self.places[sq].as_ref()?.power };
+        let fire = some.iter().map(|h| self.fuel_hours(h).0).filter(|x| *x > 0.0).fold(f32::MAX, f32::min);
+        let power = Power { beasts, fire: if fire < f32::MAX { fire } else { 0.0 }, ..self.places[sq].as_ref()?.power };
         let have: Vec<DesignId> = self.pacts[group as usize].gear.iter().filter(|g| g.n > 0.5 && g.used < 180.0).map(|g| g.d).collect();
         let mut best: Option<(DesignId, u32, f32, f32)> = None;
         let turn = (self.month / 6) as usize;

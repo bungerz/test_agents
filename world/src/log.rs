@@ -126,6 +126,14 @@ pub struct Log {
     pub flow: [f64; 9],
     #[serde(skip)]
     pub takes: [[[f64; 2]; 4]; 2],
+    /// what became of wishes, how often and how many hours they would have taken: already there, not worth it any more,
+    /// a part that others did not give, too long for what was left of the month, made
+    #[serde(skip)]
+    pub wishes: [[f64; 2]; 6],
+    /// how talks about a thing or some work ended: nobody offered it, who offered is gone, it cannot be moved, they have it no more,
+    /// they have no time, they lack the stuff for it, nothing to give in return that is worth it to both, too far to carry, agreed
+    #[serde(skip)]
+    pub talks: [f64; 9],
     /// kcal brought home this year and last: from each part of a wild plant, each kind of hunted animal, each sown plant, each kind of kept animal
     pub brought: Vec<[f64; 4]>,
     pub last_brought: Vec<[f64; 4]>,

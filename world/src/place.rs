@@ -127,7 +127,7 @@ impl Place {
             fields: k.plants.iter().map(|p| if p.sow { fit(s.warm, p.temp) * fit(s.rain, p.rain) } else { 0.0 }).collect(),
             worst: warmth.iter().map(|w| cold(*w)).fold(0.0, f32::max),
             chill: warmth.iter().map(|w| cold(*w)).sum::<f32>() / 12.0,
-            open: s.open, soil: s.soil, rain: s.rain, power: Power { water, wind, beasts: 0.0 }, water: s.river > 0.4 || s.coast,
+            open: s.open, soil: s.soil, rain: s.rain, power: Power { water, wind, ..Default::default() }, water: s.river > 0.4 || s.coast,
         }
     }
 }

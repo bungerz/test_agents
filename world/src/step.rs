@@ -242,8 +242,7 @@ impl World {
     /// How fast each kind of work goes with the things they have.
     pub fn grip(&mut self, h: &mut Hearth, p: &Place) {
         h.speed = HANDS;
-        let beasts = pulling(&self.k, h);
-        let power = Power { beasts: if has(h.facts, F::BeastsPull) { beasts } else { 0.0 }, ..p.power };
+        let power = Power { beasts: if has(h.facts, F::BeastsPull) { pulling(&self.k, h) } else { 0.0 }, fire: self.fuel_hours(h).0, ..p.power };
         for it in &h.gear {
             if it.n < 0.34 {
                 continue;
@@ -336,7 +335,8 @@ impl World {
             self.log.time[3] += clock.elapsed().as_secs_f64();
             self.log.plans += 1;
         }
-        let total = hands * HOURS + h.helped;
+        // What they put off to work for others has to be done now.
+        let total = (hands * HOURS + h.helped + h.free.min(0.0)).max(0.5 * hands * HOURS);
         h.helped = 0.0;
         let mut left = total;
         let mut tr = Traces::default();
@@ -351,11 +351,13 @@ impl World {
         self.log.hours[class][4] += first as f64;
         // Water, wood, carrying; keeping warm.
         let want = wants(h, &place);
-        let have: [f32; WANTS] = std::array::from_fn(|g| h.gear.iter().map(|i| good_for(&self.n.t.get(i.d).can, g, ALL_FACTS) * i.n.min(1e6)).sum::<f32>());
+        let have: [f32; WANTS] = std::array::from_fn(|g| h.gear.iter().map(|i| self.n.t.good(i.d)[g] * i.n.min(1e6)).sum::<f32>());
         let roof = (have[1] / want[1].0).min(1.0);
         let walls = if roof > 0.0 { h.gear.iter().map(|i| &self.n.t.get(i.d).can).filter(|c| c.room > 2.0).map(|c| c.closed).fold(0.0, f32::max) * roof } else { 0.0 };
         let km = self.wood_km(h.sq as usize);
         let work = chores(h, &place, &h.speed, km, walls);
+        // Those who gave themselves away for something this month have nothing left for it.
+        left = left.max(0.0);
         let work = (work + Self::clean_hours(h)).min(left * 0.6);
         left -= work;
         self.log.hours[class][0] += work as f64;
@@ -452,19 +454,37 @@ impl World {
         h.honest = h.who.iter().map(|&p| self.people[p as usize].friendly).sum::<f32>() / h.who.len().max(1) as f32;
         h.scare *= 0.85;
         let health = h.who.iter().map(|&p| self.people[p as usize].health).sum::<f32>() / h.who.len().max(1) as f32;
-        h.feels(health, left / total.max(1.0), m);
-        // For the record: work that beasts, water and wind did for them.
-        let beasts = if has(h.facts, F::BeastsPull) { pulling(&self.k, h) } else { 0.0 };
-        if h.moves < 0.1 && (beasts >= 1.0 || place.power.water > 0.0 || place.power.wind > 0.0) {
-            let power = Power { beasts, ..place.power };
+        let comfort = want.iter().enumerate().map(|(g, x)| {
+            let q = if g == FINE { self.finery(h) } else { have[g] } / x.0;
+            lacking(g, x.1, 0.0) - lacking(g, x.1, q)
+        }).sum::<f32>() * crate::plan::rest(h) / total.max(1.0);
+        h.feels(health, left / total.max(1.0), comfort, m);
+        // Work that beasts, water, wind and fire do for them, and for those they work for: for the record, and for what burns.
+        if h.moves < 0.1 {
+            let (power, _) = self.power_of(h, &place);
+            let mut wood = 0.0;
+            // Only what is driven by something else than hands counts here.
+            let help: Vec<([f32; TASKS], &crate::things::Can)> = h.gear.iter().map(|g| g.d).chain(h.shared.iter().map(|x| x.1)).map(|d| &self.n.t.get(d).can).filter(|c| c.turn > 0.0 || c.bind > 0.0 || c.reach > 1.2 || c.roll > 0.0 || c.steam > 0.0)
+                .map(|c| (speeds(c, ALL_FACTS, &power, true), c)).collect();
             for t in 0..TASKS {
-                if tr.used[t] < 1.0 {
+                if h.load[t] < 1.0 {
                     continue;
                 }
-                let best = h.gear.iter().map(|g| &self.n.t.get(g.d).can).filter(|c| c.turn > 0.0 || c.bind > 0.0 || c.reach > 1.2 || c.roll > 0.0)
-                    .map(|c| (speeds(c, ALL_FACTS, &power, true)[t], outside(c, &power, t))).fold((0.0, 0.0), |a, b| if b.0 > a.0 { b } else { a });
+                let best = help.iter().map(|(v, c)| (v[t], outside(c, &power, t))).fold((0.0, (0.0, 0.0)), |a, b| if b.0 > a.0 { b } else { a });
                 if best.0 >= h.speed[t] * 0.9 {
-                    self.log.now.pulled += tr.used[t] * best.1 * 0.86;
+                    self.log.now.pulled += h.load[t] * best.1.0 * 0.86;
+                    wood += h.load[t] * best.1.1;
+                }
+            }
+            if wood > 0.0 {
+                self.log.now.burned += wood;
+                let with = self.fuel_hours(h).1;
+                if with == self.stone_coal {
+                    let burns = self.n.m.get(self.n.t.stuff_of(with).unwrap()).p.burn / 16.0;
+                    self.dig_out(h.sq, with, wood / burns);
+                } else {
+                    let there = &mut self.life.wood[h.sq as usize];
+                    *there -= wood.min(*there);
                 }
             }
         }
@@ -1235,7 +1255,9 @@ impl World {
             let have = h.has(w.d);
             let one = w.n <= 1.0;
             let mut missing = if one { if have >= 0.34 { 0.0 } else { 1.0 } } else { w.n - have };
+            let mut what = |k: usize, hours: f32| if !soon { self.log.wishes[k][0] += 1.0; self.log.wishes[k][1] += hours as f64 };
             if missing <= 0.12 * w.n && missing < 1.0 {
+                what(0, 0.0);
                 continue;
             }
             // How far along is the one they work on? Many things are made one after the other.
@@ -1248,6 +1270,7 @@ impl World {
             let hours = w.cost * missing / w.n;
             let months = self.n.t.months(w.d).min(if self.n.t.get(w.d).can.kg > 6.0 { 1.0 / h.moves.max(0.01) } else { 60.0 }).min(60.0);
             if w.gain * months < hours || soon && (w.gain * 1.5 < hours || hours > 0.2 * *left) {
+                what(1, hours);
                 continue;
             }
             // Parts that come from others are fetched first.
@@ -1262,25 +1285,60 @@ impl World {
                     }
                     let q = if self.n.t.is_bulk(d) { q - have } else { (q - have).ceil() };
                     let guess = h.cost_of(d) * q;
-                    match self.buy(h, crate::deal::Good::Thing(d), q, *left, tr) {
-                        Some(now) => {
+                    // If not all of it can be had now, some of it: the rest next month.
+                    let mut some = None;
+                    for part in [1.0, 0.4, 0.1] {
+                        // Is it still worth it at what they now know it takes?
+                        if part < 1.0 && w.gain * months < hours - guess + h.offers.iter().find(|o| o.what == crate::deal::Good::Thing(d)).map_or(0.0, |o| o.asks) * q {
+                            break;
+                        }
+                        let q = if self.n.t.is_bulk(d) { q * part } else { (q * part).floor() };
+                        if q <= 0.0 {
+                            break;
+                        }
+                        some = self.buy(h, crate::deal::Good::Thing(d), q, *left, tr).map(|now| (now, part));
+                        if some.is_some() || !h.offers.iter().any(|o| o.what == crate::deal::Good::Thing(d)) {
+                            break;
+                        }
+                    }
+                    match some {
+                        Some((now, part)) => {
                             *left -= now;
-                            hours = (hours - guess).max(0.0);
+                            hours = (hours - guess * part).max(0.0);
+                            ok = part == 1.0;
                         }
                         None => {
                             ok = false;
                             h.news = true;
-                            break;
                         }
+                    }
+                    if !ok {
+                        break;
                     }
                 }
                 changed |= ok;
+                // One part may have gone for another in the meantime.
+                let bought = h.plan.cost.binary_search_by_key(&w.d, |x| x.d).map_or(true, |i| h.plan.cost[i].idea == BOUGHT);
+                if ok && !bought {
+                    let q = (missing - share * missing.min(1.0)).max(0.0);
+                    ok = self.leaves(h, w.d, q, false).iter().all(|&(x, n)| h.has(x) >= 0.99 * n);
+                }
                 if !ok || h.cost_of(w.d) >= FAR || h.plan.cost.binary_search_by_key(&w.d, |x| x.d).map_or(true, |i| h.plan.cost[i].idea == BOUGHT) {
+                    if !soon {
+                        let k = if ok { 4 } else { 2 };
+                        self.log.wishes[k][0] += 1.0;
+                        self.log.wishes[k][1] += hours as f64;
+                    }
                     continue;
                 }
             }
             let can = (*left * 0.8).max(0.0);
             let need = (hours - share * piece).max(0.0);
+            if !soon {
+                let k = if need > can { 3 } else { 4 };
+                self.log.wishes[k][0] += 1.0;
+                self.log.wishes[k][1] += need as f64;
+            }
             if need > can {
                 // A long piece of work goes on next month, one at a time.
                 if can > 5.0 && h.doing.map_or(true, |x| x.0 == w.d) {
@@ -1488,9 +1546,7 @@ impl World {
         if !(0..TASKS).any(|t| lost(h, t)) {
             return;
         }
-        let settled = h.moves < 0.1;
-        let beasts = if has(h.facts, F::BeastsPull) { pulling(&self.k, h) } else { 0.0 };
-        let power = if settled { Power { beasts, ..place.power } } else { Power::default() };
+        let (power, settled) = self.power_of(h, place);
         for t in 0..TASKS {
             if !lost(h, t) || h.plan.wish.iter().any(|w| self.n.t.get(w.d).speed[t] > h.speed[t] * 1.2 && h.has(w.d) < 0.34) {
                 continue;
@@ -1670,6 +1726,7 @@ impl World {
                 h.gear.push(i);
             }
         }
+        h.gear.sort_unstable_by_key(|i| i.d);
         for f in 0..FOODS {
             h.food[f] = h.food[f].min(can.max(0.0));
             can -= h.food[f];
@@ -1699,7 +1756,7 @@ impl World {
         }
         let (fed, fat, spare, id) = (h.fed, h.fat, h.spare, h.id);
         let who = h.who.clone();
-        let soft = h.gear.iter().any(|i| good_for(&self.n.t.get(i.d).can, 3, ALL_FACTS) > 0.0) as i32 as f32 * h.has_fire as i32 as f32;
+        let soft = h.gear.iter().any(|i| self.n.t.good(i.d)[3] > 0.0) as i32 as f32 * h.has_fire as i32 as f32;
         let mut l = self.luck(id as u64, 2);
         // Dirt of many people in the water.
         let dirt = if self.knobs.hale { 0.0 } else { crate::ills::dirt(self.mouths_at[h.sq as usize], self.land.sq[h.sq as usize].river) * Self::guard_dirt(h) };

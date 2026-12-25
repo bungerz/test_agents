@@ -115,7 +115,7 @@ fn as_good(w: &World, depth: &mut [u16]) {
             kinds.entry(w.n.t.kin(d as DesignId)).or_default().push(d as DesignId);
         }
     }
-    let all = Power { beasts: 1.0, water: 100.0, wind: 5.0 };
+    let all = Power { beasts: 1.0, water: 100.0, wind: 5.0, fire: 0.03 };
     for v in kinds.values_mut().filter(|v| v.len() > 1) {
         v.sort_by_key(|&d| depth[d as usize]);
         let can: Vec<([f32; TASKS], [f32; 7])> = v.iter().map(|&d| {

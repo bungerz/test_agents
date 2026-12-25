@@ -343,22 +343,23 @@ impl Hearth {
         }
     }
     pub fn has(&self, d: DesignId) -> f32 {
-        self.gear.iter().find(|i| i.d == d).map_or(0.0, |i| i.n)
+        self.gear.binary_search_by_key(&d, |i| i.d).map_or(0.0, |i| self.gear[i].n)
     }
     pub fn give_gear(&mut self, d: DesignId, n: f32) {
         self.put_gear(d, n, 0.0);
     }
     pub fn put_gear(&mut self, d: DesignId, n: f32, got: f32) {
-        match self.gear.iter_mut().find(|i| i.d == d) {
-            Some(i) => {
+        match self.gear.binary_search_by_key(&d, |i| i.d) {
+            Ok(i) => {
+                let i = &mut self.gear[i];
                 i.n += n;
                 i.got += (got - i.got) * (n / i.n.max(1e-6)).clamp(0.0, 1.0);
             }
-            None => self.gear.push(Item { d, n, got }),
+            Err(i) => self.gear.insert(i, Item { d, n, got }),
         }
     }
     pub fn got(&self, d: DesignId) -> f32 {
-        self.gear.iter().find(|i| i.d == d).map_or(0.0, |i| i.got)
+        self.gear.binary_search_by_key(&d, |i| i.d).map_or(0.0, |i| self.gear[i].got)
     }
     /// Lays food by, and writes down how much of it grew on sown ground.
     pub fn lay_by(&mut self, f: usize, kg: f32, grew: f32) {
@@ -375,8 +376,8 @@ impl Hearth {
         self.grew.get(f).copied().unwrap_or(0.0)
     }
     pub fn take_gear(&mut self, d: DesignId, n: f32) {
-        if let Some(i) = self.gear.iter_mut().find(|i| i.d == d) {
-            i.n -= n;
+        if let Ok(i) = self.gear.binary_search_by_key(&d, |i| i.d) {
+            self.gear[i].n -= n;
         }
         self.gear.retain(|i| i.n > 0.05);
     }

@@ -11,7 +11,7 @@ use world::things::*;
 use world::world::{Knobs, World};
 
 /// Things are compared as if two oxen and a small stream were there for everyone.
-const STRONG: Power = Power { water: 150.0, wind: 0.0, beasts: 2.0 };
+const STRONG: Power = Power { water: 150.0, wind: 0.0, beasts: 2.0, fire: 0.0 };
 
 struct Taught {
     task: usize,

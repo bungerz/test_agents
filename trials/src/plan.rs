@@ -87,7 +87,7 @@ impl Site {
         let pf = |name: &str| near.iter().map(|&i| life.plant_fit[i * life.npl + k.plants.iter().position(|p| p.name == name).unwrap()]).sum::<f32>() / c;
         Site {
             parts, beasts, fields, warmth, km2: c * KM2, open: near.iter().map(|&i| land.sq[i].open).sum::<f32>() / c, soil: s.soil,
-            power: Power { water, wind, beasts: 0.0 }, stones, hard_wood: pf("oak") + pf("hazel") * 0.3 + pf("linden and willow") * 0.5, soft_wood: pf("pine"),
+            power: Power { water, wind, ..Default::default() }, stones, hard_wood: pf("oak") + pf("hazel") * 0.3 + pf("linden and willow") * 0.5, soft_wood: pf("pine"),
         }
     }
     /// The same kind of country, but with room for this many people at this many per km2.

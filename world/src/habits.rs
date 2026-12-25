@@ -71,9 +71,12 @@ impl Hearth {
         self.before = o.before;
     }
     /// How the month felt: well or worn, hungry or not, some time of one's own, fright.
-    pub fn feels(&mut self, health: f32, free: f32, m: usize) {
+    /// `comfort`: what their things save them of trouble, as a share of all their hours.
+    pub fn feels(&mut self, health: f32, free: f32, comfort: f32, m: usize) {
         let s = &mut self.seen;
-        s.felt += health + 0.5 * free - 2.0 * (1.0 - self.fed) - 0.5 * self.scare;
+        // Hours of one's own and comforts are felt in the same way: each doubling is one step more.
+        let own = 0.25 * (1.0 + (free.max(0.03) / 0.25).ln());
+        s.felt += health + 0.5 * (own + comfort) - 2.0 * (1.0 - self.fed) - 0.5 * self.scare;
         let food = self.food.iter().zip(&self.ready).map(|(kg, r)| kg * r.kcal).sum::<f32>() / (66_000.0 * self.mouths.max(0.5));
         s.least = if s.months == 0.0 { food } else { s.least.min(food) };
         s.most = s.most.max(food);

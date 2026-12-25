@@ -107,6 +107,9 @@ pub struct World {
     pub foods: Vec<u16>,
     pub food_of: Vec<u8>,
     pub here: Vec<Vec<u32>>,
+    /// What someone would really have to give for each, heard in the talk that has just failed.
+    #[serde(skip)]
+    pub heard: f32,
     pub fields_at: Vec<Vec<u32>>,
     pub mouths_at: Vec<f32>,
     pub ha_at: Vec<f32>,
@@ -121,7 +124,7 @@ pub struct World {
     #[serde(skip)]
     pub about: Vec<Vec<(DesignId, bool, u32)>>,
     /// how much is made of each fine thing, by part of the land
-    pub rares: std::collections::BTreeMap<(u16, DesignId), f32>,
+    pub rares: crate::luck::FastMap<(u16, DesignId), f32>,
     pub hard_wood: DesignId,
     pub soft_wood: DesignId,
     pub charcoal: DesignId,
@@ -153,7 +156,7 @@ impl World {
         World {
             about: vec![],
             rares: Default::default(),
-            seed, salt: 0, month: START as i32, life, n, k: Arc::new(k), ideas: Ideas::default(), people: vec![], free_people: vec![], next_person: 0, hearths: vec![], free_hearths: vec![], next_hearth: 0,
+            seed, salt: 0, heard: 0.0, month: START as i32, life, n, k: Arc::new(k), ideas: Ideas::default(), people: vec![], free_people: vec![], next_person: 0, hearths: vec![], free_hearths: vec![], next_hearth: 0,
             patches: vec![], free_patches: vec![], knobs, log: Log::default(), deeds: vec![], crossed: vec![], ills: vec![], next_ill: 0, hands: vec![], claim: vec![[u32::MAX; 2]; c], pacts: vec![], free_pacts: vec![], next_pact: 0, group_slot: Default::default(), works: vec![[0.0; 3]; c], wet: vec![1.0; c], foods, food_of, here: vec![vec![]; c], fields_at: vec![vec![]; c], mouths_at: vec![0.0; c],
             ha_at: vec![0.0; c], grazed_at: vec![0.0; c], places: vec![None; c], notes: Notes::default(), pick: vec![0.0; c * 32], hunt: vec![0.0; c * 16], looked: vec![-1; c],
             hard_wood: bulk[0], soft_wood: bulk[1], charcoal: bulk[2], stone_coal: bulk[3], land,
@@ -169,8 +172,10 @@ impl World {
         let f = std::io::BufReader::new(std::fs::File::open(file)?);
         let mut w: World = bincode::deserialize_from(f).map_err(std::io::Error::other)?;
         w.n.wake();
+        w.log.time = Default::default();
         w.ideas.reindex(&w.n);
         for h in &mut w.hearths {
+            h.gear.sort_unstable_by_key(|i| i.d);
             crate::plan::kinds_made(&w.n.t, &h.plan.cost, &mut h.plan.kinds);
         }
         Ok(w)

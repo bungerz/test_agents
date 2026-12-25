@@ -30,6 +30,7 @@ pub fn tool_work(n: &Nature, t: &Try) -> Option<Task> {
 /// which is what most measured rates come from. A beginner takes 2 to 3 times as long, a full-time worker about half.
 pub fn practised(hours: f32) -> f32 {
     debug_assert!(hours >= 0.0);
+    let hours = hours.max(0.0);
     ((1.0 + 1.2 * hours) / 25.0).powf(-0.32)
 }
 

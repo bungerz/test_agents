@@ -150,6 +150,15 @@ pub struct Can {
     pub parts: f32,
     /// 1 = nothing but a stick, so it can serve as a handle, an axle or a bow
     pub stick: f32,
+    /// litres that a close-fitting part sweeps when it slides in a pipe, and how little slips past it
+    pub bore: f32,
+    pub seal: f32,
+    /// W of steam it gives over a fire when closed, and the pressure in bar it stands
+    pub boil: f32,
+    pub press: f32,
+    /// W of push that its steam gives to other parts, and the kg of wood an hour that takes
+    pub steam: f32,
+    pub eats: f32,
 }
 
 /// Kinds of work. The number a thing gets for one is how much of it a person does in an hour with it.
@@ -209,18 +218,22 @@ pub struct Power {
     pub wind: f32,
     /// number of strong beasts at hand
     pub beasts: f32,
+    /// hours of work it takes here to bring in fuel that burns like 1 kg of dry wood (0 = there is no fire)
+    pub fire: f32,
 }
 
 const WATER_STEPS: [f32; 4] = [0.0, 120.0, 400.0, 1200.0];
 const WIND_STEPS: [f32; 4] = [0.0, 8.0, 18.0, 35.0];
+const FIRE_STEPS: [f32; 8] = [0.0, 0.01, 0.025, 0.06, 0.15, 0.4, 1.0, 3.0];
 impl Power {
     /// The powers of a place, rounded down to a few steps so that sums can be remembered.
     pub fn code(&self) -> u8 {
         let step = |v: f32, s: &[f32; 4]| s.iter().rposition(|x| v >= *x).unwrap_or(0) as u8;
-        step(self.water, &WATER_STEPS) | step(self.wind, &WIND_STEPS) << 2 | (self.beasts >= 1.0) as u8 * 16
+        let fire = if self.fire <= 0.0 { 0 } else { FIRE_STEPS.iter().skip(1).position(|x| self.fire <= x * 1.6).map_or(0, |i| i as u8 + 1) };
+        step(self.water, &WATER_STEPS) | step(self.wind, &WIND_STEPS) << 2 | (self.beasts >= 1.0) as u8 * 16 | fire << 5
     }
     pub fn from_code(c: u8) -> Power {
-        Power { water: WATER_STEPS[(c & 3) as usize], wind: WIND_STEPS[(c >> 2 & 3) as usize], beasts: if c & 16 > 0 { 2.0 } else { 0.0 } }
+        Power { water: WATER_STEPS[(c & 3) as usize], wind: WIND_STEPS[(c >> 2 & 3) as usize], beasts: if c & 16 > 0 { 2.0 } else { 0.0 }, fire: FIRE_STEPS[(c >> 5) as usize] }
     }
 }
 
@@ -243,6 +256,30 @@ pub struct Things {
     kin: Vec<DesignId>,
     #[serde(skip)]
     kins: FastMap<u64, DesignId>,
+    /// For each design the first one that looks the same to the eye: of the same stuffs in the same forms, whatever the size.
+    #[serde(skip)]
+    look: Vec<DesignId>,
+    #[serde(skip)]
+    looks: FastMap<u64, DesignId>,
+    /// How much of each want one of them fills (see `plan::good_for`).
+    #[serde(skip)]
+    good: Vec<[f32; crate::plan::WANTS]>,
+    /// Months a thing lasts in daily use before it breaks, tears or rots.
+    #[serde(skip)]
+    month: Vec<f32>,
+    /// For which kinds of work it is better than bare hands: one bit for each.
+    #[serde(skip)]
+    helps: Vec<u32>,
+}
+/// For which kinds of work these speeds are better than bare hands.
+#[inline]
+pub fn helps(speed: &[f32; TASKS]) -> u32 {
+    (0..TASKS).filter(|&t| speed[t] > HANDS[t] * 1.02).fold(0, |a, t| a | 1 << t)
+}
+/// One after the other, the bits that are set.
+#[inline]
+pub fn bits(mut x: u32) -> impl Iterator<Item = usize> {
+    std::iter::from_fn(move || if x == 0 { None } else { let i = x.trailing_zeros(); x &= x - 1; Some(i as usize) })
 }
 
 const SOIL: f32 = 60.0; // MPa, how hard firm soil is to a blade
@@ -263,16 +300,52 @@ impl Things {
         self.index = self.list.iter().enumerate().map(|(i, d)| (d.shape, i as DesignId)).collect();
         self.kin.clear();
         self.kins.clear();
+        self.look.clear();
+        self.looks.clear();
         for i in 0..self.list.len() {
-            let k = self.kind_key(m, self.list[i].shape);
-            self.kin.push(*self.kins.entry(k).or_insert(i as DesignId));
+            self.file(m, self.list[i].shape, i as DesignId);
         }
+        self.good = self.list.iter().map(|d| Self::all_good(&d.can)).collect();
+        self.helps = self.list.iter().map(|d| helps(&d.speed)).collect();
+        self.month = self.list.iter().map(|d| Self::holds_out(&d.can)).collect();
+    }
+    fn all_good(c: &Can) -> [f32; crate::plan::WANTS] {
+        std::array::from_fn(|g| crate::plan::good_for(c, g, ALL_FACTS))
+    }
+    /// How much of each want one of these fills, for those who know all that is to know.
+    #[inline]
+    pub fn good(&self, d: DesignId) -> &[f32; crate::plan::WANTS] {
+        &self.good[d as usize]
+    }
+    fn file(&mut self, m: &Matter, shape: Shape, id: DesignId) {
+        let k = self.kind_key(m, shape);
+        self.kin.push(*self.kins.entry(k).or_insert(id));
+        let k = self.look_key(m, shape);
+        self.look.push(*self.looks.entry(k).or_insert(id));
+    }
+    /// Which stuffs people take for the same: a metal that came a little different out of the fire is still that metal.
+    fn stuff_key(m: &Matter, s: StuffId) -> u64 {
+        let x = m.get(s);
+        if x.kind == Kind::Living { s as u64 } else { x.name.split(" #").next().unwrap().bytes().fold(x.kind as u64 + 1000, |a, b| stir(a ^ (b as u64) << 8)) }
+    }
+    fn look_key(&self, m: &Matter, s: Shape) -> u64 {
+        let look = |d: DesignId| if d == NONE { u64::MAX } else { self.look[d as usize] as u64 };
+        let all: [u64; 3] = match s {
+            Shape::Piece { stuff: x, form, .. } => [1, Self::stuff_key(m, x), form as u64],
+            Shape::Hollow { stuff: x, of, .. } => [2, Self::stuff_key(m, x), of as u64],
+            Shape::Joined { a, b, .. } => [3, look(a).min(look(b)), look(a).max(look(b))],
+            Shape::Many { of, .. } => return stir(look(of) ^ 91),
+            Shape::Shell { skin, .. } => [5, look(skin), 0],
+        };
+        all.iter().fold(78, |a, b| stir(a ^ b).wrapping_add(*b))
+    }
+    /// The first thing anyone made that looks the same.
+    #[inline]
+    pub fn look(&self, d: DesignId) -> DesignId {
+        self.look.get(d as usize).copied().unwrap_or(d)
     }
     fn kind_key(&self, m: &Matter, s: Shape) -> u64 {
-        let stuff = |s: StuffId| {
-            let x = m.get(s);
-            if x.kind == Kind::Living { s as u64 } else { x.name.split(" #").next().unwrap().bytes().fold(x.kind as u64 + 1000, |a, b| stir(a ^ (b as u64) << 8)) }
-        };
+        let stuff = |s: StuffId| Self::stuff_key(m, s);
         let kin = |d: DesignId| if d == NONE { u64::MAX } else { self.kin[d as usize] as u64 };
         let all: [u64; 5] = match s {
             Shape::Piece { stuff: x, form, size, sharp, worked, .. } => [1, stuff(x), form as u64, size as u64, (sharp as u64) << 8 | worked as u64],
@@ -295,11 +368,18 @@ impl Things {
     /// Forgets the designs added after there were `count` of them.
     pub fn undo(&mut self, m: &Matter, count: usize) {
         while self.list.len() > count {
-            let k = self.kind_key(m, self.list[self.list.len() - 1].shape);
-            let d = self.list.pop().unwrap();
-            self.index.remove(&d.shape);
+            let shape = self.list[self.list.len() - 1].shape;
+            let (k, l) = (self.kind_key(m, shape), self.look_key(m, shape));
+            self.list.pop();
+            self.good.pop();
+            self.month.pop();
+            self.helps.pop();
+            self.index.remove(&shape);
             if self.kin.pop() == Some(self.list.len() as DesignId) {
                 self.kins.remove(&k);
+            }
+            if self.look.pop() == Some(self.list.len() as DesignId) {
+                self.looks.remove(&l);
             }
         }
     }
@@ -313,8 +393,10 @@ impl Things {
         let can = self.can(m, shape, ALL_FACTS);
         let speed = speeds(&can, ALL_FACTS, &Power::default(), false);
         let id = self.list.len() as DesignId;
-        let k = self.kind_key(m, shape);
-        self.kin.push(*self.kins.entry(k).or_insert(id));
+        self.file(m, shape, id);
+        self.good.push(Self::all_good(&can));
+        self.helps.push(helps(&speed));
+        self.month.push(Self::holds_out(&can));
         self.list.push(Design { shape, can, speed });
         self.index.insert(shape, id);
         id
@@ -376,14 +458,21 @@ impl Things {
         }
     }
 
-    /// How many of `skin` (and of `frame`) a room of this size takes.
+    #[inline]
+    pub fn helps(&self, d: DesignId) -> u32 {
+        self.helps[d as usize]
+    }
     /// Months a thing lasts in daily use before it breaks, tears or rots.
+    #[inline]
     pub fn months(&self, id: DesignId) -> f32 {
-        let c = &self.get(id).can;
+        self.month[id as usize]
+    }
+    fn holds_out(c: &Can) -> f32 {
         let tough = c.frail.max(0.3);
         if c.room > 1.0 { c.rots.min(1200.0) } else if c.bendy > 0.5 { c.rots.min(10.0 + 0.5 * c.frail.min(28.0)) } else { (20.0 * tough.powf(0.6)).min(c.rots).min(300.0) }
     }
 
+    /// How many of `skin` (and of `frame`) a room of this size takes.
     pub fn shell_needs(&self, m: &Matter, skin: DesignId, frame: DesignId, size: u8) -> (f32, f32) {
         let area = 5.0 * room_m3(size).powf(2.0 / 3.0);
         let c = &self.get(skin).can;
@@ -484,6 +573,10 @@ pub fn many_of(one: &Can, n: u8) -> Can {
     c.handy = c.handy / k.sqrt() / (1.0 + (c.kg / 12.0).powi(2));
     c.net *= k;
     c.float *= k;
+    c.boil *= k;
+    c.bore *= k;
+    c.steam *= k;
+    c.eats *= k;
     // Stones side by side do not make one bigger rubbing face.
     c.spring = 0.0;
     c.blow = 0.0;
@@ -612,6 +705,12 @@ fn piece(m: &Matter, stuff: StuffId, form: Form, size: u8, sharp: u8, worked: u8
             if has(know, F::Floating) && c.wet > 0.0 {
                 c.float = (litres * 0.6 - kg).max(0.0);
             }
+            if c.wet > 1.0 && c.heat_ok > 650.0 {
+                // The wall of a round vessel tears at 2 x strength x thickness / width. Eight times weaker counts as safe,
+                // and what is brittle bursts much sooner. A good fire gives about 13 kW to each m2 of wetted wall.
+                c.press = 20.0 * p.strong * thin / 8.0 * if p.tough < 4.0 { 0.15 } else { 1.0 };
+                c.boil = 13_000.0 * 1.9 * d * d;
+            }
         }
         Form::Disc => {
             let d = (vol / 0.0785).cbrt();
@@ -668,7 +767,13 @@ fn joined(a: &Can, b: &Can, joint: Joint, know: Facts) -> Can {
     let mut c = Can { kg: a.kg + b.kg, holds: hold, parts, fine: if parts > 0.0 { (a.fine * a.parts + b.fine * b.parts) / parts } else { 0.0 }, ..Default::default() };
     macro_rules! best { ($($f:ident),*) => { $( c.$f = a.$f.max(b.$f); )* } }
     macro_rules! sum { ($($f:ident),*) => { $( c.$f = a.$f + b.$f; )* } }
-    best!(long, wide, reach, spring, bind, heat_ok, closed, room, puff, roll, round, net, rough, pipe, shine, clear, lift, bendy);
+    best!(long, wide, reach, spring, bind, heat_ok, closed, room, puff, roll, round, net, rough, pipe, shine, clear, lift, bendy, bore, seal);
+    // Steam: the vessel that boils most leads, and an engine keeps its push.
+    let (kettle, engine) = (if a.boil >= b.boil { a } else { b }, if a.steam >= b.steam { a } else { b });
+    c.boil = kettle.boil;
+    c.press = kettle.press;
+    c.steam = engine.steam;
+    c.eats = engine.eats;
     sum!(dry, wet, warm, cover, flat, fuel, rough_area, float);
     c.float = c.float.max(0.0);
     if a.room > 0.5 || b.room > 0.5 {
@@ -759,9 +864,31 @@ fn joined(a: &Can, b: &Can, joint: Joint, know: Facts) -> Can {
     if fast && a.dry > 0.0 && a.wide > 0.0 && covers && a.room < 2.0 && a.closed < 0.9 {
         fits = true;
         c.closed = c.closed.max(0.9);
+        // Steam finds every gap: only a lid that fits well holds it in.
+        c.press = a.press * match joint { Joint::Socket => 0.3 + 0.075 * fine, _ => 0.1 };
         if b.dry > 0.0 && b.dry < 2.5 * a.dry && a.dry < 2.5 * b.dry {
             c.dry = a.dry.max(b.dry);
             c.wet = a.wet.max(b.wet);
+        }
+    }
+    // What slides in a pipe or a hollow of its own width pushes and sucks what is in it.
+    let mut slides = false;
+    if joint == Joint::Pivot && has(know, F::CloseFit) && a.room.max(b.room) < 2.0 {
+        for (h, x) in [(a, b), (b, a)] {
+            let hollow = h.bendy < 0.5 && h.turn == 0.0 && h.closed < 0.5 && (h.pipe > 0.03 || h.dry > 0.5);
+            let plug = x.bendy < 0.5 && x.dry == 0.0 && x.pipe == 0.0 && x.bind == 0.0 && x.turn == 0.0 && x.stick == 0.0 && x.wide > 0.5 * h.wide && x.wide < 1.6 * h.wide && x.edge == 0.0;
+            if hollow && plug {
+                fits = true;
+                slides = true;
+                c.turn = 0.0;
+                c.bore = if h.pipe > 0.03 { 628.0 * h.pipe * h.pipe * h.long } else { 0.7 * h.dry };
+                c.seal = 1.0 - 0.75f32.powf(exact(h).min(exact(x)).min(9.0));
+                c.dry = 0.0;
+                c.wet = 0.0;
+                if has(know, F::AirHotter) {
+                    c.puff = c.puff.max(c.seal * (c.bore * 0.0005).min(0.12));
+                }
+            }
         }
     }
     // 6. A thing that turns on a pin.
@@ -769,7 +896,7 @@ fn joined(a: &Can, b: &Can, joint: Joint, know: Facts) -> Can {
     // A cord gives way: it is no pin.
     let pin = b.bind == 0.0 && b.stick > 0.0 || b.bind == 0.0 && b.kg > 0.4 * a.kg && b.flat == 0.0 && b.dry == 0.0;
     let house = a.room > 0.5 || b.room > 0.5;
-    if joint == Joint::Pivot && has(know, F::Turning) && !house && round && pin && b.bendy < 0.5 && b.strong > 3.0 {
+    if joint == Joint::Pivot && has(know, F::Turning) && !house && !slides && round && pin && b.bendy < 0.5 && b.strong > 3.0 {
         fits = true;
         c.turn = 1.0;
         c.turn_kg = a.kg;
@@ -785,6 +912,34 @@ fn joined(a: &Can, b: &Can, joint: Joint, know: Facts) -> Can {
         fits = true;
         c.turn_kg += x.kg;
         put_on_turning(&mut c, x, know);
+    }
+    // Steam that is held in pushes a close-fitting part along, or blows out of a pipe onto a wheel.
+    if fast && has(know, F::SteamPushes) && kettle.boil > 0.0 && kettle.closed >= 0.9 && kettle.press > 0.05 && a.steam.max(b.steam) == 0.0 {
+        let x = if a.boil >= b.boil { b } else { a };
+        // Of the heat that goes in, half reaches the water, and the more the steam is pressed the more of it can turn into push.
+        let most = 0.5 * 0.07 * (1.0 + kettle.press).ln();
+        let mut share = 0.0;
+        let mut limit = f32::MAX;
+        if x.bore > 0.0 && x.boil == 0.0 {
+            share = most * x.seal * x.seal;
+            // J for each stroke, and how many strokes a second.
+            limit = kettle.press.min(20.0) * 100.0 * x.bore * x.seal * (0.2 + 0.1 * fine);
+        } else if x.catch > 0.0 && x.turn > 0.0 && kettle.pipe > 0.0 {
+            // Steam rushes at 500 m/s and more. A wheel that is not true shakes itself to pieces long before it goes that fast.
+            let rush = 480.0 * kettle.press.powf(0.25);
+            let r = (4.0 * 1.6f32.powf(x.fine.min(9.0)) / rush).min(0.5);
+            share = most * 0.6 * 4.0 * r * (1.0 - r);
+        }
+        let w = (kettle.boil * share / 0.5).min(limit);
+        if w > 1.0 {
+            fits = true;
+            c.steam = w;
+            // 16 MJ for each kg of dry wood
+            c.eats = w / share * 3.6 / 16_000.0;
+        }
+    }
+    if fast && kettle.closed >= 0.9 && kettle.boil > 0.0 && (a.pipe > 0.0) != (b.pipe > 0.0) || a.steam.max(b.steam) > 0.0 && (a.turn.max(b.turn) > 0.0 || a.float.max(b.float) > 80.0 || a.roll.max(b.roll) > 0.0) {
+        fits = true;
     }
     // 7. A small round weight on a thin rod keeps spinning.
     if joint == Joint::Socket && has(know, F::Turning) {
@@ -858,24 +1013,28 @@ pub fn drawn(c: &Can, power: &Power) -> bool {
 /// Does it do more here than by hand alone, because of water, wind or beasts?
 #[inline]
 pub fn driven(c: &Can, power: &Power) -> bool {
-    c.turn > 0.0 && (c.turn_kg > 1.0 || c.rods >= 6.0) || drawn(c, power) || power.beasts >= 1.0 && c.roll > 0.0
+    c.turn > 0.0 && (c.turn_kg > 1.0 || c.rods >= 6.0) || drawn(c, power) || power.beasts >= 1.0 && c.roll > 0.0 || power.fire > 0.0 && c.steam > 0.0
 }
 
-/// W that beasts, water or wind put into this work through this thing.
-pub fn outside(c: &Can, power: &Power, t: usize) -> f32 {
+/// W that beasts, water, wind or fire put into this work through this thing, and the kg of wood that burns in an hour of it.
+pub fn outside(c: &Can, power: &Power, t: usize) -> (f32, f32) {
     let team = 380.0 * power.beasts.min(4.0);
+    let steam = if power.fire > 0.0 { c.steam } else { 0.0 };
+    let by_steam = |w: f32| if steam > w && steam > 75.0 { let k = 1.0 / (1.0 + c.eats * power.fire); (steam * k, c.eats * k) } else if w > 75.0 { (w, 0.0) } else { (0.0, 0.0) };
     if t == Task::Dig as usize {
-        return if drawn(c, power) || power.beasts >= 1.0 && c.bind > 800.0 && c.reach > 0.6 { team } else { 0.0 };
+        return by_steam(if drawn(c, power) || power.beasts >= 1.0 && c.bind > 800.0 && c.reach > 0.6 { team } else { 0.0 });
     }
     if t == Task::Haul as usize {
-        return if power.beasts >= 1.0 && (c.roll > 0.0 || c.bind > 800.0) { team } else { 0.0 };
+        return by_steam(if power.beasts >= 1.0 && (c.roll > 0.0 || c.bind > 800.0) { team } else { 0.0 });
+    }
+    if t == Task::Float as usize || t == Task::Water as usize && c.turn == 0.0 {
+        return by_steam(0.0);
     }
     let by = [(Task::Grind, c.mill), (Task::Pound, c.hammer), (Task::Carve, c.saw), (Task::Water, c.lift), (Task::Air, c.puff), (Task::Spin, c.bind), (Task::Weave, c.rods)];
     if c.turn == 0.0 || c.turn_kg <= 1.0 || !by.iter().any(|x| x.0 as usize == t && x.1 > 0.0) {
-        return 0.0;
+        return (0.0, 0.0);
     }
-    let w = (c.catch * power.water).max(c.catch * power.wind).max(if c.beam > 1.5 { team.min(760.0) } else { 0.0 });
-    if w > 75.0 { w } else { 0.0 }
+    by_steam((c.catch * power.water).max(c.catch * power.wind).max(if c.beam > 1.5 { team.min(760.0) } else { 0.0 }))
 }
 
 /// How fast each kind of work goes. `drive`: also count power from water, wind and beasts here.
@@ -950,8 +1109,13 @@ pub fn speeds(c: &Can, know: Facts, power: &Power, drive: bool) -> [f32; TASKS] 
         let w = (0.09 + 0.025 * (c.rods - 2.0).min(14.0)) * (hold + 0.3).min(1.0);
         set(Task::Weave, w);
         // A turning wheel can lift the rods and throw the thread.
-        if drive && c.turn > 0.0 && c.rods >= 6.0 && c.bind > 0.0 && c.catch * power.water.max(power.wind) > 150.0 {
-            set(Task::Weave, w * (c.catch * power.water.max(power.wind) / 75.0 * 2.0 * hold).min(12.0));
+        if drive && c.turn > 0.0 && c.rods >= 6.0 && c.bind > 0.0 {
+            let by = |x: f32| if x > 150.0 { w * (x / 75.0 * 2.0 * hold).min(12.0) } else { 0.0 };
+            set(Task::Weave, by(c.catch * power.water.max(power.wind)));
+            if has(know, F::SteamPushes) && power.fire > 0.0 && c.steam > 0.0 {
+                // One loom needs little of a big engine.
+                set(Task::Weave, by(c.steam) / (1.0 + c.eats * power.fire * (450.0 / c.steam).min(1.0)));
+            }
         }
     }
     // Carrying: a load on the back, a load dragged, a load on wheels.
@@ -976,35 +1140,68 @@ pub fn speeds(c: &Can, know: Facts, power: &Power, drive: bool) -> [f32; TASKS] 
     if c.wet > 0.0 {
         set(Task::Water, 0.05 + 0.25 * (c.wet / 10.0).min(1.0));
     }
-    // Machines: a turning part driven by hand, beast, water or wind does the work of what is fixed on it.
+    // Machines: a turning part driven by hand, beast, water, wind or steam does the work of what is fixed on it.
+    let hand = 75.0;
+    let steam = if drive && power.fire > 0.0 && has(know, F::SteamPushes) { c.steam } else { 0.0 };
     if c.turn > 0.0 && c.turn_kg > 1.0 {
-        let hand = 75.0;
-        let mut w: f32 = hand;
+        let mut free: f32 = hand;
         if drive {
-            if has(know, F::WaterPushes) { w = w.max(c.catch * power.water); }
-            if has(know, F::WindPushes) { w = w.max(c.catch * power.wind); }
-            if has(know, F::BeastsPull) && c.beam > 1.5 { w = w.max(power.beasts.min(2.0) * 380.0); }
+            if has(know, F::WaterPushes) { free = free.max(c.catch * power.water); }
+            if has(know, F::WindPushes) { free = free.max(c.catch * power.wind); }
+            if has(know, F::BeastsPull) && c.beam > 1.5 { free = free.max(power.beasts.min(2.0) * 380.0); }
         }
         // Parts that fit badly rub and shake: most of the power is lost.
         let gear = (0.35 + 0.07 * c.fine.min(9.0)) * hold;
-        if c.mill > 0.0 {
-            // About 80 kJ of rubbing for each kg of flour.
-            set(Task::Grind, (w * 3.6 / 80.0 * gear).min(c.mill * 60.0));
+        // Water and wind cost nothing. A fire has to be fed, and only as much as the work takes.
+        for (w, eats) in [(free, 0.0), (steam, c.eats * power.fire)] {
+            if w <= 0.0 {
+                continue;
+            }
+            let mut go = |t: Task, full: f32, most: f32| {
+                let v = full.min(most);
+                if v > 0.0 {
+                    set(t, v / (1.0 + eats * v / full));
+                }
+            };
+            if c.mill > 0.0 {
+                // About 80 kJ of rubbing for each kg of flour.
+                go(Task::Grind, w * 3.6 / 80.0 * gear, c.mill * 60.0);
+            }
+            if c.hammer > 0.0 {
+                go(Task::Pound, w / 75.0 * gear, c.hammer * 0.5);
+            }
+            if c.saw > 0.0 {
+                go(Task::Carve, w / 75.0 * 1.2 * gear, c.saw * 60.0);
+            }
+            if c.lift > 0.0 {
+                go(Task::Water, w * 3.6 / 9.81 * 0.5, 1e9);
+            }
+            if c.puff > 0.0 {
+                go(Task::Air, w / 75.0 * c.puff, 20.0 * c.puff);
+            }
+            if c.bind > 0.0 && w > hand {
+                go(Task::Spin, 300.0 * w / 75.0 * (0.5 + 0.055 * c.fine) * hold, 1e9);
+            }
         }
-        if c.hammer > 0.0 {
-            set(Task::Pound, (w / 75.0 * gear).min(c.hammer * 0.5));
+    }
+    // A sliding part lifts water, by hand or by steam.
+    if c.bore > 0.0 && c.steam == 0.0 {
+        set(Task::Water, (hand * 3.6 / 9.81 * 0.7).min(c.bore * 1.5) * c.seal);
+    }
+    if steam > 0.0 {
+        let eats = c.eats * power.fire;
+        set(Task::Water, steam * 3.6 / 9.81 * 0.6 / (1.0 + eats));
+        // What rolls on a rough road needs a push of about a twentieth of its weight, the engine's own weight included.
+        if c.roll > 0.0 && (c.flat > 0.3 || c.dry > 60.0) {
+            set(Task::Haul, (steam * 7.3 * hold - c.kg * 6.0).max(0.0) * 0.5 / (1.0 + eats));
         }
-        if c.saw > 0.0 {
-            set(Task::Carve, (w / 75.0 * 1.2 * gear).min(c.saw * 60.0));
+        // On water the same push moves far more, as long as there is room in the hull.
+        if c.float > 80.0 && c.catch > 0.0 {
+            set(Task::Float, (steam * 60.0 * hold).min(c.float * 12.0) / (c.float / 5000.0).max(1.0) / (1.0 + eats));
         }
-        if c.lift > 0.0 {
-            set(Task::Water, w * 3.6 / 9.81 * 0.5);
-        }
-        if c.puff > 0.0 {
-            set(Task::Air, (w / 75.0).min(20.0) * c.puff);
-        }
-        if c.bind > 0.0 && w > hand {
-            set(Task::Spin, 300.0 * w / 75.0 * (0.5 + 0.055 * c.fine) * hold);
+        // A blade dragged by it through the ground.
+        if c.roll > 0.0 && c.point.max(c.edge) > 0.0 && c.reach > 1.2 {
+            set(Task::Dig, 4.0 * (steam / 760.0).min(8.0) * tough(5.0) * harder(SOIL) * hold / (1.0 + eats));
         }
     }
     if drive && power.beasts > 0.0 && has(know, F::BeastsPull) && c.bind > 800.0 {
@@ -1087,7 +1284,7 @@ mod tests {
         let mill = t.add(&m, Shape::Joined { a: turning, b: stone, joint: Joint::Socket });
         let c = t.get(mill).can;
         let by_hand = t.get(mill).speed[Task::Grind as usize];
-        let by_water = speeds(&c, ALL_FACTS, &Power { water: 400.0, wind: 0.0, beasts: 0.0 }, true)[Task::Grind as usize];
+        let by_water = speeds(&c, ALL_FACTS, &Power { water: 400.0, ..Default::default() }, true)[Task::Grind as usize];
         let quern = p(&mut t, &m, "sandstone", Form::Block, 5, 0);
         println!("grain ground per hour: quern {:.1} kg, mill turned by hand {:.1}, by water {:.0}", t.get(quern).speed[Task::Grind as usize], by_hand, by_water);
         // By hand a clumsy first mill is no better than a good quern. With water it is.
@@ -1095,5 +1292,45 @@ mod tests {
         let pot = p(&mut t, &m, "clay", Form::Vessel, 4, 0);
         println!("raw clay vessel: {:.1} l dry, {:.1} l wet", t.get(pot).can.dry, t.get(pot).can.wet);
         assert!(t.get(pot).can.wet == 0.0 && t.get(pot).can.dry > 2.0);
+    }
+
+    /// Measured on Earth: Newcomen's first engines gave about 0.5% of the heat as push, Watt's 2 to 4%, good ones of 1850 about 8%.
+    #[test]
+    fn steam_pushes_as_it_did_on_earth() {
+        let mut m = Matter::new();
+        let mut t = Things::new();
+        let (ore, coal) = (m.id("green stone"), m.id("charcoal"));
+        let copper = m.burn_together(&[(ore, 1.0), (coal, 1.0)], 1450.0, 1.0, 1.0).iter().find(|o| o.2).unwrap().0;
+        let red = m.id("red iron stone");
+        let iron = m.burn_together(&[(red, 1.0), (coal, 1.0)], 1500.0, 1.0, 1.0).iter().find(|o| m.get(o.0).name.contains("iron")).unwrap().0;
+        let mut engine = |metal: StuffId, fine: u8, size: u8, wheel: bool| {
+            let mut q = |stuff, form, size| t.add(&m, Shape::Piece { stuff, form, size, sharp: 0, worked: 0, fine });
+            let (pot, lid) = (q(metal, Form::Vessel, size), q(metal, Form::Sheet, size - 1));
+            let kettle = t.add(&m, Shape::Joined { a: pot, b: lid, joint: Joint::Socket });
+            if wheel {
+                let mut q = |stuff, form, size| t.add(&m, Shape::Piece { stuff, form, size, sharp: 0, worked: 0, fine });
+                let (pipe, boards, disc, pole) = (q(metal, Form::Tube, 3), q(metal, Form::Sheet, 4), q(metal, Form::Disc, 5), q(metal, Form::Rod, 5));
+                let kettle = t.add(&m, Shape::Joined { a: kettle, b: pipe, joint: Joint::Socket });
+                let w = t.add(&m, Shape::Joined { a: disc, b: boards, joint: Joint::Socket });
+                let w = t.add(&m, Shape::Joined { a: w, b: pole, joint: Joint::Pivot });
+                t.add(&m, Shape::Joined { a: w, b: kettle, joint: Joint::Tied })
+            } else {
+                let mut q = |stuff, form, size| t.add(&m, Shape::Piece { stuff, form, size, sharp: 0, worked: 0, fine });
+                let (pipe, plug) = (q(metal, Form::Tube, size), q(metal, Form::Disc, size - 3));
+                let slide = t.add(&m, Shape::Joined { a: pipe, b: plug, joint: Joint::Pivot });
+                println!("   pipe of {:.1} l, slips {:.0}%, blows {:.3} m3/s, lifts {:.1} m3", t.get(slide).can.bore, 100.0 - 100.0 * t.get(slide).can.seal, t.get(slide).can.puff, t.get(slide).speed[Task::Water as usize]);
+                t.add(&m, Shape::Joined { a: kettle, b: slide, joint: Joint::Socket })
+            }
+        };
+        let mut all = vec![];
+        for (what, metal, fine, size, wheel) in [("copper, rough", copper, 2, 7, false), ("iron, better", iron, 5, 7, false), ("iron, exact", iron, 8, 7, false), ("iron, exact and big", iron, 8, 8, false), ("a rough wheel in the jet", copper, 2, 7, true), ("an exact wheel in the jet", iron, 9, 7, true)] {
+            let d = engine(metal, fine, size, wheel);
+            all.push((what, d));
+        }
+        let share: Vec<f32> = all.iter().map(|x| { let c = t.get(x.1).can; let e = if c.eats > 0.0 { c.steam * 3.6 / 16_000.0 / c.eats } else { 0.0 }; println!("{:<28}{:>8.0} kg {:>8.0} W, {:>6.1} kg of wood an hour, {:.2}% of the heat, {:.1} bar", x.0, c.kg, c.steam, c.eats, e * 100.0, c.press); e }).collect();
+        assert!(share[0] > 0.002 && share[0] < 0.015);
+        assert!(share[2] > 0.03 && share[2] < 0.1);
+        assert!(share[4] < 0.002, "Hero's toy did no work worth the wood");
+        assert!(share[5] > 0.02);
     }
 }
