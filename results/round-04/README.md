@@ -27,3 +27,5 @@ Then I looked at what marks cost. One fault turned up: a home tried the same dee
 ## Second and last test of marks, decided before anything was seen (19:25 UTC)
 
 48 fresh maps (1601 to 1648), without curiosity, with and without marks, 10 x 10 squares, 350 years. **Marks go into round 4 if tools are not worse with them (luck above 5 in 100).** If they are, two worlds of round 4 run without them and two with them, and the report says so. There is no third test.
+
+**What came of it:** 17.1 steps with marks, 17.6 without. Luck alone does that 13 times in 100, so by what I decided before, **marks go into round 4**, in all four worlds. To be fair: in all three sets of maps tools were slightly worse with marks, and here there were fewer people too (1,871 instead of 2,131). Marks probably cost a little in the first 350 years, and nobody has seen them help yet. In the year 350 only 1 to 26% of homes have anything with marks on it.
