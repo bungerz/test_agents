@@ -187,6 +187,7 @@ pub fn weigh(s: &Shared, sq: &mut Square, h: &mut Home, j: usize, kcal: f32, rea
         k.good = (k.good * 0.8 + (rate / h.margin.max(100.0)).min(2.0) * 0.4).min(2.0);
     }
     // Compared with what else they could have done with these hours.
+    p.ha = p.ha.min(sq.patches[p.at as usize].ha * 1.2);
     let better = rate / h.margin.max(100.0);
     p.ha *= if first { if better > 0.7 { 2.0 } else { 0.8 } } else if better > 1.1 { 1.4 } else if better > 0.9 { 1.1 } else { 0.75 };
     // What next year?

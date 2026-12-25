@@ -112,6 +112,7 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
     let (b, d) = bodies(s, h, &mut l, crowd);
     sq.log.born += b;
     sq.log.died += d;
+    h.social.lost = d.min(200) as u8;
     if !h.who.iter().any(|p| p.age(s.now) >= 13.0) { return; }
     if h.stale { refresh(s, &sq.place, h); }
     let hands = h.hands(s.now);
@@ -266,6 +267,7 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
         if reaped[j].0 > 0.0 { ground::weigh(s, sq, h, j, reaped[j].0, reaped[j].1, &mut l); }
     }
     sq.log.kcal += sum_kcal;
+    h.social.got = sum_kcal;
     tick(1, &mut tt);
     eat(s, sq, h, need, q);
     tick(2, &mut tt);

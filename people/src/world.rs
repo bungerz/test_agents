@@ -6,6 +6,7 @@ use crate::ground;
 use crate::home::*;
 use crate::live;
 use crate::mind::*;
+use crate::together::{self, Gid, Group, News, Table, Tally};
 use nature::acts::{Nature, Try};
 use nature::land::{Deposit, Land};
 use nature::life::{Kinds, Life, Patch, NO_KIND};
@@ -32,10 +33,13 @@ pub struct Opts {
     /// people deal with each other
     pub social: bool,
     pub mixed_up: u64,
+    /// can they say "when this, then that"; does everyone always keep what was agreed (only to test)
+    pub says: bool,
+    pub obey: bool,
 }
 impl Default for Opts {
     fn default() -> Self {
-        Opts { ideas: true, words: true, tries: 2.0, thoughts: 12, notice: 0.05, awake: false, social: true, mixed_up: 0 }
+        Opts { ideas: true, words: true, tries: 2.0, thoughts: 12, notice: 0.05, awake: false, social: true, mixed_up: 0, says: true, obey: false }
     }
 }
 
@@ -73,6 +77,7 @@ pub struct Shared {
     /// by square: how well each plant does there, and how many of each animal it can feed (kg on 1 km2)
     pub fits: Vec<f32>,
     pub herds: Vec<f32>,
+    pub groups: std::collections::BTreeMap<Gid, Group>,
 }
 impl Shared {
     pub fn id(&self, home: Id, n: u64) -> Id {
@@ -97,6 +102,7 @@ pub struct Log {
     pub tried: u32,
     pub worked: u32,
     pub better: u32,
+    pub deals: Tally,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -118,6 +124,9 @@ pub struct Square {
     /// what they want to try next season that nobody ever did
     pub asked: Vec<Try>,
     pub leaving: Vec<(usize, u32)>,
+    /// kcal that lie in the common heaps of groups here
+    pub heaps: Vec<(Gid, f32)>,
+    pub news: Vec<News>,
     pub log: Log,
 }
 
@@ -160,7 +169,7 @@ impl World {
             Square { life, stones: land.stones[i].clone(), wet: 1.0, spilt: vec![-99; k.plants.len()], ..Default::default() }
         }).collect();
         let count = land.sq.len();
-        let s = Shared { seed, now: 0, q: 0, opts, nature: n, kinds: k, land, foods, free, raw, by_keeping, part_food, seed_food, seed_part, ripe, meat, fish, milk, fat, shown: vec![None; count], people: vec![(0.0, 1.0); count], first_stuffs, fits: all.plant_fit.clone(), herds: all.beast_full.iter().map(|x| x / nature::land::KM2).collect() };
+        let s = Shared { seed, now: 0, q: 0, opts, nature: n, kinds: k, land, foods, free, raw, by_keeping, part_food, seed_food, seed_part, ripe, meat, fish, milk, fat, shown: vec![None; count], people: vec![(0.0, 1.0); count], first_stuffs, fits: all.plant_fit.clone(), herds: all.beast_full.iter().map(|x| x / nature::land::KM2).collect(), groups: Default::default() };
         let mut w = World { s, sq, log: Log::default(), drift: 0.0 };
         for i in 0..count {
             if w.s.land.sq[i].land { w.sq[i].place = place(&w.s, &w.sq[i], i); }
@@ -237,6 +246,7 @@ impl World {
         for i in 0..self.sq.len() {
             for t in std::mem::take(&mut self.sq[i].asked) { self.s.nature.plain(&t); }
         }
+        if self.s.opts.social { self.meet(); self.news(); }
         let mut tt = std::time::Instant::now();
         self.pair();
         live::tick(10, &mut tt);
@@ -246,11 +256,59 @@ impl World {
         let mut sum = Log::default();
         for sq in &mut self.sq {
             let l = std::mem::take(&mut sq.log);
-            sum.born += l.born; sum.died += l.died; sum.food_hours += l.food_hours; sum.kcal += l.kcal; sum.field += l.field; sum.fed += l.fed; sum.moved += l.moved; sum.tried += l.tried; sum.worked += l.worked; sum.better += l.better;
+            sum.born += l.born; sum.died += l.died; sum.food_hours += l.food_hours; sum.kcal += l.kcal; sum.field += l.field; sum.fed += l.fed; sum.moved += l.moved; sum.tried += l.tried; sum.worked += l.worked; sum.better += l.better; sum.deals.add(&l.deals);
         }
         let g = &mut self.log;
-        g.born += sum.born; g.died += sum.died; g.food_hours += sum.food_hours; g.kcal += sum.kcal; g.field += sum.field; g.fed += sum.fed; g.moved += sum.moved; g.tried += sum.tried; g.worked += sum.worked; g.better += sum.better;
+        g.born += sum.born; g.died += sum.died; g.food_hours += sum.food_hours; g.kcal += sum.kcal; g.field += sum.field; g.fed += sum.fed; g.moved += sum.moved; g.tried += sum.tried; g.worked += sum.worked; g.better += sum.better; g.deals.add(&sum.deals);
         self.s.now += 1;
+    }
+
+    /// People of squares side by side meet: every season other pairs of squares.
+    fn meet(&mut self) {
+        let s = &self.s;
+        let (w, h) = (s.land.w, s.land.h);
+        let mut l = Luck::new(s.seed, s.now as u32, 0, 21);
+        let (dx, dy) = [(1i32, 0i32), (0, 1), (1, 1), (-1, 1)][l.below(4)];
+        let half = l.below(2);
+        let mut jobs: Vec<(usize, usize, Vec<Home>, usize)> = vec![];
+        for i in 0..self.sq.len() {
+            let (x, y) = (i % w, i / w);
+            if (if dy == 0 { x } else { y }) % 2 != half { continue; }
+            let (x2, y2) = (x as i32 + dx, y as i32 + dy);
+            if x2 < 0 || x2 >= w as i32 || y2 >= h as i32 { continue; }
+            let j = y2 as usize * w + x2 as usize;
+            if self.sq[i].homes.is_empty() || self.sq[j].homes.is_empty() { continue; }
+            let mut a = std::mem::take(&mut self.sq[i].homes);
+            let n = a.len();
+            a.append(&mut self.sq[j].homes);
+            jobs.push((i, j, a, n));
+        }
+        let done: Vec<(usize, usize, Vec<Home>, usize, Vec<News>, Tally)> = jobs.into_par_iter().map(|(i, j, mut a, n)| {
+            let (mut news, mut tally, mut heaps) = (vec![], Tally::default(), vec![]);
+            let l = Luck::new(s.seed, s.now as u32, i as u64, 22);
+            Table::new(s, &mut a, &mut heaps, &mut news, &mut tally, l).abroad(n);
+            (i, j, a, n, news, tally)
+        }).collect();
+        for (i, j, mut a, n, news, tally) in done {
+            let b = a.split_off(n);
+            self.sq[i].homes = a;
+            self.sq[j].homes = b;
+            self.sq[i].log.deals.add(&tally);
+            self.sq[i].news.extend(news.iter().cloned());
+            self.sq[j].news.extend(news.into_iter().filter(|x| matches!(x, News::Join(..) | News::Leave(..) | News::Found(..))));
+        }
+    }
+    /// Who joined whom, who left, what was agreed. Then all groups are counted.
+    pub fn news(&mut self) {
+        let now = self.s.now;
+        for i in 0..self.sq.len() {
+            if self.sq[i].news.is_empty() { continue; }
+            let news = std::mem::take(&mut self.sq[i].news);
+            let (join, leave) = together::tell(&mut self.s.groups, news);
+            for (h, g) in leave { if let Some(h) = self.sq[i].homes.iter_mut().find(|x| x.id == h) { h.social.of.retain(|x| *x != g); } }
+            for (h, g) in join { if let Some(h) = self.sq[i].homes.iter_mut().find(|x| x.id == h) { if !h.social.of.contains(&g) && h.social.of.len() < 5 { h.social.of.push(g); } } }
+        }
+        together::count(&mut self.s.groups, &mut self.sq, now);
     }
 
     fn wander(&mut self) {
@@ -351,6 +409,10 @@ impl World {
                 for t in 0..h.skill.len() { h.skill[t] = h.skill[t].max(o.skill[t] * 0.6); h.work[t] = h.work[t].max(o.work[t] * 0.5); }
                 for q in 0..4 { h.aim[q] = h.aim[q].max(o.aim[q]); }
                 h.social.learn_from(&o.social, &mut l);
+                // They grew up among these people.
+                if o.sq as usize == at { for g in &o.social.of { if !h.social.of.contains(g) { h.social.of.push(*g); } } }
+                for t in &o.social.ties { if h.social.ties.len() < 12 && !h.social.ties.iter().any(|x| x.home == t.home) { h.social.ties.push(together::Tie { owe: t.owe * 0.5, ..*t }); } }
+                for e in &o.social.seen { if h.social.seen.len() < 16 && l.chance(0.5) { h.social.seen.push(*e); } }
             }
             h.forget(now);
             // Each takes along a part of the food and one of whatever there are several of.
@@ -423,6 +485,13 @@ fn square(s: &Shared, sq: &mut Square, i: usize) -> (f32, f32, Option<Home>) {
     }
     sq.homes.retain(|h| !h.who.is_empty());
     if sq.homes.is_empty() { return (0.0, 1.0, None); }
+    if s.opts.social && sq.homes.len() > 1 {
+        let l = Luck::new(s.seed, s.now as u32, i as u64, 20);
+        let mut tally = Tally::default();
+        Table::new(s, &mut sq.homes, &mut sq.heaps, &mut sq.news, &mut tally, l).season();
+        sq.log.deals.add(&tally);
+    }
+    for h in &mut sq.heaps { h.1 *= 0.93; }
     live::tick(6, &mut tt);
     for j in 0..sq.homes.len() { visit(s, sq, i, j); }
     live::tick(7, &mut tt);

@@ -1,9 +1,1200 @@
 //! What people do to and with each other.
+//!
+//! Given: people see who is hungry, who has much, who is strong. They can give, take, hit and turn away. They keep in
+//! mind what others did to them and what they did to others (one balance for each: below zero they are angry, above it
+//! grateful). They remember what happened. And they can say "when this happens, let those do that".
+//!
+//! Not given: any such sentence, or what one is worth. Whoever thinks of one goes through what they remember and asks:
+//! what would I have gained or lost if we had always done so? What somebody else would do, they guess by putting
+//! themselves in that place. Only food, hours and harm count.
+
+use crate::home::*;
+use crate::mind::*;
+use crate::world::Shared;
+use nature::luck::Luck;
+use nature::things::{Task, HANDS};
 use serde::{Deserialize, Serialize};
 
+pub type Gid = u64;
+
+/// What can be seen of a home or is known about it. The same for everybody who looks.
+pub const HUNGRY: u32 = 1;
+pub const PLENTY: u32 = 1 << 1;
+pub const STRONG: u32 = 1 << 2;
+pub const WEAK: u32 = 1 << 3;
+pub const MANY: u32 = 1 << 4;
+pub const OLD: u32 = 1 << 5;
+pub const NEW: u32 = 1 << 6;
+pub const HEARD: u32 = 1 << 7;
+pub const TOOK: u32 = 1 << 8;
+pub const DID_HIT: u32 = 1 << 9;
+pub const GAVE: u32 = 1 << 10;
+pub const BROKE: u32 = 1 << 11;
+pub const SKILLED: u32 = 1 << 12;
+pub const FIELDS: u32 = 1 << 13;
+pub const HERDS: u32 = 1 << 14;
+/// These depend on who looks.
+pub const US: u32 = 1 << 15;
+pub const THEM: u32 = 1 << 16;
+pub const KIN: u32 = 1 << 17;
+pub const STRONGER: u32 = 1 << 18;
+pub const DEAR: u32 = 1 << 19;
+pub const HATED: u32 = 1 << 20;
+pub const LOOKS: [&str; 21] = [
+    "hungry", "with plenty", "strong", "weak", "with many people", "old", "new here", "whom many owe something", "who took before", "who hit before", "who gave before", "who broke their word",
+    "with many things", "with fields", "with animals", "of us", "not of us", "of my kin", "stronger than me", "I owe something", "I am angry with",
+];
+const PUBLIC: u32 = (1 << 17) - 1;
+
+/// What can happen.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[repr(u8)]
+pub enum What { Hungry, Got, Took, Hit, Gave, Came, Died, Broke, Year }
+pub const WHATS: [What; 9] = [What::Hungry, What::Got, What::Took, What::Hit, What::Gave, What::Came, What::Died, What::Broke, What::Year];
+
+/// What one home can do to another.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[repr(u8)]
+pub enum Act { Give, Take, Hit, Away }
+pub const ACTS: [Act; 4] = [Act::Give, Act::Take, Act::Hit, Act::Away];
+/// Under this number and the next ones they file what they learned to expect from dealing with others.
+pub const OF: u8 = 100;
+
+/// Who does it, or to whom.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[repr(u8)]
+pub enum Who { Doer, Other, All, Those, Heap }
+const WHO: [Who; 5] = [Who::Doer, Who::Other, Who::All, Who::Those, Who::Heap];
+
+/// "When this happens, let those do that to them."
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct Say {
+    pub when: What,
+    /// words that must fit the one who did it and the one it was done to
+    pub by: u32,
+    pub to: u32,
+    pub who: Who,
+    pub who_is: u32,
+    pub act: Act,
+    pub toward: Who,
+    pub toward_is: u32,
+    /// how much, compared with what happened: 1/8, 1/4, 1/2, 1, 2
+    pub much: u8,
+}
+const MUCH: [f32; 5] = [0.125, 0.25, 0.5, 1.0, 2.0];
+
+impl Say {
+    pub fn text(&self) -> String {
+        let one = |m: u32| {
+            let v: Vec<&str> = (0..21).filter(|i| m >> i & 1 == 1).map(|i| LOOKS[i]).collect();
+            if v.is_empty() { "somebody".to_string() } else { format!("somebody {}", v.join(" and ")) }
+        };
+        let when = match self.when {
+            What::Hungry => format!("{} goes hungry", one(self.to)),
+            What::Got => format!("{} brings in a lot", one(self.by)),
+            What::Took => format!("{} takes from {}", one(self.by), one(self.to)),
+            What::Hit => format!("{} hits {}", one(self.by), one(self.to)),
+            What::Gave => format!("{} gives to {}", one(self.by), one(self.to)),
+            What::Came => format!("{} comes here to live", one(self.by)),
+            What::Died => format!("somebody dies in the home of {}", one(self.to)),
+            What::Broke => format!("{} does not do what was agreed", one(self.by)),
+            What::Year => "a year is over".to_string(),
+        };
+        let who = |w: Who, is: u32, subject: bool| match w {
+            Who::Doer => if subject { "the one who did it".to_string() } else { "the one who did it".to_string() },
+            Who::Other => "the one it happened to".to_string(),
+            Who::All => "all of us".to_string(),
+            Who::Those => { let v: Vec<&str> = (0..21).filter(|i| is >> i & 1 == 1).map(|i| LOOKS[i]).collect(); format!("those {}", v.join(" and ")) }
+            Who::Heap => "the common heap".to_string(),
+        };
+        let much = ["an eighth of it", "a quarter of it", "half of it", "as much", "twice as much"][self.much as usize];
+        let what = match self.act {
+            Act::Give => format!("give {} to {}", much, who(self.toward, self.toward_is, false)),
+            Act::Take => format!("take {} from {}", much, who(self.toward, self.toward_is, false)),
+            Act::Hit => format!("hit {}", who(self.toward, self.toward_is, false)),
+            Act::Away => format!("turn away from {}", who(self.toward, self.toward_is, false)),
+        };
+        format!("When {when}, {} {what}.", who(self.who, self.who_is, true))
+    }
+    /// How many words are in it.
+    pub fn length(&self) -> u32 {
+        self.by.count_ones() + self.to.count_ones() + self.who_is.count_ones() + self.toward_is.count_ones()
+    }
+}
+
+/// A sentence that several live by.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Said {
+    pub say: Say,
+    /// the person who first said it, and when
+    pub by: Id,
+    pub since: i32,
+    /// how often it was kept lately (0 to 1), and how often it was needed at all
+    pub kept: f32,
+    pub used: u32,
+    /// from which group they have it (0: their own)
+    pub from: Gid,
+    /// the story that is told with it: what happened when it was first said
+    pub why: Option<Seen>,
+}
+/// People who said yes to the same sentences.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct Social {}
+pub struct Group {
+    pub id: Gid,
+    pub says: Vec<Said>,
+    /// groups that this group belongs to
+    pub of: Vec<Gid>,
+    pub since: i32,
+    /// homes, people and squares, counted every season
+    pub homes: u32,
+    pub people: u32,
+    pub squares: u32,
+    pub parts: u32,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Tie {
+    pub home: Id,
+    /// the person they had to do with
+    pub face: Id,
+    /// hours: what those did for them, less what they did for those
+    pub owe: f32,
+    pub last: i32,
+}
+/// Something that happened, as this home remembers it.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Seen {
+    pub what: What,
+    pub by: Id,
+    pub to: Id,
+    pub by_looks: u32,
+    pub to_looks: u32,
+    /// how they themselves were then
+    pub me: u32,
+    /// kcal it was about, and what it meant in hours to the one who did it and the one it was done to
+    pub n: f32,
+    pub gain: f32,
+    pub loss: f32,
+    /// how many homes were about, how many of them had plenty
+    pub here: f32,
+    pub many: f32,
+    /// how many had nothing themselves
+    pub empty: f32,
+    pub when: i32,
+}
+/// Something they did to somebody. In a year they will know what came of it.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Did {
+    pub act: Act,
+    pub to: Id,
+    pub signs: u64,
+    pub when: i32,
+    pub back: f32,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Social {
+    pub looks: u32,
+    pub face: Id,
+    pub ties: Vec<Tie>,
+    pub seen: Vec<Seen>,
+    pub did: Vec<Did>,
+    /// sentences they have in mind, and what they think each would be worth to them, hours a year
+    pub says: Vec<(Say, f32)>,
+    pub of: Vec<Gid>,
+    /// when they last did such a thing in front of others
+    pub took: i32,
+    pub hit: i32,
+    pub gave: i32,
+    pub broke: i32,
+    /// kcal brought in this season, and people lost
+    pub got: f32,
+    pub lost: u8,
+}
 impl Social {
-    pub fn size(&self) -> usize { 0 }
-    pub fn learn_from(&mut self, _o: &Social, _l: &mut nature::luck::Luck) {}
+    pub fn size(&self) -> usize {
+        self.ties.len() / 3 + self.says.len() + self.of.len()
+    }
+    /// Sentences heard from others.
+    pub fn learn_from(&mut self, o: &Social, l: &mut Luck) {
+        if let Some(x) = l.pick(&o.says) {
+            if l.chance(0.4) { self.keep_in_mind(x.0, 0.0); }
+        }
+    }
+    pub fn keep_in_mind(&mut self, say: Say, worth: f32) {
+        if let Some(x) = self.says.iter_mut().find(|x| x.0 == say) { x.1 = worth; return; }
+        if self.says.len() >= 5 {
+            let i = (0..self.says.len()).min_by(|&a, &b| self.says[a].1.partial_cmp(&self.says[b].1).unwrap()).unwrap();
+            self.says.swap_remove(i);
+        }
+        self.says.push((say, worth));
+    }
+    pub fn owe(&self, home: Id) -> f32 {
+        self.ties.iter().find(|t| t.home == home).map_or(0.0, |t| t.owe)
+    }
+    fn feel(&mut self, home: Id, face: Id, hours: f32, now: i32) {
+        if let Some(t) = self.ties.iter_mut().find(|t| t.home == home) {
+            t.owe = (t.owe + hours).clamp(-3000.0, 3000.0);
+            t.last = now;
+            return;
+        }
+        if hours.abs() < 0.5 { return; }
+        if self.ties.len() >= 16 {
+            let i = (0..self.ties.len()).min_by(|&a, &b| self.ties[a].owe.abs().partial_cmp(&self.ties[b].owe.abs()).unwrap()).unwrap();
+            self.ties.swap_remove(i);
+        }
+        self.ties.push(Tie { home, face, owe: hours, last: now });
+    }
+    fn remember(&mut self, e: Seen) {
+        assert!(e.gain.is_finite() && e.loss.is_finite() && e.n.is_finite(), "{e:?}");
+        if self.seen.len() >= 18 {
+            // The least important and the longest ago goes first.
+            let w = |x: &Seen| (x.gain.abs() + x.loss.abs() + 1.0).ln() / (1.0 + (e.when - x.when) as f32 * 0.15);
+            let i = (0..self.seen.len()).min_by(|&a, &b| w(&self.seen[a]).partial_cmp(&w(&self.seen[b])).unwrap()).unwrap();
+            self.seen.swap_remove(i);
+        }
+        self.seen.push(e);
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// What things mean to a body, in hours.
+
+/// How many hours of toil people would give for not dying (they are not very careful).
+const LIFE: f32 = 20_000.0;
+
+pub fn need(h: &Home, now: i32) -> f32 {
+    h.mouths(now) * 198_000.0
+}
+fn hunger_harm(h: &Home, fed: f32) -> f32 {
+    let x = (0.8 - fed).max(0.0);
+    h.who.len() as f32 * (LIFE * (0.04 * x + 0.5 * x * x) + 600.0 * (1.0 - fed).max(0.0))
+}
+/// What this much food more (or less, if below zero) means to them now.
+pub fn meal(h: &Home, now: i32, kcal: f32) -> f32 {
+    let need = need(h, now).max(1.0);
+    let v = h.margin.max(200.0);
+    // What they will eat soon is worth the work to find it again. Of what is left over much rots before it is eaten.
+    let u = |x: f32| need * (1.2 * (x / need).min(1.0) + 0.6 * (x / need - 1.0).clamp(0.0, 1.0) + 0.15 * (x / need - 2.0).max(0.0)) / v;
+    let store = h.store();
+    if kcal >= 0.0 {
+        let eaten = kcal.min((1.0 - h.now_fed).max(0.0) * need);
+        hunger_harm(h, h.now_fed) - hunger_harm(h, h.now_fed + eaten / need) + u(store + kcal - eaten) - u(store)
+    } else {
+        u((store + kcal).max(0.0)) - u(store)
+    }
+}
+/// How hard they can hit: hands, and what is in them.
+pub fn force(h: &Home, now: i32) -> f32 {
+    let arm = (h.speed[Task::Near as usize].max(h.speed[Task::Far as usize] * 0.7) / HANDS[Task::Near as usize].max(0.02)).max(1.0).ln();
+    (h.hands(now) * (1.0 + 0.4 * arm)).max(0.05)
+}
+/// How badly each side is hurt when these two forces meet (share of health lost by each grown person).
+fn hurt(a: f32, b: f32) -> (f32, f32) {
+    let pa = a / (a + b);
+    (0.3 * (1.0 - pa) * b.min(a) / a, 0.3 * pa * (a / b).min(1.5))
+}
+/// Hours that such a wound costs a home: weeks of weakness, and now and then a life.
+fn wound(h_adults: f32, share: f32) -> f32 {
+    h_adults * share * (1500.0 + 0.1 * LIFE)
+}
+fn adults(h: &Home, now: i32) -> f32 {
+    h.who.iter().filter(|p| p.age(now) > 14.0).count().max(1) as f32
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Seeing each other.
+
+pub fn face(h: &Home, now: i32) -> Id {
+    h.who.iter().max_by(|a, b| { let f = |p: &Person| nature::body::strength(p.age(now)) * (0.5 + p.bold); f(a).partial_cmp(&f(b)).unwrap() }).map_or(0, |p| p.id)
+}
+fn look(s: &Shared, homes: &mut [Home]) {
+    let now = s.now;
+    let n = homes.len() as f32;
+    let f: Vec<f32> = homes.iter().map(|h| force(h, now)).collect();
+    let mean = f.iter().sum::<f32>() / n;
+    let things = homes.iter().map(|h| h.items.len()).sum::<usize>() as f32 / n;
+    let ids: Vec<Id> = homes.iter().map(|h| h.id).collect();
+    let mut owed = vec![0u16; homes.len()];
+    for h in homes.iter() {
+        for t in &h.social.ties {
+            if t.owe > 20.0 { if let Some(i) = ids.iter().position(|x| *x == t.home) { owed[i] += 1; } }
+        }
+    }
+    for (i, h) in homes.iter_mut().enumerate() {
+        let need = need(h, now).max(1.0);
+        let so = &h.social;
+        let ago = |x: i32| x != 0 && now - x <= 8;
+        let old = h.who.iter().any(|p| p.id == so.face && p.age(now) > 48.0);
+        let mut b = 0;
+        for (yes, bit) in [
+            (h.now_fed < 0.9, HUNGRY), (h.now_fed >= 0.95 && h.store() > need * 0.5, PLENTY), (f[i] > mean * 1.4, STRONG), (f[i] < mean * 0.6, WEAK), (h.who.len() > 6, MANY), (old, OLD),
+            (now - h.since < 6, NEW), (owed[i] as f32 >= (n * 0.25).max(2.0), HEARD), (ago(so.took), TOOK), (ago(so.hit), DID_HIT), (ago(so.gave), GAVE), (ago(so.broke), BROKE),
+            (h.items.len() as f32 > things * 1.4 + 1.0, SKILLED), (!h.plots.is_empty(), FIELDS), (!h.herd.is_empty(), HERDS),
+        ] {
+            if yes { b |= bit; }
+        }
+        h.social.looks = b;
+        h.social.face = face(h, now);
+    }
+}
+/// All groups a home belongs to, also those that its groups belong to.
+pub fn all_of(s: &Shared, h: &Home) -> Vec<Gid> {
+    let mut v = h.social.of.clone();
+    let mut i = 0;
+    while i < v.len() && v.len() < 24 {
+        if let Some(g) = s.groups.get(&v[i]) { for &x in &g.of { if !v.contains(&x) { v.push(x); } } }
+        i += 1;
+    }
+    v
+}
+fn kin(a: &Home, b: &Home) -> bool {
+    let of = |h: &Home, x: Id| x != 0 && h.who.iter().any(|p| p.id == x);
+    a.who.iter().any(|p| of(b, p.mother) || of(b, p.father)) || b.who.iter().any(|p| of(a, p.mother) || of(a, p.father))
+        || a.who.iter().any(|p| p.mother != 0 && b.who.iter().any(|q| q.mother == p.mother))
+}
+/// How `me` sees `o`.
+fn view(s: &Shared, me: &Home, o: &Home, ours: bool) -> u32 {
+    let owe = me.social.owe(o.id);
+    let mut b = o.social.looks | if ours { US } else { THEM };
+    if kin(me, o) { b |= KIN; }
+    if force(o, s.now) > force(me, s.now) * 1.2 { b |= STRONGER; }
+    if owe > 10.0 { b |= DEAR; }
+    if owe < -10.0 { b |= HATED; }
+    b
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// What a sentence would have been worth.
+
+fn fits(word: u32, looks: u32) -> bool { word & looks == word }
+
+/// Hours a year that this home would have gained if `us` homes had always lived by these sentences, as far as it remembers.
+pub fn replay(h: &Home, says: &[Say], us: f32, now: i32) -> f32 {
+    let so = &h.social;
+    if so.seen.is_empty() { return 0.0; }
+    let from = so.seen.iter().map(|e| e.when).min().unwrap();
+    let years = ((now - from + 1) as f32 / 4.0).max(1.0);
+    let v = h.margin.max(200.0);
+    // What would be in the heap.
+    let mut into = 0.0;
+    let mut out = 0.0;
+    if says.iter().any(|x| x.who == Who::Heap || x.toward == Who::Heap) {
+        for x in says { for e in &so.seen {
+            if e.what != x.when || !fits(x.by, e.by_looks) || !fits(x.to, e.to_looks) { continue; }
+            if x.toward == Who::Heap && x.act == Act::Give { into += MUCH[x.much as usize] * e.n * if e.by == h.id { us } else { 0.0 }; }
+            if x.who == Who::Heap && x.act == Act::Give { out += MUCH[x.much as usize] * e.n; }
+        } }
+    }
+    let heap = if out > 0.0 { (into / out).min(1.0) } else { 0.0 };
+    so.seen.iter().map(|e| case(h, says, e, us, heap, v)).sum::<f32>() / years
+}
+/// How many do it, and whether this home is one of them.
+fn doers(h: &Home, w: Who, is: u32, e: &Seen, us: f32, not: Who) -> (f32, f32) {
+    let me = h.id;
+    match w {
+        Who::Doer => (1.0, (e.by == me) as u8 as f32),
+        Who::Other => (1.0, (e.to == me) as u8 as f32),
+        Who::All => {
+            let out = (matches!(not, Who::Doer) && e.by != 0 || matches!(not, Who::Other) && e.to != 0) as u8 as f32;
+            let i = !(matches!(not, Who::Doer) && e.by == me || matches!(not, Who::Other) && e.to == me);
+            ((us - out).max(1.0), i as u8 as f32)
+        }
+        Who::Those => {
+            let n = if is & PLENTY > 0 { e.many.min(us) } else if is & HEARD > 0 { 1.0 } else { (us * 0.3).max(1.0) };
+            let i = fits(is & PUBLIC, e.me) && !(matches!(not, Who::Doer) && e.by == me || matches!(not, Who::Other) && e.to == me);
+            (n, i as u8 as f32)
+        }
+        Who::Heap => (1.0, 0.0),
+    }
+}
+/// What these sentences together would have changed for this home in one case that it remembers. Half of it is what they
+/// themselves would have gained or lost then, half is what it does to any one of us: next time it may be them in the other place.
+fn case(h: &Home, says: &[Say], e: &Seen, us: f32, heap: f32, v: f32) -> f32 {
+    let Some((mine, mut each, on_doer, m_by, m_to)) = effects(h, says, e, us, heap, v) else { return 0.0 };
+    // Would they have done it all the same, knowing this? And if it pays, would not everybody do it? They put themselves in that place.
+    if matches!(e.what, What::Took | What::Hit | What::Gave | What::Broke) {
+        let without = (-felt(-e.loss) * m_to - e.gain * m_by) / us.max(1.0);
+        if on_doer < 0.0 && e.gain + felt(on_doer) < 0.0 {
+            return 0.5 * if e.to == h.id { -felt(-e.loss) } else if e.by == h.id { -e.gain } else { 0.0 } + 0.5 * without;
+        }
+        if on_doer > 0.0 { each += (on_doer / (e.gain.abs() + 20.0)).min(2.0) * (each - without); }
+    }
+    0.5 * mine + 0.5 * each
+}
+/// What is lost weighs about twice as much as what is gained: so it is with people everywhere, and with some monkeys.
+fn felt(x: f32) -> f32 { if x < 0.0 { 2.0 * x } else { x } }
+/// What it does to them, to any one of us, and to the one who did it; and whether those involved are bound by the same words.
+fn effects(h: &Home, says: &[Say], e: &Seen, us: f32, heap: f32, v: f32) -> Option<(f32, f32, f32, f32, f32)> {
+    let me = h.id;
+    // Is that one bound by the same words? Of a stranger nobody can expect that.
+    let p = (us / e.here.max(us)).min(1.0);
+    let bound = |looks: u32, id: Id| if id == 0 { 0.0 } else if id == me || looks & US > 0 { 1.0 } else { p };
+    let (m_by, m_to) = (bound(e.by_looks, e.by), bound(e.to_looks, e.to));
+    // What a kcal is worth to somebody who looks like that.
+    let eats = |looks: u32| if looks & HUNGRY > 0 { 6.0 } else if looks & PLENTY > 0 { 0.6 } else { 1.2 };
+    let (mut mine, mut each, mut on_doer, mut filled) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+    let mut any = false;
+    for x in says {
+        if e.what != x.when || !fits(x.by, e.by_looks) || !fits(x.to, e.to_looks) || !sensible(x) { continue; }
+        let (k, i_do) = doers(h, x.who, x.who_is, e, us, x.toward);
+        let (r, i_get) = doers(h, x.toward, x.toward_is, e, us, x.who);
+        let whom = match x.toward { Who::Doer => e.by_looks, Who::Other => e.to_looks, Who::Those => x.toward_is, _ => 0 };
+        let whos = match x.who { Who::Doer => e.by_looks, Who::Other => e.to_looks, Who::Those => x.who_is, _ => 0 };
+        // Whoever is hungry has nothing to give and nothing that could be taken.
+        let has = |w: Who, is: u32, looks: u32| match w { Who::Doer | Who::Other => (looks & HUNGRY == 0) as u8 as f32, Who::All => 1.0 - (e.empty / e.here.max(1.0)).min(1.0), Who::Those => if is & PLENTY > 0 { 1.0 } else if is & HUNGRY > 0 { 0.0 } else { 1.0 - (e.empty / e.here.max(1.0)).min(1.0) }, Who::Heap => 1.0 };
+        let (k, r) = match x.act { Act::Give => (k * has(x.who, x.who_is, whos), r), Act::Take => (k, r * has(x.toward, x.toward_is, whom)), _ => (k, r) };
+        let (i_do, i_get) = match x.act { Act::Give if e.me & HUNGRY > 0 => (0.0, i_get), Act::Take if e.me & HUNGRY > 0 => (i_do, 0.0), _ => (i_do, i_get) };
+        if k < 0.5 || r < 0.5 { continue; }
+        any = true;
+        // Does it happen at all, and are those it is done to some of us?
+        let done = match x.who { Who::Doer => m_by, Who::Other => m_to, _ => 1.0 };
+        let ours = match x.toward { Who::Doer => m_by, Who::Other => m_to, Who::Those if x.toward_is & THEM > 0 => 0.0, _ => 1.0 };
+        let mut food = MUCH[x.much as usize] * e.n * if x.who == Who::Heap { heap } else { 1.0 };
+        let hand = h.hands(e.when).max(0.5);
+        // What it does to one of those who do it, and to one of those to whom it is done.
+        let (does, gets) = match x.act {
+            Act::Give => {
+                let get = if e.what == What::Hungry && x.toward == Who::Other {
+                    // Nobody eats more than their fill.
+                    let part = (food / e.n.max(1.0)).min(1.0 - filled);
+                    filled += part;
+                    food = part * e.n;
+                    e.loss * part
+                } else { food / r / v * eats(if i_get > 0.0 { e.me } else { whom }) };
+                (-(food / k) / v * eats(if i_do > 0.0 { e.me } else { whos }), if x.toward == Who::Heap { 0.0 } else { get })
+            }
+            Act::Take => {
+                // Nobody lets things be taken by a weaker one.
+                let ok = if k >= r { 1.0 } else { k / r };
+                (food / k / v * eats(if i_do > 0.0 { e.me } else { whos }) * ok, -(food / r) / v * eats(if i_get > 0.0 { e.me } else { whom }) * ok)
+            }
+            Act::Hit => {
+                let (a, b) = hurt(k * hand, r * hand);
+                (-wound(2.0, a), -wound(2.0, b))
+            }
+            // Whoever nobody deals with loses what the others were worth: about as much as they ever got from them.
+            Act::Away => (0.0, -h.social.seen.iter().filter(|y| y.to == me && matches!(y.what, What::Gave | What::Hungry)).map(|y| y.loss.abs()).sum::<f32>() * 0.5 - 50.0),
+        };
+        mine += done * (i_do * felt(does) + i_get * felt(gets));
+        each += done * (if x.who == Who::Heap { 0.0 } else { k * felt(does) } + ours * r * felt(gets)) / us.max(1.0);
+        if x.toward == Who::Doer { on_doer += done * gets; } else if x.who == Who::Doer { on_doer += done * does; }
+    }
+    any.then_some((mine, each, on_doer, m_by, m_to))
+}
+/// Can it be done at all? A heap can only be given to and given from, nobody gives to themselves, and there has to be somebody who did it.
+pub fn sensible(x: &Say) -> bool {
+    let by = !matches!(x.when, What::Hungry | What::Died | What::Year);
+    let to = !matches!(x.when, What::Got | What::Came | What::Year);
+    let there = |w: Who| match w { Who::Doer => by, Who::Other => to, _ => true };
+    there(x.who) && there(x.toward) && (x.who != Who::Heap && x.toward != Who::Heap || x.act == Act::Give) && !(x.who == x.toward && matches!(x.who, Who::Doer | Who::Other | Who::Heap))
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// One season of dealing with each other.
+
+/// Something that happens now.
+#[derive(Clone, Copy, Debug)]
+pub struct Now {
+    pub what: What,
+    /// places in the list of homes, NOBODY if there is none
+    pub by: usize,
+    pub to: usize,
+    pub n: f32,
+    pub gain: f32,
+    pub loss: f32,
+    pub deep: u8,
+}
+pub const NOBODY: usize = usize::MAX;
+
+/// What has to be told to the whole world, since groups can live in many squares.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum News {
+    Found(Group, Vec<Id>),
+    Add(Gid, Said),
+    Join(Id, Gid),
+    JoinGroup(Gid, Gid),
+    Leave(Id, Gid),
+    Drop(Gid, Say),
+    /// a sentence of that group was needed: how many did it, how many did not
+    Kept(Gid, Say, f32, f32),
+}
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+pub struct Tally {
+    pub took: u32,
+    pub hit: u32,
+    pub gave: u32,
+    pub killed: u32,
+    pub kept: u32,
+    pub broke: u32,
+    pub said: u32,
+    pub agreed: u32,
+    /// kcal lacking and kcal of it given; takings, and those that were answered
+    pub lack: f32,
+    pub filled: f32,
+    pub answered: u32,
+    pub given: f32,
+    pub taken: f32,
+}
+
+pub struct Table<'a> {
+    pub s: &'a Shared,
+    pub homes: &'a mut Vec<Home>,
+    pub heaps: &'a mut Vec<(Gid, f32)>,
+    pub news: &'a mut Vec<News>,
+    pub tally: &'a mut Tally,
+    pub l: Luck,
+    of: Vec<Vec<Gid>>,
+    many: f32,
+    empty: f32,
+}
+
+/// Takes that much food out of one home's stores.
+fn take_food(h: &mut Home, kcal: f32) -> Vec<(usize, f32)> {
+    let store = h.store();
+    if store <= 0.0 { return vec![]; }
+    let part = (kcal / store).min(1.0);
+    let mut v = vec![];
+    for f in 0..FOODS {
+        if h.food[f] > 0.0 && h.kcal[f] > 0.0 { let kg = h.food[f] * part; h.food[f] -= kg; v.push((f, kg)); }
+    }
+    v
+}
+/// Hungry people eat at once. Returns the kcal.
+fn put_food(h: &mut Home, now: i32, v: &[(usize, f32)]) -> f32 {
+    let need = need(h, now).max(1.0);
+    let mut lack = (1.0 - h.now_fed).max(0.0) * need;
+    let before = lack;
+    let mut all = 0.0;
+    for &(f, kg) in v {
+        let k = h.kcal[f].max(1.0);
+        all += kg * k;
+        let eat = kg.min(lack / k);
+        lack -= eat * k;
+        h.food[f] += kg - eat;
+    }
+    h.now_fed = (h.now_fed + (before - lack) / need).min(1.0);
+    if h.now_fed >= 0.9 { h.social.looks &= !HUNGRY; }
+    all
+}
+
+impl<'a> Table<'a> {
+    pub fn new(s: &'a Shared, homes: &'a mut Vec<Home>, heaps: &'a mut Vec<(Gid, f32)>, news: &'a mut Vec<News>, tally: &'a mut Tally, l: Luck) -> Self {
+        look(s, homes);
+        let of = homes.iter().map(|h| all_of(s, h)).collect();
+        let many = homes.iter().filter(|h| h.social.looks & PLENTY > 0).count() as f32;
+        let empty = homes.iter().filter(|h| h.social.looks & HUNGRY > 0).count() as f32;
+        Table { s, homes, heaps, news, tally, l, of, many, empty }
+    }
+    /// People of two squares meet: `n` homes from one, the rest from the other.
+    pub fn abroad(&mut self, n: usize) {
+        let all = self.homes.len();
+        let now = self.s.now;
+        for i in 0..all {
+            let h = &self.homes[i];
+            if h.now_fed < 0.9 && !h.social.of.is_empty() {
+                let lack = (1.0 - h.now_fed) * need(h, now);
+                let loss = hunger_harm(h, h.now_fed);
+                self.happens(Now { what: What::Hungry, by: NOBODY, to: i, n: lack, gain: 0.0, loss, deep: 0 });
+                self.tally.filled += (lack - (1.0 - self.homes[i].now_fed) * need(&self.homes[i], now)).max(0.0);
+            }
+            if self.l.chance(0.3) { self.of_their_own(i, if i < n { n..all } else { 0..n }); }
+        }
+        for i in 0..all { if self.l.chance(0.2) { self.think(i); } }
+    }
+    fn ours(&self, a: usize, b: usize) -> bool { self.of[a].iter().any(|g| self.of[b].contains(g)) }
+
+    /// One season: what happened to people, what they do about it, what they do of their own accord, what they say.
+    pub fn season(&mut self) {
+        let now = self.s.now;
+        let n = self.homes.len();
+        for i in 0..n {
+            let h = &self.homes[i];
+            let need = need(h, now);
+            if h.now_fed < 0.9 {
+                let lack = (1.0 - h.now_fed) * need;
+                self.tally.lack += lack;
+                let loss = hunger_harm(h, h.now_fed);
+                self.happens(Now { what: What::Hungry, by: NOBODY, to: i, n: lack, gain: 0.0, loss, deep: 0 });
+                self.tally.filled += (lack - (1.0 - self.homes[i].now_fed) * need).max(0.0);
+            }
+            let h = &self.homes[i];
+            if h.social.got > need * 1.5 {
+                let x = h.social.got - need;
+                self.happens(Now { what: What::Got, by: i, to: NOBODY, n: x, gain: x / h.margin.max(200.0) * 0.5, loss: 0.0, deep: 0 });
+            }
+            let h = &self.homes[i];
+            if now - h.since == 1 { self.happens(Now { what: What::Came, by: i, to: NOBODY, n: need, gain: 0.0, loss: 0.0, deep: 0 }); }
+            if self.homes[i].social.lost > 0 { self.happens(Now { what: What::Died, by: NOBODY, to: i, n: need, gain: 0.0, loss: 300.0, deep: 0 }); }
+            if self.s.q == 0 && i == 0 { self.happens(Now { what: What::Year, by: NOBODY, to: NOBODY, n: need, gain: 0.0, loss: 0.0, deep: 0 }); }
+            self.homes[i].social.lost = 0;
+        }
+        for i in 0..n { self.of_their_own(i, 0..n); }
+        for i in 0..n { self.think(i); }
+        for i in 0..n { self.look_back(i); }
+    }
+
+    /// Something happens. Whoever agreed on what to do about it does it, or does not. Those who are about remember it.
+    pub fn happens(&mut self, e: Now) {
+        let now = self.s.now;
+        // Which groups does it concern?
+        let mut gs: Vec<Gid> = vec![];
+        for i in [e.by, e.to] { if i != NOBODY { for g in &self.of[i] { if !gs.contains(g) { gs.push(*g); } } } }
+        if e.what == What::Year { for v in &self.of { for g in v { if !gs.contains(g) { gs.push(*g); } } } }
+        let mut stopped = false;
+        for g in gs {
+            let Some(group) = self.s.groups.get(&g) else { continue };
+            for x in &group.says {
+                if x.say.when != e.what || stopped { continue; }
+                let sees = |i: usize| if i == NOBODY { 0 } else { self.homes[i].social.looks | if self.of[i].contains(&g) { US } else { THEM } };
+                if !fits(x.say.by, sees(e.by)) || !fits(x.say.to, sees(e.to)) { continue; }
+                self.answer(g, x, e);
+                if x.say.act == Act::Away { stopped = true; }
+            }
+        }
+        // Remember.
+        let h = self.homes.len();
+        let all = h as f32;
+        for i in 0..h {
+            let mine = i == e.by || i == e.to;
+            if !mine && (e.what == What::Year || !self.l.chance((6.0 / all).min(0.7) * ((e.gain.abs() + e.loss.abs()) / 50.0).min(1.0))) { continue; }
+            let sees = |j: usize| if j == NOBODY { 0 } else { self.homes[j].social.looks & PUBLIC | if self.ours(i, j) { US } else { THEM } };
+            let seen = Seen {
+                what: e.what, by: if e.by == NOBODY { 0 } else { self.homes[e.by].id }, to: if e.to == NOBODY { 0 } else { self.homes[e.to].id }, by_looks: sees(e.by), to_looks: sees(e.to),
+                me: self.homes[i].social.looks, n: e.n, gain: e.gain, loss: e.loss, here: all, many: self.many - (e.to != NOBODY && self.homes[e.to].social.looks & PLENTY > 0) as u8 as f32, empty: self.empty, when: now,
+            };
+            self.homes[i].social.remember(seen);
+        }
+    }
+
+    fn pick(&self, w: Who, is: u32, g: Gid, e: &Now, not: usize) -> Vec<usize> {
+        let looks = |i: usize| self.homes[i].social.looks | if self.of[i].contains(&g) { US } else { THEM };
+        match w {
+            Who::Doer => if e.by != NOBODY { vec![e.by] } else { vec![] },
+            Who::Other => if e.to != NOBODY { vec![e.to] } else { vec![] },
+            Who::All => (0..self.homes.len()).filter(|&i| i != not && self.of[i].contains(&g)).collect(),
+            Who::Those => (0..self.homes.len()).filter(|&i| i != not && fits(is, looks(i)) && (is & THEM > 0 || self.of[i].contains(&g))).collect(),
+            Who::Heap => vec![],
+        }
+    }
+
+    /// The members decide, each for themselves, whether they do now what they agreed to do.
+    fn answer(&mut self, g: Gid, x: &Said, e: Now) {
+        let say = x.say;
+        let now = self.s.now;
+        let one = |w: Who| match w { Who::Doer => e.by, Who::Other => e.to, _ => NOBODY };
+        let who = self.pick(say.who, say.who_is, g, &e, one(say.toward));
+        let toward = self.pick(say.toward, say.toward_is, g, &e, one(say.who));
+        if say.toward != Who::Heap && toward.is_empty() || say.who != Who::Heap && who.is_empty() { return; }
+        let m = MUCH[say.much as usize] * e.n;
+        let us = self.homes.iter().enumerate().filter(|(i, _)| self.of[*i].contains(&g)).count() as f32;
+        if say.who == Who::Heap {
+            let Some(p) = self.heaps.iter().position(|x| x.0 == g) else { return };
+            if say.act != Act::Give { return; }
+            for &t in &toward {
+                let kcal = (m / toward.len() as f32).min(self.heaps[p].1);
+                if kcal <= 1.0 { break; }
+                self.heaps[p].1 -= kcal;
+                let f = self.s.by_keeping[self.s.by_keeping.len() - 1];
+                let kg = kcal / self.homes[t].kcal[f].max(1.0);
+                put_food(&mut self.homes[t], now, &[(f, kg)]);
+                self.tally.given += kcal;
+            }
+            self.news.push(News::Kept(g, say, 1.0, 0.0));
+            return;
+        }
+        // What whoever does not do it has to expect.
+        let group = &self.s.groups[&g];
+        let (mut did, mut not) = (0.0, 0.0);
+        let mut band = vec![];
+        for &i in &who {
+            if !self.of[i].contains(&g) { continue; }
+            let h = &self.homes[i];
+            let k = who.len() as f32;
+            let cost = match say.act {
+                Act::Give => -meal(h, now, -m / k),
+                Act::Take => 1.0,
+                Act::Hit => {
+                    let a: f32 = who.iter().map(|&j| force(&self.homes[j], now)).sum::<f32>() * x.kept.max(0.3);
+                    let b: f32 = toward.iter().map(|&j| force(&self.homes[j], now)).sum();
+                    wound(adults(h, now), hurt(a, b).0)
+                }
+                Act::Away => 0.0,
+            };
+            // What the agreement is worth to them, as far as they think the others keep it too.
+            let whole: Vec<Say> = group.says.iter().map(|z| z.say).collect();
+            let worth = replay(h, &[say], us, now).max(0.5 * replay(h, &whole, us, now)).max(0.0) * x.kept;
+            let fear: f32 = group.says.iter().filter(|y| y.say.when == What::Broke && y.say.toward == Who::Doer).map(|y| match y.say.act {
+                Act::Hit => { let a = (us - 1.0) * force(h, now); wound(adults(h, now), hurt(a, force(h, now)).1) * y.kept }
+                Act::Take => MUCH[y.say.much as usize] * m / k / h.margin.max(200.0) * y.kept,
+                Act::Away => replay(h, &group.says.iter().map(|z| z.say).collect::<Vec<_>>(), us, now).max(0.0) * y.kept,
+                Act::Give => 0.0,
+            }).sum();
+            let owe: f32 = toward.iter().map(|&t| h.social.owe(self.homes[t].id)).sum::<f32>() / toward.len().max(1) as f32;
+            let feel = match say.act { Act::Give => owe.min(cost.max(50.0)), _ => -owe } * 0.5;
+            if cost <= worth + fear + feel || self.s.opts.obey {
+                did += 1.0;
+                match say.act {
+                    Act::Give => {
+                        if say.toward == Who::Heap {
+                            let v = take_food(&mut self.homes[i], m / k);
+                            let kcal: f32 = v.iter().map(|(f, kg)| kg * self.homes[i].kcal[*f]).sum();
+                            match self.heaps.iter_mut().find(|x| x.0 == g) { Some(h) => h.1 += kcal, None => self.heaps.push((g, kcal)) }
+                        } else {
+                            for &t in &toward { if t != i { self.give(i, t, m / k / toward.len() as f32); } }
+                        }
+                    }
+                    Act::Take => for &t in &toward { if t != i { let (_, bad) = self.take(i, t, m / k / toward.len() as f32, true); self.felt(i, t, -bad); } },
+                    Act::Hit => band.push(i),
+                    Act::Away => for &t in &toward {
+                                        if t != i && did < 2.0 { let id = self.homes[t].id; for a in self.homes[t].social.of.clone() { if a == g || self.s.groups.get(&a).map_or(false, |x| x.of.contains(&g)) { self.news.push(News::Leave(id, a)); } } }
+                    },
+                }
+                self.tally.kept += 1;
+            } else {
+                not += 1.0;
+                self.tally.broke += 1;
+                self.homes[i].social.broke = now;
+                if e.deep < 2 {
+                    let t = toward.first().copied().unwrap_or(NOBODY);
+                    let t = if t == i { NOBODY } else { t };
+                    self.happens(Now { what: What::Broke, by: i, to: t, n: m / k, gain: cost, loss: if say.act == Act::Give { cost } else { 0.0 }, deep: e.deep + 1 });
+                }
+            }
+        }
+        if !band.is_empty() {
+            for &t in &toward { if !band.contains(&t) { self.fight(&band, t); } }
+            if e.what == What::Took && say.toward == Who::Doer { self.tally.answered += 1; }
+        } else if did > 0.0 && e.what == What::Took && (say.toward == Who::Doer && say.act != Act::Give || say.who == Who::Doer && say.act == Act::Give) { self.tally.answered += 1; }
+        if did + not > 0.0 { self.news.push(News::Kept(g, say, did, not)); }
+    }
+
+    // What one home does to another.
+
+    /// Returns what it meant to the one who gave and the one who got.
+    pub fn give(&mut self, i: usize, t: usize, kcal: f32) -> (f32, f32) {
+        let now = self.s.now;
+        let cost = -meal(&self.homes[i], now, -kcal);
+        let good = meal(&self.homes[t], now, kcal);
+        let v = take_food(&mut self.homes[i], kcal);
+        let real = put_food(&mut self.homes[t], now, &v);
+        if real < 1.0 { return (0.0, 0.0); }
+        self.tally.gave += 1;
+        self.tally.given += real;
+        self.felt(i, t, good);
+        self.homes[i].social.gave = now;
+        (cost, good)
+    }
+    /// `i` did something to `t` that meant this much to `t`. Both keep it in mind.
+    fn felt(&mut self, i: usize, t: usize, hours: f32) {
+        let now = self.s.now;
+        let (a, fa, b, fb) = (self.homes[i].id, self.homes[i].social.face, self.homes[t].id, self.homes[t].social.face);
+        self.homes[t].social.feel(a, fa, hours, now);
+        self.homes[i].social.feel(b, fb, -hours * 0.7, now);
+        // Whoever did something to them lately sees what comes back.
+        for d in &mut self.homes[t].social.did { if d.to == a { d.back += hours; } }
+    }
+    pub fn take(&mut self, i: usize, t: usize, kcal: f32, agreed: bool) -> (f32, f32) {
+        let now = self.s.now;
+        let kcal = kcal.min(self.homes[t].store());
+        if kcal < 100.0 { return (0.0, 0.0); }
+        let good = meal(&self.homes[i], now, kcal);
+        let bad = -meal(&self.homes[t], now, -kcal);
+        let v = take_food(&mut self.homes[t], kcal);
+        put_food(&mut self.homes[i], now, &v);
+        self.tally.taken += kcal;
+        if !agreed {
+            self.tally.took += 1;
+            // Mostly somebody sees it.
+            if self.l.chance(0.75) {
+                self.felt(i, t, -bad);
+                self.homes[i].social.took = now;
+                self.happens(Now { what: What::Took, by: i, to: t, n: kcal, gain: good, loss: bad, deep: 0 });
+            }
+        }
+        (good, bad)
+    }
+    /// Blows are exchanged. Wounds weaken, some die.
+    pub fn fight(&mut self, band: &[usize], t: usize) -> (f32, f32) {
+        let now = self.s.now;
+        let a: f32 = band.iter().map(|&j| force(&self.homes[j], now)).sum();
+        let b = force(&self.homes[t], now);
+        let (ha, hb) = hurt(a, b);
+        let mut cost = 0.0;
+        self.tally.hit += 1;
+        for (&j, x) in band.iter().map(|j| (j, ha)).chain([(&t, hb)]) {
+            let x = x * self.l.between(0.4, 1.6);
+            cost = wound(adults(&self.homes[j], now), x);
+            let mut dead = 0;
+            let l = &mut self.l;
+            self.homes[j].who.retain_mut(|p| {
+                if p.age(now) < 14.0 { return true; }
+                p.health = (p.health - x).max(0.15);
+                if l.chance(0.1 * x) { dead += 1; false } else { true }
+            });
+            if dead > 0 {
+                self.homes[j].social.lost = self.homes[j].social.lost.saturating_add(dead);
+                let ids: Vec<Id> = self.homes[j].who.iter().map(|p| p.id).collect();
+                for p in &mut self.homes[j].who { if p.with != 0 && !ids.contains(&p.with) { p.with = 0; } }
+                self.tally.killed += dead as u32;
+            }
+        }
+        for &j in band {
+            self.felt(j, t, -cost / band.len() as f32);
+            self.homes[j].social.hit = now;
+        }
+        let mine = wound(2.0, ha);
+        (mine, cost)
+    }
+
+    /// Without anybody having agreed on it: they feel like it, or think it will pay.
+    pub fn of_their_own(&mut self, i: usize, others: std::ops::Range<usize>) {
+        let now = self.s.now;
+        // What came of what they did a year ago?
+        let words = self.s.opts.words;
+        let h = &mut self.homes[i];
+        if h.who.is_empty() { return; }
+        let mut j = 0;
+        while j < h.social.did.len() {
+            let d = h.social.did[j];
+            if now - d.when >= 4 {
+                h.social.did.swap_remove(j);
+                learn(&mut h.ideas, OF + d.act as u8, d.signs, 0, (d.back / 20.0).asinh().clamp(-5.0, 5.0), now, words, &mut self.l);
+            } else { j += 1; }
+        }
+        let h = &self.homes[i];
+        let busy = 0.35 + 0.5 * (h.social.looks & HUNGRY > 0) as u8 as f32;
+        if others.len() < 1 + others.contains(&i) as usize || !self.l.chance(busy) { return; }
+        let bold = h.bold(now);
+        // Somebody they owe or are angry with comes to mind first, then whoever is about.
+        let mut who: Vec<usize> = vec![];
+        if let Some(t) = h.social.ties.iter().max_by(|a, b| a.owe.abs().partial_cmp(&b.owe.abs()).unwrap()) {
+            if let Some(k) = others.clone().find(|&k| self.homes[k].id == t.home) { who.push(k); }
+        }
+        for _ in 0..3 { let k = others.start + self.l.below(others.len()); if k != i && !who.contains(&k) { who.push(k); } }
+        let mut best: Option<(f32, Act, usize, f32, u64)> = None;
+        for t in who {
+            if t == i || self.homes[t].who.is_empty() { continue; }
+            let (h, o) = (&self.homes[i], &self.homes[t]);
+            let ours = self.ours(i, t);
+            let signs = view(self.s, h, o, ours) as u64 | ((h.social.looks & HUNGRY > 0) as u64) << 32 | 1 << 33;
+            let owe = h.social.owe(o.id);
+            for act in [Act::Give, Act::Take, Act::Hit] {
+                // What they have learned to expect, and what they know was agreed.
+                let guess = 20.0 * guess(&h.ideas, OF + act as u8, signs).clamp(-6.0, 6.0).sinh();
+                let (now_worth, feel, n) = match act {
+                    Act::Give => {
+                        let n = (h.store() - need(h, now) * 0.5).max(0.0).min((1.0 - o.now_fed) * need(o, now) + 30_000.0) * 0.5;
+                        if n < 3000.0 { continue; }
+                        // The body loves its kin: half of what it does for them it feels as done for itself.
+                        let love = if signs as u32 & KIN > 0 { 0.4 * meal(o, now, n) } else { 0.0 };
+                        (meal(h, now, -n), love + owe.max(0.0).min(meal(o, now, n)) * 0.5 + owe.min(0.0), n)
+                    }
+                    Act::Take => {
+                        let n = (o.store() * 0.4).min(h.hands(now) * 25.0 * 2000.0);
+                        if n < 5000.0 { continue; }
+                        let love = if signs as u32 & KIN > 0 { -0.5 * -meal(o, now, -n) } else { 0.0 };
+                        (meal(h, now, n) - 6.0, love - owe * 0.5, n)
+                    }
+                    _ => {
+                        let (a, _) = hurt(force(h, now), force(o, now));
+                        (-wound(adults(h, now), a), -owe * (0.3 + bold), 0.0)
+                    }
+                };
+                let known = self.known_answer(i, t, act, n, now_worth);
+                let y = now_worth + feel + guess + known + 8.0 * self.l.bell();
+                if y > 0.0 && best.map_or(true, |b| y > b.0) { best = Some((y, act, t, n, signs)); }
+            }
+        }
+        let Some((_, act, t, n, signs)) = best else { return };
+        let id = self.homes[t].id;
+        if self.homes[i].social.did.len() < 6 { self.homes[i].social.did.push(Did { act, to: id, signs, when: now, back: 0.0 }); }
+        match act {
+            Act::Give => {
+                let (cost, good) = self.give(i, t, n);
+                if good > 0.0 { self.happens(Now { what: What::Gave, by: i, to: t, n, gain: -cost, loss: -good, deep: 0 }); }
+            }
+            Act::Take => { self.take(i, t, n, false); }
+            _ => {
+                let owe = self.homes[i].social.owe(id);
+                let (a, b) = self.fight(&[i], t);
+                if owe < -10.0 { self.tally.answered += 1; }
+                self.happens(Now { what: What::Hit, by: i, to: t, n: need(&self.homes[t], now), gain: -a - owe.min(0.0) * 0.5, loss: b, deep: 0 });
+            }
+        }
+    }
+    /// What the agreements they know of say will be done to them for this, as far as these are kept.
+    fn known_answer(&self, i: usize, t: usize, act: Act, n: f32, gain: f32) -> f32 {
+        let what = match act { Act::Give => What::Gave, Act::Take => What::Took, Act::Hit => What::Hit, Act::Away => return 0.0 };
+        let mut sum = 0.0;
+        for g in self.of[i].iter().chain(self.of[t].iter().filter(|g| !self.of[i].contains(g))) {
+            let Some(group) = self.s.groups.get(g) else { continue };
+            for x in &group.says {
+                if x.say.when != what || x.used < 1 { continue; }
+                let sees = |j: usize| self.homes[j].social.looks | if self.of[j].contains(g) { US } else { THEM };
+                if !fits(x.say.by, sees(i)) || !fits(x.say.to, sees(t)) { continue; }
+                let us = self.of.iter().filter(|v| v.contains(g)).count() as f32;
+                let h = &self.homes[i];
+                let e = Seen { what, by: h.id, to: self.homes[t].id, by_looks: sees(i), to_looks: sees(t), me: h.social.looks, n, gain: 1e9, loss: 0.0, here: us, many: self.many, empty: self.empty, when: self.s.now };
+                let _ = gain;
+                sum += effects(h, &[x.say], &e, (us * x.kept).max(1.0), 1.0, h.margin.max(200.0)).map_or(0.0, |x| felt(x.2)) * x.kept * 0.75;
+            }
+        }
+        sum
+    }
+
+    /// Somebody thinks about what happened, and says: when this happens, let us do that.
+    fn think(&mut self, i: usize) {
+        let now = self.s.now;
+        let h = &self.homes[i];
+        if h.who.is_empty() || h.social.seen.is_empty() || !self.s.opts.says { return; }
+        // What hurt most lately stirs them. Otherwise only the curious think of such things.
+        let stir: f32 = h.social.seen.iter().filter(|e| e.when == now).map(|e| if e.to == h.id { e.loss.abs() } else if e.by == h.id { e.gain.abs() * 0.3 } else { e.loss.abs() * 0.05 }).sum();
+        if !self.l.chance(0.03 + 0.25 * h.curious(now) * (stir / 100.0).min(1.0)) { return; }
+        let us = self.homes.len() as f32;
+        // Words for people that they already use when they think about others, or a plain sign.
+        let mut best: Option<(f32, Vec<Say>)> = None;
+        for turn in 0..self.s.opts.thoughts {
+            let e = h.social.seen[self.l.below(h.social.seen.len())];
+            let mut x = if turn % 3 == 0 && !h.social.says.is_empty() { h.social.says[self.l.below(h.social.says.len())].0 } else { self.sentence(h, &e) };
+            if turn % 3 == 0 { x = self.change(h, x, &e); }
+            let mut v = vec![x];
+            if self.l.chance(0.3) { let e = h.social.seen[self.l.below(h.social.seen.len())]; v.push(self.sentence(h, &e)); }
+            if v.iter().any(|x| !sensible(x)) { continue; }
+            // Long sentences are hard to keep in mind.
+            let w = replay(h, &v, us, now) - v.iter().map(|x| 2.0 + x.length() as f32).sum::<f32>();
+            if best.as_ref().map_or(true, |b| w > b.0) { best = Some((w, v)); }
+        }
+        let Some((w, v)) = best else { return };
+        self.tally.said += 1;
+        if w < 3.0 { return; }
+        for x in &v { self.homes[i].social.keep_in_mind(*x, w / v.len() as f32); }
+        self.propose(i, &v);
+    }
+    fn word(&self, h: &Home, looks: u32, l: &mut Luck) -> u32 {
+        // Mostly no word at all, sometimes one sign, sometimes a word of their own if they have one that fits.
+        let own: Vec<u32> = h.ideas.iter().filter(|x| x.of >= OF && x.deep > 0).map(|x| x.sign as u32 & PUBLIC).filter(|x| *x != 0).collect();
+        if !own.is_empty() && l.chance(0.3) { let w = own[l.below(own.len())]; if looks == 0 || fits(w, looks) { return w; } }
+        let from = if looks == 0 { PUBLIC } else { looks & PUBLIC };
+        let c = from.count_ones() as usize;
+        if c == 0 { return 0; }
+        let mut x = from;
+        for _ in 0..l.below(c) { x &= x - 1; }
+        x & x.wrapping_neg()
+    }
+    fn sentence(&self, h: &Home, e: &Seen) -> Say {
+        let mut l = Luck::new(self.s.seed, self.s.now as u32, h.id ^ self.l.peek(), 12);
+        let who = WHO[l.below(5)];
+        let toward = WHO[l.below(5)];
+        let mut x = Say { when: e.what, by: 0, to: 0, who, who_is: 0, act: ACTS[l.below(4)], toward, toward_is: 0, much: l.below(5) as u8 };
+        if e.by != 0 && l.chance(0.4) { x.by = self.word(h, e.by_looks, &mut l); }
+        if e.to != 0 && l.chance(0.4) { x.to = self.word(h, e.to_looks, &mut l); }
+        if who == Who::Those { x.who_is = self.word(h, 0, &mut l); }
+        if toward == Who::Those { x.toward_is = self.word(h, 0, &mut l); }
+        x
+    }
+    fn change(&self, h: &Home, mut x: Say, e: &Seen) -> Say {
+        let mut l = Luck::new(self.s.seed, self.s.now as u32, h.id ^ self.l.peek(), 13);
+        let y = self.sentence(h, e);
+        match l.below(7) {
+            0 => { x.who = y.who; x.who_is = y.who_is; }
+            1 => { x.toward = y.toward; x.toward_is = y.toward_is; }
+            2 => x.act = y.act,
+            3 => x.much = y.much,
+            4 => x.by = if x.by == 0 { y.by } else { 0 },
+            5 => x.to = if x.to == 0 { y.to } else { 0 },
+            _ => {}
+        }
+        x
+    }
+
+    /// Would this home live by these sentences together with so many others? They trust those they owe something.
+    fn says_yes(&self, j: usize, i: usize, v: &[Say], us: f32) -> bool {
+        let h = &self.homes[j];
+        let owe = h.social.owe(self.homes[i].id);
+        replay(h, v, us, self.s.now) + 0.05 * owe > 0.5
+    }
+    fn propose(&mut self, i: usize, v: &[Say]) {
+        let now = self.s.now;
+        let n = self.homes.len();
+        if n < 2 { return; }
+        let speaker = self.homes[i].social.face;
+        let me = &self.homes[i];
+        let story = |x: &Say| me.social.seen.iter().filter(|e| e.what == x.when && fits(x.by, e.by_looks) && fits(x.to, e.to_looks)).max_by(|a, b| (a.loss.abs() + a.gain.abs()).partial_cmp(&(b.loss.abs() + b.gain.abs())).unwrap()).map(|e| Seen { by: (e.by != 0) as u64, to: (e.to != 0) as u64, me: 0, ..*e });
+        let said = |x: &Say| Said { say: *x, by: speaker, since: now, kept: 0.7, used: 0, from: 0, why: story(x) };
+        // First to those they already have something in common with, the closest first.
+        let groups = self.of[i].clone();
+        if !groups.is_empty() {
+            let g = groups.iter().copied().find(|g| self.s.groups.get(g).map_or(false, |x| x.homes as usize <= self.of.iter().filter(|v| v.contains(g)).count())).unwrap_or(groups[0]);
+            let Some(group) = self.s.groups.get(&g) else { return };
+            let new: Vec<Say> = v.iter().filter(|x| !group.says.iter().any(|y| y.say == **x)).copied().collect();
+            let us: Vec<usize> = (0..n).filter(|&j| self.of[j].contains(&g)).collect();
+            if new.is_empty() || us.len() < 2 { return; }
+            let old: Vec<Say> = group.says.iter().map(|x| x.say).collect();
+            let all: Vec<Say> = old.iter().chain(new.iter()).copied().collect();
+            let many = us.len() as f32;
+            // Who likes it? The others can say no. They only put up with it if being without these people would be worse.
+            let like: Vec<usize> = us.iter().copied().filter(|&j| j == i || self.says_yes(j, i, &new, many)).collect();
+            let left = many - like.len() as f32;
+            let with: Vec<usize> = us.iter().copied().filter(|&j| like.contains(&j) || replay(&self.homes[j], &all, many, now) > replay(&self.homes[j], &old, left, now)).collect();
+            let me = &self.homes[i];
+            if with.len() < 2 || replay(me, &all, with.len() as f32, now) < replay(me, &old, many, now) + 3.0 { return; }
+            self.tally.agreed += 1;
+            if group.homes as usize > us.len() {
+                // Only the people here agreed: a smaller group within the larger one.
+                let id = self.s.id(self.homes[i].id, 78);
+                self.news.push(News::Found(Group { id, says: new.iter().map(said).collect(), of: vec![g], since: now, ..Default::default() }, with.iter().map(|&j| self.homes[j].id).collect()));
+            } else if with.len() == us.len() && group.says.len() < 12 {
+                for x in &new { self.news.push(News::Add(g, said(x))); }
+            } else if with.len() < us.len() {
+                // They part ways.
+                let id = self.s.id(self.homes[i].id, 79);
+                let mut says = group.says.clone();
+                for x in &mut says { x.from = g; }
+                says.extend(new.iter().map(said));
+                says.truncate(12);
+                for &j in &with { self.news.push(News::Leave(self.homes[j].id, g)); }
+                self.news.push(News::Found(Group { id, says, of: group.of.clone(), since: now, ..Default::default() }, with.iter().map(|&j| self.homes[j].id).collect()));
+            }
+            return;
+        }
+        let yes: Vec<usize> = (0..n).filter(|&j| j != i && self.homes[j].social.owe(self.homes[i].id) > -30.0 && !self.homes[j].who.is_empty() && self.says_yes(j, i, v, n as f32 * 0.7)).collect();
+        if yes.is_empty() { return; }
+        // Fewer said yes than they thought: is it still worth it?
+        let us = yes.len() as f32 + 1.0;
+        if replay(&self.homes[i], v, us, now) < 1.0 { return; }
+        let id = self.s.id(self.homes[i].id, 77);
+        let mut members = vec![self.homes[i].id];
+        let mut joined: Vec<Gid> = vec![];
+        for &j in &yes {
+            // A group whose people nearly all say yes comes in as one.
+            let mut whole = false;
+            for &g in &self.homes[j].social.of {
+                let here: Vec<usize> = (0..n).filter(|&k| self.homes[k].social.of.contains(&g)).collect();
+                if here.len() >= 3 && here.iter().filter(|k| yes.contains(k) || **k == i).count() as f32 >= here.len() as f32 * 0.8 { whole = true; if !joined.contains(&g) { joined.push(g); } }
+            }
+            if !whole { members.push(self.homes[j].id); }
+        }
+        if members.len() + joined.len() < 2 { return; }
+        self.tally.agreed += 1;
+        self.news.push(News::Found(Group { id, says: v.iter().map(said).collect(), of: vec![], since: now, ..Default::default() }, members));
+        for g in joined { self.news.push(News::JoinGroup(g, id)); }
+    }
+
+    /// Once a year they ask themselves whether they are better off with these people, or with others.
+    fn look_back(&mut self, i: usize) {
+        let now = self.s.now;
+        let h = &mut self.homes[i];
+        // Old debts and old anger fade.
+        for t in &mut h.social.ties { t.owe *= 0.96; }
+        h.social.ties.retain(|t| t.owe.abs() > 1.0);
+        h.social.seen.retain(|e| now - e.when < 40);
+        if (now + h.id as i32).rem_euclid(4) != 0 || self.homes[i].who.is_empty() { return; }
+        let h = &self.homes[i];
+        for &g in &h.social.of {
+            let Some(group) = self.s.groups.get(&g) else { continue };
+            let us = self.of.iter().filter(|v| v.contains(&g)).count() as f32;
+            let v: Vec<Say> = group.says.iter().filter(|x| x.kept > 0.15).map(|x| x.say).collect();
+            if replay(h, &v, us, now) < -2.0 || us < 2.0 && group.homes < 2 { self.news.push(News::Leave(h.id, g)); }
+        }
+        // Is there one among their sentences that nobody here cares for any more? One lives as long as at least two want it.
+        if let Some(&g) = self.l.pick(&h.social.of) {
+            if let Some(group) = self.s.groups.get(&g) {
+                let all: Vec<Say> = group.says.iter().map(|x| x.say).collect();
+                let us: Vec<usize> = (0..self.homes.len()).filter(|&j| self.of[j].contains(&g)).collect();
+                if !all.is_empty() && us.len() >= group.homes as usize {
+                    let x = all[self.l.below(all.len())];
+                    let rest: Vec<Say> = all.iter().copied().filter(|y| *y != x).collect();
+                    let k = us.len() as f32;
+                    // They think of what they saw themselves, and of the story that goes with it.
+                    let why = group.says.iter().find(|y| y.say == x).and_then(|y| y.why);
+                    let misses = |j: usize| {
+                        let h = &self.homes[j];
+                        let v = h.margin.max(200.0);
+                        replay(h, &all, k, now) - replay(h, &rest, k, now) + why.map_or(0.0, |e| 0.2 * (case(h, &all, &e, k, 0.5, v) - case(h, &rest, &e, k, 0.5, v)))
+                    };
+                    if misses(i) < 0.3 && us.iter().filter(|&&j| misses(j) > 0.3).count() < 2 { self.news.push(News::Drop(g, x)); }
+                }
+            }
+        }
+        // Others near by live by sentences that look good.
+        if h.social.of.len() < 3 && self.homes.len() > 1 {
+            let j = self.l.below(self.homes.len());
+            if j == i { return; }
+            let Some(&g) = self.l.pick(&self.homes[j].social.of) else { return };
+            if self.of[i].contains(&g) { return; }
+            let Some(group) = self.s.groups.get(&g) else { return };
+            let us = self.of.iter().filter(|v| v.contains(&g)).count() as f32 + 1.0;
+            let v: Vec<Say> = group.says.iter().map(|x| x.say).collect();
+            if replay(&self.homes[i], &v, us, now) > 1.0 && self.homes[j].social.owe(self.homes[i].id) > -20.0 { self.news.push(News::Join(self.homes[i].id, g)); }
+        }
+    }
+}
+
+/// What the news changes. One after the other, for the whole world.
+pub fn tell(groups: &mut std::collections::BTreeMap<Gid, Group>, news: Vec<News>) -> (Vec<(Id, Gid)>, Vec<(Id, Gid)>) {
+    let (mut join, mut leave) = (vec![], vec![]);
+    for n in news {
+        match n {
+            News::Found(g, m) => { for x in m { join.push((x, g.id)); } groups.insert(g.id, g); }
+            News::Add(g, x) => if let Some(g) = groups.get_mut(&g) { if !g.says.iter().any(|y| y.say == x.say) && g.says.len() < 12 { g.says.push(x); } },
+            News::Join(h, g) => join.push((h, g)),
+            News::JoinGroup(a, b) => { if a != b && !above(groups, b, a) { if let Some(g) = groups.get_mut(&a) { if !g.of.contains(&b) && g.of.len() < 3 { g.of.push(b); } } } }
+            News::Leave(h, g) => leave.push((h, g)),
+            News::Drop(g, x) => if let Some(g) = groups.get_mut(&g) { g.says.retain(|y| y.say != x); },
+            News::Kept(g, say, yes, no) => if let Some(g) = groups.get_mut(&g) { if let Some(x) = g.says.iter_mut().find(|x| x.say == say) { x.used += 1; x.kept += 0.15 * (yes / (yes + no) - x.kept); } },
+        }
+    }
+    // What nobody keeps is forgotten.
+    for g in groups.values_mut() { g.says.retain(|x| x.kept > 0.12); }
+    (join, leave)
+}
+/// Does group `a` belong to group `b`, directly or through others?
+fn above(groups: &std::collections::BTreeMap<Gid, Group>, a: Gid, b: Gid) -> bool {
+    let mut todo = vec![a];
+    let mut n = 0;
+    while let Some(x) = todo.pop() {
+        if x == b { return true; }
+        n += 1;
+        if n > 50 { return true; }
+        if let Some(g) = groups.get(&x) { todo.extend(&g.of); }
+    }
+    false
+}
+/// How many live in each group, in how many squares; those with nobody left are gone.
+pub fn count(groups: &mut std::collections::BTreeMap<Gid, Group>, sq: &mut [crate::world::Square], now: i32) {
+    if groups.is_empty() { return; }
+    for g in groups.values_mut() { g.homes = 0; g.people = 0; g.squares = 0; g.parts = 0; }
+    let up: Vec<(Gid, Vec<Gid>)> = groups.iter().map(|(k, g)| (*k, g.of.clone())).collect();
+    for (_, of) in &up { for x in of { if let Some(g) = groups.get_mut(x) { g.parts += 1; } } }
+    let mut memo: std::collections::BTreeMap<Gid, Vec<Gid>> = Default::default();
+    for (k, _) in &up {
+        let mut v = vec![*k];
+        let mut i = 0;
+        while i < v.len() && v.len() < 24 { if let Some(g) = groups.get(&v[i]) { for x in &g.of { if !v.contains(x) { v.push(*x); } } } i += 1; }
+        memo.insert(*k, v);
+    }
+    for s in sq.iter_mut() {
+        let mut here: Vec<Gid> = vec![];
+        for h in &mut s.homes {
+            h.social.of.retain(|g| groups.contains_key(g));
+            let mut mine: Vec<Gid> = vec![];
+            for g in &h.social.of { for x in &memo[g] { if !mine.contains(x) { mine.push(*x); } } }
+            for g in mine {
+                let first = !here.contains(&g);
+                if first { here.push(g); }
+                if let Some(g) = groups.get_mut(&g) { g.homes += 1; g.people += h.who.len() as u32; g.squares += first as u32; }
+            }
+        }
+        s.heaps.retain(|x| x.1 > 1000.0);
+    }
+    groups.retain(|_, g| g.homes >= 2 && !g.says.is_empty() || now - g.since < 2);
+    let left: std::collections::BTreeSet<Gid> = groups.keys().copied().collect();
+    for g in groups.values_mut() { g.of.retain(|x| left.contains(x)); }
+}
+impl Tally {
+    pub fn add(&mut self, o: &Tally) {
+        self.took += o.took; self.hit += o.hit; self.gave += o.gave; self.killed += o.killed; self.kept += o.kept; self.broke += o.broke; self.said += o.said; self.agreed += o.agreed;
+        self.lack += o.lack; self.filled += o.filled; self.answered += o.answered; self.given += o.given; self.taken += o.taken;
+    }
 }

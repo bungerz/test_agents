@@ -10,6 +10,8 @@ fn arg(name: &str, or: f64) -> f64 {
 
 fn main() {
     if std::env::args().nth(1).as_deref() == Some("exam") {
+        let what = std::env::args().nth(2).unwrap_or_default();
+        if what == "scenes" { exam::scenes(arg("seed", 201.0) as u64, arg("count", 20.0) as u64, arg("years", 40.0) as i32, arg("show", 0.0) > 0.0); return; }
         exam::mind(arg("seed", 101.0) as u64, arg("count", 10.0) as u64, arg("years", 300.0) as i32);
         return;
     }

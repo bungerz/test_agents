@@ -18,6 +18,8 @@ impl Luck {
     pub fn new(seed: u64, month: u32, who: u64, stream: u64) -> Self {
         Luck(stir(stir(stir(seed) ^ month as u64) ^ who.rotate_left(17)) ^ stream.wrapping_mul(0xD6E8_FEB8_6659_FD93))
     }
+    /// Where it stands now, to start another stream from.
+    pub fn peek(&self) -> u64 { self.0 }
     #[inline]
     pub fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
