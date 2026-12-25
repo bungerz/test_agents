@@ -115,7 +115,24 @@ Differences of 2% would have been seen. So groups no longer harm these people, b
 
 Why, as far as I can see (not tested): in year 400 there is still free land, and less than 1% of the food is lacking. Where nobody goes hungry there is nothing to share. All works serve only the square they stand in, so 1,000 people cannot do more than 100. Round 1 will show whether it changes when the land is full.
 
-## Checks of the last version (1dbb0b4)
+## Round 1 and the missing stick
+
+Four worlds, 56,000 to 65,000 people each, 800 to 900 years. From about the year 650 on they stand still: hardly anything new, no more people, and an hour of food work brings a third to two thirds of what it did at best. I stopped the round there. The whole story is in [results/round-01](../results/round-01/README.md).
+
+**What was missing:** hardly any home had a tool with a handle, and none a bow, though nature would reward both. In my nature a plain stick was good for nothing, so nobody kept one in mind, and without a stick there is no handle. That is a mistake in nature.
+
+**What changed after the round** (each one is in [GIVEN.md](GIVEN.md)):
+
+1. Broken branches lie under trees and bushes, where people can come across them.
+2. A plain stick digs, half as well as a pointed one. The half is my estimate.
+3. People can feel whether something holds water. Before, a tight bowl and a leaking basket were the same to them.
+4. If nothing they can see was different from last time, they look for no reason in it. This was meant to cure heads full of words about the fence. It helps only partly. Two other repairs were no better, so I stopped there.
+
+What I did *not* add: anything about handles, spears or bows.
+
+**What came of it** on eight fresh maps in 250 years: handles on all eight (4 to 70% of homes), with the old rules on none. Bows on some. But no easier life yet: 1,206 kcal an hour instead of 1,246, and 12% fewer people.
+
+## Checks of version 1dbb0b4 (round 1)
 
 | Check | Result |
 |---|---|
@@ -128,7 +145,34 @@ Why, as far as I can see (not tested): in year 400 there is still free land, and
 | Large groups live 30% better | **not passed**: no difference (see the third comparison) |
 | Gatherers last 1,000 years, fresh maps | not finished with this version, it would have taken more than five minutes. The first version passed on 10 of 10 |
 
+## Checks of the version after round 1
+
+| Check | Result |
+|---|---|
+| Tests (17) | passed |
+| Scenes, 20 fresh maps (1311 to 1330), 120 years | **passed**: sharing 20 of 20, no sharing when all are hungry 18 of 20, theft answered or fallen to a third 16 of 20, robbers rewarded 0 of 20 |
+| Planted cause (practice map 7, 3,043 people, 8 pairs) | **not passed**: food a fifth harder to get showed as +2.2% toil, and luck alone does that 2.3 times in 100 (allowed: once). No false cause was found (0 of 5). The version before showed +4.4% and passed. With 16 pairs instead of 8, on practice map 8, it was found (+4.4%, luck less than once in 1,000) and nothing false. The check now uses 16 pairs |
+| Mixed-up Earth | **not passed, by a hair**: 69.8% as far as on the real Earth on 24 fresh maps (1341 to 1348, 1361 to 1376), needed 70%. The true value lies somewhere between 56 and 82% |
+| Words of their own | **not passed**: 107.5% on the same 24 maps, needed 110%. Could be luck (8 times in 100) |
+| Speed, large groups, gatherers for 1,000 years | not done again |
+
+**Why 24 maps:** I first did 8, and there words looked like a pass (119%) and the mixed-up Earth like a clear failure (62%). The version of round 1 on the same 8 maps: words 95%, mixed-up 63%, though it had 91% on the 8 maps before. So 8 maps say very little. I decided to add 16 more and to judge by all 24 together, before I saw them. **The older passes and failures of these two checks, each on 8 maps, are just as weak.**
+
+**What worries me most:** over the same 24 maps, people who look for reasons make twice as many good tries (45 of 1,000 better than all they knew, instead of 21). But in the year 250 their tools are no better than without it (98%). So finding good things does not seem to be what holds them back.
+
+## Round 2 and beliefs nobody checked
+
+With sticks in the world, 53 to 83% of homes chop with a handled tool in the year 400, in all four worlds. But then I found out why better finding does not lead to better tools: people believed things to be better than they are, and never noticed when using them. In world 1301 one in ten things in daily use was taken for more than 2.3 times as good as it was. The whole story, with my three wrong guesses, is in [results/round-02](../results/round-02/README.md). I ended round 2 in the year 400 and repaired it: whoever works with a thing for a season notices how good it is.
+
+**Checks of the version after round 2:**
+
+| Check | Result |
+|---|---|
+| Tests (18) | passed |
+| Scenes, 20 fresh maps (1401 to 1420) | **not passed**: theft answered or fallen to a third in 13 of 20, needed 15. Sharing 20 of 20, no sharing when all are hungry 17 of 20, robbers rewarded 0 of 20. The version before gives exactly the same on these maps, so it is not the repair: over the last 60 fresh maps it was 45, just at the mark |
+| Mind (mixed-up Earth, words) | not finished yet when this was written |
+| Planted cause, speed, large groups, gatherers for 1,000 years | not done with this version |
+
 ## Maps used so far
 
-1 to 999 are for practice. Fresh ones, each used once: 1000 to 1007, 1020, 1021, 1101 to 1108, 1111 to 1118, 1201 to 1260. **Take the next ones from 1305 on.** Round 1 uses 1301 to 1304.
-
+1 to 999 are for practice. Fresh ones, each used once: 1000 to 1007, 1020, 1021, 1101 to 1108, 1111 to 1118, 1201 to 1260, 1301 to 1304 (round 1), 1311 to 1338, 1341 to 1348 (used twice, once for each version), 1351 to 1354 (round 2), 1361 to 1376, 1401 to 1420, 1421 to 1430 and 1441 to 1446 (kept for the mind exam), 1431 to 1434 (round 3). **Take the next ones from 1501 on.**

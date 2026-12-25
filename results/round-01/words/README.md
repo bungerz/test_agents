@@ -27,3 +27,5 @@ A head has room for 160 things. In world 1302 it went like this (words in one he
 **A second gap:** a big bark bowl and a big grass basket have exactly the same signs for them. The first carries 220 kg over water, the second nothing, because it leaks. What they cannot notice they cannot learn.
 
 Both go on the list for after the round: a mind should ask whether a surprise is more than chance before it makes a word of it, and there should be a way to feel whether something holds water. Neither is changed while round 1 runs.
+
+**Afterwards:** when round 1 had ended (world 1303 in year 800: 50.7 words in one head, still mostly the fence), both were changed. It helped with the second gap. The first is only partly repaired, see [../README.md](../README.md).

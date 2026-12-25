@@ -1,0 +1,149 @@
+diff --git a/run/src/bin/belief.rs b/run/src/bin/belief.rs
+new file mode 100644
+index 0000000..8a955cc
+--- /dev/null
++++ b/run/src/bin/belief.rs
+@@ -0,0 +1,8 @@
++use nature::senses::USE_NAMES; use nature::things::*; use people::craft::yields_here; use people::mind::Way; use people::world::World;
++fn main() { for f in std::env::args().skip(1) { let w = World::load(&f).unwrap(); let step = (w.homes().count() / 1500).max(1);
++    let mut r: Vec<f32> = vec![]; let mut top: Vec<f32> = vec![]; let mut useit: Vec<f32> = vec![]; let mut n = 0;
++    for (i, q) in w.sq.iter().enumerate() { if i % step != 0 { continue; } for h in &q.homes { n += 1; for u in 0..TASKS { let mut b: Option<(f32, f32)> = None;
++        for x in &h.know { let Way::Use(v, d) = x.way else { continue }; if v as usize != u || d == NONE { continue; } let t = yields_here(&w.s, &q.place, h, d, u); if t <= 0.0 { continue; } let e = (x.v[0] / t).ln(); r.push(e); if b.map_or(true, |z| x.v[0] > z.0) { b = Some((x.v[0], e)); } if h.best[u] == d { useit.push(e); } }
++        if let Some((_, e)) = b { top.push(e); } } } }
++    let q = |v: &mut Vec<f32>, p: f32| { v.sort_by(|a, b| a.partial_cmp(b).unwrap()); if v.is_empty() { 0.0 } else { v[((v.len() - 1) as f32 * p) as usize].exp() } };
++    println!("{} year {} ({n} homes): believed / true. All they know: 10% {:.2} half {:.2} 90% {:.2} | what they think best: 10% {:.2} half {:.2} 90% {:.2} | what they use every day: 10% {:.2} half {:.2} 90% {:.2}", f.rsplit('/').next().unwrap(), w.s.now / 4, q(&mut r, 0.1), q(&mut r, 0.5), q(&mut r, 0.9), q(&mut top, 0.1), q(&mut top, 0.5), q(&mut top, 0.9), q(&mut useit, 0.1), q(&mut useit, 0.5), q(&mut useit, 0.9)); let _ = USE_NAMES; } }
+diff --git a/run/src/bin/cont.rs b/run/src/bin/cont.rs
+new file mode 100644
+index 0000000..5a08e99
+--- /dev/null
++++ b/run/src/bin/cont.rs
+@@ -0,0 +1,6 @@
++use people::world::World; use nature::senses::{without, USES};
++fn main() { let a: Vec<String> = std::env::args().collect(); let mut w = World::load(&a[1]).unwrap(); let years: usize = a[2].parse().unwrap();
++    rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap().install(|| { let _ = std::mem::take(&mut w.log);
++        for y in 1..=years { for _ in 0..4 { w.season(); } if y % 5 == 0 { let n = w.homes().count() as f32; let l = std::mem::take(&mut w.log);
++            let grip = w.homes().map(|h| (0..USES - 1).map(|u| (h.speed[u] / without(u)).max(1.0).ln()).sum::<f32>()).sum::<f32>() / n;
++            println!("{} +{y:3} people {:6} kcal/h {:4.0} grip {:5.2} spare {:.3} fed {:.3}", a[1].rsplit('/').next().unwrap(), w.people(), l.kcal / l.food_hours.max(1.0), grip, w.homes().map(|h| h.spare).sum::<f32>() / n, w.homes().map(|h| h.fed).sum::<f32>() / n); } } }); }
+diff --git a/run/src/bin/ex.rs b/run/src/bin/ex.rs
+new file mode 100644
+index 0000000..f6b0499
+--- /dev/null
++++ b/run/src/bin/ex.rs
+@@ -0,0 +1,14 @@
++use nature::senses::USE_NAMES; use nature::things::*; use people::craft::{about, cost, yields_here, NEVER}; use people::mind::Way; use people::world::World;
++fn main() { let a: Vec<String> = std::env::args().collect(); let w = World::load(&a[1]).unwrap(); let step: usize = a[2].parse().unwrap();
++    let (mut owned, mut wrong, mut real, mut all) = (0f32, 0f32, 0f32, 0f32); let mut shown = 0; let mut by: std::collections::HashMap<(usize, u32), (f32, u32)> = Default::default();
++    for (i, q) in w.sq.iter().enumerate() { if q.homes.is_empty() || i % step != 0 { continue; } for h in &q.homes { for u in 0..TASKS { let wk = h.work[u]; if wk < 0.2 { continue; }
++        let mut best: Option<(f32, u32, f32, f32, f32)> = None;
++        for x in &h.know { let Way::Use(v, d) = x.way else { continue }; if v as usize != u || d == NONE || x.v[0] <= h.speed[u] * 1.03 { continue; }
++            let y = x.v[0]; let save = wk * (1.0 - h.speed[u] / y); let th = w.s.nature.t.get(d); let lasts = (w.s.nature.t.months(d) / 3.0).min(th.can.life / wk.max(1.0)).clamp(0.3, 16.0);
++            let c = cost(&w.s, q, h, d, 6, None); if c >= NEVER || save * lasts <= c || save * lasts <= about(&w.s, q, h, d) { continue; } if best.map_or(true, |z| save * lasts - c > z.0) { best = Some((save * lasts - c, d, save, c, y)); } }
++        if let Some((_, d, save, c, y)) = best { all += save; let truth = yields_here(&w.s, &q.place, h, d, u); let own = h.items.iter().any(|z| z.d == d);
++            if own { owned += save; } if truth <= h.speed[u] * 1.03 { wrong += save; } if !own && truth > h.speed[u] * 1.03 { real += save; }
++            let e = by.entry((u, d)).or_default(); e.0 += save; e.1 += 1;
++            if save > 20.0 && shown < 14 { shown += 1; let bn = if h.best[u] == NONE { "hands".to_string() } else { w.s.nature.name(h.best[u]) }; println!("{}: has {} at {:.2}; knows {} believed {:.2}, really {:.2}; owns it {own}; cost {c:.0} thinks {:.0} saves {save:.0}; months {:.1} life {:.0} work {:.0}; things {}", USE_NAMES[u], bn, h.speed[u], w.s.nature.name(d), y, truth, about(&w.s, q, h, d), w.s.nature.t.months(d), w.s.nature.t.get(d).can.life, wk, h.items.len()); } } } } }
++    println!("of the hours that seem to pay: owned already {:.0}%, really no better {:.0}%, neither {:.0}%", 100.0 * owned / all, 100.0 * wrong / all, 100.0 * real / all);
++    let mut v: Vec<_> = by.into_iter().collect(); v.sort_by(|a, b| b.1.0.partial_cmp(&a.1.0).unwrap()); for ((u, d), (s, n)) in v.into_iter().take(8) { println!("  {} {}: {:.0}% of it, {n} homes", USE_NAMES[u], w.s.nature.name(d), 100.0 * s / all); } }
+diff --git a/run/src/bin/stuck.rs b/run/src/bin/stuck.rs
+new file mode 100644
+index 0000000..c981732
+--- /dev/null
++++ b/run/src/bin/stuck.rs
+@@ -0,0 +1,40 @@
++//! Where do good tools get stuck? For each use: what homes have, what they know, what neighbours and the world know,
++//! and what it would cost to make the best thing they know.
++use nature::senses::{without, USES, USE_NAMES};
++use nature::things::*;
++use people::mind::Way;
++use people::world::World;
++use std::collections::HashMap;
++fn main() {
++    for f in std::env::args().skip(1) {
++        let w = World::load(&f).unwrap();
++        let n = w.homes().count() as f32;
++        // speed of thing d for use u, as nature gives it
++        let sp = |d: u32, u: usize| if u < TASKS { w.s.nature.t.get(d).speed[u] } else { 0.0 };
++        let ln = |x: f32, u: usize| (x / without(u)).max(1.0).ln();
++        let (mut has, mut knows, mut sq_best, mut world) = ([0f32; TASKS], [0f32; TASKS], [0f32; TASKS], [0f32; TASKS]);
++        let mut makes = [0f32; TASKS];
++        for q in &w.sq {
++            if q.homes.is_empty() { continue; }
++            let mut b = [0f32; TASKS];
++            for h in &q.homes {
++                for u in 0..TASKS {
++                    has[u] += ln(h.speed[u], u);
++                    let mut k = 0f32; let mut m = 0f32;
++                    for x in &h.know {
++                        if let Way::Use(v, d) = x.way { if v as usize == u && d != NONE { k = k.max(ln(sp(d, u), u)); } }
++                        if x.gives != NONE { m = m.max(ln(sp(x.gives, u), u)); }
++                    }
++                    knows[u] += k; makes[u] += m; b[u] = b[u].max(m.max(k));
++                }
++            }
++            for u in 0..TASKS { sq_best[u] += b[u] * q.homes.len() as f32; world[u] = world[u].max(b[u]); }
++        }
++        println!("{} year {} homes {n}", f.rsplit('/').next().unwrap(), w.s.now / 4);
++        println!("  {:28} {:>8} {:>8} {:>8} {:>8} {:>8}", "steps of e above bare hands", "has", "knows use", "can make", "in square", "in world");
++        let t = |a: &[f32; TASKS], d: f32| a.iter().sum::<f32>() / d;
++        for u in 0..TASKS { println!("  {:28} {:8.2} {:8.2} {:8.2} {:8.2} {:8.2}", USE_NAMES[u], has[u] / n, knows[u] / n, makes[u] / n, sq_best[u] / n, world[u]); }
++        println!("  {:28} {:8.2} {:8.2} {:8.2} {:8.2} {:8.2}", "all work", t(&has, n), t(&knows, n), t(&makes, n), t(&sq_best, n), t(&world, 1.0));
++        let _: HashMap<u8, u8> = HashMap::new(); let _ = USES;
++    }
++}
+diff --git a/run/src/bin/why.rs b/run/src/bin/why.rs
+new file mode 100644
+index 0000000..109d8c5
+--- /dev/null
++++ b/run/src/bin/why.rs
+@@ -0,0 +1,51 @@
++//! For each use, the best thing a home knows of (or somebody in its square knows of) and does not have: how many hours a
++//! season it would save, what it would cost, and what stands in the way.
++use nature::senses::USE_NAMES;
++use nature::things::*;
++use people::craft::{about, cost, NEVER};
++use people::mind::Way;
++use people::world::World;
++fn main() {
++    let a: Vec<String> = std::env::args().collect();
++    let w = World::load(&a[1]).unwrap();
++    let step: usize = a.get(2).map_or(1, |x| x.parse().unwrap());
++    let names = ["cannot be made here", "does not pay", "pays, but they think it does not", "pays and they know it"];
++    let mut pays: Vec<(f32, f32, f32, f32)> = vec![]; let mut all = 0f32; let mut homes = 0;
++    let mut t = [[0f32; 4]; TASKS]; let mut hours = [0f32; TASKS]; let mut near = [0f32; TASKS];
++    for (i, q) in w.sq.iter().enumerate() {
++        if q.homes.is_empty() || i % step != 0 { continue; }
++        let mut b = [0f32; TASKS];
++        for h in &q.homes { for x in &h.know { if let Way::Use(u, d) = x.way { let u = u as usize; if u < TASKS && d != NONE { b[u] = b[u].max(x.v[0]); } } } }
++        for h in &q.homes {
++            homes += 1; all += h.work.iter().sum::<f32>();
++            for u in 0..TASKS {
++                let wk = h.work[u]; hours[u] += wk;
++                if wk < 0.2 { continue; }
++                if b[u] > h.speed[u] { near[u] += wk * (1.0 - h.speed[u] / b[u]); }
++                // the best by what it brings, less what it costs; and if none pays, the fastest one
++                let mut best: Option<(f32, usize, f32, f32, f32)> = None;
++                for x in &h.know {
++                    let Way::Use(v, d) = x.way else { continue };
++                    if v as usize != u || d == NONE || x.v[0] <= h.speed[u] * 1.03 { continue; }
++                    let y = x.v[0]; let save = wk * (1.0 - h.speed[u] / y);
++                    let th = w.s.nature.t.get(d);
++                    let lasts = (w.s.nature.t.months(d) / 3.0).min(th.can.life / wk.max(1.0)).clamp(0.3, 16.0);
++                    let c = cost(&w.s, q, h, d, 6, None); let ab = about(&w.s, q, h, d);
++                    let (k, net) = if c >= NEVER { (0, -1e9 + save) } else if save * lasts <= c { (1, save * lasts - c) } else if save * lasts <= ab { (2, save * lasts - c) } else { (3, save * lasts - c) };
++                    if best.map_or(true, |z| net > z.0) { best = Some((net, k, save, c, lasts)); }
++                }
++                if let Some((_, k, save, c, lasts)) = best { t[u][k] += save; if k == 3 { let free = h.spare * h.hands(w.s.now) * nature::body::HOURS * 3.0; pays.push((save, c, free, lasts)); } }
++            }
++        }
++    }
++    println!("{} year {} homes looked at {homes}, work that tools help with: {:.0} hours a season for each home", a[1].rsplit('/').next().unwrap(), w.s.now / 4, all / homes as f32);
++    println!("hours a season for each home that the best known thing would save\n  {:22} {:>7} {:>9} {:>9} {:>9} {:>9} | {:>9}", "", "work", "not here", "no pay", "misjudged", "pays", "square");
++    for u in 0..TASKS { if hours[u] > 0.0 { println!("  {:22} {:7.1} {:9.2} {:9.2} {:9.2} {:9.2} | {:9.2}", USE_NAMES[u], hours[u] / homes as f32, t[u][0] / homes as f32, t[u][1] / homes as f32, t[u][2] / homes as f32, t[u][3] / homes as f32, near[u] / homes as f32); } }
++    for k in 0..4 { println!("  {:36} {:5.1}% of the work", names[k], 100.0 * t.iter().map(|x| x[k]).sum::<f32>() / all); }
++    let tot: f32 = pays.iter().map(|x| x.0).sum();
++    let part = |f: &dyn Fn(&(f32, f32, f32, f32)) -> bool| 100.0 * pays.iter().filter(|x| f(x)).map(|x| x.0).sum::<f32>() / tot;
++    println!("  of what pays: {:.0}% costs more hours than they have left in a season, {:.0}% more than half of them, {:.0}% more than four seasons' worth", part(&|x| x.1 > x.2), part(&|x| x.1 > 0.5 * x.2), part(&|x| x.1 > 4.0 * x.2));
++    let med = |g: &dyn Fn(&(f32, f32, f32, f32)) -> f32| { let mut v: Vec<(f32, f32)> = pays.iter().map(|x| (g(x), x.0)).collect(); v.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap()); let mut z = 0.0; for (a, b) in v { z += b; if z > tot / 2.0 { return a; } } 0.0 };
++    println!("  half of it lies above: cost {:.0} h, saves {:.0} h a season, lasts {:.0} seasons; free hours a season {:.0}", med(&|x| x.1), med(&|x| x.0), med(&|x| x.3), med(&|x| x.2));
++    println!("  {:36} {:5.1}% of the work", "if they had the best of their square", 100.0 * near.iter().sum::<f32>() / all);
++}
