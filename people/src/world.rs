@@ -641,6 +641,15 @@ fn visit(s: &Shared, sq: &mut Square, i: usize, j: usize) {
                 if h.knows(&k.way).is_none() && best.map_or(true, |b| k.good > b.good) { best = Some(k); }
             }
             if let Some(k) = best { copy(s, &mut h, o, k, 3, &mut l); }
+            // Whose field of the same plant stands better, they work theirs the same way.
+            for k in &o.know {
+                let Way::Field(p) = k.way else { continue };
+                let Some(x) = h.knows(&k.way) else { continue };
+                if k.n > 0 && k.v[0] * l.between(0.8, 1.2) > h.know[x].v[0] * 1.1 {
+                    h.know[x].how = k.how;
+                    for y in &mut h.plots { if y.plant == p { y.acts = k.how; } }
+                }
+            }
         }
         if !o.ideas.is_empty() && s.opts.ideas {
             let d = o.ideas[l.below(o.ideas.len())];
@@ -668,6 +677,7 @@ fn copy(s: &Shared, h: &mut Home, o: &Home, k: Known, most: usize, l: &mut Luck)
                 }
             }
         }
+        if matches!(c.way, Way::Field(_)) && l.chance(0.03) { c.how ^= 1 << l.below(5); }
         for v in &mut c.v { *v *= l.between(0.85, 1.15); }
         h.know.push(c);
         h.stale = true;

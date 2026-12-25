@@ -66,8 +66,12 @@ pub struct Plot {
     /// what they do to it (see `ground.rs`)
     pub acts: u8,
     pub ha: f32,
-    /// hours put in since the last harvest
+    /// what they did to it the year before
+    pub before: u8,
+    /// since they last looked back: hours put in, kg of seed put in, kcal brought home
     pub hours: f32,
+    pub seed: f32,
+    pub got: f32,
     /// kcal an hour, all work counted, last time and as a rule
     pub rate: f32,
     pub n: u16,

@@ -109,8 +109,10 @@ pub fn tend(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, work: &mu
         if s.q == q && !h.plots.iter().any(|x| x.plant == p) && h.plots.len() < 4 && h.food[s.seed_food[p as usize]] > 3.0 && l.chance(0.3 + 0.5 * h.curious(s.now)) {
             let ha = 0.06;
             if let Some(at) = take_ground(s, sq, h, p, ha) {
-                let acts = if l.chance(0.5) { 1u8 << l.below(5) } else { 0 };
-                h.plots.push(Plot { at, plant: p, acts, ha, hours: 0.0, rate: 0.0, n: 0 });
+                // As they saw it done, or, where nobody showed them, as it comes to mind.
+                let k = h.know[k];
+                let acts = if k.from == 0 && k.n == 0 { if l.chance(0.5) { 1u8 << l.below(5) } else { 0 } } else { k.how };
+                h.plots.push(Plot { at, plant: p, acts, before: acts, ha, hours: 0.0, seed: 0.0, got: 0.0, rate: 0.0, n: 0 });
             }
         }
     }
@@ -144,6 +146,7 @@ pub fn tend(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, work: &mu
             *left -= each * ha;
             h.used += each * ha;
             p.hours += each * ha;
+            p.seed += kg * ha;
             h.skill[Task::Dig as usize] += each * ha;
         } else if s.q == (q + 3) % 4 && g.sown > 0.0 {
             let clean = 150.0 * (0.3 / dig).powf(0.5).min(2.0);
@@ -171,17 +174,18 @@ pub fn tend(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, work: &mu
     h.plots.retain(|p| p.ha >= 0.01);
 }
 
-/// After the harvest: was it worth it? The next year differs a little from this one.
-pub fn weigh(s: &Shared, sq: &mut Square, h: &mut Home, j: usize, kcal: f32, reaping: f32, l: &mut Luck) {
+/// When the harvest is in, or has failed: was it worth it? The next year differs a little from this one.
+pub fn weigh(s: &Shared, sq: &mut Square, h: &mut Home, j: usize, l: &mut Luck) {
     let i = h.sq as usize;
     let mut p = h.plots[j];
-    let rate = kcal / (p.hours + reaping).max(1.0);
+    // The seed was food too: they had it in their hands and put it in the ground.
+    let rate = (p.got - p.seed * h.kcal[s.seed_food[p.plant as usize]]).max(0.0) / p.hours.max(1.0);
     let soil = sq.patches[p.at as usize].soil;
     let sign = signs(s, sq, i, p.acts, soil);
     let of = USES as u8 + p.plant;
     let first = p.n == 0;
     if s.opts.ideas {
-        learn(&mut h.ideas, of, sign, 0, (rate / 1000.0).max(0.02).ln().clamp(-3.0, 3.0), s.now, s.opts.words, l);
+        learn(&mut h.ideas, of, sign, if first { 0 } else { signs(s, sq, i, p.before, soil) }, (rate / 1000.0).max(0.02).ln().clamp(-3.0, 3.0), s.now, s.opts.words, l);
     }
     if let Some(k) = h.knows(&Way::Field(p.plant)) {
         let k = &mut h.know[k];
@@ -195,7 +199,7 @@ pub fn weigh(s: &Shared, sq: &mut Square, h: &mut Home, j: usize, kcal: f32, rea
     let better = rate / h.margin.max(100.0);
     p.ha *= if first { if better > 0.7 { 2.0 } else { 0.8 } } else if better > 1.1 { 1.4 } else if better > 0.9 { 1.1 } else { 0.75 };
     // What next year?
-    let old = p.acts;
+    p.before = p.acts;
     if l.chance(0.15 + 0.2 * h.curious(s.now)) {
         p.acts ^= 1 << l.below(5);
     } else if s.opts.ideas {
@@ -207,7 +211,7 @@ pub fn weigh(s: &Shared, sq: &mut Square, h: &mut Home, j: usize, kcal: f32, rea
         }
         p.acts = best.1;
     } else if rate < p.rate * 0.9 { p.acts ^= 1 << l.below(5); }
-    let _ = old;
+    if let Some(k) = h.knows(&Way::Field(p.plant)) { h.know[k].how = p.acts; }
     // Tired ground is left for fresh ground.
     if !first && rate < p.rate * 0.7 && soil < 0.6 || soil < 0.35 {
         if let Some(at) = take_ground(s, sq, h, p.plant, p.ha) { p.at = at; }
@@ -215,6 +219,8 @@ pub fn weigh(s: &Shared, sq: &mut Square, h: &mut Home, j: usize, kcal: f32, rea
     p.rate = if first { rate } else { 0.6 * p.rate + 0.4 * rate };
     p.n = p.n.saturating_add(1);
     p.hours = 0.0;
+    p.seed = 0.0;
+    p.got = 0.0;
     h.plots[j] = p;
     h.forget(s.now);
 }

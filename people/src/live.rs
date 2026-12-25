@@ -269,7 +269,10 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
         if list[a].0 < 30.0 { n -= 1; list[a] = list[n]; }
     }
     for j in (0..h.plots.len().min(8)).rev() {
-        if reaped[j].0 > 0.0 { ground::weigh(s, sq, h, j, reaped[j].0, reaped[j].1, &mut l); }
+        h.plots[j].got += reaped[j].0;
+        h.plots[j].hours += reaped[j].1;
+        // Once a year they look back, also when nothing came up.
+        if s.q == (ground::ripe_in(s, h.plots[j].plant as usize) + 1) % 4 && h.plots[j].seed > 0.0 { ground::weigh(s, sq, h, j, &mut l); }
     }
     sq.log.kcal += sum_kcal;
     h.social.got = sum_kcal;

@@ -143,6 +143,16 @@ fn look(w: &World, y: i32, sec: f32) {
                 (0..5).map(|b| w.homes().flat_map(|h| &h.plots).filter(|x| x.plant == p as u8 && x.acts >> b & 1 == 1).count()).collect::<Vec<_>>()); }
         }
     }
+    if arg("fields", 0.0) > 0.0 {
+        // What each way of working a field really brought, and how many do it.
+        let mut c: std::collections::BTreeMap<u8, (u32, f32, f32, f32, f32)> = Default::default();
+        for h in w.homes() { for x in &h.plots { if x.n > 1 {
+            let g = &w.sq[h.sq as usize].patches[x.at as usize];
+            let e = c.entry(x.acts).or_default();
+            e.0 += 1; e.1 += x.rate; e.2 += x.ha; e.3 += g.stood; e.4 += h.speed[nature::things::Task::Dig as usize];
+        } } }
+        for (a, (n, r, ha, kg, dig)) in c { if n >= 5 { println!("       {n:5} fields ({ha:6.1} ha, {:4.0} kg on each ha, digging {:.2}), {:5.0} kcal an hour: {}", kg / ha, dig / n as f32, r / n as f32, (0..5).filter(|b| a >> b & 1 == 1).map(|b| people::ground::GROUND[b]).collect::<Vec<_>>().join(", ")); } }
+    }
     println!("year {y:5} {sec:6.1}s people {p:6} homes {n:5} squares {:4} | born {:5} died {:5} moved {:5} | fed {:.2} spare {:.2} cold {:.2} kcal/h {:5.0} field {:.2} | get {:.1} use {:.1} make {:.1} prep {:.1} field {:.1} keep {:.1} ideas {:.1} words {:.1} | designs {} stuffs {}",
         w.sq.iter().filter(|s| !s.homes.is_empty()).count(), w.log.born, w.log.died, w.log.moved, f(&|h| h.fed), f(&|h| h.spare), f(&|h| h.cold), w.log.kcal / w.log.food_hours.max(1.0), w.log.field / w.log.kcal.max(1.0),
         count(&|k| matches!(k, Way::Get(_))), count(&|k| matches!(k, Way::Use(..))), count(&|k| matches!(k, Way::Make(_))), count(&|k| matches!(k, Way::Prep(..))), count(&|k| matches!(k, Way::Field(_))), count(&|k| matches!(k, Way::Keep(_))),

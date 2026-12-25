@@ -115,9 +115,11 @@ pub struct Known {
     /// how much good it did lately, and when it was used last
     pub good: f32,
     pub last: i32,
+    /// for a field: what else they do to that ground
+    pub how: u8,
 }
 impl Known {
     pub fn new(way: Way, v: f32, now: i32) -> Self {
-        Known { way, gives: nature::things::NONE, v: [v; 4], n: 0, from: 0, since: now, good: 0.0, last: now }
+        Known { way, gives: nature::things::NONE, v: [v; 4], n: 0, from: 0, since: now, good: 0.0, last: now, how: 0 }
     }
 }
