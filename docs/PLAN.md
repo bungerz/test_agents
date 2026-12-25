@@ -36,13 +36,13 @@ Written on 25 December 2026. Where the work stands from day to day: NEXT.md. Wha
 
 - A band, however strong, can only fall upon a single home. When it wins against a whole village, it still takes from one home.
 - Nobody goes further than about 15 km to take something, and nobody comes to help from further than 16 km. On Earth people walk hundreds of km in a month.
-- One home can demand gifts from one other home. No group can demand anything of another group as a whole.
+- A strong group can threaten a weaker one into an agreement. But if the weaker one says no, nothing follows: nobody can carry out such a threat against a whole group.
 
 None of these limits comes from nature. They are mine. So nobody ever faces an enemy larger than a band, and nobody gains by being more than a few dozen homes. Taking the limits away hands nobody a state: it can just as well end in ruin.
 
 **What I build:**
 
-1. Strong bands can take from everybody they beat, go as far as their food lasts, and speak for a group to a group.
+1. Strong bands can take from everybody they beat, go as far as their food lasts, and carry out what they threaten a group with.
 2. New problems from nature that many hands solve better than few: ore that gets harder to reach the deeper it lies, pits that fill with water, river water that has to be lifted to higher fields.
 3. **New software: one world on many cores.** The land is cut into regions, each on its own core. At the end of each month they exchange people, goods, news and inventions. The hard part: every region must give the same name to the same invention. The test: the same seed gives the same history on 1 core and on 64.
 4. Land for 100,000 people.
