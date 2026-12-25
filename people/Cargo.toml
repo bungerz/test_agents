@@ -1,0 +1,10 @@
+[package]
+name = "people"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+nature = { path = "../nature" }
+rayon = "1"
+serde = { version = "1", features = ["derive"] }
+bincode = "1"

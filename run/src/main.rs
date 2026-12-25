@@ -1,0 +1,72 @@
+use people::world::{Opts, World};
+use people::mind::Way;
+use std::time::Instant;
+
+fn arg(name: &str, or: f64) -> f64 {
+    let a: Vec<String> = std::env::args().collect();
+    a.iter().position(|x| x == &format!("--{name}")).and_then(|i| a.get(i + 1)).and_then(|x| x.parse().ok()).unwrap_or(or)
+}
+
+fn main() {
+    let opts = Opts { tries: arg("tries", 1.0) as f32, mixed_up: arg("mixed", 0.0) as u64, words: arg("words", 1.0) > 0.0, ideas: arg("ideas", 1.0) > 0.0, ..Opts::default() };
+    let mut w = World::new(arg("seed", 1.0) as u64, arg("size", 48.0) as usize, arg("bands", 20.0) as usize, opts);
+    let every = arg("every", 50.0) as i32;
+    let t = Instant::now();
+    for y in 0..arg("years", 200.0) as i32 {
+        if y % every == 0 { look(&w, y, t.elapsed().as_secs_f32()); w.log = Default::default(); }
+        for q in 0..4 {
+            w.season();
+            if y < arg("debug", 0.0) as i32 {
+                let h = w.homes().next().unwrap();
+                let n = w.homes().count() as f32;
+                println!("  y{y} q{q} people {} fed {:.2} hungry {:.2} store/need {:.2} used {:.0} aim {:?} work {:?}", w.people(), w.homes().map(|h| h.now_fed).sum::<f32>() / n, w.homes().filter(|h| h.now_fed < 0.9).count() as f32 / n,
+                    w.homes().map(|h| h.store() / (h.mouths(w.s.now) * 198000.0)).sum::<f32>() / n, w.homes().map(|h| h.used).sum::<f32>() / n, h.aim, (h.now_fed, h.sq, h.hands(w.s.now), h.food.iter().map(|x| *x as i32).collect::<Vec<_>>()));
+                if h.now_fed < 0.8 { for k in &h.know { if let Way::Get(x) = k.way { print!("{} {:.0}/", match x { people::mind::Src::Part(p) => &w.s.kinds.parts[p as usize].name, people::mind::Src::Beast(p) => &w.s.kinds.beasts[p as usize].name }, k.v[q]); } } println!(); }
+            }
+        }
+        if w.people() == 0 { println!("nobody left in year {y}"); return; }
+    }
+    look(&w, arg("years", 200.0) as i32, t.elapsed().as_secs_f32());
+    for h in w.homes().take(arg("heads", 0.0) as usize) { head(&w, h); }
+}
+
+/// Everything one home has in mind.
+fn head(w: &World, h: &people::home::Home) {
+    let n = &w.s.nature;
+    println!("  home {:x} people {} fed {:.2} spare {:.2} cold {:.2} margin {:.0} wish {:?}", h.id, h.who.len(), h.fed, h.spare, h.cold, h.margin, h.wish.iter().map(|x| *x as i32).collect::<Vec<_>>());
+    println!("  work {:?}", (0..18).map(|t| format!("{} {:.0}h at {:.2}", nature::senses::USE_NAMES[t], h.work[t], h.speed[t])).collect::<Vec<_>>().join(", "));
+    println!("  things: {}", h.items.iter().map(|i| format!("{} x{:.0}", n.name(i.d), i.n)).collect::<Vec<_>>().join("; "));
+    for k in &h.know {
+        match k.way {
+            Way::Use(u, d) => println!("    {} is good for {} ({:.2}) good {:.2}", n.name(d), nature::senses::USE_NAMES[u as usize], k.v[0], k.good),
+            Way::Make(t) => println!("    {:?} {} also {} with {} fuel {} {:?} size {} -> {} in {:.1} h good {:.2}", t.act, n.name(t.on), name(w, t.also), name(w, t.with), name(w, t.fuel), t.form, t.size, n.name(k.gives), k.v[0], k.good),
+            Way::Prep(f, b) => println!("    food {} treated {b} gives {:.0}", n.m.get(w.s.foods[f as usize]).name, k.v[0]),
+            Way::Field(p) => println!("    sowing {} gives {:.0} kcal/h", w.s.kinds.plants[p as usize].name, k.v[0]),
+            _ => {}
+        }
+    }
+    let mut v: Vec<&people::mind::Idea> = h.ideas.iter().filter(|i| i.of < 24).collect();
+    v.sort_by(|a, b| b.w.abs().partial_cmp(&a.w.abs()).unwrap());
+    for i in v.iter().take(12) { println!("    for {}: {} {:+.2} (seen {}, depth {})", nature::senses::USE_NAMES[i.of as usize], nature::things::bits(i.sign as u32).chain(nature::things::bits((i.sign >> 32) as u32).map(|x| x + 32)).map(nature::senses::name).collect::<Vec<_>>().join("+"), i.w, i.n, i.deep); }
+}
+fn name(w: &World, d: u32) -> String { if d == u32::MAX { "-".into() } else { w.s.nature.name(d) } }
+
+fn look(w: &World, y: i32, sec: f32) {
+    let n = w.homes().count().max(1) as f32;
+    let p = w.people();
+    let f = |g: &dyn Fn(&people::home::Home) -> f32| w.homes().map(|h| g(h)).sum::<f32>() / n;
+    let count = |g: &dyn Fn(&Way) -> bool| w.homes().map(|h| h.know.iter().filter(|k| g(&k.way)).count() as f32).sum::<f32>() / n;
+    if arg("fields", 0.0) > 0.0 {
+        let k = &w.s.kinds;
+        for (p, x) in k.plants.iter().enumerate() {
+            if x.sow { let f = w.s.seed_food[p]; println!("   {}: homes that gather it {}, that hold 5 kg {}, squares where it lay {}, know to sow {}, plots {} ha {:.1} kcal/h {:.0} acts {:?}", x.name, w.homes().filter(|h| h.know.iter().any(|k| matches!(k.way, Way::Get(people::mind::Src::Part(j)) if j as usize == w.s.seed_part[p]) && w.s.now - k.last < 8 && k.good > 0.05)).count(), w.homes().filter(|h| h.food[f] > 5.0).count(), w.sq.iter().filter(|s| w.s.now - s.spilt[p] < 8).count(), w.homes().filter(|h| h.know.iter().any(|k| k.way == Way::Field(p as u8))).count(),
+                { let v: Vec<&people::home::Plot> = w.homes().flat_map(|h| &h.plots).filter(|x| x.plant == p as u8).collect(); v.len() }, w.homes().flat_map(|h| &h.plots).filter(|x| x.plant == p as u8).map(|x| x.ha).sum::<f32>(),
+                { let v: Vec<f32> = w.homes().flat_map(|h| &h.plots).filter(|x| x.plant == p as u8 && x.n > 0).map(|x| x.rate).collect(); v.iter().sum::<f32>() / v.len().max(1) as f32 },
+                (0..5).map(|b| w.homes().flat_map(|h| &h.plots).filter(|x| x.plant == p as u8 && x.acts >> b & 1 == 1).count()).collect::<Vec<_>>()); }
+        }
+    }
+    println!("year {y:5} {sec:6.1}s people {p:6} homes {n:5} squares {:4} | born {:5} died {:5} moved {:5} | fed {:.2} spare {:.2} cold {:.2} kcal/h {:5.0} field {:.2} | get {:.1} use {:.1} make {:.1} prep {:.1} field {:.1} keep {:.1} ideas {:.1} words {:.1} | designs {} stuffs {}",
+        w.sq.iter().filter(|s| !s.homes.is_empty()).count(), w.log.born, w.log.died, w.log.moved, f(&|h| h.fed), f(&|h| h.spare), f(&|h| h.cold), w.log.kcal / w.log.food_hours.max(1.0), w.log.field / w.log.kcal.max(1.0),
+        count(&|k| matches!(k, Way::Get(_))), count(&|k| matches!(k, Way::Use(..))), count(&|k| matches!(k, Way::Make(_))), count(&|k| matches!(k, Way::Prep(..))), count(&|k| matches!(k, Way::Field(_))), count(&|k| matches!(k, Way::Keep(_))),
+        f(&|h| h.ideas.len() as f32), f(&|h| h.ideas.iter().filter(|i| i.deep > 0).count() as f32), w.s.nature.t.list.len(), w.s.nature.m.stuffs.len());
+}

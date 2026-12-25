@@ -1,0 +1,9 @@
+[package]
+name = "run"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+nature = { path = "../nature" }
+people = { path = "../people" }
+rayon = "1"

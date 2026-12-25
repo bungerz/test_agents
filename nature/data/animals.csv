@@ -1,0 +1,15 @@
+# Wild animals. per_km2: kg of live animals on 1 km2 where it is at home and nobody hunts. kg: of one grown animal. young: yearly growth rate.
+# near, far, snare: how much each way of hunting works on it. hour: kg live brought down per hour by one hunter with a good weapon where it is common
+# (middle of records from living hunters). flee: how fast it learns to keep away. calm: 0-1 how easily young ones raised by people stay (known from
+# which wild species were ever kept). parts are shares of live weight. grass, seeds, meat: what it eats. src: M measured range, E estimate
+name,t0,t1,r0,r1,wet,open,per_km2,kg,young,near,far,snare,hour,flee,calm,meat,fat,hide,bone,horn,sinew,wool,milk,pull,grass,seeds,meats,danger,src
+wild ox,3,22,300,1500,0,0.5,700,500,0.22,0.6,1.0,0.0,4.0,1.0,0.45,0.42,0.05,0.08,0.14,0.02,0.01,0,1.5,1.0,1,0,0,0.6,M
+wild sheep,-2,18,200,900,0,1,300,40,0.35,0.3,1.0,0.1,1.6,1.0,0.85,0.42,0.05,0.08,0.12,0.03,0.01,0.01,0.6,0,1,0,0,0.05,M
+wild goat,2,22,150,900,0,0.8,250,45,0.38,0.3,1.0,0.1,1.5,1.0,0.85,0.42,0.04,0.08,0.12,0.03,0.01,0.004,0.8,0,1,0,0,0.05,M
+wild pig,4,24,400,2000,0,0,350,80,0.8,0.6,0.9,0.1,1.8,0.8,0.7,0.48,0.12,0.07,0.10,0,0.01,0,0,0,0.3,0.6,0.1,0.3,M
+red deer,1,18,350,1500,0,0.3,800,140,0.30,0.4,1.0,0.0,2.6,1.0,0.1,0.44,0.03,0.08,0.13,0.03,0.01,0,0,0,1,0,0,0.1,M
+hare and small game,-5,24,200,1800,0,0.6,60,3,1.5,0.1,0.5,1.0,0.7,0.3,0.3,0.5,0.02,0.05,0.12,0,0.005,0,0,0,1,0,0,0,M
+wildfowl,0,26,250,2500,1,0.5,120,1.2,1.2,0.05,0.5,1.0,0.8,0.4,0.6,0.55,0.05,0,0.1,0,0,0,0,0,0.2,0.8,0,0,M
+fish,0,30,0,9999,2,0,2500,0.8,1.2,0.4,0.1,1.0,1.6,0.1,0,0.6,0.04,0,0.05,0,0,0,0,0,0,0,0,0,M
+wild horse,-3,16,200,700,0,1,500,300,0.18,0.3,1.0,0.0,3.0,1.0,0.4,0.42,0.04,0.08,0.13,0,0.01,0,0.5,1.0,1,0,0,0.2,M
+wolf,-8,24,200,2000,0,0.4,3,40,0.4,0.6,0.8,0.1,0.05,1.0,0.6,0.4,0.02,0.09,0.13,0,0.01,0.002,0,0.1,0,0,1,0.9,M

@@ -1,0 +1,17 @@
+[workspace]
+resolver = "2"
+members = ["nature", "people", "run"]
+exclude = ["first-world"]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2021"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 8
+debug = false
+
+[profile.dev]
+opt-level = 1

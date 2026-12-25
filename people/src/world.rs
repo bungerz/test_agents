@@ -1,0 +1,529 @@
+//! The whole world, one season after the other. Squares are worked out side by side; what goes from one square to
+//! another happens between seasons, in a fixed order, so one core and many give the same history.
+
+use crate::craft::{place, Place};
+use crate::ground;
+use crate::home::*;
+use crate::live;
+use crate::mind::*;
+use nature::acts::{Nature, Try};
+use nature::land::{Deposit, Land};
+use nature::life::{Kinds, Life, Patch, NO_KIND};
+use nature::luck::Luck;
+use nature::matter::StuffId;
+use nature::senses::USES;
+use nature::things::{DesignId, NONE};
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+
+/// Ways to weaken people or nature on purpose, to see what depends on what. All on in an ordinary world.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Opts {
+    /// do they learn what signs go with what use; do two signs become a word
+    pub ideas: bool,
+    pub words: bool,
+    /// how often a curious person with time tries something in a season, and how many thoughts come before a deed
+    pub tries: f32,
+    pub thoughts: usize,
+    /// how likely a curious person notices that a plant stands thick where they live
+    pub notice: f32,
+    /// everyone thinks again every season (only to check that habits change nothing)
+    pub awake: bool,
+    /// people deal with each other
+    pub social: bool,
+    pub mixed_up: u64,
+}
+impl Default for Opts {
+    fn default() -> Self {
+        Opts { ideas: true, words: true, tries: 1.0, thoughts: 8, notice: 0.05, awake: false, social: true, mixed_up: 0 }
+    }
+}
+
+/// What everybody can look at during a season and nobody changes.
+#[derive(Serialize, Deserialize)]
+pub struct Shared {
+    pub seed: u64,
+    /// seasons since the beginning, and which season of the year (0 is winter)
+    pub now: i32,
+    pub q: i32,
+    pub opts: Opts,
+    pub nature: Nature,
+    pub kinds: Kinds,
+    pub land: Land,
+    pub foods: Vec<StuffId>,
+    pub free: Vec<f32>,
+    pub by_keeping: Vec<usize>,
+    pub part_food: Vec<usize>,
+    /// by plant: which food its seeds are, which part, and in which season they are ripe
+    pub seed_food: Vec<usize>,
+    pub seed_part: Vec<usize>,
+    pub ripe: Vec<i32>,
+    pub meat: usize,
+    pub fish: usize,
+    pub milk: usize,
+    pub fat: usize,
+    /// one home of each square, as others saw it last season
+    pub shown: Vec<Option<Home>>,
+    /// how many people live in each square, and how well they eat
+    pub people: Vec<(f32, f32)>,
+    /// stuffs that lay about from the beginning
+    pub first_stuffs: usize,
+    /// by square: how well each plant does there, and how many of each animal it can feed (kg on 1 km2)
+    pub fits: Vec<f32>,
+    pub herds: Vec<f32>,
+}
+impl Shared {
+    pub fn id(&self, home: Id, n: u64) -> Id {
+        nature::luck::stir(home ^ (self.now as u64) << 40 ^ n << 32 ^ 0x51) | 1
+    }
+    /// Loose matter that somebody made: it does not lie about in nature.
+    pub fn is_made(&self, d: DesignId) -> bool {
+        d as usize >= self.first_stuffs
+    }
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Log {
+    pub born: u32,
+    pub died: u32,
+    pub food_hours: f32,
+    pub kcal: f32,
+    pub field: f32,
+    pub fed: f32,
+    pub moved: u32,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct Square {
+    pub homes: Vec<Home>,
+    pub life: Life,
+    pub stones: Vec<Deposit>,
+    pub place: Place,
+    pub patches: Vec<Patch>,
+    /// ha under fields; ha that kept animals grazed last season, and are grazing now
+    pub ha: f32,
+    pub grazed: f32,
+    pub graze: f32,
+    /// rain this year compared with usual; how much water ditches bring to the fields
+    pub wet: f32,
+    pub water_brought: f32,
+    /// when seeds of each plant last lay about here
+    pub spilt: Vec<i32>,
+    /// what they want to try next season that nobody ever did
+    pub asked: Vec<Try>,
+    pub leaving: Vec<(usize, u32)>,
+    pub log: Log,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct World {
+    pub s: Shared,
+    pub sq: Vec<Square>,
+    pub log: Log,
+    pub drift: f32,
+}
+
+impl World {
+    pub fn new(seed: u64, size: usize, bands: usize, opts: Opts) -> Self {
+        let mut n = if opts.mixed_up > 0 { Nature::mixed_up(opts.mixed_up) } else { Nature::new() };
+        let mut k = Kinds::new(&mut n.m);
+        if opts.mixed_up > 0 { k.mix_up(opts.mixed_up); }
+        for i in 0..n.m.stuffs.len() { n.t.bulk(&n.m, i as StuffId); }
+        let land = Land::new(seed, size, size, &n.m);
+        let all = Life::new(&k, &land, seed);
+        let mut foods: Vec<StuffId> = vec![];
+        let food_of = |s: StuffId, foods: &mut Vec<StuffId>| foods.iter().position(|x| *x == s).unwrap_or_else(|| { foods.push(s); foods.len() - 1 });
+        let part_food: Vec<usize> = k.parts.iter().map(|p| if k.food(p.stuff).cooked > 0.0 { food_of(p.stuff, &mut foods) } else { usize::MAX }).collect();
+        let (meat, fish, milk, fat) = (food_of(k.meat, &mut foods), food_of(k.fish, &mut foods), food_of(k.milk, &mut foods), food_of(k.fat, &mut foods));
+        assert!(foods.len() <= FOODS);
+        let free = foods.iter().map(|f| k.food(*f).free).collect();
+        let mut by_keeping: Vec<usize> = (0..foods.len()).collect();
+        by_keeping.sort_by(|a, b| k.food(foods[*a]).keeps.partial_cmp(&k.food(foods[*b]).keeps).unwrap());
+        let seed_part: Vec<usize> = (0..k.plants.len()).map(|p| k.parts.iter().position(|x| k.food(x.stuff).seed_of == p as u8 && k.food(x.stuff).seed_of != NO_KIND).unwrap_or(0)).collect();
+        let seed_food = seed_part.iter().map(|&p| if part_food[p] == usize::MAX { 0 } else { part_food[p] }).collect();
+        let ripe = seed_part.iter().map(|&p| k.parts[p].m0 as i32 / 3).collect();
+        let first_stuffs = n.m.stuffs.len();
+        let (np, nb, npl) = (all.np, all.nb, all.npl);
+        let sq: Vec<Square> = (0..land.sq.len()).map(|i| {
+            let life = Life {
+                parts: all.parts[i * np..(i + 1) * np].to_vec(), beasts: all.beasts[i * nb..(i + 1) * nb].to_vec(), shy: all.shy[i * nb..(i + 1) * nb].to_vec(),
+                wood: vec![all.wood[i]], wood_full: vec![all.wood_full[i]], np, nb, npl,
+                plant_fit: all.plant_fit[i * npl..(i + 1) * npl].to_vec(), beast_full: all.beast_full[i * nb..(i + 1) * nb].to_vec(), wild: vec![[1.0; 3]],
+            };
+            Square { life, stones: land.stones[i].clone(), wet: 1.0, spilt: vec![-99; k.plants.len()], ..Default::default() }
+        }).collect();
+        let count = land.sq.len();
+        let s = Shared { seed, now: 0, q: 0, opts, nature: n, kinds: k, land, foods, free, by_keeping, part_food, seed_food, seed_part, ripe, meat, fish, milk, fat, shown: vec![None; count], people: vec![(0.0, 1.0); count], first_stuffs, fits: all.plant_fit.clone(), herds: all.beast_full.iter().map(|x| x / nature::land::KM2).collect() };
+        let mut w = World { s, sq, log: Log::default(), drift: 0.0 };
+        for i in 0..count {
+            if w.s.land.sq[i].land { w.sq[i].place = place(&w.s, &w.sq[i], i); }
+        }
+        // Let one year of plants grow before anyone comes.
+        for q in 0..4 { for i in 0..count { if w.s.land.sq[i].land { let sq = &mut w.sq[i]; sq.life.season(&w.s.kinds, 0, q, 1.0); } } }
+        w.settle(bands);
+        w
+    }
+
+    /// The first people: a few bands of five homes each, where the land feeds well. They know how to take some of what grows and lives there.
+    fn settle(&mut self, bands: usize) {
+        let mut l = Luck::new(self.s.seed, 0, 0, 3);
+        let good = |w: &World, i: usize| -> f32 {
+            let k = &w.s.kinds;
+            let sq = &w.sq[i];
+            let plants: f32 = k.parts.iter().enumerate().map(|(_, p)| sq.life.plant_fit[p.plant as usize] * p.per_km2.min(700.0) * k.food(p.stuff).raw).sum();
+            let game: f32 = k.beasts.iter().enumerate().map(|(j, b)| sq.life.beast_full[j] / 100.0 * b.young * 0.3 * b.meat * 1000.0).sum();
+            plants * 0.3 + game
+        };
+        let mut best: Vec<(f32, usize)> = (0..self.sq.len()).filter(|&i| self.s.land.sq[i].land).map(|i| (good(self, i) * l.between(0.6, 1.4), i)).collect();
+        best.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+        let mut taken: Vec<usize> = vec![];
+        for &(_, i) in &best {
+            if taken.len() >= bands { break; }
+            if taken.iter().any(|&j| self.s.land.km(i, j) < 25.0) { continue; }
+            taken.push(i);
+            for _ in 0..3 { self.new_home(i, &mut l); }
+        }
+    }
+    pub fn new_home(&mut self, i: usize, l: &mut Luck) -> Id {
+        let s = &self.s;
+        let id = l.next() | 1;
+        let mut h = Home { id, sq: i as u32, fed: 1.0, now_fed: 1.0, spare: 0.3, margin: 800.0, stale: true, since: s.now, ..Default::default() };
+        let mut p = |age: f32, woman: bool| Person {
+            id: l.next() | 1, mother: 0, father: 0, born: s.now - (age * 4.0) as i32, woman, health: 1.0, curious: l.unit(), bold: l.unit(), with: 0, due: -1, gave_birth: -99,
+        };
+        let (mut a, mut b) = (p(24.0, true), p(26.0, false));
+        a.with = b.id;
+        b.with = a.id;
+        h.who = vec![a, b, p(5.0, true), p(8.0, false), p(45.0, true)];
+        // They come with enough to eat for a season.
+        h.food[s.fat] = 100.0;
+        // What their mothers and fathers took from the wild.
+        for (j, x) in s.kinds.parts.iter().enumerate() {
+            if s.kinds.food(x.stuff).cooked > 0.0 && l.chance(0.7) { h.know.push(Known::new(Way::Get(Src::Part(j as u8)), 500.0, s.now)); }
+        }
+        for j in 0..s.kinds.beasts.len() {
+            if l.chance(0.7) { h.know.push(Known::new(Way::Get(Src::Beast(j as u8)), 500.0, s.now)); }
+        }
+        self.sq[i].homes.push(h);
+        id
+    }
+
+    pub fn season(&mut self) {
+        self.s.q = self.s.now % 4;
+        let s = &self.s;
+        let year = s.now / 4;
+        let whole = Luck::new(s.seed, year as u32, 1, 5).bell();
+        let ends: Vec<(f32, f32, Option<Home>)> = self.sq.par_iter_mut().enumerate().with_min_len(8).map(|(i, sq)| {
+            if !s.land.sq[i].land { return (0.0, 1.0, None); }
+            // Weather: some of it is the same everywhere, some only near by.
+            let (x, y) = (i % s.land.w, i / s.land.w);
+            let near = Luck::new(s.seed, year as u32, (x / 6 + 100 * (y / 6)) as u64, 6).bell();
+            let own = Luck::new(s.seed, year as u32, i as u64, 7).bell();
+            sq.wet = (0.12 * whole + 0.14 * near + 0.08 * own).exp();
+            square(s, sq, i)
+        }).collect();
+        for (i, (n, fed, shown)) in ends.into_iter().enumerate() {
+            self.s.people[i] = (n, fed);
+            if shown.is_some() || n == 0.0 { self.s.shown[i] = shown; }
+        }
+        // What nobody ever did before is done now, one after the other.
+        for i in 0..self.sq.len() {
+            for t in std::mem::take(&mut self.sq[i].asked) { self.s.nature.plain(&t); }
+        }
+        self.pair();
+        self.go();
+        if self.s.q == 0 { self.wander(); }
+        let mut sum = Log::default();
+        for sq in &mut self.sq {
+            let l = std::mem::take(&mut sq.log);
+            sum.born += l.born; sum.died += l.died; sum.food_hours += l.food_hours; sum.kcal += l.kcal; sum.field += l.field; sum.fed += l.fed; sum.moved += l.moved;
+        }
+        let g = &mut self.log;
+        g.born += sum.born; g.died += sum.died; g.food_hours += sum.food_hours; g.kcal += sum.kcal; g.field += sum.field; g.fed += sum.fed; g.moved += sum.moved;
+        self.s.now += 1;
+    }
+
+    fn wander(&mut self) {
+        let s = &self.s;
+        for i in 0..self.sq.len() {
+            if !s.land.sq[i].land { continue; }
+            let next: Vec<usize> = s.land.near(i).filter(|&j| j > i).collect();
+            for j in next {
+                let (a, b) = self.sq.split_at_mut(j);
+                let (a, b) = (&mut a[i].life, &mut b[0].life);
+                for x in 0..a.nb {
+                    let (fi, fj) = (a.beast_full[x], b.beast_full[x]);
+                    if fi <= 0.0 || fj <= 0.0 { continue; }
+                    let d = 0.12 * (a.beasts[x] / fi - b.beasts[x] / fj) * fi.min(fj);
+                    a.beasts[x] -= d;
+                    b.beasts[x] += d;
+                }
+            }
+        }
+    }
+
+    /// Homes that set out for another square arrive there.
+    fn go(&mut self) {
+        let mut on_the_way = vec![];
+        for i in 0..self.sq.len() {
+            let mut v = std::mem::take(&mut self.sq[i].leaving);
+            v.sort_by(|a, b| b.0.cmp(&a.0));
+            for (j, to) in v {
+                let mut h = self.sq[i].homes.swap_remove(j);
+                h.sq = to;
+                h.since = self.s.now;
+                h.plots.clear();
+                h.stale = true;
+                // They take what they can carry.
+                let most = 25.0 * h.hands(self.s.now);
+                let kg: f32 = h.food.iter().sum();
+                if kg > most { for f in &mut h.food { *f *= most / kg; } }
+                let t = &self.s.nature.t;
+                h.items.retain(|x| t.get(x.d).can.kg < 15.0);
+                h.herd.iter_mut().for_each(|b| b.n = (b.n * 0.9).floor());
+                on_the_way.push(h);
+            }
+        }
+        self.log.moved += on_the_way.len() as u32;
+        for h in on_the_way { self.sq[h.sq as usize].homes.push(h); }
+    }
+
+    /// Grown people without a partner look for one, here and in the squares around.
+    fn pair(&mut self) {
+        let now = self.s.now;
+        let single = |p: &Person| p.with == 0 && if p.woman { p.age(now) >= 16.0 && p.age(now) < 45.0 } else { p.age(now) >= 18.0 && p.age(now) < 60.0 };
+        let mut l = Luck::new(self.s.seed, now as u32, 0, 9);
+        let mut men: Vec<Vec<(usize, usize)>> = vec![vec![]; self.sq.len()];
+        let mut women = vec![];
+        for (i, sq) in self.sq.iter().enumerate() {
+            for (j, h) in sq.homes.iter().enumerate() {
+                for (k, p) in h.who.iter().enumerate() {
+                    if single(p) { if p.woman { women.push((i, j, k)); } else { men[i].push((j, k)); } }
+                }
+            }
+        }
+        // Who left which home, to take them out afterwards.
+        let mut out: Vec<(usize, usize, Id)> = vec![];
+        let mut new: Vec<(usize, Home)> = vec![];
+        for (i, j, k) in women {
+            if !l.chance(0.35) { continue; }
+            let w = self.sq[i].homes[j].who[k];
+            let mut found = None;
+            for turn in 0..30 {
+                // At home first, then next door, then where relatives and old neighbours went, some days' walk away.
+                let far = match turn { 0..=3 => 0, 4..=11 => 1, _ => 6 };
+                let (x, y) = ((i % self.s.land.w) as i32 + l.below(2 * far + 1) as i32 - far as i32, (i / self.s.land.w) as i32 + l.below(2 * far + 1) as i32 - far as i32);
+                if x < 0 || y < 0 || x >= self.s.land.w as i32 || y >= self.s.land.h as i32 { continue; }
+                let a = y as usize * self.s.land.w + x as usize;
+                if men[a].is_empty() { continue; }
+                let x = l.below(men[a].len());
+                let (b, c) = men[a][x];
+                let m = self.sq[a].homes[b].who[c];
+                if (a, b) == (i, j) || m.mother == w.mother && w.mother != 0 || (m.age(now) - w.age(now)).abs() > 15.0 { continue; }
+                found = Some((a, b, c, x));
+                break;
+            }
+            let Some((a, b, c, x)) = found else { continue };
+            men[a].swap_remove(x);
+            let m = self.sq[a].homes[b].who[c];
+            // They live where more is to be had: his people's place or hers.
+            let (hw, hm) = (&self.sq[i].homes[j], &self.sq[a].homes[b]);
+            let at = if hw.fed + 0.1 * l.bell() > hm.fed { i } else { a };
+            let mut h = Home { id: self.s.id(w.id, 7), sq: at as u32, fed: 0.9, now_fed: 1.0, spare: 0.3, margin: (hw.margin + hm.margin) / 2.0, stale: true, since: now, ..Default::default() };
+            let (mut w2, mut m2) = (w, m);
+            w2.with = m.id;
+            m2.with = w.id;
+            h.who = vec![w2, m2];
+            // They know what they saw at home, both of them.
+            for o in [hw, hm] {
+                for k in &o.know { if h.knows(&k.way).is_none() && (k.gives == NONE || !h.know.iter().any(|x| x.gives == k.gives)) && l.chance(0.93) { h.know.push(*k); } }
+                for d in &o.ideas { if !h.ideas.iter().any(|e| e.of == d.of && e.sign == d.sign) && l.chance(0.93) { h.ideas.push(*d); } }
+                for t in 0..h.skill.len() { h.skill[t] = h.skill[t].max(o.skill[t] * 0.6); h.work[t] = h.work[t].max(o.work[t] * 0.5); }
+                for q in 0..4 { h.aim[q] = h.aim[q].max(o.aim[q]); }
+                h.social.learn_from(&o.social, &mut l);
+            }
+            h.forget(now);
+            // Each takes along a part of the food and one of whatever there are several of.
+            for (sq, o) in [(i, j), (a, b)] {
+                let o = &mut self.sq[sq].homes[o];
+                let part = 1.0 / o.who.len().max(2) as f32 * if sq == at { 1.0 } else { 0.3 };
+                for f in 0..FOODS { let kg = o.food[f] * part; o.food[f] -= kg; h.food[f] += kg; }
+                for it in &mut o.items { if it.n >= 2.0 { it.n -= 1.0; h.items.push(Item { d: it.d, n: 1.0, left: it.left }); } }
+                if o.herd.iter().any(|b| b.n >= 4.0) { for b in &mut o.herd { let n = (b.n * part).floor(); b.n -= n; if n > 0.0 { h.herd.push(Herd { n, ..*b }); } } }
+            }
+            out.push((i, j, w.id));
+            out.push((a, b, m.id));
+            new.push((at, h));
+        }
+        for (i, j, id) in out { self.sq[i].homes[j].who.retain(|p| p.id != id); }
+        for (at, h) in new { self.sq[at].homes.push(h); }
+    }
+
+    pub fn people(&self) -> usize { self.sq.iter().flat_map(|s| &s.homes).map(|h| h.who.len()).sum() }
+    pub fn homes(&self) -> impl Iterator<Item = &Home> { self.sq.iter().flat_map(|s| s.homes.iter()) }
+
+    pub fn save(&self, path: &str) -> std::io::Result<()> {
+        let f = std::io::BufWriter::new(std::fs::File::create(path)?);
+        bincode::serialize_into(f, self).map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))
+    }
+    pub fn load(path: &str) -> std::io::Result<World> {
+        let f = std::io::BufReader::new(std::fs::File::open(path)?);
+        let mut w: World = bincode::deserialize_from(f).map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+        w.s.nature.wake();
+        let mut tries: Vec<Try> = w.homes().flat_map(|h| h.know.iter().filter_map(|k| if let Way::Make(t) = k.way { Some(t) } else { None }).chain(h.next.iter().map(|x| x.0))).collect();
+        tries.sort_by_key(|t| (t.on, t.also, t.with, t.fuel, t.act as u8, t.size, t.form as u8, t.joint as u8, t.air));
+        tries.dedup();
+        for t in tries { let _ = w.s.nature.look(&t); }
+        Ok(w)
+    }
+}
+
+/// One season in one square.
+fn square(s: &Shared, sq: &mut Square, i: usize) -> (f32, f32, Option<Home>) {
+    let ha = sq.patches.iter().filter(|p| p.idle < 12).map(|p| p.ha).sum::<f32>();
+    sq.ha = ha;
+    let used = (ha / 10_000.0).min(0.95);
+    sq.grazed = std::mem::take(&mut sq.graze);
+    sq.life.wild[0] = [1.0 - used, (1.0 - used - sq.grazed / 10_000.0).max(0.02), 1.0];
+    let wet = sq.wet;
+    sq.life.season(&s.kinds, 0, s.q as usize, wet);
+    ground::grow(s, sq, i);
+    if sq.homes.is_empty() { return (0.0, 1.0, None); }
+    if s.now - sq.place.made > 40 { sq.place = place(s, sq, i); }
+    let mut l = Luck::new(s.seed, s.now as u32, i as u64, 8);
+    let crowd = s.people[i].0;
+    // Nobody is always first.
+    let n = sq.homes.len();
+    let first = l.below(n);
+    for x in 0..n {
+        let j = (first + x) % n;
+        let mut h = std::mem::take(&mut sq.homes[j]);
+        live::season(s, sq, i, &mut h, crowd);
+        if s.opts.awake { h.stale = true; }
+        sq.homes[j] = h;
+    }
+    // Children left alone go to whoever eats best here.
+    for j in 0..n {
+        if !sq.homes[j].who.is_empty() && !sq.homes[j].who.iter().any(|p| p.age(s.now) >= 13.0) {
+            let to = (0..n).filter(|&k| k != j && sq.homes[k].who.iter().any(|p| p.age(s.now) >= 16.0)).max_by(|&a, &b| sq.homes[a].fed.partial_cmp(&sq.homes[b].fed).unwrap());
+            let who = std::mem::take(&mut sq.homes[j].who);
+            if let Some(to) = to { sq.homes[to].who.extend(who); } else { sq.log.died += who.len() as u32; }
+        }
+    }
+    sq.homes.retain(|h| !h.who.is_empty());
+    if sq.homes.is_empty() { return (0.0, 1.0, None); }
+    for j in 0..sq.homes.len() { visit(s, sq, i, j); }
+    for j in 0..sq.homes.len() {
+        let h = &sq.homes[j];
+        let mut l = Luck::new(s.seed, s.now as u32, h.id, 2);
+        // Whoever is hungry looks for a better place, and now and then somebody just looks.
+        let fields: f32 = h.plots.iter().map(|p| p.ha).sum();
+        if h.now_fed < 0.9 && l.chance(0.7) || h.fed < 0.95 && l.chance(0.3) || l.chance(0.02) {
+            sq.leaving.extend(look_around(s, sq, h, i, fields, &mut l).map(|to| (j, to)));
+        }
+    }
+    let people: f32 = sq.homes.iter().map(|h| h.who.len() as f32).sum();
+    let fed = sq.homes.iter().map(|h| h.fed * h.who.len() as f32).sum::<f32>() / people;
+    let show = sq.homes[l.below(sq.homes.len())].clone();
+    (people, fed, Some(show))
+}
+
+/// Those who know this square and the ones around it compare: how much grows there, and how many live there already?
+fn look_around(s: &Shared, sq: &Square, h: &Home, i: usize, fields: f32, l: &mut Luck) -> Option<u32> {
+    let feeds = |j: usize| {
+        let k = &s.kinds;
+        // What they know how to take, as far as it does well there.
+        let mut v = 0.0;
+        for x in &h.know {
+            if let Way::Get(Src::Part(p)) = x.way {
+                let j0 = p as usize;
+                let p = &k.parts[j0];
+                let f = s.part_food[j0];
+                v += s.land_fit(j, p.plant as usize) * p.per_km2.min(800.0) * h.kcal[f] * 0.3;
+            } else if let Way::Get(Src::Beast(b)) = x.way {
+                v += s.beast_fit(j, b as usize) * k.beasts[b as usize].young * k.beasts[b as usize].meat * 1000.0 * 0.3;
+            }
+        }
+        v / (s.people[j].0 + 8.0) * (0.4 + 0.6 * s.people[j].1.min(1.0))
+    };
+    let _ = sq;
+    let here = feeds(i) * (1.0 + fields * 2.0);
+    let mut best = (here * if h.now_fed < 0.9 { 1.05 } else { 1.3 }, None);
+    for j in s.land.near(i) {
+        let v = feeds(j) * (1.0 + 0.2 * l.bell()).max(0.1);
+        if v > best.0 { best = (v, Some(j as u32)); }
+    }
+    best.1
+}
+impl Shared {
+    fn land_fit(&self, j: usize, plant: usize) -> f32 { self.fits[j * self.kinds.plants.len() + plant] }
+    fn beast_fit(&self, j: usize, beast: usize) -> f32 { self.herds[j * self.kinds.beasts.len() + beast] }
+}
+
+/// Going to see others, and copying what seems to do them good. Copies are not always exact.
+fn visit(s: &Shared, sq: &mut Square, i: usize, j: usize) {
+    let now = s.now;
+    let mut l = Luck::new(s.seed, now as u32, sq.homes[j].id, 3);
+    if !l.chance(0.5) { return; }
+    let n = sq.homes.len();
+    let well = |h: &Home| 2.0 * h.fed + h.spare - 0.2 * h.cold;
+    let mut h = std::mem::take(&mut sq.homes[j]);
+    let far = n < 2 || l.chance(0.15);
+    let o: Option<&Home> = if far {
+        let near: Vec<usize> = s.land.near(i).collect();
+        l.pick(&near).and_then(|&k| s.shown[k].as_ref())
+    } else {
+        let pick = |l: &mut Luck| { let x = l.below(n - 1); &sq.homes[if x >= j { x + 1 } else { x }] };
+        let (a, b) = (pick(&mut l), pick(&mut l));
+        Some(if well(a) > well(b) { a } else { b })
+    };
+    if let Some(o) = o {
+        if !o.know.is_empty() {
+            // What they see in use catches the eye.
+            let mut best: Option<Known> = None;
+            for _ in 0..4 {
+                let k = o.know[l.below(o.know.len())];
+                if h.knows(&k.way).is_none() && best.map_or(true, |b| k.good > b.good) { best = Some(k); }
+            }
+            if let Some(k) = best { copy(s, &mut h, o, k, 3, &mut l); }
+        }
+        if !o.ideas.is_empty() && s.opts.ideas {
+            let d = o.ideas[l.below(o.ideas.len())];
+            if !h.ideas.iter().any(|e| e.of == d.of && e.sign == d.sign) { h.ideas.push(Idea { w: d.w * l.between(0.6, 1.1), n: 1, ..d }); }
+        }
+        h.social.learn_from(&o.social, &mut l);
+        h.forget(now);
+    }
+    sq.homes[j] = h;
+}
+/// Shows how it is done, with what is needed for it.
+fn copy(s: &Shared, h: &mut Home, o: &Home, k: Known, most: usize, l: &mut Luck) {
+    let mut todo = vec![k];
+    let mut done = 0;
+    while let Some(k) = todo.pop() {
+        if done >= most || h.knows(&k.way).is_some() || k.gives != NONE && h.know.iter().any(|x| x.gives == k.gives) { continue; }
+        let mut c = Known { from: o.id, since: s.now, n: 0, last: s.now, good: k.good * 0.5, ..k };
+        if let Way::Make(mut t) = c.way {
+            if l.chance(0.03) {
+                // Not seen well, or remembered wrongly.
+                t.size = (t.size as i32 + if l.chance(0.5) { 1 } else { -1 }).clamp(0, 14) as u8;
+                match s.nature.known(&t) {
+                    Some(Ok(o)) => { c.way = Way::Make(t); c.gives = s.nature.outcome(o).made[0].0; }
+                    _ => {}
+                }
+            }
+        }
+        for v in &mut c.v { *v *= l.between(0.85, 1.15); }
+        h.know.push(c);
+        h.stale = true;
+        done += 1;
+        // How the thing is made, what it is good for, and what goes into it.
+        let need: Vec<DesignId> = match k.way { Way::Use(_, d) => vec![d], Way::Make(t) => vec![t.on, t.also, t.with, t.fuel], _ => vec![] };
+        for d in need {
+            if d == NONE { continue; }
+            for x in &o.know { if x.gives == d && h.knows(&x.way).is_none() { todo.push(*x); } }
+        }
+        if let Way::Make(_) = k.way { for x in &o.know { if matches!(x.way, Way::Use(_, d) if d == k.gives) && h.knows(&x.way).is_none() { todo.push(*x); } } }
+    }
+    let _ = USES;
+}
