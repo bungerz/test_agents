@@ -573,6 +573,25 @@ impl World {
     pub(crate) fn meet(&mut self, slot: u32) {
         let (sq, id) = (self.hearths[slot as usize].sq as usize, self.hearths[slot as usize].id);
         let mut l = self.luck(id as u64, 7);
+        // Something they have set their mind on: every other month they go back to who can show it, as long as that is near.
+        if let Some(a) = self.hearths[slot as usize].after {
+            let (h, o) = (&self.hearths[slot as usize], &self.hearths[a.slot as usize]);
+            let there = o.alive && o.id == a.id && o.makes(a.d) && self.land.km(sq, o.sq as usize) < 16.0 && h.tie(a.slot, a.id).map_or(true, |t| t.fond > -0.3);
+            if h.cost_of(a.d) < FAR || self.month - a.since > 36 {
+                self.hearths[slot as usize].after = None;
+            } else if !there {
+                // Is there someone else who can?
+                let new = self.who_makes(sq, a.d, slot, &mut l);
+                let id = new.map(|x| (x, self.hearths[x as usize].id));
+                self.hearths[slot as usize].after = id.map(|(slot, id)| After { slot, id, ..a });
+            } else if l.chance(0.5) {
+                self.meet_with(slot, a.slot, Some(a.d), &mut l);
+                return;
+            }
+        }
+        if self.hearths[slot as usize].after.is_none() && !self.knobs.still {
+            self.look_about(slot, &mut l);
+        }
         // Mostly people from here. Once or twice a year they go and see the next place, those who live alone more often.
         let mut at = sq;
         if l.chance(if self.here[sq].len() > 1 { 0.12 } else { 0.4 }) {
@@ -625,6 +644,51 @@ impl World {
             }
         }
         self.meet_with(slot, other, thing, &mut l);
+    }
+    /// What stands and lies about in each place, and who there can make it.
+    pub(crate) fn what_is_about(&mut self) {
+        let mut all = std::mem::take(&mut self.about);
+        all.resize(self.here.len(), vec![]);
+        for (sq, v) in all.iter_mut().enumerate() {
+            v.clear();
+            for &x in &self.here[sq] {
+                let o = &self.hearths[x as usize];
+                if o.alive {
+                    v.extend(o.gear.iter().filter(|g| g.n >= 0.34 && !self.n.t.is_bulk(g.d)).map(|g| (g.d, !o.makes(g.d), x)));
+                }
+            }
+            v.sort_unstable();
+            v.dedup_by_key(|x| x.0);
+        }
+        self.about = all;
+    }
+    /// Going about their place they see what others have. Would that be something for us?
+    fn look_about(&mut self, slot: u32, l: &mut Luck) {
+        let sq = self.hearths[slot as usize].sq as usize;
+        if self.about.get(sq).map_or(true, |v| v.is_empty()) || !l.chance(self.knobs.learn.min(1.0)) {
+            return;
+        }
+        let h = std::mem::take(&mut self.hearths[slot as usize]);
+        let place = self.place(h.sq);
+        let (power, settled) = self.power_of(&h, &place);
+        let mut best: (f32, Option<(DesignId, bool, u32)>) = (0.3, None);
+        for _ in 0..4 {
+            let x = self.about[sq][l.below(self.about[sq].len())];
+            if x.2 == slot || h.cost_of(x.0) < FAR || h.has(x.0) >= 0.34 {
+                continue;
+            }
+            let cost = if x.1 { 20.0 } else { self.hearths[x.2 as usize].cost_of(x.0) * 1.2 };
+            let v = self.gain(&h, &place, x.0, cost, &power, settled);
+            if v > best.0 {
+                best = (v, Some(x));
+            }
+        }
+        self.hearths[slot as usize] = h;
+        let Some((d, bought, who)) = best.1 else { return };
+        // Got from someone else? Then: who makes these?
+        let Some(who) = (if bought { self.who_makes(sq, d, slot, l) } else { Some(who) }) else { return };
+        let id = self.hearths[who as usize].id;
+        self.hearths[slot as usize].after = Some(After { d, slot: who, id, since: self.month });
     }
     /// Somebody who can make this, here or in the next places.
     fn who_makes(&self, at: usize, d: DesignId, but: u32, l: &mut Luck) -> Option<u32> {
@@ -711,7 +775,8 @@ impl World {
         let (power, settled) = self.power_of(h, &place);
         // Of a few things seen, the one that would help most. What they came to look at is among them.
         let mut best = (0.05, NONE);
-        for i in 0..4 {
+        let back = h.after.map_or(false, |a| Some(a.d) == aim);
+        for i in 0..if back { 1 } else { 4 } {
             let mut g = o.gear[l.below(o.gear.len())];
             if let (0, Some(d)) = (i, aim) {
                 g.d = d;
@@ -733,11 +798,15 @@ impl World {
             return;
         }
         let mut behind = Default::default();
-        self.ideas_behind(o, best.1, &mut behind);
+        // What they can make already in some way of their own need not be shown.
+        self.ideas_behind(o, best.1, Some(h), &mut behind);
         let mut missing: Vec<IdeaId> = behind.into_iter().filter(|i| h.ways.binary_search(i).is_err()).collect();
         missing.sort_unstable();
         let Some(p) = self.someone(h, l) else { return };
         let mut got = 0;
+        if h.after.map_or(true, |a| h.cost_of(a.d) < FAR) {
+            h.after = Some(After { d: best.1, slot: o.slot, id: o.id, since: self.month });
+        }
         for i in missing {
             if got >= 3 || !l.chance(0.75) {
                 break;
@@ -798,10 +867,10 @@ impl World {
         let mut l = self.luck(h.id as u64, 8);
         let mut used = std::collections::HashSet::new();
         for g in &h.gear {
-            self.ideas_behind(&h, g.d, &mut used);
+            self.ideas_behind(&h, g.d, None, &mut used);
         }
         for w in &h.plan.wish {
-            self.ideas_behind(&h, w.d, &mut used);
+            self.ideas_behind(&h, w.d, None, &mut used);
         }
         let mut used: Vec<IdeaId> = used.into_iter().collect();
         used.sort_unstable();

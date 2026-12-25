@@ -664,6 +664,14 @@ impl World {
         }
         wish.sort_unstable_by(|a, b| (b.gain / (b.cost + 0.5)).partial_cmp(&(a.gain / (a.cost + 0.5))).unwrap().then(a.d.cmp(&b.d)));
         let hours = year.food(h, &h.speed, &ready, &mut src, Some(&mut food));
+        h.crop = src.iter().find_map(|x| if let From::Field(j) = x.from {
+            let stuff = year.k.parts.iter().find(|y| y.plant == j && year.k.food(y.stuff).cooked > 0.0)?.stuff;
+            let kcal = ready[year.food_of[stuff as usize] as usize].kcal.max(100.0);
+            let (kg, work) = year.field(h, j as usize, &h.speed);
+            let net = (kg * h.safe - year.k.plants[j as usize].seed).max(1.0);
+            let all = 1000.0 / x.rate.max(1.0);
+            Some(Crop { all, sow: (work * 1000.0 / (net * kcal)).min(all), kcal })
+        } else { None });
         s.src = src;
         h.ready = ready;
         let mut cost = std::mem::take(&mut h.plan.cost);
@@ -686,7 +694,7 @@ impl World {
         if h.plan.cost.iter().any(|c| c.idea == BOUGHT) || !self.notes.home.is_empty() {
             for i in 0..h.plan.wish.len() {
                 let w = h.plan.wish[i];
-                let parts = self.leaves(h, w.d, w.n);
+                let parts = self.leaves(h, w.d, w.n, false);
                 h.plan.parts.extend(parts.into_iter().map(|p| (w.d, p.0, p.1 / w.n)));
             }
         }

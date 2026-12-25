@@ -20,7 +20,7 @@ def pack(r):
         held = []
         for i, (fits, how) in enumerate(y["names"]):
             run[i] = run[i] + 1 if fits else 0
-            held.append([1 if run[i] >= 3 else 0, words(how)])   # looked at every 10 years: three times in a row is 20 years
+            held.append([1 if run[i] >= 3 else 0, words(how)])   # looked at every 25 years: three times in a row is 50 years
         years.append({
             "y": h["year"], "p": h["people"], "levels": h["storeys"], "top": h["top"], "ways": h["ways"], "layers": h["layers"], "one": h["as_one"], "energy": round(h["energy"]),
             "hearths": y["hearths"], "born": y["born"], "died": y["died"], "hungry": y["starved"], "killed": y["killed"], "facts": y["facts"], "food": y["food"], "byothers": y["fed_by_others"],

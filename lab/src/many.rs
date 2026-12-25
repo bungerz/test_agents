@@ -76,6 +76,8 @@ fn grow(j: &Job, years: i32, size: usize, keep: i32, out: &Path, say: &dyn Fn(&s
     } else if let Some((file, salt)) = &j.from {
         let mut w = World::load(file).map_err(text)?;
         w.salt = *salt;
+        // What was seen before this future began belongs to its history.
+        shots = std::fs::read_to_string(Path::new(file).with_extension("seen")).unwrap_or_default().lines().filter_map(|l| serde_json::from_str(l).ok()).filter(|s: &Snapshot| s.height.year <= w.month / 12).collect();
         w
     } else {
         let mut w = World::new(j.seed, size, size, Knobs::default());
@@ -127,16 +129,98 @@ pub fn record() {
     }
 }
 
-pub fn many() {
-    let out = PathBuf::from(word("--out").unwrap_or("worlds".into()));
-    std::fs::create_dir_all(&out).unwrap();
+/// Worlds begun with one version of the program are not carried on with another.
+fn same_code(out: &Path) -> bool {
+    std::fs::create_dir_all(out).unwrap();
     let code = out.join("code.txt");
     let old = std::fs::read_to_string(&code).unwrap_or_default();
     if !old.is_empty() && old.trim() != env!("WORLD_CODE") {
         println!("The worlds in {} were begun with an older version of the program. Choose another folder with --out, so that none is carried on with other rules.", out.display());
-        return;
+        return false;
     }
     std::fs::write(&code, env!("WORLD_CODE")).unwrap();
+    true
+}
+
+/// Lets many futures grow from the same moment, follows the one that climbs highest, and does so again and again.
+/// People get nothing from this: it only chooses which of their futures to follow, by height and never by what they came up with.
+/// `lab climb --load FILE --futures 8 --block 100 --years 2000 --out FOLDER`
+pub fn climb() {
+    let out = PathBuf::from(word("--out").unwrap_or("climb".into()));
+    if !same_code(&out) {
+        return;
+    }
+    let mut from = word("--load").expect("--load FILE");
+    let mut year = World::load(&from).unwrap().month / 12;
+    let (until, block, n) = (arg("--years", 2000.0) as i32, arg("--block", 100.0) as i32, arg("--futures", 8.0) as u64);
+    let cores = arg("--cores", std::thread::available_parallelism().map_or(1, |n| n.get()) as f64) as usize;
+    let (mut round, mut tried) = (0u64, 0);
+    while year < until {
+        round += 1;
+        year = (year + block).min(until);
+        let dir = out.join(format!("to-{year}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        // Carried on after a stop: rounds that are done stay done.
+        if let Ok(f) = std::fs::read_to_string(dir.join("followed.txt")) {
+            from = dir.join(format!("{}.bin", f.trim())).to_str().unwrap().into();
+            tried += n;
+            continue;
+        }
+        let next = AtomicUsize::new(0);
+        std::thread::scope(|x| {
+            for _ in 0..cores {
+                std::thread::Builder::new().stack_size(256 << 20).spawn_scoped(x, || loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed) as u64 + 1;
+                    if i > n {
+                        break;
+                    }
+                    let j = Job { name: format!("f{i}"), seed: 0, from: Some((from.clone(), round * 1000 + i)) };
+                    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| grow(&j, year, 0, 0, &dir, &|_, _| {}))) {
+                        Ok(Ok(())) => {}
+                        Ok(Err(e)) => println!("could not carry on with {e}"),
+                        Err(_) => println!("{} broke off with a mistake in the program", j.name),
+                    }
+                }).unwrap();
+            }
+        });
+        // Five ways to measure height, over the last looks. Each future gets a place in each of them, and the places are added up.
+        let ends: Vec<(String, Vec<Snapshot>)> = (1..=n).map(|i| format!("f{i}")).map(|f| {
+            let v: Vec<Snapshot> = std::fs::read_to_string(dir.join(format!("{f}.seen"))).unwrap_or_default().lines().filter_map(|l| serde_json::from_str(l).ok()).collect();
+            (f, v[v.len().saturating_sub(3)..].to_vec())
+        }).collect();
+        let five = |v: &Vec<Snapshot>| -> [f32; 5] {
+            let mean = |f: &dyn Fn(&Snapshot) -> f32| v.iter().map(f).sum::<f32>() / v.len().max(1) as f32;
+            [mean(&|s| s.height.storeys as f32), mean(&|s| s.height.ways as f32), mean(&|s| s.height.layers as f32), mean(&|s| s.height.as_one as f32), mean(&|s| s.height.energy)]
+        };
+        let all: Vec<[f32; 5]> = ends.iter().map(|e| five(&e.1)).collect();
+        let place = |i: usize| -> f32 { (0..5).map(|k| all.iter().map(|x| if x[k] < all[i][k] { 1.0 } else if x[k] == all[i][k] { 0.5 } else { 0.0 }).sum::<f32>()).sum() };
+        let best = (0..all.len()).max_by(|&a, &b| place(a).total_cmp(&place(b))).unwrap();
+        tried += n;
+        let mut t = format!("round {round}, up to year {year}: {n} futures from {from}\n  future   people  storeys     ways   layers   as one   energy   places\n");
+        for (i, (f, v)) in ends.iter().enumerate() {
+            let x = all[i];
+            t += &format!("{f:>8} {:>8} {:>8.1} {:>8.0} {:>8.1} {:>8.0} {:>8.0} {:>8.1}{}\n", v.last().map_or(0, |s| s.height.people), x[0], x[1], x[2], x[3], x[4], place(i), if i == best { "  <- followed" } else { "" });
+        }
+        t += &format!("{tried} futures tried so far\n\n");
+        print!("{t}");
+        let old = std::fs::read_to_string(out.join("climb.txt")).unwrap_or_default();
+        put(&out.join("climb.txt"), &(old + &t)).unwrap();
+        put(&dir.join("followed.txt"), &ends[best].0).unwrap();
+        // The others are no longer needed: their numbers are in the table, and they can be grown again.
+        for (i, (f, _)) in ends.iter().enumerate() {
+            if i != best && !crate::flag("--keep-all") {
+                let _ = std::fs::remove_file(dir.join(format!("{f}.bin")));
+            }
+        }
+        from = dir.join(format!("{}.bin", ends[best].0)).to_str().unwrap().into();
+    }
+}
+
+pub fn many() {
+    let out = PathBuf::from(word("--out").unwrap_or("worlds".into()));
+    if !same_code(&out) {
+        return;
+    }
     let years = arg("--years", 2000.0) as i32;
     let size = arg("--size", 24.0) as usize;
     let keep = arg("--keep", 500.0) as i32;

@@ -93,8 +93,8 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:right;
 <ol class="steps">
 <li class="done">Nature<small>land, plants, animals, ores, heat. Built, two of its early tests are still open</small></li>
 <li class="done">One mind<small>notice, try, copy, remember. Built, two of its early tests are still open</small></li>
-<li class="now">Living together<small>swapping, taking, promises, groups, habits. We are here</small></li>
-<li class="now">Whole worlds<small>they run, and this is their first page</small></li>
+<li class="now">Living together<small>swapping, taking, promises, groups, habits. Built, some scenes are still to be tested</small></li>
+<li class="now">Whole worlds<small>they run, and I look for what stops their climb. We are here</small></li>
 <li>Climbing<small>grow on from the best moments, find what is missing, prove each step</small></li>
 </ol>
 <p><strong>Nothing here is proven yet.</strong> The page shows what appeared, not that one thing led to the next. That proof comes in the last step: go back, take a thing away, and grow twenty other futures without it.</p>
@@ -102,7 +102,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:right;
 
 <section class="band panel"><div class="in">
 <h2 id="nameshead">What they built</h2>
-<p class="soft">A bar shows the years in which a way of living was there for at least 20 years in a row. The names and their marks were written down beforehand; the people know none of these words. The red line is the year on the map.</p>
+<p class="soft">A bar shows the years in which a way of living was there each time I looked for at least 50 years (I look every 25 years). The names and their marks were written down beforehand; the people know none of these words. The red line is the year on the map.</p>
 <div id="names"></div>
 <p class="s soft" style="margin-top:14px">Marks that stand for thoughts have their own place further down. Science cannot appear yet: these people never try something only to find out how nature works. I do not look for companies yet.</p>
 </div></section>
@@ -141,7 +141,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:right;
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),nf=new Intl.NumberFormat('en-GB'),N=x=>nf.format(x);
-const DEF=['A tenth of what is eaten was put aside for a month or more.','A twentieth of the food comes from ground people sowed.','A twentieth of the food comes from animals that live with people.','100 people in one square of the map.','1,000 people in one square, a quarter of them fed mostly by others.','10,000 people in one square, a quarter of them fed mostly by others.','2 in 100 families get half their food from others for work or things.','1 in 20 families use a stone or metal that is not found within 26 km.','One kind of thing is often given in return, mostly by people who did not make it.','A quarter of the families agreed to leave others’ things alone, and mostly do.','A group of 50 or more has sentences, and someone other than the victim acts when they are broken.','A group that began under threat, whose first one is worked for by the others for ten years or more.','1,000 hours a year go into walls, roads or ditches in one square.','100 grown people who stand by each other, with a first one whose word goes.','A group of 1,000 with groups inside groups, a first one, regular gifts and law.'];
+const DEF=['A tenth of what is eaten was put aside for a month or more.','A twentieth of the food comes from ground people sowed.','A twentieth of the food comes from animals that live with people.','100 people in one square of the map.','1,000 people in one square, a quarter of them fed mostly by others.','10,000 people in one square, a quarter of them fed mostly by others.','2 in 100 families get half their food from others for work or things.','1 in 20 families use a stone or metal that is not found within 26 km.','One kind of thing is often given in return for many others, mostly by people who did not make it, and at least half of those who take it have no use for it themselves.','A quarter of the families agreed to leave others’ things alone, and mostly do.','A group of 50 or more has a sentence about what happens when one of their own breaks a promise, and someone other than the victim does it. Revenge on strangers does not count.','A group that began under threat, whose first one is worked for by the others for ten years or more.','1,000 hours a year go into walls, roads or ditches in one square.','100 grown people who stand by each other, with a first one whose word goes.','A group of 1,000 with groups inside groups, a first one, regular gifts and law.'];
 const HAB=['Sow','Lay by for later','Keep before giving food away','Go out to take from others','Hold on to one’s place','Try something new','Ask for help early','Make things for others'];
 const M=[['Longest chain of inventions','levels'],['Ways of making things in use','ways'],['Groups inside groups','layers'],['Most people acting as one','one'],['Energy for each person beyond food, kcal a day','energy'],['People','p']];
 let W={},cur,at=0,timer,list=[],picked=null,grp=null;

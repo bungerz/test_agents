@@ -1013,14 +1013,14 @@ impl World {
                 let to: Vec<u32> = self.some_of(p, r.whom, doer, sufferer).into_iter().filter(|&y| alive(self, y)).collect();
                 for x in actors {
                     let mut h = std::mem::take(&mut self.hearths[x as usize]);
-                    let (cost, known) = (h.cost_of(d), h.passed(d).map_or(0.0, |p| p.worth));
+                    let (cost, known) = (h.cost_of(d), h.would_bring(d).unwrap_or(0.0));
                     let each = cost.min(if known > 0.0 { known } else { FAR }).max(0.02);
                     let v = k as f32 * 10.0;
                     let q = if self.n.t.is_bulk(d) { v / each } else { (v / each + l.unit()).floor() };
                     let have = h.has(d);
                     let make = (q - have).max(0.0);
                     let can = q > 0.0 && q < 1e5 && (make == 0.0 || cost < FAR && make * cost < h.free.max(0.0));
-                    if can && self.leaves(&h, d, make.max(0.01)).is_empty() | (make == 0.0) {
+                    if can && self.leaves(&h, d, make.max(0.01), true).is_empty() | (make == 0.0) {
                         if make > 0.0 {
                             let mut tr = crate::step::Traces::default();
                             self.made_by(&mut h, d, make, &mut tr);
@@ -1351,7 +1351,7 @@ impl World {
                 // Whoever knows it best leads, the others help: a little slower than doing it alone.
                 let q = if self.n.t.is_bulk(best.2) { best.4 } else { best.4.floor() };
                 let mut h = std::mem::take(&mut self.hearths[best.1 as usize]);
-                if q > 0.0 && self.leaves(&h, best.2, q).is_empty() {
+                if q > 0.0 && self.leaves(&h, best.2, q, true).is_empty() {
                     let mut tr = crate::step::Traces::default();
                     self.made_by(&mut h, best.2, q, &mut tr);
                     p.lay_in(best.2, q, best.3 / 0.85);
@@ -1390,7 +1390,7 @@ impl World {
                 }
                 let (_, j, q, ask, worth) = pick;
                 if j != usize::MAX {
-                    if let Some(y) = self.best_pay(&h, &o, ask * q, m, false) {
+                    if let Some(y) = self.best_pay(&h, &o, ask * q, m, false, crate::things::NONE) {
                         let done = y.cost < worth * q && match y.what {
                             crate::deal::Good::Food(f) => { h.food[f as usize] -= y.q; p.food[f as usize] += y.q; true }
                             crate::deal::Good::Thing(e) if h.has(e) >= y.q => {
@@ -1478,10 +1478,32 @@ impl World {
         // Or something that all of them can use?
         let slots: Vec<u32> = near.iter().map(|h| h.slot).collect();
         if let Some((d, maker, cost, good)) = self.best_for_all(&slots, sq, q * 12.0, i) {
-            if good > [wall, road, ditch][best] {
+            // Stuff that the one who makes it does not have has to lie at someone's home here.
+            let lacks: Vec<(DesignId, f32)> = {
+                let h = std::mem::take(&mut self.hearths[maker as usize]);
+                let v = self.leaves(&h, d, 1.0, false).into_iter().map(|(x, n)| (x, n - h.has(x))).filter(|x| x.1 > 0.01 * x.1.abs().max(0.01)).collect();
+                self.hearths[maker as usize] = h;
+                v
+            };
+            let there = lacks.iter().all(|&(x, n)| slots.iter().filter(|&&s| s != maker).map(|&s| self.hearths[s as usize].has(x)).sum::<f32>() >= n);
+            if there && good > [wall, road, ditch][best] {
                 if q < cost {
                     // They go on putting work into it.
                     return;
+                }
+                for (x, mut n) in lacks {
+                    for &s in slots.iter().filter(|&&s| s != maker) {
+                        let y = self.hearths[s as usize].has(x).min(n);
+                        if y > 0.0 {
+                            let v = y * self.hearths[s as usize].would_bring(x).unwrap_or(0.0);
+                            self.hearths[s as usize].take_gear(x, y);
+                            self.hearths[maker as usize].give_gear(x, y);
+                            let mut p = std::mem::take(&mut self.pacts[i as usize]);
+                            self.put_in(&mut p, s, v);
+                            self.pacts[i as usize] = p;
+                            n -= y;
+                        }
+                    }
                 }
                 self.pacts[i as usize].hours -= cost;
                 let mut h = std::mem::take(&mut self.hearths[maker as usize]);
@@ -1610,7 +1632,7 @@ impl World {
         let mine: f32 = rules.iter().map(|r| puts(r, usual) * me(r.who)).sum();
         let theirs: f32 = rules.iter().map(|r| puts(r, c.others_food) * others(r.who)).sum();
         // An hour of work for others brings this many hours' worth, as far as they have seen.
-        let brings = h.passed.iter().filter_map(|y| h.plan.cost.binary_search_by_key(&y.d, |m| m.d).ok().map(|i| (y, h.plan.cost[i]))).filter(|(y, m)| m.idea < BOUGHT && m.hours > 0.05 && y.often > 0.2).map(|(y, m)| (y.worth / m.hours).min(3.0)).fold(0.0, f32::max);
+        let brings = h.passed.iter().filter_map(|y| h.plan.cost.binary_search_by_key(&y.d, |m| m.d).ok().map(|i| (y, h.plan.cost[i]))).filter(|(y, m)| m.idea < BOUGHT && m.hours > 0.05 && y.often > 0.2).map(|(y, m)| (y.brings * h.meal() / m.hours).min(3.0)).fold(0.0, f32::max);
         for (i, r) in rules.iter().enumerate() {
             if r.act == Do::Make {
                 let q = puts(r, 0.0) * (me(r.who) + others(r.who)) * kept(i);
@@ -1861,7 +1883,7 @@ impl World {
     /// "Give it in copper, then."
     fn in_things(&self, h: &Hearth, r: &mut Rule, l: &mut Luck) {
         if r.act == Do::Give && r.who != Who::Heap && matches!(r.much, Much::Tens(_)) && matches!(r.when, When::Each(_) | When::Comes) && l.chance(0.15) {
-            if let Some(p) = h.passed.iter().max_by(|a, b| (a.often * a.worth).partial_cmp(&(b.often * b.worth)).unwrap()) {
+            if let Some(p) = h.passed.iter().max_by(|a, b| (a.often * a.brings).partial_cmp(&(b.often * b.brings)).unwrap()) {
                 r.what = What::Thing(p.d);
             }
         }

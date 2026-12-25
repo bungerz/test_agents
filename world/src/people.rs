@@ -142,6 +142,23 @@ pub struct Begun {
     pub since: i32,
 }
 
+/// What 1,000 kcal of a crop takes in hours, all work counted, how much of that is before the harvest, and kcal in 1 kg.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Crop {
+    pub all: f32,
+    pub sow: f32,
+    pub kcal: f32,
+}
+
+/// Seen at someone's, and too much to take in at one go: they mean to go back until they can do it.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct After {
+    pub d: DesignId,
+    pub slot: u32,
+    pub id: u32,
+    pub since: i32,
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Hearth {
     pub id: u32,
@@ -186,6 +203,8 @@ pub struct Hearth {
     pub ties: Vec<Tie>,
     /// what they think a hectare gives, by plant, and the share of it they really get
     pub yields: [f32; SOWN],
+    /// the best thing they could sow here
+    pub crop: Option<Crop>,
     /// how much better or worse real harvests were than a first guess, by plant (0: never saw one)
     pub grown: [f32; SOWN],
     pub safe: f32,
@@ -202,14 +221,14 @@ pub struct Hearth {
     pub notes: Vec<crate::ideas::IdeaId>,
     /// something new they are still working on
     pub begun: Option<Begun>,
+    /// something useful they saw and have set their mind on learning to make, and who can show it
+    pub after: Option<After>,
     /// the habit they are trying otherwise this year, and by how much
     pub trying: Option<(u8, f32)>,
     pub seen: crate::habits::Seen,
     /// how the last year felt, and the one before
     pub well: f32,
     pub before: f32,
-    /// how much sowing and how much storing they once needed, as far as they remember (see `habits.rs`)
-    pub needed: [Option<f32>; 2],
     /// kg of their standing crop that others took since the last count
     pub crop_lost: f32,
     /// share of what lies at home that is taken in a month, as they have come to expect
@@ -245,7 +264,7 @@ pub struct Hearth {
     /// how much bigger the seeds they keep are than wild ones, and how well the ears hold them, by plant
     pub big: [f32; SOWN],
     pub hold: [f32; SOWN],
-    /// kg a year of hide, bone, sinew, horn, fat that came with the hunt
+    /// kg of hide, bone, sinew, horn, fat that animals gave them and that is still good
     pub game: [f32; 5],
     /// the thing they are busy with and the hours still to go
     pub doing: Option<(DesignId, f32)>,

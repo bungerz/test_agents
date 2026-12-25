@@ -117,6 +117,15 @@ pub struct Log {
     /// kept animals, those that pull and the others: born, died, not cared for, run off, eaten in hunger, eaten as planned, eaten by chance, caught wild, taken by others alive, taken and eaten, months of animals, months times how well fed, months times part cared for, eaten while the home planned to have fewer than three; of those taken: unseen or in passing, to get even; lost and won by counting whole animals only
     #[serde(skip)]
     pub beasts: [[f64; 17]; 2],
+    /// what was taken [in passing, openly by a band] from [one of a group that agreed to leave each other's things alone, one of the same group without such words, a neighbour, someone further off]: how often, hours lost
+    /// kg of things from others that were used up without being there: has to stay near nothing
+    #[serde(skip)]
+    pub nothing: f64,
+    /// kcal eaten, rotted, set aside for seed, given in deals by the one asked, gathered, hunted, reaped, taken from the store, given in deals as pay
+    #[serde(skip)]
+    pub flow: [f64; 9],
+    #[serde(skip)]
+    pub takes: [[[f64; 2]; 4]; 2],
     /// kcal brought home this year and last: from each part of a wild plant, each kind of hunted animal, each sown plant, each kind of kept animal
     pub brought: Vec<[f64; 4]>,
     pub last_brought: Vec<[f64; 4]>,

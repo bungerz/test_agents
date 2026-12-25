@@ -3,7 +3,6 @@
 //! keeps what went well, does as those do who live better, and hands its habits on with small mistakes.
 //! Nothing here says which habit is good.
 
-use crate::facts::{has, F};
 use crate::luck::Luck;
 use crate::people::*;
 use crate::world::World;
@@ -33,8 +32,6 @@ pub const SIGNS: usize = 10;
 pub const HABITS: usize = 11;
 pub const NAMES: [&str; HABITS] = ["sow", "store", "keep", "take", "stay", "try", "ask", "others", "away", "clean", "signs"];
 const MOST: f32 = 2.3;
-/// How much of a hard year is forgotten in each later one. After ten years it still counts for a third.
-const FADES: f32 = 0.1;
 
 /// What a hearth saw since it last looked back.
 #[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -42,6 +39,8 @@ pub struct Seen {
     /// kg that stood ripe on their own ground, and kg they brought in
     pub ripe: f32,
     pub cut: f32,
+    /// kg of their own crop that would have spared them food which took more work than the crop does
+    pub dear: f32,
     /// months in which more of the crop, or a fuller store, would have spared them hunger or long hours
     pub short: f32,
     pub empty: f32,
@@ -62,14 +61,6 @@ impl Hearth {
     fn shift(&mut self, x: usize, by: f32) {
         self.habit[x] = (self.habit[x] + by).clamp(-MOST, MOST);
     }
-    /// This year they would have needed so much more or less. A year of plenty does not make them forget a hard one:
-    /// they go by the most they ever needed, and that fades with the years.
-    fn remember(&mut self, x: usize, i: usize, more: f32, g: f32) {
-        let now = self.habit[x] + more;
-        let most = self.needed[i].map_or(now, |m| now.max(m - FADES));
-        self.needed[i] = Some(most);
-        self.shift(x, g * (most - self.habit[x]));
-    }
     /// The habits of a new hearth: those of the homes its people come from, not quite the same.
     pub fn take_habits(&mut self, o: &Hearth, part: f32, l: &mut Luck) {
         for x in 0..HABITS {
@@ -78,10 +69,6 @@ impl Hearth {
         }
         self.well = o.well;
         self.before = o.before;
-        for i in 0..2 {
-            // They tell each other of the hard years.
-            self.needed[i] = match (self.needed[i], o.needed[i]) { (Some(a), Some(b)) => Some(a.max(b)), (a, b) => a.or(b) };
-        }
     }
     /// How the month felt: well or worn, hungry or not, some time of one's own, fright.
     pub fn feels(&mut self, health: f32, free: f32, m: usize) {
@@ -133,19 +120,28 @@ impl World {
         if learn <= 0.0 {
             return;
         }
-        // What lay about unused was too much, what ran out was too little.
-        // Who used a quarter of it needed only a quarter. Who ran short does not know by how much, and wants somewhat more.
+        // What lay about unused was too much, what ran out was too little. They weigh in hours what either cost them,
+        // and next time lean a little to the side that hurt more: one hungry spring counts for several years of needless work.
         let g = (0.6 * learn * l.between(0.5, 1.5)).min(1.0);
-        let used = |part: f32| part.clamp(0.05, 1.0).ln();
-        // Whoever ran short without any crop can think of that too, if they know that seeds grow.
-        let left = if s.ripe > 20.0 { used(s.cut / s.ripe) } else { 0.0 };
-        if s.ripe > 20.0 || s.short > 0.0 && has(h.facts, F::SeedsGrow) {
-            h.remember(SOW, 0, 0.5 * (s.short / 3.0).min(1.0) + left, g);
+        let dearest = { let mut v = h.lean; v.sort_unstable_by(|a, b| b.total_cmp(a)); (v[0] + v[1] + v[2]) / 3.0 } * (1.5 - bold);
+        let lean = |short: bool, much: f32| { let c = (much / dearest.max(0.01)).min(1.0); if short { 1.0 - c } else { -c } };
+        let left = (s.ripe - s.cut).max(0.0);
+        if let Some(c) = h.crop {
+            // More on the field helps nobody who did not even bring in what stood there.
+            let short = (s.dear > left || s.short > 0.0) && left <= 0.15 * s.ripe;
+            if s.ripe > 20.0 || short {
+                // Dear food less the work of bringing in and readying their own: that is what one more basket would have spared.
+                h.shift(SOW, g * lean(short, c.sow / (1.0 - ((c.all - c.sow) / dearest.max(0.01)).min(0.9))));
+            }
         }
         if s.most > 0.3 {
-            // Who has gone hungry likes to have some left when the new food comes: bolder people less.
-            let spare = 1.5 - bold;
-            h.remember(STORE, 1, 0.5 * (s.empty / 2.0).min(1.0) + used(1.0 - (s.least - spare).max(0.0) / s.most), g);
+            let bring = h.crop.map_or(0.5, |c| c.all - c.sow);
+            if s.empty > 0.0 || s.dear.min(left) > 0.05 * s.cut.max(20.0) {
+                h.shift(STORE, g * lean(true, bring));
+            } else {
+                // What is left when the new food comes is not lost, only older.
+                h.shift(STORE, g * lean(false, 0.5 * bring) * (s.least / s.most).min(1.0));
+            }
         }
         // For most ways of living nobody can see at once what they bring. They are tried for a year.
         if let Some((x, step)) = h.trying.take() {

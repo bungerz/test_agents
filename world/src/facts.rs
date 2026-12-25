@@ -12,6 +12,7 @@ macro_rules! facts {
         #[derive(Clone, Copy, PartialEq, Eq, Debug)]
         pub enum F { $($n),* }
         pub const FACT_TEXT: &[&str] = &[$($text),*];
+        pub const FACT_NAMES: &[&str] = &[$(stringify!($n)),*];
     };
 }
 

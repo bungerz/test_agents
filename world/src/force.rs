@@ -47,6 +47,26 @@ pub(crate) const HEAP: u32 = 1 << 30;
 /// A taken animal is eaten at once.
 const EATEN: u32 = NOBODY - 1;
 
+/// What a death takes from those at home, in hours: half of what someone would still have worked in some thirty years
+/// (the other half feeds themselves). People in poor lands today turn down dangers as if a life counted for even more.
+const LIFE: f32 = 0.5 * 30.0 * 12.0 * 270.0;
+const WOUND: f32 = 60.0;
+/// Of so many wounds one kills. Most heal. With this, peoples without words to bind them lose about 5 in 1,000 a year, as measured ones do.
+const DEADLY: f32 = 0.04;
+/// How likely each one is wounded in a fight, on a side of so many homes that loses with this chance.
+/// In a big fight only some come to blows; the losing side runs.
+fn wounds(homes: usize, lose: f32) -> f32 {
+    (3.0 / homes.max(1) as f32).min(1.0).sqrt() * (0.06 + 0.2 * lose)
+}
+/// What going into such a fight weighs for each grown one, in hours. Everybody has seen or heard how fights end.
+fn peril(homes: usize, lose: f32) -> f32 {
+    0.7 * wounds(homes, lose) * (DEADLY * LIFE + WOUND)
+}
+/// Others come and want what is worth so many hours. Do they fight for it, or let it go?
+fn stands_firm(their_chance: f32, worth: f32, hands: f32, bold: f32) -> bool {
+    (1.0 - their_chance) * worth > hands * peril(1, their_chance) * (1.5 - bold)
+}
+
 impl World {
     /// The fullest heap of the groups this hearth is in, if it lies where the hearth lives.
     fn heap_by(&self, o: &Hearth) -> Option<u32> {
@@ -61,7 +81,7 @@ impl World {
                 self.pacts[g as usize].food[f] -= q;
                 let h = &mut self.hearths[to as usize];
                 h.food[f] += q;
-                r.won += q * h.dear[f];
+                r.won += h.load_worth(f, q);
                 kg -= q;
             }
         }
@@ -171,7 +191,7 @@ impl World {
             for f in 0..self.foods.len() {
                 if o.food[f] > 5.0 {
                     let kg = (o.food[f] * 0.4).min(h.hands * 15.0);
-                    think(kg * h.dear[f], 0.5, 0.5, Good::Food(f as u8), kg, NOBODY);
+                    think(h.load_worth(f, kg), 0.5, 0.5, Good::Food(f as u8), kg, NOBODY);
                 }
             }
             if let Some(g) = self.heap_by(&o) {
@@ -179,7 +199,7 @@ impl World {
                 if let Some(f) = (0..self.foods.len()).max_by(|&a, &b| (p.food[a] * h.dear[a]).partial_cmp(&(p.food[b] * h.dear[b])).unwrap()) {
                     let kg = (p.food[f] * 0.4).min(h.hands * 15.0);
                     // Many come and go there.
-                    think(kg * h.dear[f], 0.5, 0.4, Good::Food(f as u8), kg, HEAP + g);
+                    think(h.load_worth(f, kg), 0.5, 0.4, Good::Food(f as u8), kg, HEAP + g);
                 }
             }
             for &p in &self.fields_at[at] {
@@ -189,7 +209,7 @@ impl World {
                     let f = self.food_of[pt.stuff as usize];
                     let per = 1.0 / (pt.hand * q.reaping(q.ripe / q.ha)).max(0.1);
                     let kg = q.ripe.min(30.0 / per).min(h.hands * 30.0);
-                    think(kg * h.dear[f as usize], kg * per * (1.0 + q.fenced), 0.3 + 0.2 * q.fenced, Good::Food(f), kg, p);
+                    think(h.load_worth(f as usize, kg), kg * per * (1.0 + q.fenced), 0.3 + 0.2 * q.fenced, Good::Food(f), kg, p);
                     break;
                 }
             }
@@ -224,6 +244,7 @@ impl World {
         }
         self.log.now.taken += 1;
         self.log.now.taken_hours += moved.lost;
+        self.note_taking(0, slot, other, moved.lost);
         self.hearths[other as usize].hurt += 0.3 * moved.lost;
         self.hearths[slot as usize].loot += 0.3 * moved.won;
         if !l.chance(p) {
@@ -253,6 +274,16 @@ impl World {
         self.deeds.push(deed);
     }
 
+    /// For the record: how near do those stand to each other who take and who lose?
+    fn note_taking(&mut self, how: usize, doer: u32, from: u32, lost: f32) {
+        let (h, o) = (&self.hearths[doer as usize], &self.hearths[from as usize]);
+        let (a, b) = (self.all_pacts(h), self.all_pacts(o));
+        let both: Vec<u32> = a.iter().copied().filter(|x| b.contains(x)).collect();
+        let near = if both.iter().any(|&g| self.pacts[g as usize].rules.iter().any(|r| r.act == crate::pact::Do::Leave)) { 0 } else if !both.is_empty() { 1 } else if h.sq == o.sq { 2 } else { 3 };
+        self.log.takes[how][near][0] += 1.0;
+        self.log.takes[how][near][1] += lost as f64;
+    }
+
     /// Word gets round: those near think less of `about`, if they do not like them better than the one who tells.
     pub(crate) fn talk_about(&mut self, teller: u32, about: u32, fond: f32, trust: f32, l: &mut Luck) {
         let (sq, tid, aid, month) = (self.hearths[teller as usize].sq as usize, self.hearths[teller as usize].id, self.hearths[about as usize].id, self.month);
@@ -274,8 +305,10 @@ impl World {
         let m = self.month.rem_euclid(12) as usize;
         let mut h = std::mem::take(&mut self.hearths[to as usize]);
         let mut o = std::mem::take(&mut self.hearths[from as usize]);
-        let (won, lost) = (self.worth(&h, what, m), self.worth(&o, what, m));
-        let mut r = Moved { won: won * q, lost: lost * q };
+        let mut r = match what {
+            Good::Food(f) => Moved { won: h.load_worth(f as usize, q), lost: o.loss_worth(f as usize, q) },
+            _ => Moved { won: self.worth(&h, what, m) * q, lost: self.worth(&o, what, m) * q },
+        };
         match what {
             Good::Food(f) => {
                 let f = f as usize;
@@ -369,7 +402,7 @@ impl World {
                 }
             }
             for f in 0..self.foods.len() {
-                let v = h.dear[f];
+                let v = h.dear[f] * h.plenty();
                 let q = o.food[f].min(kg).min(left / v.max(1e-3));
                 put(v * q, q, Good::Food(f as u8), q);
             }
@@ -426,9 +459,7 @@ impl World {
         let won = l.chance(p);
         let mut hurt = [0.0, 0.0];
         for (side, list) in [a, b].into_iter().enumerate() {
-            // In a big fight only some come to blows; the losing side runs.
-            let few = (3.0 / list.len().max(1) as f32).min(1.0).sqrt();
-            let danger = few * (0.06 + 0.2 * if side == 0 { 1.0 - p } else { p } * if (side == 0) == won { 0.6 } else { 1.2 });
+            let danger = wounds(list.len(), if side == 0 { 1.0 - p } else { p }) * if (side == 0) == won { 0.7 } else { 1.3 };
             for &x in list {
                 for i in self.hearths[x as usize].who.clone() {
                     let (age, woman) = { let q = &self.people[i as usize]; ((self.month - q.born) / 12, q.woman) };
@@ -436,13 +467,13 @@ impl World {
                         continue;
                     }
                     // Most wounds heal. With this, peoples without words to bind them lose about 5 in 1,000 a year, as measured ones do.
-                    if l.chance(0.04) {
-                        hurt[side] += 400.0;
+                    if l.chance(DEADLY) {
+                        hurt[side] += LIFE;
                         self.log.now.killed += 1;
                         self.log.now.died += 1;
                         self.gone(i);
                     } else {
-                        hurt[side] += 60.0;
+                        hurt[side] += WOUND;
                         let q = &mut self.people[i as usize];
                         q.health = (q.health - 0.35).max(0.05);
                     }
@@ -499,11 +530,18 @@ impl World {
         let o = &self.hearths[t as usize];
         let load = 25.0 * hands;
         let food: f32 = o.food.iter().sum::<f32>().max(1.0);
-        let worth = (0..self.foods.len()).map(|f| o.food[f] * h.dear[f]).sum::<f32>() * (load / food).min(1.0) + o.herd.iter().map(|s| s.n * self.worth(h, Good::Beast(s.kind), 0).max(5.0)).sum::<f32>();
+        let part = (load / food).min(1.0);
+        // Each of the band gets a share of it, and thinks of what that share is worth on top of what lies at home.
+        let share = part / band.len() as f32;
+        let kcal: f32 = (0..self.foods.len()).map(|f| o.food[f] * h.ready.get(f).map_or(0.0, |r| r.kcal)).sum::<f32>() * share;
+        let worth = (0..self.foods.len()).map(|f| o.food[f] * h.dear[f]).sum::<f32>() * part * h.plenty_with(kcal) + o.herd.iter().map(|s| s.n * self.worth(h, Good::Beast(s.kind), 0).max(5.0)).sum::<f32>();
         let heap = self.heap_by(o);
-        let common = heap.map_or(0.0, |g| { let p = &self.pacts[g as usize]; let all: f32 = p.food.iter().sum(); (0..self.foods.len()).map(|f| p.food[f] * h.dear[f]).sum::<f32>() * (load / all.max(1.0)).min(1.0) });
+        let common = heap.map_or(0.0, |g| { let p = &self.pacts[g as usize]; let all: f32 = p.food.iter().sum(); (0..self.foods.len()).map(|f| p.food[f] * h.dear[f]).sum::<f32>() * (load / all.max(1.0)).min(1.0) * h.plenty() });
         let worth = worth.max(common);
-        let cost = 6.0 * hands + 25.0 * hands * (1.0 - p) * (1.5 - bold) + self.pact_dread(h, o) * 0.8;
+        // Will it come to blows? They put themselves in the others' place. Some of them may not come back.
+        let theirs_to_lose = worth.max(common);
+        let fight = if stands_firm(p, theirs_to_lose, o.hands, 0.5) { 0.9 } else { 0.15 };
+        let cost = 6.0 * hands + fight * hands * peril(band.len(), 1.0 - p) * (1.5 - bold) + self.pact_dread(h, o) * 0.8;
         let need = if h.fed < 0.95 { 1.6 } else { 1.0 - 0.5 * h.spare.clamp(0.0, 1.0) };
         if p * worth * h.raid * need * h.way_of(crate::habits::TAKE) < cost * 1.2 + 20.0 {
             return;
@@ -511,7 +549,7 @@ impl World {
         self.log.now.raids += 1;
         let month = self.month;
         let (hid, oid) = (h.id, o.id);
-        let gives_in = p > 0.45 + 0.4 * self.boldest(o);
+        let gives_in = !stands_firm(p, theirs_to_lose, o.hands, self.boldest(o));
         let mut hurt = 0.0;
         let won = if gives_in { true } else {
             let foes: Vec<u32> = std::iter::once(t).chain(self.helpers(t, slot, false).iter().map(|x| x.0)).collect();
@@ -536,6 +574,7 @@ impl World {
             }
         }
         self.log.now.raid_hours += got.lost;
+        self.note_taking(1, slot, t, got.lost);
         for &x in &band {
             let id = self.hearths[x as usize].id;
             if self.hearths[t as usize].alive && self.hearths[x as usize].alive {

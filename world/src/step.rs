@@ -48,6 +48,17 @@ impl Default for Traces {
     }
 }
 
+impl Hearth {
+    /// Remembers what was fetched from outside with more work than the same food from a field takes.
+    fn count_dear(&mut self, b: &Bite, kg: f32) {
+        if let Some(c) = self.crop {
+            if b.kind < 2 && b.cost > 1.1 * c.all {
+                self.seen.dear += kg * b.kcal / c.kcal;
+            }
+        }
+    }
+}
+
 impl World {
     pub fn step(&mut self) {
         let clock = std::time::Instant::now();
@@ -92,6 +103,7 @@ impl World {
         }
         self.log.time[1] += clock.elapsed().as_secs_f64();
         let clock = std::time::Instant::now();
+        self.what_is_about();
         for &i in &order {
             if self.hearths[i as usize].alive {
                 self.meet(i);
@@ -499,17 +511,21 @@ impl World {
         // What a food is worth later in the year: the dearest month it could be kept for.
         let closed = h.gear.iter().map(|i| { let c = &self.n.t.get(i.d).can; if c.closed > 0.5 || c.dry > 0.0 && c.kg < 60.0 { c.dry * i.n } else { 0.0 } }).sum::<f32>();
         let mice = if closed > 50.0 * h.mouths { crate::deal::MICE_CLOSED } else { crate::deal::MICE };
+        // What lies there already will serve in the dearest months. One more basket is for the dearest month that is left,
+        // and who has enough until next year has no use for it.
+        let served = h.months_of_food() as usize;
         let later = |keeps: f32, ready: f32, h: &Hearth| -> f32 {
-            if !plans_ahead {
+            if !plans_ahead || served >= 11 {
                 return 0.0;
             }
             let s = (-1.0 / keeps.max(0.1)).exp() * mice * (1.0 - h.robbed).max(0.3);
-            let (mut best, mut x) = (0.0f32, 1.0f32);
-            for j in 1..12 {
+            let mut x = 1.0f32;
+            let mut dear: [f32; 11] = std::array::from_fn(|j| {
                 x *= s;
-                best = best.max(h.lean[(m + j) % 12] * x);
-            }
-            (best - ready).max(0.0)
+                h.lean[(m + 1 + j) % 12] * x
+            });
+            dear.sort_unstable_by(|a, b| b.total_cmp(a));
+            (dear[served] - ready).max(0.0)
         };
         let bitten = |cost: f32| cost.is_finite() && cost < 12.0;
         // Where others keep what grows for themselves, it takes nerve to help oneself.
@@ -639,6 +655,7 @@ impl World {
                 if b.kind < 2 && self.kept_from(h, b.sq as usize, 0) != NOBODY {
                     crossed.push((b.sq as u16, kg * b.take));
                 }
+                h.count_dear(&b, taken);
                 got += taken * b.kcal;
                 if b.kind < 3 {
                     self.log.bring(if b.kind == 2 { self.patches[b.idx as usize].line.kind as usize } else { b.idx as usize }, b.kind as usize, taken * b.kcal);
@@ -690,6 +707,7 @@ impl World {
                 if b.kind < 2 && self.kept_from(h, b.sq as usize, 0) != NOBODY {
                     crossed.push((b.sq as u16, kg * b.take));
                 }
+                h.count_dear(&b, taken);
                 h.lay_by(b.food as usize, taken, (b.kind == 2) as i32 as f32);
                 in_store += taken * b.kcal;
                 self.log.bring(if b.kind == 2 { self.patches[b.idx as usize].line.kind as usize } else { b.idx as usize }, b.kind as usize, taken * b.kcal);
@@ -719,6 +737,7 @@ impl World {
             }
         }
         self.log.eaten += got.min(wanted) as f64;
+        self.log.flow[0] += got.min(wanted) as f64;
         if home[0] + home[1] > 0.0 {
             h.wild += (home[0] / (home[0] + home[1]) - h.wild) / 12.0;
         }
@@ -773,7 +792,9 @@ impl World {
         for f in 0..self.foods.len() {
             if h.food[f] > 0.0 {
                 let keeps = k.food(self.foods[f]).keeps * if has(h.facts, F::DryKeeps) { 1.0 } else { 0.3 };
+                let was = h.food[f];
                 h.food[f] *= (-1.0 / keeps.max(0.1)).exp() * mice;
+                self.log.flow[1] += ((was - h.food[f]) * h.ready[f].kcal) as f64;
                 if h.food[f] < 0.05 {
                     h.food[f] = 0.0;
                 }
@@ -819,6 +840,7 @@ impl World {
     /// Really takes it from nature. Returns the kg brought home.
     fn take_bite(&mut self, h: &mut Hearth, b: &Bite, kg: f32, l: &mut Luck, tr: &mut Traces) -> f32 {
         let hours = kg * b.take;
+        self.log.flow[4 + b.kind as usize] += (kg * b.kcal) as f64;
         match b.kind {
             0 => {
                 let _ = hours;
@@ -902,6 +924,7 @@ impl World {
         let want = self.patches_wanted(h, kind as usize, kcal) * PATCH_HA * self.k.plants[kind as usize].seed * 1.1;
         let aside = (want - h.seed[kind as usize]).clamp(0.0, got * 0.5);
         self.put_aside(h, kind as usize, aside, big, hold);
+        self.log.flow[2] += (aside * h.ready[food as usize].kcal) as f64;
         got - aside
     }
     /// Seed of this sort goes to the rest of the seed.
@@ -947,6 +970,7 @@ impl World {
                             let q = (seed - h.seed[j]).min(h.food[f] * 0.5);
                             h.food[f] -= q;
                             h.seed[j] += q;
+                            self.log.flow[2] += (q * h.ready[f].kcal) as f64;
                         }
                     }
                     if h.seed[j] < seed * 0.6 {
@@ -1227,12 +1251,12 @@ impl World {
             }
             // Parts that come from others are fetched first.
             let mut hours = hours;
-            let parts: Vec<(DesignId, f32)> = if self.knobs.deals { h.plan.parts.iter().filter(|p| p.0 == w.d).map(|p| (p.1, p.2 * missing)).collect() } else { vec![] };
+            let parts = if self.knobs.deals { self.leaves(h, w.d, (missing - share * missing.min(1.0)).max(0.0), false) } else { vec![] };
             if !parts.is_empty() {
                 let mut ok = true;
                 for (d, q) in parts {
                     let have = if d == w.d { 0.0 } else { h.has(d) };
-                    if have >= q {
+                    if have >= q * 0.99 {
                         continue;
                     }
                     let q = if self.n.t.is_bulk(d) { q - have } else { (q - have).ceil() };
@@ -1340,12 +1364,17 @@ impl World {
                     tr.used[Task::Chop as usize] += q / h.speed[Task::Chop as usize];
                     tr.craft[FELL] += q / h.speed[Task::Chop as usize];
                 } else {
-                    self.dig_out(h.sq, d, q);
+                    if let Some(i) = self.from_beasts(d) {
+                        h.game[i] = (h.game[i] - q).max(0.0);
+                    } else {
+                        self.dig_out(h.sq, d, q);
+                    }
                 }
                 continue;
             };
             let x = h.plan.cost[i];
             if x.idea == BOUGHT {
+                self.log.nothing += ((q - h.has(d)).max(0.0) * self.n.t.get(d).can.kg) as f64;
                 h.take_gear(d, q);
                 continue;
             }
@@ -1421,7 +1450,7 @@ impl World {
         let more: Vec<(DesignId, f32)> = h.gear.iter().filter(|i| i.n < 0.0 && !self.n.t.is_bulk(i.d)).map(|i| (i.d, -i.n)).collect();
         for (d, n) in more {
             let c = h.cost_of(d);
-            if c < FAR {
+            if c < FAR && self.all_there(h, d, n) {
                 let can = (*left / c.max(1e-3)).min(n);
                 *left -= can * c;
                 self.made_by(h, d, can, tr);
@@ -2088,7 +2117,7 @@ impl World {
             }
             used.clear();
             for g in &h.gear {
-                self.ideas_behind(h, g.d, &mut used);
+                self.ideas_behind(h, g.d, None, &mut used);
             }
             for &i in &used {
                 self.ideas.list[i as usize].users += 1;
@@ -2134,9 +2163,12 @@ impl World {
     }
 
     /// All ways that went into a thing, as this hearth would make it.
-    pub fn ideas_behind(&self, h: &Hearth, d: DesignId, out: &mut std::collections::HashSet<IdeaId>) {
+    pub fn ideas_behind(&self, h: &Hearth, d: DesignId, but: Option<&Hearth>, out: &mut std::collections::HashSet<IdeaId>) {
         let mut todo = vec![d];
         while let Some(d) = todo.pop() {
+            if but.map_or(false, |b| b.makes(d)) {
+                continue;
+            }
             let Ok(i) = h.plan.cost.binary_search_by_key(&d, |m| m.d) else { continue };
             let x = &h.plan.cost[i];
             if x.idea == BOUGHT || !out.insert(x.idea) {

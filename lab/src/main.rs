@@ -1,5 +1,6 @@
 mod kept;
 mod many;
+mod remove;
 
 use trials::plan::*;
 use trials::stairs::*;
@@ -48,6 +49,8 @@ fn main() {
     match what.as_str() {
         "run" => run(),
         "many" => many::many(),
+        "climb" => many::climb(),
+        "remove" => remove::remove(),
         "bodies" => bodies(),
         "same" => same(),
         "reach" => reach(),
@@ -71,9 +74,13 @@ fn main() {
         "wander" => wander(),
         "cattle" => cattle(),
         "falls" => falls(),
+        "fare" => fare(),
+        "taking" => taking(),
         "lessons" => lessons(),
         "balance" => balance(),
         "spread" => spread(),
+        "stuck" => stuck(),
+        "most" => most(),
         "kept" => kept::kept(),
         "record" => many::record(),
         "lost" => lost(),
@@ -226,7 +233,7 @@ fn crafts(w: &world::world::World) {
     let mut top: Vec<&world::people::Hearth> = w.alive().collect();
     top.sort_by(|a, b| share(b).partial_cmp(&share(a)).unwrap());
     let say = |h: &world::people::Hearth| {
-        let p = h.passed.iter().max_by(|a, b| (a.often * a.worth).partial_cmp(&(b.often * b.worth)).unwrap());
+        let p = h.passed.iter().max_by(|a, b| (a.often * a.brings).partial_cmp(&(b.often * b.brings)).unwrap());
         format!("{:.0}% ({})", 100.0 * share(h), p.map_or("work".into(), |p| format!("{:.0} x {}", p.often, w.n.name(p.d))))
     };
     println!("      year {}: {:.1}% of all food is given for work or things; hearths that get more than a tenth of their food so {:.1}%, a quarter {:.1}%, half {:.1}%; most: {}", w.month / 12, 100.0 * kcal, over(0.1), over(0.25), over(0.5), top.iter().take(4).map(|h| say(h)).collect::<Vec<_>>().join(", "));
@@ -1225,6 +1232,8 @@ fn lessons() {
     }
     let q = |v: &mut Vec<f32>| { v.sort_by(f32::total_cmp); let n = v.len().max(1); [0.1, 0.25, 0.5, 0.75, 0.9].map(|p| v.get((p * n as f32) as usize).copied().unwrap_or(-1.0)) };
     println!("{} homes looked at their year; {:.0}% had a crop. A tenth below, a quarter below, middle, a quarter above, a tenth above:", all.len(), 100.0 * all.iter().filter(|x| x[0] >= 0.0).count() as f32 / all.len().max(1) as f32);
+    let f = w.log.flow;
+    println!("for each kcal eaten: gathered {:.2}, hunted {:.2}, reaped {:.2}, out of the store {:.2}; rotted {:.2}, put aside for seed {:.2}; given to others who asked {:.2}, given as pay {:.2}", f[4] / f[0], f[5] / f[0], f[6] / f[0], f[7] / f[0], f[1] / f[0], f[2] / f[0], f[3] / f[0], f[8] / f[0]);
     for (i, n) in ["share of the crop brought in", "months short", "months with an empty store", "least months of food in store", "most months of food in store", "habit of sowing", "habit of storing"].iter().enumerate() {
         let mut v: Vec<f32> = all.iter().map(|x| x[i]).filter(|x| *x >= 0.0).collect();
         println!("  {n:<32} {}", q(&mut v).map(|x| format!("{x:>6.2}")).join(" "));
@@ -1469,4 +1478,165 @@ fn falls() {
         stay.sort_by(f32::total_cmp);
         println!("  {:>5.1}% {k} (had food for {:.1} months; the middle one's habit of staying {:.2}; a month of store seems worth {:.2} hours for 1,000 kcal)", 100.0 * c as f32 / n as f32, f / c as f32, stay[stay.len() / 2], worth / c as f32);
     }
+}
+
+/// Where homes think their food comes from best, and what holds back what they sow.
+fn fare() {
+    use world::plan::Src;
+    use world::people::From;
+    let file = std::env::args().skip_while(|a| a != "--load").nth(1).expect("--load FILE");
+    let mut w = world::world::World::load(&file).unwrap();
+    let homes: Vec<u32> = (0..w.hearths.len() as u32).filter(|&i| w.hearths[i as usize].alive && w.hearths[i as usize].mouths > 2.0).step_by(7).collect();
+    let kind = |f: From| match f { From::Part(_) => 0, From::Beast(_) => 1, From::Field(_) => 2, From::Kept(_) => 3, From::Others => 4 };
+    let names = ["gathering", "hunting", "fields", "kept animals", "others"];
+    let mut sum = [[0.0f64; 4]; 5];
+    let (mut need, mut lim) = (0.0f64, vec![]);
+    let mut shown = 0;
+    for &i in &homes {
+        let src: Vec<Src> = w.sources(i);
+        let h = &w.hearths[i as usize];
+        let n = 66_000.0 * h.mouths.max(0.5);
+        need += n as f64 * 12.0;
+        let mut open = [n; 12];
+        let mut first: Option<f32> = None;
+        for s in &src {
+            let (mut left, mut got) = (s.most, 0.0);
+            for m in 0..s.months {
+                let m = ((s.start + m) % 12) as usize;
+                let g = open[m].min(left);
+                open[m] -= g;
+                left -= g;
+                got += g;
+            }
+            let x = &mut sum[kind(s.from)];
+            x[0] += got as f64;
+            x[1] += (got / s.rate) as f64;
+            x[2] += s.most.min(n * 12.0) as f64;
+            if kind(s.from) == 2 && first.is_none() {
+                first = Some(s.rate);
+                lim.push([s.rate, s.most / (n * 12.0), got / (n * 12.0), h.safe, h.way_of(world::habits::SOW), h.speed[world::things::Task::Dig as usize], s.months as f32]);
+            }
+        }
+        if shown < arg("--show", 4.0) as i32 {
+            shown += 1;
+            println!("home of {:.1} mouths, {:.1} hands, food for {:.1} months, sows {:.2} of its plan, safe {:.2}", h.mouths, h.hands, h.months_of_food(), h.way_of(world::habits::SOW), h.safe);
+            for s in src.iter().take(14) {
+                println!("    {:?}: {:.0} kcal an hour, at most {:.0}% of a year's food, from month {} for {}", s.from, s.rate, 100.0 * s.most / (n * 12.0), s.start, s.months);
+            }
+        }
+    }
+    println!("year {}, {} homes looked at. Their own plan for a year:", w.month / 12, homes.len());
+    for (x, n) in sum.iter().zip(names) {
+        println!("  {n:>13}: {:>5.1}% of the food, {:>6.0} kcal an hour on average, could be up to {:>5.0}%", 100.0 * x[0] / need, x[0] / x[1].max(1.0), 100.0 * x[2] / need);
+    }
+    println!("the best thing to sow, for homes that know of any ({} of {}); a tenth below, middle, a tenth above:", lim.len(), homes.len());
+    for (k, n) in ["kcal an hour", "at most, share of a year's food", "planned, share of a year's food", "share of a crop they expect to keep", "habit of sowing", "speed of digging", "months it keeps"].iter().enumerate() {
+        let mut v: Vec<f32> = lim.iter().map(|x| x[k]).collect();
+        v.sort_by(f32::total_cmp);
+        if !v.is_empty() {
+            println!("  {n:>36}: {:>8.2} {:>8.2} {:>8.2}", v[v.len() / 10], v[v.len() / 2], v[v.len() * 9 / 10]);
+        }
+    }
+}
+
+/// Who takes from whom, and what it costs those who lose.
+fn taking() {
+    let file = std::env::args().skip_while(|a| a != "--load").nth(1).expect("--load FILE");
+    let mut w = world::world::World::load(&file).unwrap();
+    let years = arg("--years", 2.0) as i32;
+    w.log.takes = Default::default();
+    let (mut homes, mut work) = (0.0f64, 0.0f64);
+    for _ in 0..12 * years {
+        w.step();
+        for h in w.alive() {
+            homes += 1.0 / 12.0;
+            work += (h.hands * 270.0 * (1.0 - h.spare)) as f64;
+        }
+    }
+    let all: f64 = w.log.takes.iter().flatten().map(|x| x[1]).sum();
+    println!("year {}, {:.0} homes. In a year each home loses {:.0} hours' worth to others, {:.1}% of all its work", w.month / 12, homes / years as f64, all / homes, 100.0 * all / work);
+    let who = ["the same group, which agreed to leave each other's things alone", "the same group, without such words", "neighbours", "people from further off"];
+    for (how, x) in w.log.takes.iter().enumerate() {
+        println!("{}", ["in passing", "openly, by a band"][how]);
+        for (n, y) in x.iter().enumerate() {
+            println!("  {:>5.2} times a year for each home, {:>4.0} hours each time, {:>5.1}% of all losses: by {}", y[0] / homes, y[1] / y[0].max(1.0), 100.0 * y[1] / all, who[n]);
+        }
+    }
+    let (mut g, mut n) = ([0.0f32; 4], [0.0f32; 2]);
+    for h in w.alive() {
+        let safe = w.all_pacts(h).iter().any(|&p| w.pacts[p as usize].rules.iter().any(|r| r.act == world::pact::Do::Leave)) as usize;
+        n[safe] += 1.0;
+        g[safe] += h.robbed;
+        g[2 + safe] += h.months_of_food();
+    }
+    println!("homes in a group that agreed to leave things alone: {:.0}%. Share of the store lost each month: {:.3} for them, {:.3} for the others; food in store: {:.1} and {:.1} months", 100.0 * n[1] / (n[0] + n[1]), g[1] / n[1].max(1.0), g[0] / n[0].max(1.0), g[3] / n[1].max(1.0), g[2] / n[0].max(1.0));
+    let fear: Vec<f32> = { let mut v: Vec<f32> = w.alive().map(|h| h.fear).collect(); v.sort_by(f32::total_cmp); v };
+    println!("hours of trouble they expect for each hour's worth they are seen taking: a tenth below {:.2}, middle {:.2}, a tenth above {:.2}", fear[fear.len() / 10], fear[fear.len() / 2], fear[fear.len() * 9 / 10]);
+}
+
+/// One useful thing (the n-th most useful, --top N): follows for some years those who live next to one and would gain by it.
+fn stuck() {
+    use std::collections::{BTreeMap, HashSet};
+    let file = std::env::args().skip_while(|a| a != "--load").nth(1).expect("--load FILE");
+    let mut w = world::world::World::load(&file).unwrap();
+    let homes: Vec<u32> = (0..w.hearths.len() as u32).filter(|&i| w.hearths[i as usize].alive).collect();
+    let mut have: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+    for &i in &homes {
+        for g in w.hearths[i as usize].gear.iter().filter(|g| g.n >= 0.34) {
+            have.entry(g.d).or_default().push(i);
+        }
+    }
+    let ask: Vec<u32> = homes.iter().step_by((homes.len() / 60).max(1)).copied().collect();
+    let mut v: Vec<(f32, u32, f32)> = vec![];
+    for (&d, who) in have.iter().filter(|x| x.1.len() >= 3 && x.1.len() < homes.len() / 20) {
+        let _ = who;
+        let Some((cost, _)) = makes(&w, &homes, d) else { continue };
+        if cost < 1000.0 {
+            v.push((ask.iter().map(|&i| w.worth_to(i, d, cost * 1.2).max(0.0)).sum::<f32>() / ask.len() as f32, d, cost));
+        }
+    }
+    v.sort_by(|a, b| b.0.total_cmp(&a.0));
+    for n in 0..arg("--top", 3.0) as usize {
+        let (_, d, cost) = v[n];
+        println!("{}", w.n.name(d).chars().take(200).collect::<String>());
+        let c = w.n.t.get(d).can;
+        println!("  {:.0} kg, life {:.0}, lasts {:.0} months; costs the best maker {cost:.0} h", c.kg, c.life, w.n.t.months(d));
+        let sp = world::things::speeds(&c, world::facts::ALL_FACTS, &world::things::Power { beasts: 1.0, water: 1.0, wind: 1.0 }, true);
+        let use_: Vec<usize> = (0..world::things::TASKS).filter(|&t| sp[t] > world::things::HANDS[t] * 1.5).collect();
+        for &t in &use_ { println!("  {:?}: {:.2} an hour, hands {:.2}", world::things::ALL_TASKS[t], sp[t], world::things::HANDS[t]); }
+        let who = have[&d].clone();
+        let places: HashSet<u16> = who.iter().map(|&i| w.hearths[i as usize].sq).collect();
+        let mut shown = 0;
+        for &i in &homes {
+            let h = &w.hearths[i as usize];
+            if !places.contains(&h.sq) || who.contains(&i) { continue; }
+            let g = w.worth_to(i, d, cost * 1.2);
+            let h = &w.hearths[i as usize];
+            if g < 10.0 { continue; }
+            let owners = who.iter().filter(|&&o| w.hearths[o as usize].sq == h.sq).count();
+            let makers = homes.iter().filter(|&&o| w.hearths[o as usize].sq == h.sq && w.hearths[o as usize].makes(d)).count();
+            let wish = h.plan.wish.iter().find(|x| x.d == d).map(|x| (x.gain, x.cost));
+            let t = use_.first().copied().unwrap_or(0);
+            println!("    home {i} at {}: gains {g:.0} h; {owners} owners and {makers} makers here of {}; makes {} cost {:.0} bought-able {}; wish {:?}; doing {:?}; load {:.0} speed {:.2} own tool gives {:.2}, food {:.1} months, free {:.2}, after {:?}", h.sq, w.here[h.sq as usize].len(), h.makes(d), h.cost_of(d).min(99999.0), h.plan.cost.iter().any(|m| m.d == d && m.idea == world::plan::BOUGHT), wish, h.doing.map(|x| (x.0 == d, x.1)), h.load[t], h.speed[t], 1.0 / h.plan.each[t].max(1e-9), h.months_of_food(), h.spare, h.after.map(|a| a.d == d));
+            shown += 1;
+            if shown >= arg("--show", 12.0) as usize { break; }
+        }
+    }
+}
+
+/// Who has absurdly much of something? A look for mistakes in the bookkeeping.
+fn most() {
+    let file = std::env::args().skip_while(|a| a != "--load").nth(1).expect("--load FILE");
+    let mut w = world::world::World::load(&file).unwrap();
+    for _ in 0..arg("--months", 1.0) as i32 { w.step(); }
+    let top = |mut v: Vec<(f32, String)>, n: &str| { v.sort_by(|a, b| b.0.total_cmp(&a.0)); println!("{n}: {}", v.iter().take(5).map(|x| format!("{:.1} ({})", x.0, x.1)).collect::<Vec<_>>().join(", ")); };
+    top(w.alive().map(|h| (h.months_of_food(), format!("home {}", h.id))).collect(), "months of food");
+    top(w.alive().map(|h| (h.dear.iter().copied().fold(0.0, f32::max), format!("home {}", h.id))).collect(), "hours for 1 kg of food");
+    top(w.alive().flat_map(|h| h.gear.iter().map(|g| (g.n, format!("home {} {}", h.id, w.n.name(g.d).chars().take(60).collect::<String>()))).collect::<Vec<_>>()).collect(), "things of one kind");
+    top(w.alive().flat_map(|h| h.herd.iter().map(|g| (g.n, format!("home {} {}", h.id, g.kind))).collect::<Vec<_>>()).collect(), "animals of one kind");
+    top(w.alive().flat_map(|h| h.passed.iter().map(|g| (g.brings, format!("home {} {}", h.id, w.n.name(g.d).chars().take(60).collect::<String>()))).collect::<Vec<_>>()).collect(), "what things bring, 1,000 kcal");
+    top(w.alive().flat_map(|h| h.plan.wish.iter().map(|g| (g.gain, format!("home {} cost {:.0} {}", h.id, g.cost, w.n.name(g.d).chars().take(60).collect::<String>()))).collect::<Vec<_>>()).collect(), "gain hoped from a wish, hours a month");
+    top(w.alive().map(|h| (h.sold_food / 66_000.0 / h.mouths.max(0.5), format!("home {} got {:.0}", h.id, h.got_food / 66_000.0 / h.mouths.max(0.5)))).collect(), "months of food given away in a year");
+    println!("used up without being there: {:.0} kg", w.log.nothing);
+    top(w.alive().map(|h| (h.seed.iter().sum::<f32>(), format!("home {}", h.id))).collect(), "kg of seed");
 }
