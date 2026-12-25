@@ -170,7 +170,9 @@ With sticks in the world, 53 to 83% of homes chop with a handled tool in the yea
 |---|---|
 | Tests (18) | passed |
 | Scenes, 20 fresh maps (1401 to 1420) | **not passed**: theft answered or fallen to a third in 13 of 20, needed 15. Sharing 20 of 20, no sharing when all are hungry 17 of 20, robbers rewarded 0 of 20. The version before gives exactly the same on these maps, so it is not the repair: over the last 60 fresh maps it was 45, just at the mark |
-| Mind (mixed-up Earth, words) | not finished yet when this was written |
+| Mixed-up Earth, 16 fresh maps (1421 to 1430, 1441 to 1446) | **passed**: 79% as far as on the real Earth (between 70 and 91%), needed 70% |
+| Words of their own, same maps | **not passed**: 97%, needed 110%. They do not help here at all |
+| Looking for reasons, same maps (no mark was set) | **it harms**: without it tools are 18% better (12.5 against 14.7), and that is not luck (about 1 in 5,000). On the 24 maps before the difference was 2%, in the same direction. What I know about why: [results/round-03/reasons](../results/round-03/reasons/README.md) |
 | Planted cause, speed, large groups, gatherers for 1,000 years | not done with this version |
 
 ## Maps used so far

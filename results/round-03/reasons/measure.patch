@@ -1,0 +1,103 @@
+diff --git a/people/src/craft.rs b/people/src/craft.rs
+index 95efd62..7d3fe45 100644
+--- a/people/src/craft.rs
++++ b/people/src/craft.rs
+@@ -35,6 +35,8 @@ pub struct Place {
+ }
+ pub const GAME: [&str; 5] = ["hide", "bone", "sinew", "horn", "fat"];
+ pub const NEVER: f32 = 1e9;
++pub static PLAY: std::sync::LazyLock<f32> = std::sync::LazyLock::new(|| std::env::var("PLAY").map_or(0.0, |x| x.parse().unwrap()));
++pub static ODD: std::sync::LazyLock<f32> = std::sync::LazyLock::new(|| std::env::var("ODD").map_or(0.5, |x| x.parse().unwrap()));
+ 
+ pub fn place(s: &Shared, sq: &Square, i: usize) -> Place {
+     let (n, land, k) = (&s.nature, &s.land, &s.kinds);
+@@ -458,11 +460,12 @@ pub fn try_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, l:
+         let look: Vec<f32> = hand.iter().map(|&d| if s.opts.ideas && d != NONE { guess(&h.ideas, u as u8, s.nature.t.bits[d as usize]) } else { 0.0 }).collect();
+         let top = h.know.iter().filter_map(|k| match k.way { Way::Use(x, d) if x as usize == u => Some((d, k.v[0])), _ => None }).max_by(|a, b| a.1.partial_cmp(&b.1).unwrap()).map(|x| x.0);
+         let mut best: Option<(f32, Try)> = None;
++        let play = *PLAY > 0.0 && l.chance(*PLAY);
+         for _ in 0..s.opts.thoughts {
+             let Some(t) = think_of(s, h, u, &hand, &look, &makes, &burns, top, l) else { continue };
+             if makes.iter().any(|k| k.way == Way::Make(t)) { continue; }
+             // Will anything come of it? And would it be any good?
+-            let g = if s.opts.ideas { guess(&h.ideas, about_act(t.act), before(s, &t)).clamp(-1.5, 1.5) * 1.5 + guess(&h.ideas, u as u8, expected(s, &t)).clamp(-3.0, 6.0) * 0.5 } else { 0.0 } + 0.5 * l.bell();
++            let g = if s.opts.ideas && !play { guess(&h.ideas, about_act(t.act), before(s, &t)).clamp(-1.5, 1.5) * 1.5 + guess(&h.ideas, u as u8, expected(s, &t)).clamp(-3.0, 6.0) * 0.5 } else { 0.0 } + *ODD * l.bell();
+             if best.map_or(true, |b| g > b.0) { best = Some((g, t)); }
+         }
+         let Some((_, t)) = best else { continue };
+diff --git a/people/src/home.rs b/people/src/home.rs
+index c897b35..4c00c90 100644
+--- a/people/src/home.rs
++++ b/people/src/home.rs
+@@ -173,7 +173,7 @@ impl Home {
+     pub fn forget(&mut self, now: i32) {
+         // What turned out to make no difference is not kept in mind.
+         if self.ideas.len() > 20 { self.ideas.retain(|i| i.sign == 0 || i.w.abs() > 0.12 || i.n < 6); }
+-        while self.full() > crate::mind::HEAD {
++        while self.full() > *crate::mind::HEAD {
+             let worth = |k: &Known| (k.good + 0.02) / (1.0 + (now - k.last) as f32 * 0.15) + if now - k.since < 12 { 0.3 } else { 0.0 };
+             let a = self.know.iter().enumerate().map(|(i, k)| (i, worth(k))).min_by(|a, b| a.1.partial_cmp(&b.1).unwrap());
+             let useful = |i: &Idea| i.w.abs().min(2.0) * 0.3 * (i.n as f32 / 5.0).min(1.0) / (1.0 + (now - i.last) as f32 * 0.06) + if now - i.last < 6 { 0.05 } else { 0.0 };
+diff --git a/people/src/live.rs b/people/src/live.rs
+index 8888b32..f88e4c9 100644
+--- a/people/src/live.rs
++++ b/people/src/live.rs
+@@ -153,7 +153,7 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
+         let x = l.below(s.kinds.parts.len() + s.kinds.beasts.len());
+         let src = if x < s.kinds.parts.len() { Src::Part(x as u8) } else { Src::Beast((x - s.kinds.parts.len()) as u8) };
+         let food = match src { Src::Part(p) => s.kinds.food(s.kinds.parts[p as usize].stuff).cooked > 0.0, _ => true };
+-        if food && h.knows(&Way::Get(src)).is_none() && h.full() < HEAD {
++        if food && h.knows(&Way::Get(src)).is_none() && h.full() < *HEAD {
+             h.know.push(Known::new(Way::Get(src), 100.0, s.now));
+             list[n] = (100.0, match src { Src::Part(p) => From::Part(p as usize), Src::Beast(b) => From::Beast(b as usize) }, h.know.len() as u8 - 1);
+             list.swap(0, n);
+diff --git a/people/src/mind.rs b/people/src/mind.rs
+index eb8e220..901d11a 100644
+--- a/people/src/mind.rs
++++ b/people/src/mind.rs
+@@ -10,7 +10,7 @@ use nature::things::DesignId;
+ use serde::{Deserialize, Serialize};
+ 
+ /// How many things a home can keep in mind.
+-pub const HEAD: usize = 160;
++pub static HEAD: std::sync::LazyLock<usize> = std::sync::LazyLock::new(|| std::env::var("ROOM").map_or(160, |x| x.parse().unwrap()));
+ 
+ /// "What is like this gives more (or less) of that than one would think." `sign`: one bit is something seen or felt,
+ /// several bits are a word somebody made up.
+diff --git a/run/src/bin/heads.rs b/run/src/bin/heads.rs
+new file mode 100644
+index 0000000..4944f92
+--- /dev/null
++++ b/run/src/bin/heads.rs
+@@ -0,0 +1,31 @@
++use people::world::{Opts, World};
++use nature::senses::{without, USES};
++fn main() {
++    let a: Vec<String> = std::env::args().collect();
++    let g = |i: usize, d: u64| a.get(i).map_or(d, |x| x.parse().unwrap());
++    let (seed, years, words, size, bands) = (g(1, 5), g(2, 300), g(3, 1), g(4, 24) as usize, g(5, 16) as usize);
++    rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap().install(|| {
++        let mut w = World::new(seed, size, bands, Opts { words: words > 0, ideas: std::env::var("NOREASON").is_err(), ..Opts::default() });
++        let t0 = std::time::Instant::now();
++        for y in 0..years {
++            for _ in 0..4 { w.season(); }
++            if (y + 1) % 50 == 0 {
++                let n = w.homes().count().max(1) as f32;
++                let mut t = [[0f32; 2]; 4];
++                let (mut kn, mut grip) = (0f32, 0f32);
++                for h in w.homes() {
++                    kn += h.know.len() as f32;
++                    grip += (0..USES - 1).map(|u| (h.speed[u] / without(u)).max(1.0).ln()).sum::<f32>();
++                    for i in &h.ideas { t[if i.of < 24 { 0 } else if i.of < 100 { 1 } else if i.of < 110 { 2 } else { 3 }][(i.deep > 0) as usize] += 1.0; }
++                }
++                let l = std::mem::take(&mut w.log);
++                use nature::things::Task;
++                print!("{:4.0} kcal/h {:2.0}% fields | ", l.kcal / l.food_hours.max(1.0), 100.0 * l.field / l.kcal.max(1.0));
++                let handle = |t: Task| 100.0 * w.homes().filter(|h| { let d = h.best[t as usize]; d != u32::MAX && matches!(w.s.nature.t.get(d).shape, nature::things::Shape::Joined { .. }) && { let c = w.s.nature.t.get(d).can; c.reach > 0.4 && (c.edge > 0.0 || c.blow > 0.0) } }).count() as f32 / n;
++                let sp = |t: Task| w.homes().map(|h| h.speed[t as usize]).sum::<f32>() / n;
++                print!("handles: chop {:3.0}% dig {:3.0}% mine {:3.0}% speeds dig {:.2} chop {:5.1} far {:.2} near {:.2} haul {:3.0} | ", handle(Task::Chop), handle(Task::Dig), handle(Task::Mine), sp(Task::Dig), sp(Task::Chop), sp(Task::Far), sp(Task::Near), sp(Task::Haul));
++                println!("map {seed} words {words} year {:4} people {:6} | grip {:5.1} | knows {:5.1} | things {:4.1}+{:4.1} plants {:4.1}+{:4.1} people {:4.1}+{:4.1} works {:4.1}+{:4.1} | of 1000 tries better {:4.1} | {:.0} s", y + 1, w.people(), grip / n, kn / n, t[0][0] / n, t[0][1] / n, t[1][0] / n, t[1][1] / n, t[2][0] / n, t[2][1] / n, t[3][0] / n, t[3][1] / n, 1000.0 * l.better as f32 / l.tried.max(1) as f32, t0.elapsed().as_secs_f32());
++            }
++        }
++    });
++}
