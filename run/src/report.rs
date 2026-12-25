@@ -87,6 +87,18 @@ pub fn write(w: &World) -> String {
     for (t, (h, k, g, since, by)) in c.iter().take(12) { let _ = writeln!(s, "- {h} homes in {}, kept {} of the time, said since year {} (first by {}): \"{t}\"", many(*g, "group"), pct(k / *g as f32), since / 4, name(*by)); }
     let _ = writeln!(s, "\nOf the things taken without asking, {} were answered in some way. For each person and year {:.2} takings and {:.4} killings.", pct(p.answered), p.took, p.killed);
 
+    let _ = writeln!(s, "\n## What changes hands\n");
+    let _ = writeln!(s, "For each 100 people and year: {:.1} swaps, {:.1} things given.", 100.0 * p.swaps, 100.0 * p.things);
+    let mut c: std::collections::BTreeMap<DesignId, (u32, u32, f32)> = Default::default();
+    for h in &homes { for &(d, hours) in &h.social.passes {
+        let e = c.entry(d).or_default();
+        e.0 += 1; e.2 += hours;
+        if !h.know.iter().any(|k| matches!(k.way, Way::Use(_, x) if x == d)) { e.1 += 1; }
+    } }
+    let mut c: Vec<_> = c.into_iter().collect();
+    c.sort_by_key(|x| (std::cmp::Reverse(x.1.0), x.0));
+    for (d, (k, idle, hours)) in c.into_iter().take(5) { let _ = writeln!(s, "- {}: {k} homes swapped one lately, for about {:.0} hours of work; {idle} of them know no use for it themselves", thing(d), hours / k as f32); }
+
     let _ = writeln!(s, "\n## The largest group\n");
     if let Some(g) = w.s.groups.get(&p.largest_id) {
         let _ = writeln!(s, "The {}, together since year {}: {} people in {} and {}, {} in it.{}", name(g.id), g.since / 4, g.people, many(g.homes, "home"), many(g.squares, "square"), many(g.parts, "smaller group"), if g.of.is_empty() { String::new() } else { format!(" It belongs to {} itself.", g.of.iter().map(|x| format!("the {}", name(*x))).collect::<Vec<_>>().join(" and ")) });

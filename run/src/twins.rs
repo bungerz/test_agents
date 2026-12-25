@@ -72,10 +72,14 @@ pub fn judge(a: &[Life], b: &[Life]) -> Verdict {
     Verdict { people, toil, missed: counts(people, -1.0) || counts(toil, 1.0), hindrance: counts(people, 1.0) || counts(toil, -1.0) }
 }
 pub fn run(b: &[u8], cuts: &[String], pairs: u64, years: i32) -> Vec<(String, Verdict)> {
-    let mut jobs: Vec<(usize, u64)> = (0..pairs).map(|p| (0, p)).collect();
-    for c in 0..cuts.len() { for p in 0..pairs { jobs.push((c + 1, p)); } }
-    // "Nothing" is lived with yet other luck, or it would be the very same history.
-    let got: Vec<(usize, Life)> = jobs.par_iter().map(|&(c, p)| (c, live(b, if c > 0 && cuts[c - 1].starts_with("nothing") { p + 1000 * c as u64 } else { p }, if c == 0 { None } else { Some(&cuts[c - 1]) }, years))).collect();
+    // Pair by pair, so that whoever waits sees how far it is.
+    let t = std::time::Instant::now();
+    let mut got: Vec<(usize, Life)> = vec![];
+    for p in 0..pairs {
+        // "Nothing" is lived with yet other luck, or it would be the very same history.
+        got.extend((0..=cuts.len()).into_par_iter().map(|c| (c, live(b, if c > 0 && cuts[c - 1].starts_with("nothing") { p + 1000 * c as u64 } else { p }, if c == 0 { None } else { Some(&cuts[c - 1]) }, years))).collect::<Vec<_>>());
+        eprintln!("  pair {} of {pairs} lived ({:.0} s)", p + 1, t.elapsed().as_secs_f32());
+    }
     let of = |c: usize| got.iter().filter(|x| x.0 == c).map(|x| x.1).collect::<Vec<_>>();
     let base = of(0);
     cuts.iter().enumerate().map(|(i, c)| (c.clone(), judge(&base, &of(i + 1)))).collect()
