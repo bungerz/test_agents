@@ -1,4 +1,5 @@
 use people::world::{Opts, World};
+mod exam;
 use people::mind::Way;
 use std::time::Instant;
 
@@ -8,7 +9,11 @@ fn arg(name: &str, or: f64) -> f64 {
 }
 
 fn main() {
-    let opts = Opts { tries: arg("tries", 1.0) as f32, mixed_up: arg("mixed", 0.0) as u64, words: arg("words", 1.0) > 0.0, ideas: arg("ideas", 1.0) > 0.0, ..Opts::default() };
+    if std::env::args().nth(1).as_deref() == Some("exam") {
+        exam::mind(arg("seed", 101.0) as u64, arg("count", 10.0) as u64, arg("years", 300.0) as i32);
+        return;
+    }
+    let opts = Opts { tries: arg("tries", 2.0) as f32, mixed_up: arg("mixed", 0.0) as u64, words: arg("words", 1.0) > 0.0, ideas: arg("ideas", 1.0) > 0.0, ..Opts::default() };
     let a: Vec<String> = std::env::args().collect();
     let text = |n: &str| a.iter().position(|x| x == n).and_then(|i| a.get(i + 1)).cloned();
     let mut w = if let Some(f) = text("--load") { let mut w = World::load(&f).unwrap(); w.s.opts = opts; w } else { World::new(arg("seed", 1.0) as u64, arg("size", 48.0) as usize, arg("bands", 20.0) as usize, opts) };
@@ -29,6 +34,17 @@ fn main() {
         if w.people() == 0 { println!("nobody left in year {y}"); return; }
     }
     look(&w, arg("years", 200.0) as i32, t.elapsed().as_secs_f32());
+    if arg("uses", 0.0) > 0.0 {
+        let n = w.homes().count() as f32;
+        for u in 0..nature::senses::USES {
+            let r = w.homes().map(|h| (h.speed[u] / nature::senses::without(u)).max(1.0).ln()).sum::<f32>() / n;
+            let mut c: std::collections::HashMap<u32, usize> = Default::default();
+            for h in w.homes() { if h.best[u] != u32::MAX { *c.entry(h.best[u]).or_default() += 1; } }
+            let mut c: Vec<_> = c.into_iter().collect(); c.sort_by_key(|x| (std::cmp::Reverse(x.1), x.0));
+            println!("  {:22} {r:5.2} work {:4.0} wish {:4.1} | {}", nature::senses::USE_NAMES[u], if u < 18 { w.homes().map(|h| h.work[u]).sum::<f32>() / n } else { 0.0 }, w.homes().map(|h| h.wish[u]).sum::<f32>() / n, c.iter().take(4).map(|x| format!("{} ({})", w.s.nature.name(x.0), x.1)).collect::<Vec<_>>().join("; "));
+        }
+        println!("  refused {:?}", w.s.nature.refused);
+    }
     if arg("clock", 0.0) > 0.0 { println!("{:?}", ["bodies", "ground", "food", "eat", "make", "try", "end", "orphans", "visit", "move", "show"].len()); println!("ms: {:?}", people::live::CLOCK.iter().map(|x| x.load(std::sync::atomic::Ordering::Relaxed) / 1_000_000).collect::<Vec<_>>()); }
     if let Some(f) = text("--save") { w.save(&f).unwrap(); }
     for h in w.homes().take(arg("heads", 0.0) as usize) { head(&w, h); }

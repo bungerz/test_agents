@@ -10,7 +10,7 @@ use nature::things::DesignId;
 use serde::{Deserialize, Serialize};
 
 /// How many things a home can keep in mind.
-pub const HEAD: usize = 100;
+pub const HEAD: usize = 160;
 
 /// "What is like this gives more (or less) of that than one would think." `sign`: one bit is something seen or felt,
 /// several bits are a word somebody made up.
@@ -32,17 +32,14 @@ pub fn guess(ideas: &[Idea], of: u8, bits: u64) -> f32 {
 }
 
 /// Saw `y` where something with these signs was tried. `like`: the signs of what they knew before, to compare with.
-/// Returns how surprising it was.
+/// Until something surprises them they expect nothing in particular (0). Returns how surprising it was.
 pub fn learn(ideas: &mut Vec<Idea>, of: u8, bits: u64, like: u64, y: f32, now: i32, words: bool, l: &mut Luck) -> f32 {
     let on = |i: &Idea| i.of == of && i.sign & bits == i.sign;
     let k = ideas.iter().filter(|i| on(i)).count();
     let e = y - guess(ideas, of, bits);
-    if k == 0 {
-        ideas.push(Idea { of, deep: 0, n: 1, sign: 0, w: y * 0.5, last: now });
-        return e;
-    }
+    if k == 0 && e.abs() < 0.4 { return e; }
     for i in ideas.iter_mut().filter(|i| i.of == of && i.sign & bits == i.sign) {
-        i.w += 0.35 * e / k as f32;
+        i.w += 0.35 * e / k.max(1) as f32;
         i.n = i.n.saturating_add(1);
         i.last = now;
     }

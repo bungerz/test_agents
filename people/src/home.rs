@@ -115,6 +115,8 @@ pub struct Home {
     /// what they were trying when something stood in the way, and what they set out to do next
     pub stuck: Option<(Try, Why, u8)>,
     pub next: Option<(Try, u8)>,
+    /// what they saw before them when something last came of a try
+    pub last_try: u64,
     pub since: i32,
     /// this season: hours used, hunger stilled, kcal an hour of the last food they had to go for
     pub used: f32,
@@ -163,6 +165,8 @@ impl Home {
     }
     /// What has not been of any use for longest goes first.
     pub fn forget(&mut self, now: i32) {
+        // What turned out to make no difference is not kept in mind.
+        if self.ideas.len() > 20 { self.ideas.retain(|i| i.sign == 0 || i.w.abs() > 0.12 || i.n < 6); }
         while self.full() > crate::mind::HEAD {
             let worth = |k: &Known| (k.good + 0.02) / (1.0 + (now - k.last) as f32 * 0.15) + if now - k.since < 12 { 0.3 } else { 0.0 };
             let a = self.know.iter().enumerate().map(|(i, k)| (i, worth(k))).min_by(|a, b| a.1.partial_cmp(&b.1).unwrap());

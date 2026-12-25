@@ -232,7 +232,7 @@ pub fn about(s: &Shared, sq: &Square, h: &Home, d: DesignId) -> f32 {
 /// They remember what it took, or that it could not be done here.
 fn remember_cost(h: &mut Home, d: DesignId, c: f32) {
     for k in h.know.iter_mut().filter(|k| k.gives == d) {
-        k.v[0] = if c >= NEVER { (k.v[0] * 2.0 + 30.0).min(NEVER) } else { c };
+        k.v[0] = if c >= NEVER { (k.v[0] * 1.5 + 30.0).min(2000.0) } else { c };
     }
 }
 /// Practised hands are up to twice as fast.
@@ -408,7 +408,7 @@ fn slot(w: Why) -> u8 {
 pub fn try_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, l: &mut Luck) {
     // First what they set out to do last season.
     if let Some((t, u)) = h.next.take() {
-        see(s, sq, h, &t, u as usize, left, l);
+        see(s, sq, h, &t, u as usize, left, l, false);
     }
     let urge = s.opts.tries * h.curious(s.now) * (0.3 + 1.4 * h.spare).min(1.0) * if h.stuck.is_some() { 1.5 } else { 1.0 };
     let n = l.count(urge);
@@ -430,17 +430,20 @@ pub fn try_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, l: 
         let hand = at_hand(s, sq, h);
         let makes: Vec<Known> = h.know.iter().filter(|k| k.gives != NONE).copied().collect();
         let burns: Vec<DesignId> = h.know.iter().filter_map(|k| match k.way { Way::Use(x, d) if x as usize == FUEL => Some(d), _ => None }).collect();
+        // Some of what is at hand looks more promising for this than the rest.
+        let look: Vec<f32> = hand.iter().map(|&d| if s.opts.ideas && d != NONE { guess(&h.ideas, u as u8, s.nature.t.bits[d as usize]) } else { 0.0 }).collect();
         let top = h.know.iter().filter_map(|k| match k.way { Way::Use(x, d) if x as usize == u => Some((d, k.v[0])), _ => None }).max_by(|a, b| a.1.partial_cmp(&b.1).unwrap()).map(|x| x.0);
         let mut best: Option<(f32, Try)> = None;
         for _ in 0..s.opts.thoughts {
-            let Some(t) = think_of(s, h, u, &hand, &makes, &burns, top, l) else { continue };
+            let Some(t) = think_of(s, h, u, &hand, &look, &makes, &burns, top, l) else { continue };
             if makes.iter().any(|k| k.way == Way::Make(t)) { continue; }
-            let g = if s.opts.ideas { guess(&h.ideas, u as u8, expected(s, &t)) } else { 0.0 } + 0.5 * l.bell();
+            // Will anything come of it? And would it be any good?
+            let g = if s.opts.ideas { guess(&h.ideas, about_act(t.act), before(s, &t)).clamp(-1.5, 1.5) * 1.5 + guess(&h.ideas, u as u8, expected(s, &t)).clamp(-3.0, 6.0) * 0.5 } else { 0.0 } + 0.5 * l.bell();
             if best.map_or(true, |b| g > b.0) { best = Some((g, t)); }
         }
         let Some((_, t)) = best else { continue };
         if s.nature.known(&t).is_some() {
-            see(s, sq, h, &t, u, left, l);
+            see(s, sq, h, &t, u, left, l, false);
         } else {
             // Nobody ever did this. It takes some preparing.
             sq.asked.push(t);
@@ -463,8 +466,13 @@ fn at_hand(s: &Shared, sq: &Square, h: &Home) -> Vec<DesignId> {
 const FORMS: [Form; 11] = MAKEABLE;
 
 /// One thought of what might be done. Mostly something they know, with one part of it changed.
-fn think_of(s: &Shared, h: &Home, u: usize, hand: &[DesignId], makes: &[Known], known: &[DesignId], now: Option<DesignId>, l: &mut Luck) -> Option<Try> {
-    let any = |l: &mut Luck| l.pick(hand).copied().unwrap_or(NONE);
+fn think_of(s: &Shared, h: &Home, u: usize, hand: &[DesignId], look: &[f32], makes: &[Known], known: &[DesignId], now: Option<DesignId>, l: &mut Luck) -> Option<Try> {
+    let any = |l: &mut Luck| {
+        if hand.is_empty() { return NONE; }
+        let mut a = l.below(hand.len());
+        if l.chance(0.6) { for _ in 0..3 { let b = l.below(hand.len()); if look[b] > look[a] { a = b; } } }
+        hand[a]
+    };
     // What burns, as far as they noticed.
     let fuel = |l: &mut Luck| {
         if !known.is_empty() && l.chance(0.8) { known[l.below(known.len())] } else { any(l) }
@@ -513,6 +521,20 @@ fn think_of(s: &Shared, h: &Home, u: usize, hand: &[DesignId], makes: &[Known], 
     }
     Some(clean(s, h, t))
 }
+/// What they have before their eyes when they are about to do something: the stuff, what it is to become, and what is in their hand.
+/// (The first bits are the signs of the thing worked on.)
+fn before(s: &Shared, t: &Try) -> u64 {
+    let b = |d: DesignId| if d == NONE { 0 } else { s.nature.t.bits[d as usize] };
+    let (on, with) = (b(t.on), b(t.with));
+    let hard = |d: DesignId| s.nature.t.stuff_of(d).map_or(0.0, |x| s.nature.m.get(x).p.hard);
+    let mut v = on & ((1 << 48) - 1);
+    if !matches!(t.act, Act::Join | Act::Lay | Act::Soak | Act::Dip | Act::Mix) && (t.act != Act::Heat) { v |= (form_bit(t.form) >> 23) << 48; }
+    v |= ((t.with != NONE) as u64) << 59 | ((with >> 38 & 1) << 60) | (((t.with != NONE && hard(t.with) >= hard(t.on)) as u64) << 61) | ((with >> 41 & 1) << 62) | (((t.also != NONE) as u64) << 63);
+    v
+}
+/// The number under which they file what they learned about an act.
+pub fn about_act(a: Act) -> u8 { 48 + a as u8 }
+
 /// Leaves out what plays no part in this act, so that the same deed is always the same thought.
 fn clean(_s: &Shared, _h: &Home, mut t: Try) -> Try {
     let fire = matches!(t.act, Act::Heat | Act::Pour) || t.act == Act::Hammer && t.fuel != NONE || t.act == Act::Dip;
@@ -538,14 +560,16 @@ fn expected(s: &Shared, t: &Try) -> u64 {
 }
 
 /// They do it, and look at what came of it.
-fn see(s: &Shared, sq: &mut Square, h: &mut Home, t: &Try, u: usize, left: &mut f32, l: &mut Luck) {
+pub fn see(s: &Shared, sq: &mut Square, h: &mut Home, t: &Try, u: usize, left: &mut f32, l: &mut Luck, found: bool) {
     let t = &s.nature.plainer.get(t).copied().unwrap_or(*t);
     let Some(r) = s.nature.known(t) else { return };
+    if !found { sq.log.tried += 1; if r.is_ok() { sq.log.worked += 1; } }
     let o = match r {
         Ok(o) => s.nature.outcome(o),
         Err(why) => {
-            *left -= 3.0;
-            h.used += 3.0;
+            if s.opts.ideas { learn(&mut h.ideas, about_act(t.act), before(s, t), h.last_try, -0.7, s.now, s.opts.words, l); }
+            *left -= 2.0;
+            h.used += 2.0;
             h.stuck = Some((*t, why, u as u8));
             let need = match slot(why) { 2 if matches!(why, Why::TooWeakABlow) => Task::Pound as usize, 2 => Task::Carve as usize, 3 => if l.chance(0.5) { OVEN } else { FUEL }, _ => return };
             h.wish[need] = (h.wish[need] + 4.0).min(60.0);
@@ -554,35 +578,35 @@ fn see(s: &Shared, sq: &mut Square, h: &mut Home, t: &Try, u: usize, left: &mut 
     };
     let c = try_cost(s, sq, h, t, o, 5, None);
     // Nobody spends a season on a whim.
-    if c > (*left * 0.5).min(150.0) { return; }
-    let mut take = vec![];
-    try_cost(s, sq, h, t, o, 5, Some(&mut take));
-    use_up(sq, h, &take, 1.0);
-    *left -= c + 2.0;
-    h.used += c + 2.0;
-    h.stuck = None;
+    if !found && c > (*left * 0.5).min(150.0) { return; }
+    if !found {
+        let mut take = vec![];
+        try_cost(s, sq, h, t, o, 5, Some(&mut take));
+        use_up(sq, h, &take, 1.0);
+        *left -= c + 2.0;
+        h.used += c + 2.0;
+        h.stuck = None;
+    }
+    let mut joy: f32 = 0.0;
     for &(d, amount) in &o.made {
         if amount < 0.05 { continue; }
         let sign = s.nature.t.bits[d as usize];
         let known = h.know.iter().any(|k| k.gives == d);
         let loose = s.nature.t.is_bulk(d);
-        // They try it for what they had in mind, and for whatever else it looks good for.
-        let mut uses = vec![u];
-        if s.opts.ideas {
-            let mut g: Vec<(f32, usize)> = (0..USES).filter(|&x| x != u).map(|x| (guess(&h.ideas, x as u8, sign) + 0.6 * l.bell(), x)).collect();
-            g.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
-            uses.extend(g.iter().take(2).map(|x| x.1));
-        } else {
-            uses.push(l.below(USES));
-            uses.push(l.below(USES));
-        }
-        if loose { uses.push(FUEL); }
+        // They play with it: is it good for what they had in mind, or for anything else they do?
         let mut useful = false;
-        for u in uses {
+        // Something that looks like nothing they know is a small joy, something of use a big one.
+        let look = s.nature.t.look(d);
+        if !h.know.iter().any(|k| k.gives != NONE && s.nature.t.look(k.gives) == look) && !h.items.iter().any(|i| s.nature.t.look(i.d) == look) && look == d { joy = joy.max(0.5); }
+        let _ = u;
+        for u in 0..USES {
+            if u != FUEL && loose { continue; }
             let y = yields_here(s, &sq.place, h, d, u);
+            let seen = (y / without(u)).max(1.0).ln().min(6.0);
+            // Where nothing comes of it, and nobody thought it would, there is nothing to learn.
+            if seen < 0.05 && (!s.opts.ideas || guess(&h.ideas, u as u8, sign) < 0.4) { continue; }
             let like = h.know.iter().filter_map(|k| match k.way { Way::Use(x, d) if x as usize == u => Some((d, k.v[0])), _ => None }).max_by(|a, b| a.1.partial_cmp(&b.1).unwrap());
             if s.opts.ideas {
-                let seen = (y / without(u) + 0.05).ln().clamp(-3.0, 6.0);
                 learn(&mut h.ideas, u as u8, sign, like.map_or(0, |x| s.nature.t.bits[x.0 as usize]), seen, s.now, s.opts.words, l);
             }
             // Better than all they know, or cheaper.
@@ -590,6 +614,8 @@ fn see(s: &Shared, sq: &mut Square, h: &mut Home, t: &Try, u: usize, left: &mut 
             if better && h.knows(&Way::Use(u as u8, d)).is_none() {
                 h.know.push(Known::new(Way::Use(u as u8, d), y, s.now));
                 useful = true;
+                joy = 1.5;
+                if !found && y > like.map_or(without(u), |x| x.1) * 1.03 { sq.log.better += 1; }
             }
         }
         if (useful || !known && !loose && l.chance(0.5) || loose && s.is_made(d) && !known) && h.knows(&Way::Make(*t)).is_none() {
@@ -605,7 +631,31 @@ fn see(s: &Shared, sq: &mut Square, h: &mut Home, t: &Try, u: usize, left: &mut 
         if !loose { h.add_item(d, amount.max(1.0).floor()); }
         h.stale = true;
     }
+    if s.opts.ideas { learn(&mut h.ideas, about_act(t.act), before(s, t), h.last_try, joy, s.now, s.opts.words, l); }
+    h.last_try = before(s, t);
     h.forget(s.now);
+}
+
+/// Stones fall and split, a hearth stands on whatever ground there is, rain soaks what lies outside. Nature does things too,
+/// and whoever is about may see what came of it.
+pub fn come_across(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, l: &mut Luck) {
+    let raws: Vec<DesignId> = sq.place.raws.iter().filter(|r| !matches!(r.1, Raw::Game(_))).map(|r| r.0).collect();
+    let Some(&on) = l.pick(&raws) else { return };
+    let mut t = match l.below(3) {
+        0 => Try { form: if l.chance(0.7) { Form::Flake } else { Form::Lump }, size: l.below(5) as u8, ..Try::new(Act::Strike, on) },
+        1 => {
+            let wood = sq.place.raws.iter().find(|r| matches!(r.1, Raw::Wood)).map_or(NONE, |r| r.0);
+            Try { fuel: wood, also: if l.chance(0.3) { *l.pick(&raws).unwrap() } else { NONE }, ..Try::new(Act::Heat, on) }
+        }
+        _ => Try::new(Act::Soak, on),
+    };
+    if t.act == Act::Strike && t.form == Form::Flake {
+        // Another stone falls on it.
+        t.with = h.items.iter().map(|i| i.d).find(|&d| matches!(s.nature.t.get(d).shape, Shape::Piece { form: Form::Lump, .. })).unwrap_or(NONE);
+    }
+    let mut w = 0;
+    for u in 0..=COOK { if (if u < TASKS { h.work[u] } else { trouble(s, &sq.place, h, u, h.speed[u]) }) > (if w < TASKS { h.work[w] } else { trouble(s, &sq.place, h, w, h.speed[w]) }) && l.chance(0.7) { w = u; } }
+    if s.nature.known(&t).is_some() { if matches!(s.nature.known(&t), Some(Ok(_))) { see(s, sq, h, &t, w, left, l, true); } } else { sq.asked.push(t); }
 }
 
 /// Something new is done to a food, or eaten for the first time.

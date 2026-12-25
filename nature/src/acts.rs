@@ -791,6 +791,7 @@ impl Nature {
 
     /// Heat (K) and how closed the fire is, for this furnace, fuel and air.
     pub fn fire(&self, furnace: DesignId, fuel: DesignId, air: u8) -> (f32, f32) {
+        if fuel == NONE { return (300.0, 0.0); }
         let Some(f) = self.t.stuff_of(fuel) else { return (300.0, 0.0) };
         let p = &self.m.get(f).p;
         if p.burn < 5.0 {

@@ -83,7 +83,8 @@ fn sees(s: &Shared, sq: &Square, h: &Home, f: From, sp: &[f32; TASKS], hands: f3
         From::Beast(j) => { let b = &s.kinds.beasts[j]; if sq.life.beasts[j] < b.kg { return 0.0; } (if b.place == 2 { s.fish } else { s.meat }, b.meat, b.fat * 7500.0) }
         From::Plot(j) => (s.seed_food[h.plots[j].plant as usize], 1.0, 0.0),
     };
-    (h.kcal[food] * meat + fat) / (1.0 / rate(s, sq, h, f, sp, hands).max(1e-5) + haul * 0.5 + h.prep[food] * meat)
+    let cut = if let From::Beast(_) = f { 0.05 / sp[Task::CutSoft as usize].max(0.1) } else { 0.0 };
+    (h.kcal[food] * meat + fat) / (1.0 / rate(s, sq, h, f, sp, hands).max(1e-5) + haul * 0.5 + h.prep[food] * meat + cut)
 }
 
 /// How well they would eat here, going by what they know how to get. Used by those who look around for a better place.
@@ -179,7 +180,8 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
         // kcal of one kg brought home, and the hours it takes until it is eaten.
         let fat = match f { From::Beast(j) => s.kinds.beasts[j].fat * 7500.0, _ => 0.0 };
         let kcal = h.kcal[food] * meat + fat;
-        let hours = 1.0 / v.max(1e-5) + haul * 0.5 + h.prep[food] * meat;
+        let cut = if let From::Beast(_) = f { 0.05 / sp[Task::CutSoft as usize].max(0.1) } else { 0.0 };
+        let hours = 1.0 / v.max(1e-5) + haul * 0.5 + h.prep[food] * meat + cut;
         let real = kcal / hours;
         let stock = match f { From::Part(j) => sq.life.parts[j] * 0.3, From::Beast(j) => sq.life.beasts[j] * 0.15, From::Plot(j) => sq.patches[h.plots[j].at as usize].ripe };
         // Always a part only: then they see whether it still goes as they thought.
@@ -214,7 +216,7 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
                 let w = [(b.near * sp[Task::Near as usize], Task::Near), (b.far * sp[Task::Far as usize], Task::Far), (b.snare * sp[Task::Snare as usize], Task::Snare)];
                 let t = w.iter().max_by(|a, b| a.0.partial_cmp(&b.0).unwrap()).unwrap().1;
                 work[t as usize] += kg / v;
-                work[Task::CutSoft as usize] += got * 0.02;
+                work[Task::CutSoft as usize] += got * cut;
                 // Sometimes a young one is brought home alive.
                 if got > 0.0 && b.place != 2 && l.chance(0.04 * h.curious(s.now)) || got > 0.0 && b.calm > 0.0 && h.knows(&Way::Keep(j as u8)).is_some() && !h.herd.iter().any(|x| x.kind == j as u8 && x.n > 2.0) && l.chance(0.3) {
                     match h.herd.iter_mut().find(|x| x.kind == j as u8) {
@@ -267,11 +269,17 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
     tick(1, &mut tt);
     eat(s, sq, h, need, q);
     tick(2, &mut tt);
+    // Wood for the fire: to cook on, and to keep warm.
+    let wood = 56.0 * h.mouths(s.now).max(0.5).powf(0.6) * (0.5 + sq.place.cold[q]) * 3.0 * (1.1 - 0.5 * (h.speed[nature::senses::ROOF] / (4.0 * h.who.len().max(1) as f32)).min(1.0));
+    let chop = sp[Task::Chop as usize].max(1.0);
+    let time = (wood / chop + wood / sp[Task::Haul as usize].max(16.0)).min(left * 0.8);
+    let warm = if sq.life.wood_full[0] > 0.0 { let part = time / (wood / chop + wood / sp[Task::Haul as usize].max(16.0)); sq.life.wood[0] = (sq.life.wood[0] - wood * part).max(0.0); left -= time; h.used += time; work[Task::Chop as usize] += wood * part / chop; work[Task::Haul as usize] += wood * part / sp[Task::Haul as usize].max(16.0); part } else { 0.3 };
     // With what time is left: things, tries, visits.
     h.spoilt = h.spoilt.min(1e8);
     make_things(s, sq, h, &mut left);
     tick(3, &mut tt);
     if h.now_fed > 0.8 {
+        if l.chance(0.15) { come_across(s, sq, h, &mut left, &mut l); }
         try_things(s, sq, h, &mut left, &mut l);
         if l.chance(0.3 * h.curious(s.now)) { try_food(s, sq, h, &mut l); }
     }
@@ -298,7 +306,7 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
     h.spare += 0.3 * ((left / total.max(1.0)).clamp(0.0, 1.0) - h.spare);
     // Cold: what they wear, the roof, the fire.
     let roof = (h.speed[nature::senses::ROOF] / (4.0 * h.who.len().max(1) as f32)).min(1.0);
-    h.cold = (sq.place.cold[q] - h.worn - 0.5 - 0.5 * roof).max(0.0);
+    h.cold = (sq.place.cold[q] - h.worn - 0.7 * warm - 0.5 * roof).max(0.0);
     for g in &mut h.game { *g *= 0.7; }
     tick(5, &mut tt);
     let _ = i;

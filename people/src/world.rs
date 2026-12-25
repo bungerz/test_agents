@@ -35,7 +35,7 @@ pub struct Opts {
 }
 impl Default for Opts {
     fn default() -> Self {
-        Opts { ideas: true, words: true, tries: 1.0, thoughts: 8, notice: 0.05, awake: false, social: true, mixed_up: 0 }
+        Opts { ideas: true, words: true, tries: 2.0, thoughts: 12, notice: 0.05, awake: false, social: true, mixed_up: 0 }
     }
 }
 
@@ -93,6 +93,10 @@ pub struct Log {
     pub field: f32,
     pub fed: f32,
     pub moved: u32,
+    /// things tried, how many of them worked, and how many were better for something than all they knew
+    pub tried: u32,
+    pub worked: u32,
+    pub better: u32,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -242,10 +246,10 @@ impl World {
         let mut sum = Log::default();
         for sq in &mut self.sq {
             let l = std::mem::take(&mut sq.log);
-            sum.born += l.born; sum.died += l.died; sum.food_hours += l.food_hours; sum.kcal += l.kcal; sum.field += l.field; sum.fed += l.fed; sum.moved += l.moved;
+            sum.born += l.born; sum.died += l.died; sum.food_hours += l.food_hours; sum.kcal += l.kcal; sum.field += l.field; sum.fed += l.fed; sum.moved += l.moved; sum.tried += l.tried; sum.worked += l.worked; sum.better += l.better;
         }
         let g = &mut self.log;
-        g.born += sum.born; g.died += sum.died; g.food_hours += sum.food_hours; g.kcal += sum.kcal; g.field += sum.field; g.fed += sum.fed; g.moved += sum.moved;
+        g.born += sum.born; g.died += sum.died; g.food_hours += sum.food_hours; g.kcal += sum.kcal; g.field += sum.field; g.fed += sum.fed; g.moved += sum.moved; g.tried += sum.tried; g.worked += sum.worked; g.better += sum.better;
         self.s.now += 1;
     }
 
