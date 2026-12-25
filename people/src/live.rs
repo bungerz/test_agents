@@ -64,7 +64,7 @@ enum From { Part(usize), Beast(usize), Plot(usize) }
 
 /// kg an hour that this source gives them here now, before carrying and preparing.
 fn rate(s: &Shared, sq: &Square, h: &Home, f: From, sp: &[f32; TASKS], hands: f32) -> f32 {
-    match f {
+    (1.0 - s.opts.cut.harm) * match f {
         From::Part(j) => sq.life.picking(&s.kinds, 0, j, sp),
         From::Beast(j) => sq.life.hunting(&s.kinds, 0, j, sp, hands.max(0.5)) * (1.0 + 2.0 * sq.done[works::FENCE]),
         From::Plot(j) => {
@@ -108,7 +108,7 @@ pub fn promise(s: &Shared, sq: &Square, h: &Home) -> f32 {
 }
 
 pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
-    let mut l = Luck::new(s.seed, s.now as u32, h.id, 1);
+    let mut l = Luck::new(s.luck, s.now as u32, h.id, 1);
     let mut tt = std::time::Instant::now();
     let (b, d) = bodies(s, h, &mut l, crowd);
     sq.log.born += b;
@@ -312,6 +312,8 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
     }
     for u in TASKS..h.wish.len() { h.wish[u] *= 0.85; }
     h.spare += 0.3 * ((left / total.max(1.0)).clamp(0.0, 1.0) - h.spare);
+    sq.log.lives += h.who.len() as f32;
+    sq.log.used += h.used;
     h.social.time = left.max(0.0);
     // Cold: what they wear, the roof, the fire.
     let roof = (h.speed[nature::senses::ROOF] / (4.0 * h.who.len().max(1) as f32)).min(1.0);

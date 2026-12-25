@@ -42,7 +42,7 @@ pub fn size(s: &Shared, sq: &Square, i: usize, k: usize) -> f32 {
 /// At the start of a season: what stands, and how good it is.
 pub fn stand(s: &Shared, sq: &mut Square, i: usize) {
     for k in 0..WORKS {
-        sq.works[k] *= 1.0 - FALLS[k];
+        sq.works[k] *= if s.opts.cut.works >> k & 1 == 1 { 0.0 } else { 1.0 - FALLS[k] };
         if sq.works[k] < 1.0 { sq.works[k] = 0.0; sq.done[k] = 0.0; continue; }
         let x = sq.works[k] / size(s, sq, i, k);
         sq.done[k] = x * x / (1.0 + x * x);

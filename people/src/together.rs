@@ -579,6 +579,8 @@ pub struct Table<'a> {
     of: Vec<Vec<Gid>>,
     many: f32,
     empty: f32,
+    /// what each home thinks an agreement is worth to it: thought through once a season, not each time
+    worth: Vec<Vec<(Gid, Say, f32, f32)>>,
     /// hours put into the works of this place this season, and what these are worth with the tools they have
     pub put: [f32; works::WORKS],
     pub works: [f32; works::WORKS],
@@ -622,8 +624,9 @@ impl<'a> Table<'a> {
         look(s, homes);
         let of = homes.iter().map(|h| all_of(s, h)).collect();
         let many = homes.iter().filter(|h| h.social.looks & PLENTY > 0).count() as f32;
+        let n = homes.len();
         let empty = homes.iter().filter(|h| h.social.looks & HUNGRY > 0).count() as f32;
-        Table { s, homes, heaps, news, tally, l, of, many, empty, put: [0.0; works::WORKS], works: [0.0; works::WORKS], split: usize::MAX, bank: [0.0; 2], robbed: [0.0; 2] }
+        Table { s, homes, heaps, news, tally, l, of, many, empty, worth: vec![vec![]; n], put: [0.0; works::WORKS], works: [0.0; works::WORKS], split: usize::MAX, bank: [0.0; 2], robbed: [0.0; 2] }
     }
     /// People of two squares meet: `n` homes from one, the rest from the other.
     /// `often`: how easily they come to each other.
@@ -797,12 +800,20 @@ impl<'a> Table<'a> {
                 _ => 0.0,
             };
             // What the agreement is worth to them, as far as they think the others keep it too.
-            let whole: Vec<Say> = group.says.iter().map(|z| z.say).collect();
-            let worth = replay(h, &[say], us, now).max(0.5 * replay(h, &whole, us, now)).max(0.0) * x.kept;
+            let (one, whole) = match self.worth[i].iter().find(|w| w.0 == g && w.1 == say) {
+                Some(w) => (w.2, w.3),
+                None => {
+                    let whole = self.worth[i].iter().find(|w| w.0 == g).map(|w| w.3).unwrap_or_else(|| replay(h, &group.says.iter().map(|z| z.say).collect::<Vec<_>>(), us, now));
+                    let one = replay(h, &[say], us, now);
+                    self.worth[i].push((g, say, one, whole));
+                    (one, whole)
+                }
+            };
+            let worth = one.max(0.5 * whole).max(0.0) * x.kept;
             let fear: f32 = group.says.iter().filter(|y| y.say.when == What::Broke && y.say.toward == Who::Doer).map(|y| match y.say.act {
                 Act::Hit => { let a = (us - 1.0) * force(h, now); wound(adults(h, now), hurt(a, force(h, now)).1) * y.kept }
                 Act::Take => MUCH[y.say.much as usize] * if say.act == Act::Toil { time } else { m / k / h.margin.max(200.0) } * y.kept,
-                Act::Away => replay(h, &group.says.iter().map(|z| z.say).collect::<Vec<_>>(), us, now).max(0.0) * y.kept,
+                Act::Away => whole.max(0.0) * y.kept,
                 Act::Give | Act::Toil => 0.0,
             }).sum();
             let owe: f32 = toward.iter().map(|&t| h.social.owe(self.homes[t].id)).sum::<f32>() / toward.len().max(1) as f32;
@@ -983,7 +994,7 @@ impl<'a> Table<'a> {
             let signs = self.signs(i, t);
             let owe = h.social.owe(o.id);
             // A thing that would help them more than it is missed here?
-            if self.l.chance(0.3) {
+            if self.l.chance(0.3) && !self.s.opts.cut.things {
                 let signs = signs | THING;
                 let love = if signs as u32 & KIN > 0 { 0.4 } else { 0.0 };
                 let back = 20.0 * guess(&h.ideas, OF + Act::Give as u8, signs).clamp(-6.0, 6.0).sinh();
@@ -1151,7 +1162,7 @@ impl<'a> Table<'a> {
         x & x.wrapping_neg()
     }
     fn sentence(&self, h: &Home, e: &Seen) -> Say {
-        let mut l = Luck::new(self.s.seed, self.s.now as u32, h.id ^ self.l.peek(), 12);
+        let mut l = Luck::new(self.s.luck, self.s.now as u32, h.id ^ self.l.peek(), 12);
         let who = WHO[l.below(5)];
         let toward = WHO[l.below(5)];
         let mut x = Say { when: e.what, by: 0, to: 0, who, who_is: 0, act: ACTS[l.below(5)], toward, toward_is: 0, much: l.below(5) as u8 };
@@ -1163,7 +1174,7 @@ impl<'a> Table<'a> {
         x
     }
     fn change(&self, h: &Home, mut x: Say, e: &Seen) -> Say {
-        let mut l = Luck::new(self.s.seed, self.s.now as u32, h.id ^ self.l.peek(), 13);
+        let mut l = Luck::new(self.s.luck, self.s.now as u32, h.id ^ self.l.peek(), 13);
         let y = self.sentence(h, e);
         match l.below(7) {
             0 => { x.who = y.who; x.who_is = y.who_is; }
@@ -1301,14 +1312,14 @@ impl<'a> Table<'a> {
 }
 
 /// What the news changes. One after the other, for the whole world.
-pub fn tell(groups: &mut std::collections::BTreeMap<Gid, Group>, news: Vec<News>) -> (Vec<(Id, Gid)>, Vec<(Id, Gid)>) {
+pub fn tell(groups: &mut std::collections::BTreeMap<Gid, Group>, news: Vec<News>, most: u32) -> (Vec<(Id, Gid)>, Vec<(Id, Gid)>) {
     let (mut join, mut leave) = (vec![], vec![]);
     for n in news {
         match n {
             News::Found(g, m) => { for x in m { join.push((x, g.id)); } groups.insert(g.id, g); }
             News::Add(g, x) => if let Some(g) = groups.get_mut(&g) { if !g.says.iter().any(|y| y.say == x.say) && g.says.len() < 12 { g.says.push(x); } },
             News::Join(h, g) => join.push((h, g)),
-            News::JoinGroup(a, b) => { if a != b && !above(groups, b, a) { if let Some(g) = groups.get_mut(&a) { if !g.of.contains(&b) && g.of.len() < 3 { g.of.push(b); } } } }
+            News::JoinGroup(a, b) => { if most == 0 && a != b && !above(groups, b, a) { if let Some(g) = groups.get_mut(&a) { if !g.of.contains(&b) && g.of.len() < 3 { g.of.push(b); } } } }
             News::Leave(h, g) => leave.push((h, g)),
             News::Drop(g, x) => if let Some(g) = groups.get_mut(&g) { g.says.retain(|y| y.say != x); },
             News::Kept(g, say, yes, no) => if let Some(g) = groups.get_mut(&g) { if let Some(x) = g.says.iter_mut().find(|x| x.say == say) { x.used += 1; x.kept += 0.15 * (yes / (yes + no) - x.kept); } },

@@ -92,6 +92,7 @@ pub fn refresh(s: &Shared, p: &Place, h: &mut Home) {
     }
     for i in 0..h.know.len() {
         if let Way::Use(u, d) = h.know[i].way {
+            if s.opts.cut.uses >> u & 1 == 1 || s.opts.cut.acts > 0 && made_by(h, d, s.opts.cut.acts) { continue; }
             if h.has(d) {
                 let y = yields_here(s, p, h, d, u as usize);
                 if y > h.speed[u as usize] { h.speed[u as usize] = y; h.best[u as usize] = d; }
@@ -119,6 +120,7 @@ pub fn refresh(s: &Shared, p: &Place, h: &mut Home) {
         }
     }
 }
+fn made_by(h: &Home, d: DesignId, acts: u32) -> bool { h.know.iter().any(|k| k.gives == d && matches!(k.way, Way::Make(t) if acts >> t.act as u32 & 1 == 1)) }
 /// kcal from 1 kg treated so, and the hours it takes. None: cannot be done with what they have.
 pub fn prepared(s: &Shared, p: &Place, h: &Home, f: usize, bits: u8) -> Option<(f32, f32)> {
     let x = s.kinds.food(s.foods[f]);

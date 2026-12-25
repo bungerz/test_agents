@@ -100,6 +100,7 @@ pub fn set_aside(s: &Shared, h: &Home, f: usize) -> f32 {
 
 /// Work on their own ground this season.
 pub fn tend(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, work: &mut [f32], l: &mut Luck) {
+    if s.opts.cut.fields { h.plots.clear(); return; }
     let i = h.sq as usize;
     // Whoever knows that a plant comes where its seeds were dropped tries it, small at first.
     for k in 0..h.know.len() {
@@ -254,6 +255,7 @@ pub fn notice(s: &Shared, sq: &mut Square, h: &mut Home, l: &mut Luck) {
 
 /// A season with the animals they keep.
 pub fn herd(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, l: &mut Luck) {
+    if s.opts.cut.herds { h.herd.clear(); }
     if h.herd.is_empty() { return; }
     let grass = (nature::land::KM2 * 100.0 * (0.2 + 0.6 * s.land.sq[h.sq as usize].open) - sq.ha).max(1.0);
     let fed = (grass * sq.wet / sq.grazed.max(0.1)).min(1.0);

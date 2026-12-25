@@ -1,5 +1,6 @@
 use people::world::{Opts, World};
 mod exam;
+mod twins;
 use people::mind::Way;
 use std::time::Instant;
 
@@ -13,6 +14,14 @@ fn main() {
         let what = std::env::args().nth(2).unwrap_or_default();
         if what == "scenes" { exam::scenes(arg("seed", 201.0) as u64, arg("count", 20.0) as u64, arg("years", 40.0) as i32, arg("show", 0.0) > 0.0); return; }
         exam::mind(arg("seed", 101.0) as u64, arg("count", 10.0) as u64, arg("years", 300.0) as i32);
+        return;
+    }
+    let words: Vec<String> = std::env::args().collect();
+    if words.get(1).map(|x| x.as_str()) == Some("twins") {
+        let f = words.iter().position(|x| x == "--load").and_then(|i| words.get(i + 1)).expect("--load FILE");
+        let b = World::load(f).unwrap().bytes();
+        let cuts: Vec<String> = words.iter().enumerate().filter(|(i, _)| *i > 0 && words[i - 1] == "--cut").map(|x| x.1.clone()).collect();
+        for (c, v) in twins::run(&b, &cuts, arg("pairs", 8.0) as u64, arg("years", 40.0) as i32) { println!("{}", twins::text(&c, &v)); }
         return;
     }
     let opts = Opts { tries: arg("tries", 2.0) as f32, mixed_up: arg("mixed", 0.0) as u64, words: arg("words", 1.0) > 0.0, ideas: arg("ideas", 1.0) > 0.0, ..Opts::default() };
