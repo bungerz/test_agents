@@ -94,7 +94,7 @@ The user asked whether the plan contradicts the main rules. It did in places (st
 
 ### To weigh after round 1
 
-- **Large groups do little.** Since whole groups can join others, more than 1,000 people act as one within 175 years on a small land. But when all groups made of groups are taken away (`lab without --cut over`), only one thing gets clearly worse: homes lose 59 instead of 33 hours a year to others. That was measured in one world, six pairs of futures of 15 years. On a small land one group soon holds nearly everyone and has no rival. Is a larger land what is missing, or something large enough to need so many hands?
+- **Large groups do little.** Since whole groups can join others, more than 1,000 people act as one within 175 years on a small land. But when all groups made of groups are taken away (`lab without --cut over`), little changes. In three practice worlds, six pairs of futures of 15 to 20 years each, homes lost 59 instead of 33 hours a year to others, 95 instead of 75, and 80 instead of 60 (worse in 17 of 18 pairs), and 4 to 6% fewer ways of doing things were in use (15 of 18). Hunger, births and storeys did not clearly change. On a small land one group soon holds nearly everyone and has no rival. Is a larger land what is missing, or something large enough to need so many hands?
 - Lifted water has no use, though people can build what lifts it. In nature it brings river water to fields that lie higher, and keeps deep mines dry.
 - Ore costs the same to dig at any depth. In nature, deep ore is harder to reach, and below the water table pits fill up.
 - The best tools stay with one to three homes, though neighbours would gain by them. Do they not see them, or can nobody afford them?

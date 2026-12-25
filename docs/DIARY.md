@@ -275,6 +275,8 @@ New worlds with all of this are growing from year 0.
 
 **What was left is real.** In practice world 1, 275 homes in three groups make things for others together. In year 169 the share that had gone to the first one went to everyone instead. In 171 the first one no longer had to work with them. In 172 those with less food began to work more hours. I cannot show yet that one step caused the next.
 
+**What are the large groups good for?** I took all groups made of groups out of three practice worlds and let six futures grow each way. Without them homes lose more to others, and a little less know-how is in use. Hunger, births and height stay the same. So they keep the peace and pass things on, and that is about all so far.
+
 **Two mistakes in the heads.** Homes went to punish stronger ones again and again without a thought of getting hurt, and every group above them punished the same wrong once more: up to 400 fights a year for 1,000 people, and 16 dead. Now they weigh the danger, and what has been paid for is over. That left fewer than 1 dead for 1,000 people a year in the four worlds looked at.
 
 **A crash that a test caught.** A home that had just moved could walk back to its old place, meet itself there and vanish.
