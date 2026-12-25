@@ -130,7 +130,7 @@ impl World {
             // More on the field helps nobody who did not even bring in what stood there.
             let short = (s.dear > left || s.short > 0.0) && left <= 0.15 * s.ripe;
             if s.ripe <= 20.0 {
-                // Without a crop there was nothing to judge by. Who sowed less than they had planned comes back to the plan.
+                // Without a crop there was nothing to learn from. Who sowed less than they had planned comes back to the plan.
                 if short {
                     h.shift(SOW, g * (-h.habit[SOW]).max(0.0));
                 }
