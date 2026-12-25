@@ -31,8 +31,9 @@ pub fn size(s: &Shared, sq: &Square, i: usize, k: usize) -> f32 {
     let bell = Luck::new(s.seed, 0, i as u64, 60 + k as u64).bell();
     let steep = 1.0 + g.steep / 250.0;
     match k {
-        // A river has to be there, and the way from it to good ground may be short or long.
-        LEAD => if g.river < 0.05 { 1e9 } else { 5000.0 * (1.1 * bell).exp() * steep },
+        // A river has to be there, and the way from it to good ground may be short or long: about 3 km of ditch of 2 m2,
+        // at 0.5 m3 an hour (2.5 to 5 m3 a day: Vieri and others 2026).
+        LEAD => if g.river < 0.05 { 1e9 } else { 12_000.0 * (0.9 * bell).exp() * steep },
         BANK => 5000.0 * (0.4 * bell).exp() * (0.5 + sq.homes.len() as f32 / 20.0).sqrt(),
         PATH => 2500.0 * (0.4 * bell).exp() * steep * (1.5 - g.open),
         FENCE => 1500.0 * (0.8 * bell).exp(),
@@ -47,9 +48,9 @@ pub fn stand(s: &Shared, sq: &mut Square, i: usize) {
         let x = sq.works[k] / size(s, sq, i, k);
         sq.done[k] = x * x / (1.0 + x * x);
     }
-    // A river has only so much water.
+    // A river has only so much water, and each ha takes small ditches too (60 m3 on each).
     let g = &s.land.sq[i];
-    sq.water_brought = sq.done[LEAD] * (g.river * 1500.0 / sq.ha.max(1.0)).min(1.0);
+    sq.water_brought = sq.done[LEAD] * ((g.river * 1500.0).min(sq.works[LEAD] / 120.0) / sq.ha.max(1.0)).min(1.0);
     if s.q == 0 { for k in 0..WORKS { sq.put[k] *= 0.8; } sq.robbed *= 0.7; }
 }
 /// How much more an hour of work does with the tools they have.

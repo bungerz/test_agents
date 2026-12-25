@@ -244,7 +244,7 @@ impl World {
     pub fn new_home(&mut self, i: usize, l: &mut Luck) -> Id {
         let s = &self.s;
         let id = l.next() | 1;
-        let mut h = Home { id, sq: i as u32, fed: 1.0, now_fed: 1.0, spare: 0.3, margin: 800.0, stale: true, since: s.now, ..Default::default() };
+        let mut h = Home { id, sq: i as u32, fed: 1.0, now_fed: 1.0, spare: 0.3, margin: 800.0, stale: true, since: s.now, best: [NONE; USES], ..Default::default() };
         let mut p = |age: f32, woman: bool| Person {
             id: l.next() | 1, mother: 0, father: 0, born: s.now - (age * 4.0) as i32, woman, health: 1.0, curious: l.unit(), bold: l.unit(), with: 0, due: -1, gave_birth: -99,
         };
@@ -451,7 +451,7 @@ impl World {
             // They live where more is to be had: his people's place or hers.
             let (hw, hm) = (&self.sq[i].homes[j], &self.sq[a].homes[b]);
             let at = if hw.fed + 0.1 * l.bell() > hm.fed { i } else { a };
-            let mut h = Home { id: self.s.id(w.id, 7), sq: at as u32, fed: 0.9, now_fed: 1.0, spare: 0.3, margin: (hw.margin + hm.margin) / 2.0, stale: true, since: now, ..Default::default() };
+            let mut h = Home { id: self.s.id(w.id, 7), sq: at as u32, fed: 0.9, now_fed: 1.0, spare: 0.3, margin: (hw.margin + hm.margin) / 2.0, stale: true, since: now, best: [NONE; USES], ..Default::default() };
             let (mut w2, mut m2) = (w, m);
             w2.with = m.id;
             m2.with = w.id;

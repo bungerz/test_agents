@@ -5,7 +5,7 @@ use people::mind::Way;
 use people::record::{name, steps, Event};
 use people::together::{Act, Who};
 use people::world::World;
-use nature::senses::{USES, USE_NAMES};
+use nature::senses::{without, USES, USE_NAMES};
 use nature::things::{DesignId, NONE, TASKS};
 use std::fmt::Write;
 
@@ -54,7 +54,7 @@ pub fn write(w: &World) -> String {
     let mut never = vec![];
     for u in 0..USES - 1 {
         let mut c: std::collections::BTreeMap<DesignId, u32> = Default::default();
-        for h in &homes { if h.best[u] != NONE { *c.entry(h.best[u]).or_default() += 1; } }
+        for h in &homes { if h.best[u] != NONE && h.speed[u] > without(u) * 1.05 { *c.entry(h.best[u]).or_default() += 1; } }
         let all: u32 = c.values().sum();
         if (all as f32) < homes.len() as f32 * 0.02 { never.push(USE_NAMES[u]); continue; }
         let (d, k) = c.iter().max_by_key(|x| (*x.1, std::cmp::Reverse(*x.0))).map(|x| (*x.0, *x.1)).unwrap();
@@ -75,7 +75,12 @@ pub fn write(w: &World) -> String {
 
     let _ = writeln!(s, "\n## What they agreed on\n");
     let mut c: std::collections::BTreeMap<String, (u32, f32, u32, i32, u64)> = Default::default();
-    for g in w.s.groups.values() { for x in &g.says { if x.used > 3 { let e = c.entry(x.say.text()).or_insert((0, 0.0, 0, x.since, x.by)); e.0 += g.homes; e.1 += x.kept; e.2 += 1; if x.since < e.3 { e.3 = x.since; e.4 = x.by; } } } }
+    for g in w.s.groups.values() { for x in &g.says { if x.used > 3 { let e = c.entry(x.say.text()).or_insert((0, 0.0, 0, x.since, x.by)); e.1 += x.kept; e.2 += 1; if x.since < e.3 { e.3 = x.since; e.4 = x.by; } } } }
+    for h in w.homes() {
+        let mut v: Vec<String> = h.social.of.iter().filter_map(|g| w.s.groups.get(g)).flat_map(|g| &g.says).filter(|x| x.used > 3).map(|x| x.say.text()).collect();
+        v.sort(); v.dedup();
+        for t in v { if let Some(e) = c.get_mut(&t) { e.0 += 1; } }
+    }
     let mut c: Vec<_> = c.into_iter().collect();
     c.sort_by_key(|x| std::cmp::Reverse(x.1.0));
     if c.is_empty() { let _ = writeln!(s, "Nothing."); }

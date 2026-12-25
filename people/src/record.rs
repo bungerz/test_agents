@@ -126,7 +126,13 @@ impl World {
         }
         // Agreements that at least 50 homes really keep, each kind once.
         let mut c: BTreeMap<String, (Say, u32, Id)> = Default::default();
-        for g in self.s.groups.values() { for x in &g.says { if x.kept > 0.5 && x.used > 10 { let e = c.entry(x.say.text()).or_insert((x.say, 0, x.by)); e.1 += g.homes; } } }
+        for g in self.s.groups.values() { for x in &g.says { if x.kept > 0.5 && x.used > 10 { c.entry(x.say.text()).or_insert((x.say, 0, x.by)); } } }
+        // A home that hears the same in two of its groups is still one home.
+        for h in &homes {
+            let mut v: Vec<String> = h.social.of.iter().filter_map(|g| self.s.groups.get(g)).flat_map(|g| &g.says).filter(|x| x.kept > 0.5 && x.used > 10).map(|x| x.say.text()).collect();
+            v.sort(); v.dedup();
+            for t in v { if let Some(e) = c.get_mut(&t) { e.1 += 1; } }
+        }
         for (_, (say, k, by)) in c {
             let kind = (say.when, say.who, say.act, say.toward, if say.act == Act::Toil { say.kind() as u8 } else { 0 });
             if k >= 50 && !book.said.contains(&kind) { book.said.push(kind); book.events.push((year, Event::Say { say, homes: k, by })); }
