@@ -11,6 +11,8 @@ use nature::luck::Luck;
 use nature::things::*;
 
 const SOURCES: usize = 48;
+pub static CLOCK: [std::sync::atomic::AtomicU64; 12] = [const { std::sync::atomic::AtomicU64::new(0) }; 12];
+pub fn tick(i: usize, t: &mut std::time::Instant) { CLOCK[i].fetch_add(t.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed); *t = std::time::Instant::now(); }
 
 /// Births, illness and death in one season. Returns how many were born and how many died.
 fn bodies(s: &Shared, h: &mut Home, l: &mut Luck, crowd: f32) -> (u32, u32) {
@@ -105,6 +107,7 @@ pub fn promise(s: &Shared, sq: &Square, h: &Home) -> f32 {
 
 pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
     let mut l = Luck::new(s.seed, s.now as u32, h.id, 1);
+    let mut tt = std::time::Instant::now();
     let (b, d) = bodies(s, h, &mut l, crowd);
     sq.log.born += b;
     sq.log.died += d;
@@ -120,6 +123,7 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
     ground::herd(s, sq, h, &mut left, &mut l);
     ground::tend(s, sq, h, &mut left, &mut work, &mut l);
     h.brought = 0;
+    tick(0, &mut tt);
     // Food.
     let mut sp = [0.0; TASKS];
     for t in 0..TASKS { sp[t] = h.speed[t] * practised(h.skill[t]).powf(0.5); }
@@ -260,14 +264,18 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
         if reaped[j].0 > 0.0 { ground::weigh(s, sq, h, j, reaped[j].0, reaped[j].1, &mut l); }
     }
     sq.log.kcal += sum_kcal;
+    tick(1, &mut tt);
     eat(s, sq, h, need, q);
+    tick(2, &mut tt);
     // With what time is left: things, tries, visits.
     h.spoilt = h.spoilt.min(1e8);
     make_things(s, sq, h, &mut left);
+    tick(3, &mut tt);
     if h.now_fed > 0.8 {
         try_things(s, sq, h, &mut left, &mut l);
         if l.chance(0.3 * h.curious(s.now)) { try_food(s, sq, h, &mut l); }
     }
+    tick(4, &mut tt);
     // How they prepare what they ate: that did good too.
     let mut ate = 0u32;
     for k in &h.know {
@@ -289,17 +297,10 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
     for u in TASKS..h.wish.len() { h.wish[u] *= 0.85; }
     h.spare += 0.3 * ((left / total.max(1.0)).clamp(0.0, 1.0) - h.spare);
     // Cold: what they wear, the roof, the fire.
-    let worn: f32 = {
-        let mut lack = h.who.len() as f32;
-        let mut sum = 0.0;
-        let mut w: Vec<(f32, f32)> = h.items.iter().filter(|i| h.know.iter().any(|k| k.way == Way::Use(nature::senses::WEAR as u8, i.d))).map(|i| (nature::senses::yields(&s.nature.m, s.nature.t.get(i.d).shape, &s.nature.t.get(i.d).can, &s.nature.t.get(i.d).speed, nature::senses::WEAR), i.n)).collect();
-        w.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
-        for (y, c) in w { let c = c.min(lack); sum += y * c; lack -= c; }
-        sum / h.who.len().max(1) as f32
-    };
     let roof = (h.speed[nature::senses::ROOF] / (4.0 * h.who.len().max(1) as f32)).min(1.0);
-    h.cold = (sq.place.cold[q] - worn / 1.0 - 0.5 - 0.5 * roof).max(0.0);
+    h.cold = (sq.place.cold[q] - h.worn - 0.5 - 0.5 * roof).max(0.0);
     for g in &mut h.game { *g *= 0.7; }
+    tick(5, &mut tt);
     let _ = i;
 }
 

@@ -110,6 +110,8 @@ pub struct Home {
     pub spare: f32,
     pub cold: f32,
     pub spoilt: f32,
+    /// layers of clothing each of them wears
+    pub worn: f32,
     /// what they were trying when something stood in the way, and what they set out to do next
     pub stuck: Option<(Try, Why, u8)>,
     pub next: Option<(Try, u8)>,

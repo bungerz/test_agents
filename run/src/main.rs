@@ -9,7 +9,9 @@ fn arg(name: &str, or: f64) -> f64 {
 
 fn main() {
     let opts = Opts { tries: arg("tries", 1.0) as f32, mixed_up: arg("mixed", 0.0) as u64, words: arg("words", 1.0) > 0.0, ideas: arg("ideas", 1.0) > 0.0, ..Opts::default() };
-    let mut w = World::new(arg("seed", 1.0) as u64, arg("size", 48.0) as usize, arg("bands", 20.0) as usize, opts);
+    let a: Vec<String> = std::env::args().collect();
+    let text = |n: &str| a.iter().position(|x| x == n).and_then(|i| a.get(i + 1)).cloned();
+    let mut w = if let Some(f) = text("--load") { let mut w = World::load(&f).unwrap(); w.s.opts = opts; w } else { World::new(arg("seed", 1.0) as u64, arg("size", 48.0) as usize, arg("bands", 20.0) as usize, opts) };
     let every = arg("every", 50.0) as i32;
     let t = Instant::now();
     for y in 0..arg("years", 200.0) as i32 {
@@ -27,6 +29,8 @@ fn main() {
         if w.people() == 0 { println!("nobody left in year {y}"); return; }
     }
     look(&w, arg("years", 200.0) as i32, t.elapsed().as_secs_f32());
+    if arg("clock", 0.0) > 0.0 { println!("{:?}", ["bodies", "ground", "food", "eat", "make", "try", "end", "orphans", "visit", "move", "show"].len()); println!("ms: {:?}", people::live::CLOCK.iter().map(|x| x.load(std::sync::atomic::Ordering::Relaxed) / 1_000_000).collect::<Vec<_>>()); }
+    if let Some(f) = text("--save") { w.save(&f).unwrap(); }
     for h in w.homes().take(arg("heads", 0.0) as usize) { head(&w, h); }
 }
 

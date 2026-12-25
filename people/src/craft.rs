@@ -97,23 +97,25 @@ pub fn refresh(s: &Shared, p: &Place, h: &mut Home) {
             }
         }
     }
+    // The best clothes go round first.
+    let mut lack = h.who.len() as f32;
+    let mut w: Vec<(f32, f32)> = h.items.iter().filter(|i| h.know.iter().any(|k| k.way == Way::Use(WEAR as u8, i.d))).map(|i| { let t = s.nature.t.get(i.d); (yields(&s.nature.m, t.shape, &t.can, &t.speed, WEAR), i.n) }).collect();
+    w.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+    h.worn = 0.0;
+    for (y, c) in w { let c = c.min(lack); h.worn += y * c / h.who.len().max(1) as f32; lack -= c; }
+    // Food as it is, or in the best way they know. An hour is worth about what an hour of looking for food brings.
+    let v = h.margin.max(300.0) * 0.7;
     for f in 0..s.foods.len() {
-        // As it is, or in the best way they know.
-        let (mut best, mut hours) = (s.kinds.kcal(s.foods[f], false, false, false), s.free[f]);
-        for k in &h.know {
-            if let Way::Prep(g, bits) = k.way {
-                if g as usize == f {
-                    if let Some((kcal, t)) = prepared(s, p, h, f, bits) {
-                        // An hour is worth about what an hour of looking for food brings.
-                        if kcal - t * h.margin.max(300.0) * 0.7 > best - hours * h.margin.max(300.0) * 0.7 {
-                            (best, hours) = (kcal, t);
-                        }
-                    }
-                }
+        h.kcal[f] = s.raw[f];
+        h.prep[f] = s.free[f];
+    }
+    for i in 0..h.know.len() {
+        if let Way::Prep(f, bits) = h.know[i].way {
+            if let Some((kcal, t)) = prepared(s, p, h, f as usize, bits) {
+                let f = f as usize;
+                if kcal - t * v > h.kcal[f] - h.prep[f] * v { h.kcal[f] = kcal; h.prep[f] = t; }
             }
         }
-        h.kcal[f] = best;
-        h.prep[f] = hours;
     }
 }
 /// kcal from 1 kg treated so, and the hours it takes. None: cannot be done with what they have.
@@ -219,6 +221,20 @@ fn try_cost2(s: &Shared, sq: &Square, h: &Home, t: &Try, o: &Outcome, deep: u8, 
     }
     hours
 }
+/// What they think it takes to come by this, going by what it took last time.
+pub fn about(s: &Shared, sq: &Square, h: &Home, d: DesignId) -> f32 {
+    if d == NONE { return 0.0; }
+    if s.nature.t.is_bulk(d) {
+        if let Some((_, r)) = sq.place.raws.iter().find(|r| r.0 == d) { return raw_hours(s, sq, h, r); }
+    }
+    h.know.iter().find(|k| k.gives == d).map_or(NEVER, |k| k.v[0])
+}
+/// They remember what it took, or that it could not be done here.
+fn remember_cost(h: &mut Home, d: DesignId, c: f32) {
+    for k in h.know.iter_mut().filter(|k| k.gives == d) {
+        k.v[0] = if c >= NEVER { (k.v[0] * 2.0 + 30.0).min(NEVER) } else { c };
+    }
+}
 /// Practised hands are up to twice as fast.
 pub fn practised(hours: f32) -> f32 {
     1.0 + 1.0 * (1.0 - (-hours / 1500.0).exp())
@@ -288,36 +304,42 @@ pub fn make_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32) {
     }
     if h.stale { refresh(s, &sq.place, h); } else if !(s.now + h.id as i32).rem_euclid(4) == 0 { return; }
     // For each use: is there something they know that would be better by more than it costs?
-    for _ in 0..4 {
-        let mut seen: Seen = vec![];
-        let mut best: Option<(f32, DesignId, usize, f32, f32)> = None;
+    for _ in 0..3 {
+        let mut best: Option<(f32, DesignId, usize, f32)> = None;
         for k in &h.know {
             let Way::Use(u, d) = k.way else { continue };
             let u = u as usize;
-            let have = h.items.iter().find(|i| i.d == d).map_or(0.0, |i| i.n);
-            if have >= enough(h, s.now, u) || have > 0.0 && u < TASKS { continue; }
             let y = k.v[0];
+            if y <= h.speed[u] * 1.03 && u != WEAR { continue; }
+            let have = h.items.iter().find(|i| i.d == d).map_or(0.0, |i| i.n);
+            let most = enough(h, s.now, u);
+            if have >= most || have > 0.0 && u < TASKS { continue; }
             let (gain, count) = if u < TASKS {
-                if y <= h.speed[u] * 1.03 { continue; }
                 (h.work[u] * (1.0 - h.speed[u] / y) + h.wish[u] * (y / (h.speed[u] + y) - 0.45), 1.0)
             } else if u <= COOK {
-                if y <= h.speed[u] * 1.03 && u != WEAR { continue; }
-                let c = enough(h, s.now, u) - have;
-                (trouble(s, &sq.place, h, u, h.speed[u] * if u == WEAR { have / enough(h, s.now, u) } else { 1.0 }) - trouble(s, &sq.place, h, u, y), c.max(1.0))
+                (trouble(s, &sq.place, h, u, h.speed[u] * if u == WEAR { have / most } else { 1.0 }) - trouble(s, &sq.place, h, u, y), (most - have).max(1.0))
             } else {
-                if y <= h.speed[u] * 1.02 { continue; }
                 (h.wish[u] * 0.2, 1.0)
             };
             if gain <= 0.5 { continue; }
-            let c = cost2(s, sq, h, d, 6, None, &mut seen) * count;
+            let c = about(s, sq, h, d) * count;
             let t = s.nature.t.get(d);
             let lasts = (s.nature.t.months(d) / 3.0).min(if u < TASKS { t.can.life / h.work[u].max(1.0) } else { 40.0 }).clamp(0.3, 16.0);
             let worth = gain * lasts - c;
-            if c < NEVER && worth > 0.0 && c < *left && best.map_or(true, |b| worth > b.0) {
-                best = Some((worth, d, u, c, count));
+            if worth > 0.0 && c < *left && best.map_or(true, |b| worth > b.0) {
+                best = Some((worth, d, u, count));
             }
         }
-        let Some((_, d, u, c, count)) = best else { break };
+        let Some((worth, d, u, count)) = best else { break };
+        let c = {
+            let one = cost(s, sq, h, d, 6, None);
+            let thought = about(s, sq, h, d) * count;
+            remember_cost(h, d, one);
+            // It takes more than they thought: not now.
+            if one >= NEVER || one * count > thought + worth || one * count > *left { continue; }
+            one * count
+        };
+
         let mut take = vec![];
         cost(s, sq, h, d, 6, Some(&mut take));
         use_up(sq, h, &take, count);
@@ -406,10 +428,13 @@ pub fn try_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, l: 
         }
         if let Some((t, _, v)) = h.stuck { if l.chance(0.4) { u = v as usize; let _ = t; } }
         let hand = at_hand(s, sq, h);
+        let makes: Vec<Known> = h.know.iter().filter(|k| k.gives != NONE).copied().collect();
+        let burns: Vec<DesignId> = h.know.iter().filter_map(|k| match k.way { Way::Use(x, d) if x as usize == FUEL => Some(d), _ => None }).collect();
+        let top = h.know.iter().filter_map(|k| match k.way { Way::Use(x, d) if x as usize == u => Some((d, k.v[0])), _ => None }).max_by(|a, b| a.1.partial_cmp(&b.1).unwrap()).map(|x| x.0);
         let mut best: Option<(f32, Try)> = None;
         for _ in 0..s.opts.thoughts {
-            let Some(t) = think_of(s, h, u, &hand, l) else { continue };
-            if h.know.iter().any(|k| k.way == Way::Make(t)) { continue; }
+            let Some(t) = think_of(s, h, u, &hand, &makes, &burns, top, l) else { continue };
+            if makes.iter().any(|k| k.way == Way::Make(t)) { continue; }
             let g = if s.opts.ideas { guess(&h.ideas, u as u8, expected(s, &t)) } else { 0.0 } + 0.5 * l.bell();
             if best.map_or(true, |b| g > b.0) { best = Some((g, t)); }
         }
@@ -438,19 +463,16 @@ fn at_hand(s: &Shared, sq: &Square, h: &Home) -> Vec<DesignId> {
 const FORMS: [Form; 11] = MAKEABLE;
 
 /// One thought of what might be done. Mostly something they know, with one part of it changed.
-fn think_of(s: &Shared, h: &Home, u: usize, hand: &[DesignId], l: &mut Luck) -> Option<Try> {
+fn think_of(s: &Shared, h: &Home, u: usize, hand: &[DesignId], makes: &[Known], known: &[DesignId], now: Option<DesignId>, l: &mut Luck) -> Option<Try> {
     let any = |l: &mut Luck| l.pick(hand).copied().unwrap_or(NONE);
     // What burns, as far as they noticed.
     let fuel = |l: &mut Luck| {
-        let known: Vec<DesignId> = h.know.iter().filter_map(|k| match k.way { Way::Use(x, d) if x as usize == FUEL => Some(d), _ => None }).collect();
         if !known.is_empty() && l.chance(0.8) { known[l.below(known.len())] } else { any(l) }
     };
-    let makes: Vec<&Known> = h.know.iter().filter(|k| matches!(k.way, Way::Make(_))).collect();
     let mut t = match h.stuck {
         Some((t, _, v)) if v as usize == u && l.chance(0.6) => t,
         _ => {
             // Whatever is best for this so far, or something else they can do, or something out of the blue.
-            let now = h.know.iter().filter_map(|k| match k.way { Way::Use(x, d) if x as usize == u => Some((d, k.v[0])), _ => None }).max_by(|a, b| a.1.partial_cmp(&b.1).unwrap()).map(|x| x.0);
             let from = now.and_then(|d| makes.iter().find(|k| k.gives == d));
             match from {
                 Some(k) if l.chance(0.5) => { let Way::Make(t) = k.way else { return None }; t }
@@ -564,7 +586,7 @@ fn see(s: &Shared, sq: &mut Square, h: &mut Home, t: &Try, u: usize, left: &mut 
                 learn(&mut h.ideas, u as u8, sign, like.map_or(0, |x| s.nature.t.bits[x.0 as usize]), seen, s.now, s.opts.words, l);
             }
             // Better than all they know, or cheaper.
-            let better = y > without(u) * 1.05 && like.map_or(true, |x| y > x.1 * 1.03 || y > x.1 * 0.7 && c < 0.7 * cost(s, sq, h, x.0, 5, None));
+            let better = y > without(u) * 1.05 && like.map_or(true, |x| y > x.1 * 1.03 || y > x.1 * 0.7 && c < 0.7 * about(s, sq, h, x.0));
             if better && h.knows(&Way::Use(u as u8, d)).is_none() {
                 h.know.push(Known::new(Way::Use(u as u8, d), y, s.now));
                 useful = true;
@@ -575,7 +597,7 @@ fn see(s: &Shared, sq: &mut Square, h: &mut Home, t: &Try, u: usize, left: &mut 
             k.gives = d;
             // Of two ways to the same thing they keep the easier one.
             match h.know.iter().position(|x| x.gives == d) {
-                Some(i) if k.v[0] < cost(s, sq, h, d, 5, None) => h.know[i] = k,
+                Some(i) if k.v[0] < h.know[i].v[0] => h.know[i] = k,
                 Some(_) => {}
                 None => h.know.push(k),
             }

@@ -52,6 +52,8 @@ pub struct Shared {
     pub land: Land,
     pub foods: Vec<StuffId>,
     pub free: Vec<f32>,
+    /// kcal in 1 kg as it comes
+    pub raw: Vec<f32>,
     pub by_keeping: Vec<usize>,
     pub part_food: Vec<usize>,
     /// by plant: which food its seeds are, which part, and in which season they are ripe
@@ -136,6 +138,7 @@ impl World {
         let part_food: Vec<usize> = k.parts.iter().map(|p| if k.food(p.stuff).cooked > 0.0 { food_of(p.stuff, &mut foods) } else { usize::MAX }).collect();
         let (meat, fish, milk, fat) = (food_of(k.meat, &mut foods), food_of(k.fish, &mut foods), food_of(k.milk, &mut foods), food_of(k.fat, &mut foods));
         assert!(foods.len() <= FOODS);
+        let raw = foods.iter().map(|f| k.kcal(*f, false, false, false)).collect();
         let free = foods.iter().map(|f| k.food(*f).free).collect();
         let mut by_keeping: Vec<usize> = (0..foods.len()).collect();
         by_keeping.sort_by(|a, b| k.food(foods[*a]).keeps.partial_cmp(&k.food(foods[*b]).keeps).unwrap());
@@ -153,7 +156,7 @@ impl World {
             Square { life, stones: land.stones[i].clone(), wet: 1.0, spilt: vec![-99; k.plants.len()], ..Default::default() }
         }).collect();
         let count = land.sq.len();
-        let s = Shared { seed, now: 0, q: 0, opts, nature: n, kinds: k, land, foods, free, by_keeping, part_food, seed_food, seed_part, ripe, meat, fish, milk, fat, shown: vec![None; count], people: vec![(0.0, 1.0); count], first_stuffs, fits: all.plant_fit.clone(), herds: all.beast_full.iter().map(|x| x / nature::land::KM2).collect() };
+        let s = Shared { seed, now: 0, q: 0, opts, nature: n, kinds: k, land, foods, free, raw, by_keeping, part_food, seed_food, seed_part, ripe, meat, fish, milk, fat, shown: vec![None; count], people: vec![(0.0, 1.0); count], first_stuffs, fits: all.plant_fit.clone(), herds: all.beast_full.iter().map(|x| x / nature::land::KM2).collect() };
         let mut w = World { s, sq, log: Log::default(), drift: 0.0 };
         for i in 0..count {
             if w.s.land.sq[i].land { w.sq[i].place = place(&w.s, &w.sq[i], i); }
@@ -230,8 +233,11 @@ impl World {
         for i in 0..self.sq.len() {
             for t in std::mem::take(&mut self.sq[i].asked) { self.s.nature.plain(&t); }
         }
+        let mut tt = std::time::Instant::now();
         self.pair();
+        live::tick(10, &mut tt);
         self.go();
+        live::tick(11, &mut tt);
         if self.s.q == 0 { self.wander(); }
         let mut sum = Log::default();
         for sq in &mut self.sq {
@@ -402,6 +408,7 @@ fn square(s: &Shared, sq: &mut Square, i: usize) -> (f32, f32, Option<Home>) {
         if s.opts.awake { h.stale = true; }
         sq.homes[j] = h;
     }
+    let mut tt = std::time::Instant::now();
     // Children left alone go to whoever eats best here.
     for j in 0..n {
         if !sq.homes[j].who.is_empty() && !sq.homes[j].who.iter().any(|p| p.age(s.now) >= 13.0) {
@@ -412,7 +419,9 @@ fn square(s: &Shared, sq: &mut Square, i: usize) -> (f32, f32, Option<Home>) {
     }
     sq.homes.retain(|h| !h.who.is_empty());
     if sq.homes.is_empty() { return (0.0, 1.0, None); }
+    live::tick(6, &mut tt);
     for j in 0..sq.homes.len() { visit(s, sq, i, j); }
+    live::tick(7, &mut tt);
     for j in 0..sq.homes.len() {
         let h = &sq.homes[j];
         let mut l = Luck::new(s.seed, s.now as u32, h.id, 2);
@@ -424,7 +433,9 @@ fn square(s: &Shared, sq: &mut Square, i: usize) -> (f32, f32, Option<Home>) {
     }
     let people: f32 = sq.homes.iter().map(|h| h.who.len() as f32).sum();
     let fed = sq.homes.iter().map(|h| h.fed * h.who.len() as f32).sum::<f32>() / people;
+    live::tick(8, &mut tt);
     let show = sq.homes[l.below(sq.homes.len())].clone();
+    live::tick(9, &mut tt);
     (people, fed, Some(show))
 }
 
