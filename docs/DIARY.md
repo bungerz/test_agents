@@ -175,6 +175,10 @@ With sticks in the world, 53 to 83% of homes chop with a handled tool in the yea
 | Looking for reasons, same maps (no mark was set) | **it harms**: without it tools are 18% better (12.5 against 14.7), and that is not luck (about 1 in 5,000). On the 24 maps before the difference was 2%, in the same direction. What I know about why: [results/round-03/reasons](../results/round-03/reasons/README.md) |
 | Planted cause, speed, large groups, gatherers for 1,000 years | not done with this version |
 
+## Round 3, and a look from outside
+
+All four worlds (1431 to 1434) reached the year 1,000 and stand still like those of round 1: 0, 0, 2 and 3 new kinds of things after the year 600. Handles and bows stayed. **Tools get worse after the year 600**, in all four; I do not know why yet. A reviewer from outside then found faults that I had missed. The gravest: agreements count as kept while nothing happens, groups can hardly merge, and nature lets houses stand on string. All of it, with what I checked and what turned out not to be so, is in [results/round-03](../results/round-03/README.md). Practice map 8 was used for the twins.
+
 ## Maps used so far
 
 1 to 999 are for practice. Fresh ones, each used once: 1000 to 1007, 1020, 1021, 1101 to 1108, 1111 to 1118, 1201 to 1260, 1301 to 1304 (round 1), 1311 to 1338, 1341 to 1348 (used twice, once for each version), 1351 to 1354 (round 2), 1361 to 1376, 1401 to 1420, 1421 to 1430 and 1441 to 1446 (kept for the mind exam), 1431 to 1434 (round 3). **Take the next ones from 1501 on.**

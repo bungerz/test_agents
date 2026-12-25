@@ -1,36 +1,35 @@
-# World 1434 after 800 years
+# World 1434 after 1000 years
 
 Program version c259a52. Land: 24 x 24 squares of 10 x 10 km. Written by the program itself; nobody checked the wording. What was needed for what is not in here: that takes a comparison (`twins`).
 
 ## In short
 
-- **67245 people** in 21390 homes, spread over 332 squares.
-- They work about 1347 hours a year for each person, small children counted too. Of 1,000 people 44 die in a year. They miss 3% of the food they need.
-- An hour spent on getting food brings 666 kcal. 7% of the food comes from fields.
-- 4427 groups live by an agreement that was needed more than three times and is kept. The largest of them has 33890 people.
-- Works that stay: a bank round the homes in 5 squares, clearing paths in 2 squares, a long fence for game and fish in 315 squares, a deep pit in the rock in 11 squares.
+- **68856 people** in 21996 homes, spread over 333 squares.
+- They work about 1397 hours a year for each person, small children counted too. Of 1,000 people 44 die in a year. They miss 3% of the food they need.
+- An hour spent on getting food brings 682 kcal. 10% of the food comes from fields.
+- 3432 groups live by an agreement that was needed more than three times and is kept. The largest of them has 50275 people.
+- Works that stay: a bank round the homes in 2 squares, a long fence for game and fish in 307 squares, a deep pit in the rock in 9 squares.
 
 ## How it went
 
 | Year | People | Work, hours a year | Deaths of 1,000 | kcal an hour | From fields | Largest group | Hunger that others filled |
 |---|---|---|---|---|---|---|---|
 | 10 | 242 | 1057 | 42 | 782 | 0% | 0 | 0% |
-| 60 | 335 | 1075 | 36 | 908 | 0% | 15 | 0% |
-| 110 | 512 | 1053 | 33 | 952 | less than 1% | 11 | 0% |
-| 160 | 750 | 1069 | 34 | 951 | less than 1% | 102 | 0% |
-| 210 | 1233 | 933 | 33 | 1083 | less than 1% | 97 | 2% |
-| 260 | 2018 | 888 | 31 | 1158 | 1% | 161 | 7% |
-| 310 | 3448 | 874 | 34 | 1168 | 4% | 534 | 9% |
+| 80 | 392 | 1058 | 35 | 930 | less than 1% | 18 | 1% |
+| 150 | 710 | 1065 | 33 | 938 | less than 1% | 93 | 3% |
+| 220 | 1330 | 913 | 33 | 1127 | less than 1% | 104 | 2% |
+| 290 | 2749 | 897 | 34 | 1170 | 3% | 341 | 7% |
 | 360 | 5827 | 753 | 34 | 1193 | 8% | 1292 | 7% |
-| 410 | 10127 | 655 | 33 | 1087 | 9% | 3939 | 13% |
-| 460 | 16837 | 733 | 37 | 952 | 1% | 2947 | 31% |
-| 510 | 26053 | 841 | 37 | 904 | 1% | 2303 | 26% |
-| 560 | 38706 | 982 | 39 | 789 | 2% | 7982 | 23% |
-| 610 | 52101 | 1062 | 40 | 753 | 2% | 17889 | 22% |
-| 660 | 57800 | 1205 | 45 | 681 | 4% | 14687 | 24% |
+| 430 | 12490 | 673 | 36 | 1019 | 4% | 2285 | 15% |
+| 500 | 23870 | 817 | 36 | 928 | 1% | 2706 | 26% |
+| 570 | 40580 | 1017 | 41 | 767 | 2% | 9292 | 22% |
+| 640 | 56015 | 1171 | 44 | 694 | 4% | 13116 | 25% |
 | 710 | 62135 | 1287 | 45 | 660 | 6% | 24714 | 47% |
-| 760 | 64139 | 1350 | 47 | 642 | 7% | 25396 | 46% |
-| 800 | 67245 | 1347 | 44 | 666 | 7% | 33890 | 53% |
+| 780 | 64998 | 1327 | 44 | 676 | 7% | 29265 | 48% |
+| 850 | 68003 | 1383 | 44 | 663 | 9% | 44777 | 55% |
+| 920 | 68136 | 1368 | 44 | 689 | 9% | 29607 | 49% |
+| 990 | 68405 | 1429 | 44 | 665 | 10% | 51681 | 53% |
+| 1000 | 68856 | 1397 | 44 | 682 | 10% | 50275 | 54% |
 
 ## What they found, in the order in which it spread
 
@@ -197,69 +196,110 @@ Program version c259a52. Land: 24 x 24 squares of 10 x 10 km. Written by the pro
 - **Year 790**, 55 homes keep to this, first said by Raya: "When somebody weak brings in a lot, all of us turn away from those not of us."
 - **Year 800**, sleeping in: 41 m3 room of heavy sheet of bark on reed cord (2034 homes), in place of 41 m3 room of grass on reed cord.
 - **Year 800**, 122 homes keep to this, first said by Tisua: "When somebody goes hungry, the one it happened to give twice as much to those hungry."
+- **Year 810**, 68 homes keep to this, first said by Nuko: "When somebody dies in the home of somebody hungry, those who hit before turn away from those who hit before."
+- **Year 830**, 52 homes keep to this, first said by Beibaaya: "When somebody old takes from somebody, the one it happened to work 4 hours at a long fence for game and fish."
+- **Year 850**, 57 homes keep to this, first said by Seiludua: "When somebody not of us hits somebody, those strong turn away from the one it happened to."
+- **Year 850**, 53 homes keep to this, first said by Ledewu: "When somebody who broke their word hits somebody hungry, the one who did it take as much from the one it happened to."
+- **Year 860**, hunting from afar: (hard wood rod set in small bast fibre cord) (1029 homes), in place of (hard wood rod set in very small flax fibre cord).
+- **Year 870**, chopping wood: (hard wood rod set in sharp granite blade) (2699 homes), in place of (hard wood rod set in sharp bone blade).
+- **Year 870**, 237 homes keep to this, first said by Meyi: "When somebody works at something that stays here, those hungry take as much from those strong."
+- **Year 880**, keeping things in: 41 m3 room of heavy sheet of bark on reed cord (4289 homes), in place of very heavy reed vessel.
+- **Year 880**, 51 homes keep to this, first said by Munehei: "When somebody works at something that stays here, the one who did it turn away from those not of us."
+- **Year 890**, carrying: big bast fibre net (446 homes).
+- **Year 890**, 60 homes keep to this, first said by Tenua: "When somebody hits somebody who gave before, those strong take as much from all of us."
+- **Year 890**, 65 homes keep to this, first said by Tenua: "When somebody hits somebody, the one who did it work 4 hours at a long fence for game and fish."
+- **Year 890**, 60 homes keep to this, first said by Wuaba: "When somebody with plenty takes from somebody not of us, all of us turn away from the one it happened to."
+- **Year 900**, 119 homes keep to this, first said by Ruboto: "When somebody brings in a lot, those hungry take twice as much from all of us."
+- **Year 900**, 68 homes keep to this, first said by Taatuabei: "When somebody who took before brings in a lot, those old turn away from those not of us."
+- **Year 900**, 51 homes keep to this, first said by Noyua: "When somebody who took before works at something that stays here, those hungry turn away from those new here."
+- **Year 910**, hunting near: (hard wood rod set in sharp granite blade) (1748 homes), in place of (hard wood rod set in (hard wood rod set in sharp bone blade)).
+- **Year 910**, 55 homes keep to this, first said by Yawaate: "When somebody goes hungry, those with many things turn away from the one it happened to."
+- **Year 930**, 87 homes keep to this, first said by Buteiki: "When somebody goes hungry, those hungry take half of it from the one it happened to."
+- **Year 940**, 50 homes keep to this, first said by Yuki: "When somebody goes hungry, all of us give an eighth of it to the common heap."
+- **Year 940**, 53 homes keep to this, first said by Kaleiri: "When somebody who took before does not do what was agreed, those hungry take twice as much from those with animals."
+- **Year 950**, 52 homes keep to this, first said by Weiyaaye: "When somebody goes hungry, the common heap give twice as much to the one it happened to."
+- **Year 950**, 57 homes keep to this, first said by Yeinaa: "When somebody hits somebody, the one it happened to turn away from the one who did it."
+- **Year 950**, 59 homes keep to this, first said by Tumaalo: "When somebody of us does not do what was agreed, those hungry give as much to all of us."
+- **Year 960**, 56 homes keep to this, first said by Soyo: "When somebody brings in a lot, all of us work 4 hours at a deep pit in the rock."
+- **Year 960**, 55 homes keep to this, first said by Weituayaa: "When somebody dies in the home of somebody who gave before, those who gave before take twice as much from the one it happened to."
+- **Year 960**, 54 homes keep to this, first said by Reye: "When somebody goes hungry, all of us take half of it from the one it happened to."
+- **Year 960**, 56 homes keep to this, first said by Meturo: "When somebody with plenty takes from somebody, the one who did it work 32 hours at a long fence for game and fish."
+- **Year 960**, 56 homes keep to this, first said by Luraa: "When somebody works at something that stays here, all of us work 4 hours at a bank round the homes."
+- **Year 970**, cutting soft stuff: (hard wood rod set in sharp granite blade) (2056 homes), in place of (small hard wood rod set in sharp bone blade).
+- **Year 970**, carving: (hard wood rod set in sharp granite blade) (2996 homes), in place of (small hard wood rod set in sharp bone blade).
+- **Year 970**, 51 homes keep to this, first said by Minaa: "When somebody goes hungry, the one it happened to work 4 hours at a bank round the homes."
+- **Year 970**, 59 homes keep to this, first said by Bamuawe: "When somebody not of us works at something that stays here, those old turn away from the one who did it."
+- **Year 970**, 62 homes keep to this, first said by Yowua: "When somebody with many things hits somebody weak, all of us turn away from the one it happened to."
+- **Year 990**, 57 homes keep to this, first said by Naatetaa: "When somebody goes hungry, all of us work 16 hours at clearing paths."
+- **Year 1000**, wearing: 4 x big sheet of hide (650 homes), in place of heavy sheet of bark.
+- **Year 1000**, 53 homes keep to this, first said by Raamu: "When somebody hits somebody, the one who did it give half of it to all of us."
+- **Year 1000**, 56 homes keep to this, first said by Yameirei: "When somebody takes from somebody, those hungry give an eighth of it to all of us."
+- **Year 1000**, 54 homes keep to this, first said by Dire: "When somebody with fields goes hungry, those hungry work 32 hours at a deep pit in the rock."
 
 ## How they do things now
 
 | What for | What most of them use | Better than bare hands |
 |---|---|---|
-| cutting soft stuff | (small hard wood rod set in sharp bone blade) (19% of the homes that have something for it) | 7.2 times |
-| chopping wood | (hard wood rod set in sharp bone blade) (17% of the homes that have something for it) | 5.5 times |
-| carving | (small hard wood rod set in sharp bone blade) (21% of the homes that have something for it) | 14 times |
-| pecking stone | (hard wood rod set in sharp granite blade) (24% of the homes that have something for it) | 11 times |
-| digging | (small hard wood rod set in sharp bone blade) (21% of the homes that have something for it) | 6.4 times |
-| breaking rock | (hard wood rod set in sharp granite blade) (31% of the homes that have something for it) | 1.3 times |
-| grinding | very heavy lump of sandstone (84% of the homes that have something for it) | 5.4 times |
-| pounding | (hard wood rod set in sharp granite blade) (17% of the homes that have something for it) | 9.3 times |
-| weaving | (hard wood rod turning on small hard wood rod) (24% of the homes that have something for it) | 2.6 times |
-| hunting near | (hard wood rod set in (hard wood rod set in sharp bone blade)) (20% of the homes that have something for it) | 6.5 times |
-| hunting from afar | (hard wood rod set in sharp granite blade) (13% of the homes that have something for it) | 11 times |
-| lifting water | very heavy bark vessel (22% of the homes that have something for it) | 1.1 times |
-| wearing | heavy sheet of bark (11% of the homes that have something for it) | 27 times |
-| sleeping in | 41 m3 room of heavy sheet of bark on reed cord (44% of the homes that have something for it) | 3.5 times |
-| keeping things in | very heavy reed vessel (20% of the homes that have something for it) | 785 times |
-| cooking in | heavy limestone vessel (58% of the homes that have something for it) | 3.3 times |
+| cutting soft stuff | (hard wood rod set in sharp granite blade) (18% of the homes that have something for it) | 6.3 times |
+| chopping wood | (hard wood rod set in sharp granite blade) (19% of the homes that have something for it) | 4.6 times |
+| carving | (hard wood rod set in sharp granite blade) (22% of the homes that have something for it) | 11 times |
+| pecking stone | (hard wood rod set in sharp granite blade) (26% of the homes that have something for it) | 9.9 times |
+| digging | (hard wood rod set in sharp granite blade) (16% of the homes that have something for it) | 5.7 times |
+| breaking rock | (hard wood rod set in sharp granite blade) (45% of the homes that have something for it) | 1.4 times |
+| grinding | very heavy lump of sandstone (80% of the homes that have something for it) | 5.4 times |
+| pounding | (hard wood rod set in sharp granite blade) (19% of the homes that have something for it) | 8.1 times |
+| weaving | (hard wood rod set in small hard wood rod) (38% of the homes that have something for it) | 2.2 times |
+| carrying | big bast fibre net (83% of the homes that have something for it) | 1.1 times |
+| hunting near | (hard wood rod set in sharp granite blade) (23% of the homes that have something for it) | 5.4 times |
+| hunting from afar | (hard wood rod set in small bast fibre cord) (18% of the homes that have something for it) | 9.5 times |
+| catching small ones | big bast fibre net (94% of the homes that have something for it) | 1.6 times |
+| wearing | 4 x big sheet of hide (4% of the homes that have something for it) | 23 times |
+| sleeping in | 41 m3 room of heavy sheet of bark on reed cord (77% of the homes that have something for it) | 5.8 times |
+| keeping things in | 41 m3 room of heavy sheet of bark on reed cord (38% of the homes that have something for it) | 1459 times |
+| cooking in | heavy limestone vessel (45% of the homes that have something for it) | 2.0 times |
 
-The longest way to a thing that somebody uses every day (lifting water): 6 steps to (very heavy limestone vessel set in big sharp granite blade). On the way: very heavy limestone vessel; (hard wood rod set in sharp burnt stone (quartz) blade); hard wood rod; small sharp burnt stone (quartz) blade; burnt stone (quartz); heavy lump of sandstone; sharp burnt stone (quartz) blade; big sharp granite blade; big lump of granite. A long way is not a good way: whether it is worth it shows only when it is taken away.
+The longest way to a thing that somebody uses every day (cutting soft stuff): 5 steps to (hard wood rod set in (hard wood rod set in sharp bone blade)). On the way: hard wood rod; (hard wood rod set in sharp bone blade); sharp bone blade; (small hard wood rod set in big lump of sandstone); small hard wood rod; big lump of sandstone. A long way is not a good way: whether it is worth it shows only when it is taken away.
 
 ## What they agreed on
 
-Of 14962 sentences that groups have agreed on, 6117 were never needed so far. They are not counted here.
+Of 10914 sentences that groups have agreed on, 4788 were never needed so far. They are not counted here.
 
-- 9002 homes in 7 groups, kept 88% of the time, said since year 411 (first by Haahi): "When somebody hungry goes hungry, the one it happened to take twice as much from all of us."
-- 4107 homes in 14 groups, kept 69% of the time, said since year 419 (first by Hatu): "When somebody goes hungry, the one it happened to take as much from all of us."
-- 3852 homes in 56 groups, kept 77% of the time, said since year 566 (first by Tiruase): "When somebody goes hungry, all of us give twice as much to those hungry."
-- 3473 homes in 21 groups, kept 94% of the time, said since year 506 (first by Kubeta): "When somebody goes hungry, those hungry take twice as much from all of us."
-- 2990 homes in 20 groups, kept 82% of the time, said since year 444 (first by Duatusu): "When somebody goes hungry, the one it happened to take twice as much from all of us."
-- 2270 homes in 282 groups, kept 74% of the time, said since year 537 (first by Hamuake): "When somebody goes hungry, all of us give as much to the one it happened to."
-- 2235 homes in 248 groups, kept 70% of the time, said since year 596 (first by Naaba): "When somebody goes hungry, all of us give twice as much to the one it happened to."
-- 2110 homes in 1 group, kept 95% of the time, said since year 542 (first by Deisero): "When somebody goes hungry, those hungry take twice as much from those who took before and who gave before and who broke their word."
-- 1849 homes in 1 group, kept 49% of the time, said since year 362 (first by Rosuyi): "When somebody takes from somebody, those whom many owe something take as much from the one who did it."
-- 1843 homes in 6 groups, kept 71% of the time, said since year 441 (first by Yalese): "When somebody goes hungry, the one it happened to take an eighth of it from all of us."
-- 1805 homes in 3 groups, kept 99% of the time, said since year 633 (first by Wide): "When somebody goes hungry, those hungry take twice as much from those who broke their word."
-- 1641 homes in 5 groups, kept 77% of the time, said since year 427 (first by Sewe): "When somebody goes hungry, the one it happened to take a quarter of it from all of us."
+- 7546 homes in 1 group, kept 95% of the time, said since year 580 (first by Siyei): "When somebody takes from somebody, the common heap give a quarter of it to the one who did it."
+- 6247 homes in 25 groups, kept 95% of the time, said since year 506 (first by Kubeta): "When somebody goes hungry, those hungry take twice as much from all of us."
+- 5983 homes in 16 groups, kept 80% of the time, said since year 444 (first by Duatusu): "When somebody goes hungry, the one it happened to take twice as much from all of us."
+- 5201 homes in 9 groups, kept 94% of the time, said since year 479 (first by Sudinaa): "When somebody goes hungry, those hungry take half of it from all of us."
+- 4498 homes in 18 groups, kept 95% of the time, said since year 633 (first by Yayo): "When somebody goes hungry, those hungry take as much from all of us."
+- 4338 homes in 251 groups, kept 75% of the time, said since year 537 (first by Hamuake): "When somebody goes hungry, all of us give as much to the one it happened to."
+- 3933 homes in 103 groups, kept 62% of the time, said since year 614 (first by Tuadei): "When somebody goes hungry, all of us give a quarter of it to the one it happened to."
+- 3361 homes in 132 groups, kept 68% of the time, said since year 587 (first by Duarei): "When somebody goes hungry, all of us give half of it to the one it happened to."
+- 3271 homes in 4 groups, kept 73% of the time, said since year 495 (first by Malua): "When somebody goes hungry, the one it happened to take twice as much from those with plenty."
+- 3169 homes in 1 group, kept 100% of the time, said since year 653 (first by Dureile): "When somebody brings in a lot, the common heap give an eighth of it to the one who did it."
+- 3026 homes in 5 groups, kept 92% of the time, said since year 621 (first by Rusei): "When somebody goes hungry, the one it happened to take twice as much from those not of us."
+- 2880 homes in 1 group, kept 96% of the time, said since year 621 (first by Huade): "When somebody brings in a lot, the common heap give twice as much to the one who did it."
 
-Of the times that food was taken without asking, 7% were followed by something that was agreed for such a case (one can be followed by several). For each person and year 0.48 takings and 0.0014 killings.
+Of the times that food was taken without asking, 9% were followed by something that was agreed for such a case (one can be followed by several). For each person and year 0.44 takings and 0.0015 killings.
 
 ## What changes hands
 
-For each 100 people and year: 45.8 swaps, 0.7 things given.
-- very heavy lump of sandstone: 14043 homes swapped one lately, for about 63 hours of work; 137 of them know no use for it themselves
-- (hard wood rod set in (hard wood rod set in sharp bone blade)): 11274 homes swapped one lately, for about 57 hours of work; 42 of them know no use for it themselves
-- (small hard wood rod set in sharp bone blade): 10475 homes swapped one lately, for about 52 hours of work; 69 of them know no use for it themselves
-- (hard wood rod set in sharp granite blade): 8290 homes swapped one lately, for about 75 hours of work; 29 of them know no use for it themselves
-- (hard wood rod set in sharp bone blade): 8166 homes swapped one lately, for about 50 hours of work; 87 of them know no use for it themselves
+For each 100 people and year: 43.9 swaps, 0.6 things given.
+- very heavy lump of sandstone: 15041 homes swapped one lately, for about 75 hours of work; 208 of them know no use for it themselves
+- (hard wood rod set in sharp granite blade): 9310 homes swapped one lately, for about 77 hours of work; 60 of them know no use for it themselves
+- (small hard wood rod set in sharp bone blade): 9143 homes swapped one lately, for about 55 hours of work; 249 of them know no use for it themselves
+- (hard wood rod set in (small hard wood rod set in sharp bone blade)): 7817 homes swapped one lately, for about 52 hours of work; 159 of them know no use for it themselves
+- (hard wood rod set in (hard wood rod set in sharp bone blade)): 7657 homes swapped one lately, for about 54 hours of work; 193 of them know no use for it themselves
 
 ## The largest group
 
-The Dolewaa, together since year 600: 33890 people in 10579 homes and 318 squares, 57 smaller groups in it.
-- "When somebody gives to somebody who took before, those whom many owe something turn away from the one who did it." (needed 1488 times, kept 90% of the time lately)
+The Tado, together since year 972: 50275 people in 15777 homes and 328 squares, 48 smaller groups in it.
+- "When somebody goes hungry, all of us give as much to the one it happened to." (needed 146104 times, kept 58% of the time lately)
 
 ## One person
 
-Bilu is 61 years old, a woman, and lives alone. 45 homes feel that they owe her something, about 1723 hours of work in all: more than anybody else alive.
+Niredi is 37 years old, a woman, and lives with 3 others. 42 homes feel that they owe her something, about 49644 hours of work in all: more than anybody else alive.
 
 ## What did not come
 
-- Hardly anybody has anything of use for: spinning, carrying, carrying over water, catching small ones, blowing air, turning clay, burning things in.
-- They do not live from fields: 7% of the food.
-- Nowhere any more: leading water to the fields (it was good enough somewhere between the years 410 and 790, then it fell apart).
+- Hardly anybody has anything of use for: spinning, carrying over water, blowing air, lifting water, turning clay, burning things in.
+- They do not live from fields: 10% of the food.
+- Nowhere any more: leading water to the fields (it was good enough somewhere between the years 410 and 990, then it fell apart).
+- Nowhere any more: clearing paths (it was good enough somewhere between the years 330 and 990, then it fell apart).
