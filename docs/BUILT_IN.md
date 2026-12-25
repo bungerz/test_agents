@@ -23,12 +23,12 @@ Everything people start with is on this page. If something is in the world's cod
 - **Keeping others in mind:** about 40 others one by one, and about 60 in a group. In bigger groups much goes unseen, unless marks help.
 - Practice makes quicker.
 - **What a thing is worth** nobody is told. They learn it only from food, work or use they got for it, and tell each other. More of the same is worth less to whoever has plenty.
-- **Taking from others:** they learn how much trouble follows for each hour's worth taken. A live animal at someone's home is soon recognised. Before they go out to take, they fear for their lives: losing one's life counts as the hours of half the 30 years that lie ahead. Those who are attacked give in or stand firm by the same reckoning.
+- **Taking from others:** they learn how much trouble follows for each hour's worth taken. A live animal at someone's home is soon recognised. Before they go out to take, they fear for their lives: losing one's life counts as the hours of half the 30 years that lie ahead. Those who are attacked give in or stand firm by the same reckoning, and so does whoever goes to punish someone. What has been got back or paid for makes nobody angry any more.
 - **Feelings:** wish for food, warmth, dryness, soft and hot food, rest. Fright. Anger when something they counted on is gone. Compassion for a hungry friend, thanks towards who helps, a good name for who gives. Fondness for kin, mates and those they meet in peace. The wish to be admired: what is shiny, clear, exact and rarely seen is liked, and who has it is liked more. What anyone could have in an hour impresses nobody: ten times the work impresses five times as much, and the finest things count most.
 - **Never content for long:** once the body has what it needs, more warmth, room and beauty still please, but each doubling feels only like one more step. An hour of rest is worth less to whoever has many free hours. To look fine means to look finer than the others around.
 - **How a couple forms:** a woman without a man chooses one. Near, healthy, of like age and well-off counts for him, women who live with him already count against him. Only close kin are out. There is no limit on how many.
-- **Speech:** they can promise, swap, say "if", "whoever" and "each", and talk about what others do.
-- **Rules are sentences** put together from general words: *when* (always, each few months, when harmed, when a word is broken, when someone lacks, comes, goes or dies), *who* (each, the first, the rest, those with more or less, the doer, the sufferer, the common heap, a stranger), *does* (leave, give, take, hit, drive out, shun, come, meet, watch, work, make, keep for us, keep quiet, teach, name, obey), *how much* (a part, the same, tens, what is lacking, by what each put in, the strongest, the most trusted, in turns, the richest), *of what* (anything, what grows wild, ground, one kind of thing).
+- **Speech:** they can promise, swap, say "if", "whoever" and "each", and talk about what others do. Before they agree to something they ask what it adds to what they already have. How often homes come to an end or someone new comes to a group they judge by what they have seen.
+- **Rules are sentences** put together from general words: *when* (always, each few months, when harmed, when a word is broken, when someone lacks, comes, goes or dies), *who* (each, the first, the rest, those with more or less, the doer, the sufferer, those closest to them, the common heap, a stranger), *does* (leave, give, take, hit, drive out, shun, come, meet, watch, work, make, keep for us, keep quiet, teach, name, go by what one says or most want), *how much* (all, a part, the same, tens, what is lacking, by what each put in, the strongest, the most trusted, in turns, the richest), *of what* (anything, what grows wild, ground, one kind of thing).
 - **Work done together** goes where they think it saves most: a wall, a road, a ditch, or any thing that a member can make.
 
 ## Habits: how much, how soon, how readily
@@ -45,14 +45,35 @@ How much to sow, to lay by and to keep before giving; how readily to take from o
 - The first people arrive in June and already know how gatherers live.
 - One fire can roast an ore and melt it in the same go, where real smiths often needed two.
 
-## Given by mistake, to be taken out
+- When the last grown one at a hearth dies, small children go to the home nearby that is fondest of them.
+- Women and men count alike in a fight, unless with child or nursing.
+- Whoever lives a day's walk (20 km) from everyone else of a group, and more than 45 km from its middle, is no longer part of it.
+- One can have a place in eight groups at most and keep in mind what was said where. A group keeps twelve sentences.
 
-Found on 25 December 2026, when the program was read against the main rules. These are people's rules, and the program decides them:
+## Given by mistake, and taken out
 
-- **What the dead leave.** When the last grown one at a hearth dies, everything goes to one home nearby, the one they were fondest of. In nature it just lies there, and whoever comes takes it, unless people have agreed on something.
-- **What a new couple takes along.** A share of food, seed, tools and animals by the number of heads. That should be for them and their families to settle.
-- **Who gets what was taken together.** Each of the band gets a share by the number of hands.
-- **Limits that are not from nature:** a band can only fall upon one home, nobody goes further than about 15 km to take or 16 km to help, and a threat against a whole group is never carried out.
+On 25 December 2026 the program was read against the main rules. It decided things that are people's own business. It was not replaced by fairer rules of mine. All these cases now have the same natural answer: **things lie there, whoever comes can take them, others may be angry, and people can agree on something about it, or not.**
+
+| What the program decided | What happens now |
+|---|---|
+| What the dead leave went to one home, the one they were fondest of | It lies there. Those who come take what is of use to them and what they can carry. Who was close to the dead hears of it first. The rest rots |
+| The common store of a group that ends went to its first member | The same: it lies there |
+| A new couple took a share by the number of heads | Those who stay give as much as they are fond of those who go |
+| Each of a band got a share of what was taken | Everyone keeps what they get hold of and can carry, and learns from their own luck |
+| A band could take from one home only | They go on to the next as long as it seems worth it and there are hands to carry |
+| Ground that lay fallow stayed with whoever had worked it for five years | Anyone may dig it. Those who worked it last may be angry |
+| Crops of the dead went to waste | Whoever is there first reaps them |
+| If two groups claimed the same land, the larger one had it | Both claims stand. A stranger fears the stronger one |
+| New words in a group needed two votes in three | Nobody decides for others unless they have said so. Whoever does not want the new words goes along or goes, alone or with others who think the same. A group can agree that what most want goes for all, or what the first one says |
+| Only two groups could found a larger one, and nobody could join it later | Whole groups come and go as single homes do |
+| Threats were never carried out | Whoever is told no may go and take |
+| Nobody could give, punish or teach beyond 16 km | It costs the hours of the way |
+| In a fight mostly men fought, and only men were beaten | Whoever is there and not with child |
+| Couples stayed together until death | Either can go to someone they are close to, if life is much better there |
+
+Two general words were missing, so that some things could not even be said. *Who* now also has "those closest to them", and *how much* "all there is". Nobody is told to use them.
+
+Two mistakes in people's heads came to light at the same time. They went to punish others without a thought of getting hurt themselves, and a wrong that had been paid for made every group above them angry again.
 
 ## Never given
 Farming, property, trade, money, cities, armies, tribute, law, states, companies, science; and also owning, leaders, ranks, jobs, marriage, prices, writing, numbers, religion, calendars, inheritance. A test fails if any of these words stands in the world's code.

@@ -31,8 +31,8 @@ They stand above everything in this plan. Where the plan and a main rule disagre
 
 **It ends when all five are done:**
 
-1. Four worlds have reached year 1,500 under fixed rules. Or earlier, once three of the four have not climbed on any of the five heights for 500 years, beyond a control world where people copy at random. (These are practice worlds: they still have the rules given by mistake.)
-2. The rules given by mistake are out, and twenty fresh worlds without them have reached year 600. Then every step that came has a number: "x of 20".
+1. The rules given by mistake are out (done on 25 December), and twenty fresh worlds without them (seeds 1000 to 1019) have reached year 600. Then every step that came has a number: "x of 20".
+2. The first four of the twenty (seeds 1000 to 1003, fixed before they run) have reached year 1,500 under the same rules. Or earlier, once three of the four have not climbed on any of the five heights for 500 years, beyond a control world where people copy at random.
 3. One link is proven or refuted by four sets of 20 futures. First one: did seeing what grows on dug ground make villages of more than 1,000 people possible?
 4. A second Claude who has not seen the reasoning has tried to prove the results wrong.
 5. Report and page show the new worlds.

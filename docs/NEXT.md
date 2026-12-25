@@ -77,10 +77,10 @@ Nearly every answer was a mistake of mine that stood between people and somethin
 
 ## Round 1: the rules stand still
 
-Between 24 and 25 December the rules of the world were changed about 35 times, and in step 4 no version ever ran longer than 500 years. Worlds that are thrown away every few hours show mistakes in the program, but not what a people does in the long run. So from the version of 25 December, 06:05 UTC (`eba55dd`) on:
+Between 24 and 25 December the rules of the world were changed about 35 times, and in step 4 no version ever ran longer than 500 years. Worlds that are thrown away every few hours show mistakes in the program, but not what a people does in the long run. That was tried first with the version of 25 December, 06:05 UTC (`eba55dd`), which still gave people rules by mistake. It holds for good from the cleaned version on:
 
 1. **Nothing in `world/src` or `world/data` changes while a round runs.** What looks wrong goes on the list below. Only a mistake that makes the world impossible (things from nothing, a crash) ends a round early, and then all its worlds start again.
-2. Four small lands (`--size 12`, seeds 1 to 4) grow with this version to year 1,500. When the round ends: PLAN.md, phase 1.
+2. Twenty small lands (`--size 12`, seeds 1000 to 1019) grow with the cleaned version to year 600, then the first four of them (1000 to 1003) to year 1,500. When the round ends: PLAN.md, phase 1.
 3. Then everything on the list is weighed together, by one question: what holds back the climb most? At most a few changes, all at once, facts of nature or abilities of the head only. Then the next round.
 4. **Many worlds on a big computer** (`ON_A_CLUSTER.md`) only make sense for a version that has stood for a whole round and has a question that needs many worlds: how often does a step come, and did A make B possible?
 
@@ -88,11 +88,13 @@ What the worlds before showed (version `091643e`, four small lands, 400 to 500 y
 
 ### First: the program against the main rules
 
-The user asked whether the plan contradicts the main rules. It did in places (states and countries as goals, 300 years instead of 500), and so does the program (BUILT_IN.md, "Given by mistake"). So the four worlds that are running are practice only. Before the twenty fresh worlds: read all of `world/src` against the main rules, take out everything found in one go, test, and only then let the rules stand still.
+The user asked whether the plan contradicts the main rules. It did in places (states and countries as goals, 300 years instead of 500), and so did the program. All of `world/src` has been read against the main rules, and everything found was taken out in one go on 25 December (BUILT_IN.md, "Given by mistake, and taken out"). The four old worlds were practice only. They were stopped at years 500 to 575 (DIARY.md).
+
+**The same check comes before every later round.** If a rule has to be written for people, they have not discovered it.
 
 ### To weigh after round 1
 
-- **Why do groups stop at a few hundred people?** This may matter more than any tool. In two worlds of about 11,000 people each home loses 24 to 25% of all its work to others, 44% of that to bands from further off. So there is much to gain by standing together, but at most 385 people act as one, and only 2 to 7% of homes are in a group that agreed to leave each other's things alone (`lab taking`). Those homes lose no less than the others. Found in the code: a band can only fall upon one home, nobody goes further than about 15 km to take or 16 km to help, and a threat against a whole group is never carried out. So no enemy is larger than a band. These limits are not from nature (PLAN.md, phase 2).
+- **Large groups do little.** Since whole groups can join others, more than 1,000 people act as one within 175 years on a small land. But when all groups made of groups are taken away (`lab without --cut over`), only one thing gets clearly worse: homes lose 59 instead of 33 hours a year to others. That was measured in one world, six pairs of futures of 15 years. On a small land one group soon holds nearly everyone and has no rival. Is a larger land what is missing, or something large enough to need so many hands?
 - Lifted water has no use, though people can build what lifts it. In nature it brings river water to fields that lie higher, and keeps deep mines dry.
 - Ore costs the same to dig at any depth. In nature, deep ore is harder to reach, and below the water table pits fill up.
 - The best tools stay with one to three homes, though neighbours would gain by them. Do they not see them, or can nobody afford them?

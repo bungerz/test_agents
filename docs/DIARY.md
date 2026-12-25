@@ -262,3 +262,30 @@ New worlds with all of this are growing from year 0.
 **World 4 starved for 300 years beside land it could have sown.** Everybody there knew that seeds grow. Nobody in 450 years noticed that plants grow better in loosened ground, and without that people expected to harvest less than they sowed. In the three other worlds someone noticed it in the years 241, 260 and 327, and fields followed. So whether a people ever farms hung on one rare look, although on Earth seeds spilled on dug ground around a camp plainly come up thicker. Now that is as easy to see as that seeds grow. Whether they sow is still up to them.
 
 **The user pointed out that I change the rules so often that a long run elsewhere would be pointless.** That is right: about 35 changes in 17 hours, and no world of step 4 grew longer than 500 years under the same rules. From now on the rules stand still during a round (see NEXT.md).
+
+## 25 December, afternoon: people's rules taken out
+
+**The user asked whether the program does not break the main rules itself.** It did. It decided what heirs, couples and robbers get, who may use fallow land, and that two votes in three bind everyone. The full list, and what happens instead, is in BUILT_IN.md. "Imagine what we would have to do to hold a whole civilisation", the user wrote. So I did not write better rules. Things now lie there, and whoever comes can take them.
+
+**A hidden ceiling was gone.** A larger group could only ever be founded by exactly two groups, and nobody could join it later. In the old practice worlds 90 to 330 people acted as one around year 200. Without that limit it was more than 1,000 by year 175 in three of four new practice worlds, by the stricter measure below.
+
+**Then I looked inside these groups, and most of it was talk.** They had agreed on things that cost nothing and never came up, such as "when the last grown one at a hearth dies, all goes to those closest to them", in a land where grown children mostly live in the same home anyway. I had already told the user that people had discovered inheritance. They had said it, but hardly ever done it. Two things changed:
+- People now judge by what they have seen how often something happens, and ask what a group adds to what they already have.
+- A group acts as one only if at least one hour in a hundred of all their work went into what they agreed on.
+
+**What was left is real.** In practice world 1, 275 homes in three groups make things for others together. In year 169 the share that had gone to the first one went to everyone instead. In 171 the first one no longer had to work with them. In 172 those with less food began to work more hours. I cannot show yet that one step caused the next.
+
+**Two mistakes in the heads.** Homes went to punish stronger ones again and again without a thought of getting hurt, and every group above them punished the same wrong once more: up to 400 fights a year for 1,000 people, and 16 dead. Now they weigh the danger, and what has been paid for is over. That left fewer than 1 dead for 1,000 people a year in the four worlds looked at.
+
+**A crash that a test caught.** A home that had just moved could walk back to its old place, meet itself there and vanish.
+
+**The old practice worlds** (`eba55dd`, seeds 1 to 4) were stopped at years 500 to 575 with 13 to 17 storeys (one run each):
+
+| World | Storeys in year 300 | highest | at the end | People at the end |
+|---|---|---|---|---|
+| 1 | 11 | 16 | 16 | 11,600 |
+| 2 | 11 | 17 | 16 | 11,700 |
+| 3 | 8 | 13 | 13 | 13,200 |
+| 4 | 15 | 17 | 17 | 6,200 |
+
+Two were still climbing slowly. World 4 had been at 14 to 17 since year 300, and world 2 fell from 17 to 13 around year 475 and came back.
