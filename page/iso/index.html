@@ -155,7 +155,7 @@ function aim(){const w=innerWidth,h=innerHeight,a=w/h,s=view.size,o=w>760?s*a*.2
  const d=Math.min(75,view.size*1.7);sun.position.set(view.x-60,y+75,view.z+25);sun.target.position.set(view.x,y,view.z);Object.assign(sun.shadow.camera,{left:-d,right:d,top:d,bottom:-d,near:1,far:260});sun.shadow.camera.updateProjectionMatrix();dirty=true}
 function size(){R.setPixelRatio(Math.min(2,devicePixelRatio));R.setSize(innerWidth,innerHeight,false);aim()}
 function light(){const d=dark();scene.background=new T.Color(d?'#0c1f2b':'#7fb8c4');sea.material.color.set(d?'#1d4c63':'#5aa6b8');sun.color.set(d?'#9db8e8':'#fff3d6');sun.intensity=d?1.1:2.6;sky.color.set(d?'#5b78a8':'#dcefff');sky.groundColor.set(d?'#1b2436':'#7a6a4a');sky.intensity=d?.95:1.5;glow.color.set(d?'#ffb14a':'#f0762b');halos.visible=d;dirty=true}
-const move=(dx,dy)=>{const k=2*(innerWidth<innerHeight?view.size*.8/innerWidth:view.size/innerHeight),c=Math.cos(view.turn),s=Math.sin(view.turn),u=dx*k,v=dy*k*1.58;view.x=Math.min(W*S,Math.max(0,view.x+(-s)*-u*-1+-c*v));view.z=Math.min(H*S,Math.max(0,view.z+c*-u+-s*v));aim()};
+const move=(dx,dy)=>{const k=2*(innerWidth<innerHeight?view.size*.8/innerWidth:view.size/innerHeight),c=Math.cos(view.turn),s=Math.sin(view.turn),u=dx*k,v=dy*k*1.58;view.x=Math.min(W*S,Math.max(0,view.x-s*u-c*v));view.z=Math.min(H*S,Math.max(0,view.z+c*u-s*v));aim()};
 const zoom=f=>{view.size=Math.min(80,Math.max(3,view.size*f));aim()};
 const el=$('c'),down=new Map();let gap=0,moved=0;
 el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);down.set(e.pointerId,[e.clientX,e.clientY]);moved=0;gap=0;$('tip').hidden=true});
@@ -179,6 +179,6 @@ let f=0;function frame(ms){requestAnimationFrame(frame);const near=view.size<30&
  if(dirty){dirty=false;R.render(scene,cam)}}
 addEventListener('resize',size);matchMedia('(prefers-color-scheme:dark)').addEventListener('change',light);const mo=new MutationObserver(light);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 if(innerWidth>760)$('dg').open=true;
-light();size();show(Y.length-1);$('wait').hidden=true;window.look=(x,z,s,i)=>{if(i!=null)show(i);Object.assign(view,{x,z,size:s});aim()};window.centre=s=>C[s];requestAnimationFrame(frame)}
+light();size();show(Y.length-1);$('wait').hidden=true;window.look=(x,z,s,i)=>{if(i!=null)show(i);Object.assign(view,{x,z,size:s});aim()};window.centre=s=>C[s];window.onscreen=(x,z)=>{const v=new T.Vector3(x,ground(x,z),z).project(cam);return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]};requestAnimationFrame(frame)}
 start().catch(e=>{$('wait').textContent='The island could not be loaded: '+e.message});
 }</script></body></html>
