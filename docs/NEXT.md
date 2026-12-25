@@ -77,7 +77,7 @@ Nearly every answer was a mistake of mine that stood between people and somethin
 
 ## Round 1: the rules stand still
 
-Between 24 and 25 December the rules of the world were changed about 35 times, and in step 4 no version ever ran longer than 500 years. Worlds that are thrown away every few hours show mistakes in the program, but not what a people does in the long run. So from the version of 25 December, 06:45 UTC on:
+Between 24 and 25 December the rules of the world were changed about 35 times, and in step 4 no version ever ran longer than 500 years. Worlds that are thrown away every few hours show mistakes in the program, but not what a people does in the long run. So from the version of 25 December, 06:05 UTC (`eba55dd`) on:
 
 1. **Nothing in `world/src` or `world/data` changes while a round runs.** What looks wrong goes on the list below. Only a mistake that makes the world impossible (things from nothing, a crash) ends a round early, and then all its worlds start again.
 2. Four small lands (`--size 12`, seeds 1 to 4) grow with this version to year 1,500 or further.
@@ -88,9 +88,20 @@ What the worlds before showed (version `091643e`, four small lands, 400 to 500 y
 
 ### To weigh after round 1
 
+- **Why do groups stop at a few hundred people?** This may matter more than any tool. In two worlds of about 11,000 people each home loses 24 to 25% of all its work to others, 44% of that to bands from further off. So there is much to gain by standing together, but at most 385 people act as one, and only 2 to 7% of homes are in a group that agreed to leave each other's things alone (`lab taking`). Those homes lose no less than the others. Ask the four questions: can a big group protect at all, does it pay, can someone think of it, is it kept up?
 - Lifted water has no use, though people can build what lifts it. In nature it brings river water to fields that lie higher, and keeps deep mines dry.
 - Ore costs the same to dig at any depth. In nature, deep ore is harder to reach, and below the water table pits fill up.
 - The best tools stay with one to three homes, though neighbours would gain by them. Do they not see them, or can nobody afford them?
 - Of 1,078 homes in world 4 nobody ever noticed that dung feeds the soil or that sickness jumps between people.
 - After that: saltpetre, magnets, lenses, medicine.
 - `lab climb` and the first real use of `lab remove`; *Kept* and *Next problem*; one separate reviewer; the page with new worlds.
+
+## Later: villages, towns and countries as one body
+
+Measured: about a thousandth of a second for each person and year on one core. A million people for 1,000 years are about 12 days on one core, billions are out of reach. So above some size a group whose people have become predictable has to be carried on as one body. Rules for that, so that it stays honest:
+
+1. Not before groups of that size come about by themselves among single people. It only saves computing; it must not create anything.
+2. How such a body acts is learned from watching its own people, never written by hand.
+3. The same village grows both ways, person by person and as one body. Only if births, food, inventions, quarrels and splits come out alike may it be carried on as one.
+4. It opens up into single people again when something unusual happens: an invention, a revolt, a war, a sickness, people leaving or arriving. Inventors and founders always stay single persons.
+5. A person can belong to several bodies at once (a family, a village, a band of traders).
