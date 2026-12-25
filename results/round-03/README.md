@@ -11,3 +11,8 @@
   4. Do weaving frames, clay ovens and the like lead on to cloth, fired pots or metal?
 
 I expect a yes to the first question. For the second I expect no big change: in two full worlds of round 1 the repair made tools 7 to 11% better within 25 years, but food work only 1 to 2%.
+
+## While it runs
+
+- In the year 400: 8,902 to 11,775 people in each world. 69 to 93% of homes chop with a handled tool, 4 to 33% have a bow. Nine in ten of the things they use every day are taken for at most 15% better than they are. In round 2 that was up to 32%.
+- **For afterwards:** looking for reasons harms their tools. What is known about it: [reasons/](reasons/README.md).

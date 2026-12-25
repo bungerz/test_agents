@@ -52,18 +52,29 @@ index 8888b32..f88e4c9 100644
              list[n] = (100.0, match src { Src::Part(p) => From::Part(p as usize), Src::Beast(b) => From::Beast(b as usize) }, h.know.len() as u8 - 1);
              list.swap(0, n);
 diff --git a/people/src/mind.rs b/people/src/mind.rs
-index eb8e220..901d11a 100644
+index eb8e220..63fb995 100644
 --- a/people/src/mind.rs
 +++ b/people/src/mind.rs
-@@ -10,7 +10,7 @@ use nature::things::DesignId;
+@@ -9,8 +9,9 @@ use nature::luck::Luck;
+ use nature::things::DesignId;
  use serde::{Deserialize, Serialize};
  
++pub static OFF: std::sync::LazyLock<u32> = std::sync::LazyLock::new(|| std::env::var("OFF").map_or(0, |x| x.parse().unwrap()));
  /// How many things a home can keep in mind.
 -pub const HEAD: usize = 160;
 +pub static HEAD: std::sync::LazyLock<usize> = std::sync::LazyLock::new(|| std::env::var("ROOM").map_or(160, |x| x.parse().unwrap()));
  
  /// "What is like this gives more (or less) of that than one would think." `sign`: one bit is something seen or felt,
  /// several bits are a word somebody made up.
+@@ -41,6 +42,8 @@ pub fn guess(ideas: &[Idea], of: u8, bits: u64) -> f32 {
+ /// Saw `y` where something with these signs was tried. `like`: the signs of what they knew before, to compare with.
+ /// Until something surprises them they expect nothing in particular (0). Returns how surprising it was.
+ pub fn learn(ideas: &mut Vec<Idea>, of: u8, bits: u64, like: u64, y: f32, now: i32, words: bool, l: &mut Luck) -> f32 {
++    let topic = match of { 0..=23 | 48..=99 => 1, 24..=47 => 2, 100..=109 => 4, _ => 8 };
++    if *OFF & topic > 0 { return 0.0; }
+     let on = |i: &Idea| i.of == of && i.sign & bits == i.sign;
+     let k = ideas.iter().filter(|i| on(i)).count();
+     let e = y - guess(ideas, of, bits);
 diff --git a/run/src/bin/heads.rs b/run/src/bin/heads.rs
 new file mode 100644
 index 0000000..4944f92
