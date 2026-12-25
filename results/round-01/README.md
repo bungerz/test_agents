@@ -28,3 +28,7 @@ The reports so far are in [interim/](interim/): worlds 1301, 1302 and 1304 in ye
 - **In all four, somewhere, whoever works for all is given something for it**: "When somebody works at something that stays here, all of us give twice as much to the one who did it."
 - In world 1302, 1,613 homes in 9 groups live by: "When somebody brings in a lot, those whom many owe something take twice as much from the one who did it." We would call it a due for important people. Note that people can see "whom many owe something" because I gave them that sign ([GIVEN.md](../../docs/GIVEN.md)).
 - **What has not come, in any of them**: spinning, weaving, kilns, bellows. No fired pots in wide use, no metal. These are people of the Stone Age, in large numbers. Fields give at most 14% of the food.
+
+## Found on the way: heads full of fence
+
+By the year 600 most of the words people made are about where a fence for game pays off, and hardly any about things. The likely reason is chance taken for a reason. Numbers and method: [words/README.md](words/README.md).

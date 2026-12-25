@@ -1,0 +1,128 @@
+diff --git a/people/src/mind.rs b/people/src/mind.rs
+index 664ee97..09a4f20 100644
+--- a/people/src/mind.rs
++++ b/people/src/mind.rs
+@@ -27,6 +27,10 @@ pub struct Idea {
+     pub last: i32,
+ }
+ 
++#[derive(Clone, Debug)]
++pub struct Made { pub now: i32, pub of: u8, pub bits: u64, pub like: u64, pub y: f32, pub guess: f32, pub why: Vec<Idea>, pub a: u64, pub b: u64, pub sign: u64, pub deep: u8, pub w: f32, pub fresh: bool }
++thread_local! { pub static LOG: std::cell::RefCell<Vec<Made>> = Default::default(); }
++pub static LOGGING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+ pub fn guess(ideas: &[Idea], of: u8, bits: u64) -> f32 {
+     ideas.iter().filter(|i| i.of == of && i.sign & bits == i.sign).map(|i| i.w).sum()
+ }
+@@ -36,6 +40,9 @@ pub fn guess(ideas: &[Idea], of: u8, bits: u64) -> f32 {
+ pub fn learn(ideas: &mut Vec<Idea>, of: u8, bits: u64, like: u64, y: f32, now: i32, words: bool, l: &mut Luck) -> f32 {
+     let on = |i: &Idea| i.of == of && i.sign & bits == i.sign;
+     let k = ideas.iter().filter(|i| on(i)).count();
++    let logging = LOGGING.load(std::sync::atomic::Ordering::Relaxed);
++    let why: Vec<Idea> = if logging { ideas.iter().filter(|i| on(i)).copied().collect() } else { vec![] };
++    let (mut aa, mut bb) = (0u64, 0u64);
+     let e = y - guess(ideas, of, bits);
+     if k == 0 && e.abs() < 0.4 { return e; }
+     for i in ideas.iter_mut().filter(|i| i.of == of && i.sign & bits == i.sign) {
+@@ -66,12 +73,14 @@ pub fn learn(ideas: &mut Vec<Idea>, of: u8, bits: u64, like: u64, y: f32, now: i
+             n => {
+                 let x = a[l.below(n)];
+                 let (s, d) = if n > 1 && l.chance(0.5) { let y = a[l.below(n)]; (y.sign, y.deep) } else { (part(l, from), 0) };
++                aa = x.sign; bb = s;
+                 (x.sign | s, if x.sign | s == x.sign { x.deep } else { x.deep.max(d) + 1 })
+             }
+         }
+     } else {
+         (part(l, from), 0)
+     };
++    if logging && sign != 0 { LOG.with(|v| v.borrow_mut().push(Made { now, of, bits, like, y, guess: y - e, why, a: aa, b: bb, sign, deep, w: 0.35 * e, fresh: !ideas.iter().any(|i| i.of == of && i.sign == sign) })); }
+     if sign != 0 && !ideas.iter().any(|i| i.of == of && i.sign == sign) {
+         ideas.push(Idea { of, deep, n: 1, sign, w: 0.35 * e, last: now });
+     }
+diff --git a/run/src/bin/trace.rs b/run/src/bin/trace.rs
+new file mode 100644
+index 0000000..2223148
+--- /dev/null
++++ b/run/src/bin/trace.rs
+@@ -0,0 +1,44 @@
++use people::world::{Opts, World};
++use people::mind::*;
++use std::collections::BTreeMap;
++use std::io::Write;
++fn sg(x: u64, of: u8) -> Vec<String> {
++    (0..64).filter(|b| x >> b & 1 == 1).map(|b| if of < 24 { nature::senses::name(b as usize).to_string() } else if of >= 100 && of < 110 && b < 21 { people::together::LOOKS[b as usize].to_string() } else { format!("bit{b}") }).collect()
++}
++fn main() {
++    let a: Vec<String> = std::env::args().collect();
++    let (seed, years, out) = (a[1].parse::<u64>().unwrap(), a[2].parse::<i32>().unwrap(), a[3].clone());
++    let (size, bands) = (a.get(4).map_or(24, |x| x.parse().unwrap()), a.get(5).map_or(16, |x| x.parse().unwrap()));
++    rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap().install(|| {
++        let mut w = World::new(seed, size, bands, Opts::default());
++        let mut f = std::io::BufWriter::new(std::fs::File::create(&out).unwrap());
++        LOGGING.store(true, std::sync::atomic::Ordering::Relaxed);
++        let mut seen: BTreeMap<(u8, u64), u32> = Default::default();
++        for y in 0..years {
++            for _ in 0..4 {
++                w.season();
++                let log = LOG.with(|v| std::mem::take(&mut *v.borrow_mut()));
++                for m in log {
++                    if m.of >= 24 || m.deep == 0 || !m.fresh { continue; }
++                    let c = seen.entry((m.of, m.sign)).or_default(); *c += 1;
++                    if *c > 1 { continue; }
++                    // who, and which thing
++                    let h = w.homes().find(|h| h.ideas.iter().any(|i| i.of == m.of && i.sign == m.sign && (i.w - m.w).abs() < 1e-6));
++                    let thing = h.and_then(|h| h.items.iter().map(|i| i.d).chain(h.know.iter().filter(|k| k.gives != nature::things::NONE).map(|k| k.gives)).find(|d| w.s.nature.t.bits[*d as usize] == m.bits));
++                    let why: Vec<String> = m.why.iter().map(|i| format!("{{\"s\":{:?},\"w\":{:.3},\"n\":{},\"deep\":{}}}", sg(i.sign, m.of), i.w, i.n, i.deep)).collect();
++                    writeln!(f, "{{\"year\":{},\"q\":{},\"home\":\"{}\",\"who\":\"{}\",\"use\":\"{}\",\"thing\":\"{}\",\"bits\":{:?},\"like\":{:?},\"y\":{:.3},\"guess\":{:.3},\"why\":[{}],\"a\":{:?},\"b\":{:?},\"word\":{:?},\"deep\":{},\"w\":{:.3},\"of\":{},\"sign\":\"{}\"}}", m.now / 4, m.now % 4, h.map_or(0, |h| h.id), h.map_or("?".into(), |h| people::record::name(h.social.face)), nature::senses::USE_NAMES[m.of as usize],
++                        thing.map_or("?".into(), |d| w.s.nature.name(d)), sg(m.bits, m.of), sg(m.like, m.of), m.y, m.guess, why.join(","), sg(m.a, m.of), sg(m.b, m.of), sg(m.sign, m.of), m.deep, m.w, m.of, m.sign).unwrap();
++                }
++            }
++            if (y + 1) % 10 == 0 {
++                let n = w.homes().count().max(1) as f32;
++                let mut t = [[0u32; 2]; 4];
++                let mut size = 0usize; let mut c: BTreeMap<(u8, u64), u32> = Default::default(); let mut mean: BTreeMap<(u8, u64), f32> = Default::default(); let (mut kn, mut so) = (0usize, 0usize);
++                for h in w.homes() { size += h.know.len() + h.ideas.len(); kn += h.know.len(); so += h.social.size(); for i in &h.ideas { let k = if i.of < 24 { 0 } else if i.of < 100 { 1 } else if i.of < 110 { 2 } else { 3 }; t[k][(i.deep > 0) as usize] += 1; if i.of < 24 && i.deep > 0 { *c.entry((i.of, i.sign)).or_default() += 1; *mean.entry((i.of, i.sign)).or_default() += i.w; } } }
++                println!("year {:4} people {:6} homes {:5} | per home: plain/words about things {:.2}/{:.2} fields {:.2}/{:.2} people {:.2}/{:.2} works {:.2}/{:.2} | in head {:.0} know {:.1} social {:.1}", y + 1, w.people(), n, t[0][0] as f32 / n, t[0][1] as f32 / n, t[1][0] as f32 / n, t[1][1] as f32 / n, t[2][0] as f32 / n, t[2][1] as f32 / n, t[3][0] as f32 / n, t[3][1] as f32 / n, size as f32 / n, kn as f32 / n, so as f32 / n);
++                let mut v: Vec<_> = c.into_iter().collect(); v.sort_by_key(|x| std::cmp::Reverse(x.1));
++                for (k, e) in v.into_iter().take(60) { writeln!(f, "{{\"spread\":{},\"of\":{},\"sign\":\"{}\",\"homes\":{},\"all\":{},\"word\":{:?},\"use\":\"{}\",\"made\":{},\"mean\":{:.2}}}", y + 1, k.0, k.1, e, n, sg(k.1, k.0), nature::senses::USE_NAMES[k.0 as usize], seen.get(&k).copied().unwrap_or(0), mean[&k] / e as f32).unwrap(); }
++            }
++        }
++    });
++}
+diff --git a/run/src/bin/words.rs b/run/src/bin/words.rs
+new file mode 100644
+index 0000000..e6ce7c3
+--- /dev/null
++++ b/run/src/bin/words.rs
+@@ -0,0 +1,32 @@
++use people::world::World;
++use std::collections::BTreeMap;
++fn sg(x: u64, of: u8) -> String {
++    let v: Vec<String> = (0..64).filter(|b| x >> b & 1 == 1).map(|b| if of < 24 { nature::senses::name(b as usize).to_string() } else if of >= 100 && of < 110 && b < 21 { people::together::LOOKS[b as usize].to_string() } else { format!("bit{b}") }).collect();
++    v.join(" + ")
++}
++fn topic(of: u8) -> String { if (of as usize) < 24 { nature::senses::USE_NAMES[of as usize].into() } else if of >= 100 && of < 105 { format!("PEOPLE {:?}", people::together::ACTS[of as usize - 100]) } else if of >= 110 { format!("WORK {}", of - 110) } else { format!("topic {of}") } }
++fn main() {
++    let f = std::env::args().nth(1).unwrap();
++    let w = World::load(&f).unwrap();
++    let n = w.homes().count();
++    let (mut plain, mut words) = (0usize, 0usize);
++    let mut c: BTreeMap<(u8, u64), (u32, f32, u8, u32)> = Default::default();
++    let mut deep = [0usize; 32];
++    for h in w.homes() { for i in &h.ideas { if i.deep > 0 { words += 1; deep[(i.deep as usize).min(31)] += 1; let e = c.entry((i.of, i.sign)).or_default(); e.0 += 1; e.1 += i.w; e.2 = i.deep; e.3 += i.n as u32; } else { plain += 1; } } }
++    println!("year {} homes {n} people {} plain {:.1} words {:.1} per home; different words {} ; deep {:?}", w.s.now / 4, w.people(), plain as f32 / n as f32, words as f32 / n as f32, c.len(), &deep[..16]);
++    let (mut kn, mut idn, mut so, mut say, mut ways) = (0usize, 0usize, 0usize, 0usize, [0usize; 6]);
++    for h in w.homes() { kn += h.know.len(); idn += h.ideas.len(); so += h.social.size(); say += h.social.says.len(); for k in &h.know { ways[match k.way { people::mind::Way::Get(_) => 0, people::mind::Way::Use(..) => 1, people::mind::Way::Make(_) => 2, people::mind::Way::Prep(..) => 3, people::mind::Way::Field(_) => 4, people::mind::Way::Keep(_) => 5 }] += 1; } }
++    println!("head: know {:.1} (get,use,make,prep,field,keep {:?}) ideas {:.1} social {:.1} (sentences {:.1})", kn as f32 / n as f32, ways.map(|x| (10.0 * x as f32 / n as f32).round() / 10.0), idn as f32 / n as f32, so as f32 / n as f32, say as f32 / n as f32);
++    let mut v: Vec<_> = c.iter().collect();
++    v.sort_by_key(|x| std::cmp::Reverse(x.1.0));
++    println!("held by one home only: {}", v.iter().filter(|x| x.1.0 == 1).count());
++    for (k, e) in v.iter().take(45) { println!("{:6} homes  mean {:+.2} deep {} | {} | {}", e.0, e.1 / e.0 as f32, e.2, topic(k.0), sg(k.1, k.0)); }
++    println!("--- by topic: words per home, share of all words");
++    let mut t: BTreeMap<u8, (u32, u32)> = Default::default();
++    for (k, e) in &v { let x = t.entry(k.0).or_default(); x.0 += e.0; x.1 += 1; }
++    for (k, x) in &t { println!("{:30} {:.2} per home, {} different", topic(*k), x.0 as f32 / n as f32, x.1); }
++    println!("--- about things");
++    for (k, e) in v.iter().filter(|x| x.0.0 < 24).take(40) { println!("{:6} homes  mean {:+.2} deep {} | {} | {}", e.0, e.1 / e.0 as f32, e.2, topic(k.0), sg(k.1, k.0)); }
++    println!("--- about people");
++    for (k, e) in v.iter().filter(|x| x.0.0 >= 100 && x.0.0 < 105).take(25) { println!("{:6} homes  mean {:+.2} deep {} | {} | {}", e.0, e.1 / e.0 as f32, e.2, topic(k.0), sg(k.1, k.0)); }
++}

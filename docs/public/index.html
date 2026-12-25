@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A world from nothing</title>
+<meta name="claude:search" content="An illustrated explainer for everybody about four small computer worlds in which about 160 people start with nothing and nobody tells them anything. It shows step by step how they understand things and make their own words, with a small mind to try out, then what they invented, the rules they agreed on, what failed and how it was checked. Teal river pictures with orange word chips.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800;900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#08222a);--ink:light-dark(#10292e,#e6f3f1);--soft:light-dark(#466067,#a3bfc0);--pale:light-dark(#e3f3f0,#0d323b);--deep:light-dark(#0b4f58,#06444e);--line:light-dark(#bcd6d4,#24505a);--teal:light-dark(#00808c,#35b3bd);--word:light-dark(#c8400f,#e0602c);--wordt:light-dark(#b43a0e,#ff9a6b);--card:light-dark(#ffffff,#103a44);
+--sky1:light-dark(#a9dcdc,#071a26);--sky2:light-dark(#ffe0c6,#2c4a5c);--sun:light-dark(#ff9b5e,#f2efe0);--h1:light-dark(#8cc4c2,#1c4654);--h2:light-dark(#4c9c9b,#143a46);--h3:light-dark(#1f6f6c,#0d2c35);--r1:light-dark(#2a9aa2,#125560);--r2:light-dark(#0b4f58,#06444e);--sand:light-dark(#d9a066,#6b5138);--sand2:light-dark(#b97f49,#4d3a29);--fig:light-dark(#3a2417,#120c08);--skin:light-dark(#8a5233,#8a5233);--bark:light-dark(#8d4f2b,#8d4f2b);--bark2:light-dark(#5f3219,#5f3219)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 "Alegreya Sans","Gill Sans",Candara,"Trebuchet MS",sans-serif;overflow-x:clip}
+.band{padding:clamp(36px,5vw,72px) max(5vw,16px)}.band>*{max-width:1160px;margin-inline:auto}
+.deep{background:var(--deep);color:#eefaf8;--soft:#b9dcdb;--line:#3b7f87;--wordt:#ffb08a;--ink:#eefaf8}.pale{background:var(--pale)}
+h1,h2,h3{font-weight:800;line-height:1.05;margin:0 0 .5em;text-wrap:balance}
+h1{font-size:clamp(34px,5.2vw,54px);font-weight:900;max-width:17em}h2{font-size:clamp(29px,3.8vw,42px);max-width:22em}h3{font-size:22px;line-height:1.15}
+p{margin:0 0 1em;max-width:66ch}.big{font-size:21px;line-height:1.45}.note{color:var(--soft);font-size:16px}
+.hero{background:var(--sky1);background:linear-gradient(var(--sky1),var(--sky2));padding:clamp(28px,4vw,52px) 0 0}
+.hero>div{padding-inline:max(5vw,16px);max-width:calc(1160px + 10vw);margin:auto}.hero svg{display:block;width:100%;height:clamp(290px,33vw,640px);margin-top:-12px}
+nav{display:flex;gap:4px;overflow-x:auto;padding:0 max(5vw,16px);background:var(--deep)}nav a{flex:none;color:#eefaf8;text-decoration:none;padding:12px 12px;font-weight:700;font-size:17px}nav a:hover{text-decoration:underline}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:5}}
+a{color:var(--teal)}:focus-visible{outline:3px solid var(--wordt);outline-offset:2px}
+.c{display:inline-flex;align-items:center;flex-wrap:wrap;border:2px solid var(--teal);border-radius:99px;padding:1px 12px;font-weight:700;font-size:17px;line-height:1.5;background:var(--card);color:var(--ink);white-space:normal}
+.c.w{background:var(--word);border-color:var(--word);color:#fff}.c.w i{font-style:normal;opacity:.75;padding:0 6px}
+.deep .c:not(.w){background:transparent;border-color:#8fd0d0;color:#eefaf8}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:28px 24px;padding:0;margin:32px auto 0;list-style:none}
+.steps li{display:flex;flex-direction:column}.steps .pic{min-height:132px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding-bottom:14px;border-bottom:3px solid var(--line);margin-bottom:14px;align-items:flex-start}
+.steps li:last-child .pic{border-color:var(--word)}.steps p{margin:0 0 .6em;font-size:17px;line-height:1.42}
+.pic b.k{font-size:44px;line-height:1;font-weight:900}.pic .bar{height:16px;border-radius:0 4px 4px 0;background:var(--teal)}.pic .r{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pic .r span:last-child{font-weight:700}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:start}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,3vw,48px);margin-top:28px}
+@media(max-width:980px){.steps{grid-template-columns:minmax(0,1fr)}.steps li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px;align-items:start}.steps .pic{min-height:0;justify-content:flex-start;border-bottom:0;border-top:3px solid var(--line);padding:12px 0 0;margin:0}.steps h3{padding-top:12px}}
+@media(max-width:760px){.two,.three{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.steps li{grid-template-columns:minmax(0,1fr);gap:0}}
+figure{margin:0}figcaption{color:var(--soft);font-size:16px;margin-top:10px}
+#mind{display:grid;grid-template:"t s" auto "t h" 1fr/minmax(0,5fr) minmax(0,7fr);gap:16px clamp(20px,3vw,44px);margin-top:28px}#mind>div:first-child{grid-area:t}#said{grid-area:s}#head{grid-area:h}
+@media(max-width:760px){#mind{grid-template:"s" auto "t" auto "h" auto/minmax(0,1fr)}}
+#things{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+button{font:inherit;color:inherit;cursor:pointer;border:2px solid var(--line);background:var(--card);border-radius:12px;min-height:44px;padding:8px 12px}button:hover{border-color:var(--teal)}
+#things button{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:center;text-align:start;font-weight:700;line-height:1.15}#things button[aria-pressed=true]{border-color:var(--word);box-shadow:inset 0 0 0 1px var(--word)}#things svg{width:52px;height:40px}
+.act{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.act button{font-weight:700}.act .go{background:var(--deep);border-color:var(--deep);color:#fff}
+#said{background:var(--pale);border-radius:12px;padding:16px 18px;min-height:172px}#said p{margin:0}#said .m{display:grid;grid-template-columns:104px minmax(0,1fr) 84px;gap:10px;align-items:center;margin-bottom:6px}#said .m i{display:block;height:16px;border-radius:0 4px 4px 0;background:var(--teal);min-width:2px}#said .m b{text-align:end}#said .m.g i{opacity:.45}#said p{margin-top:10px}
+#head{list-style:none;padding:0;margin:0;max-height:430px;overflow-y:auto}#head li{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}#head li.new{animation:in .5s}#head em{font-style:normal;font-size:16px;text-align:end;color:var(--soft)}
+@keyframes in{from{background:color-mix(in srgb,var(--word) 35%,transparent)}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+.time{list-style:none;padding:0;margin:28px auto 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(24px,4vw,64px)}.time li{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;padding:13px 0;border-top:1px solid var(--line)}.time b.y{font-size:28px;font-weight:900;line-height:1.05;color:var(--teal)}.time b.y small{display:block;font-size:14px;font-weight:500;color:var(--soft)}
+@media(max-width:760px){.time{grid-template-columns:minmax(0,1fr)}}
+blockquote{margin:0;padding:22px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:8px clamp(20px,4vw,56px)}blockquote q{font-size:clamp(21px,2.4vw,27px);line-height:1.25;font-weight:700;quotes:"“" "”"}blockquote p{margin:0}
+@media(max-width:760px){blockquote{grid-template-columns:minmax(0,1fr)}}
+.chart{position:relative}.chart svg{display:block;width:100%;height:260px;overflow:visible}.chart text{fill:var(--soft);font-size:15px}.chart .t{fill:var(--ink);font-weight:700}.tip{position:absolute;top:0;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:15px;line-height:1.35;white-space:nowrap;display:none}
+.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin:24px auto}@media(max-width:860px){.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cols{display:flex;align-items:flex-end;gap:4px;height:150px;border-bottom:2px solid var(--line)}.cols div{flex:1;background:var(--word);border-radius:4px 4px 0 0;min-height:2px;position:relative}.cols div:last-child::before,.cols div.top::before{content:attr(data-v);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-weight:700;font-size:16px}.yrs{display:flex;justify-content:space-between;color:var(--soft);font-size:15px}
+table{border-collapse:collapse;width:100%;font-size:17px}td,th{text-align:start;vertical-align:top;padding:11px 14px 11px 0;border-bottom:1px solid var(--line)}th{font-weight:700;color:var(--soft)}td:last-child,th:last-child{padding-right:0}.num td,.num th{text-align:end;padding-block:5px}.scroll{overflow-x:auto}
+.v{font-weight:800;white-space:nowrap}.v.n{color:var(--wordt)}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:block;padding:12px 0;border-bottom:1px solid var(--line)}.stack td{display:block;border:0;padding:1px 0}.stack td:first-child{font-weight:700}}
+ul.pl{padding-left:1.1em;margin:0}ul.pl li{margin-bottom:.5em}summary{cursor:pointer;font-weight:700;min-height:44px;padding:10px 0}
+.eq{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:19px;font-weight:700;margin:14px 0 18px}
+</style></head><body>
+
+<header class="hero"><div>
+<h1>What 160 people came up with when nobody told them anything</h1>
+<p class="big">Four small worlds are growing inside a computer. Each began with about 160 people who gather food and know nothing else. Nobody tells them what a boat, a field or a rule is. This page shows how they think, how they make their own words, what they have found in the first six hundred years, and what went wrong.</p>
+</div>
+<svg viewBox="0 0 1200 520" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A person in a bark boat on a wide river ties two thoughts, it bends and it splits easily, into one. On the left bank a grass hut and a fire, on the right a long fence.">
+<circle cx="905" cy="188" r="46" fill="var(--sun)"/>
+<path d="M0 270C120 190 210 180 330 235S560 260 690 205s250-30 330 15 130 10 180-10v320H0Z" fill="var(--h1)"/>
+<path d="M0 320c150-70 260-60 380-20s210 20 340-15 300-45 480 10v240H0Z" fill="var(--h2)"/>
+<g fill="var(--h3)"><path d="M0 345c200-25 420-10 620-5s400-20 580-10v60H0Z"/><path d="M60 350q-6-58 20-84 26 26 20 84ZM110 352q-5-48 16-70 21 22 16 70ZM500 346q-4-42 14-60 18 18 14 60ZM540 346q-5-52 17-76 22 24 17 76ZM1040 340q-6-60 20-86 26 26 20 86ZM1100 340q-5-46 16-66 21 20 16 66ZM1150 340q-6-66 22-96 28 30 22 96Z"/></g>
+<defs><linearGradient id="riv" x2="0" y2="1"><stop stop-color="var(--r1)"/><stop offset="1" stop-color="var(--r2)"/></linearGradient></defs>
+<rect y="352" width="1200" height="170" fill="url(#riv)"/>
+<g stroke="#fff" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"><path d="M520 384h70M820 372h54M900 420h90M470 470h60M560 500h120M860 476h70"/></g>
+<path d="M0 372c120-26 260-22 350 6s110 62 40 92-120 50-130 60H0Z" fill="var(--sand)"/><path d="M0 440c110 4 250 0 330 14 30 6 50 10 60 16-70 30-120 50-130 60H0Z" fill="var(--sand2)"/>
+<path d="M1200 356c-90-8-170 0-212 18s-30 40 40 48 120 14 172 12Z" fill="var(--sand)"/>
+<g stroke="var(--fig)" stroke-width="7" stroke-linecap="round"><path d="M1012 392v-44M1036 390v-48M1060 392v-46M1084 394v-50M1108 392v-46M1132 394v-50M1156 392v-46M1180 394v-50"/><path d="M1004 364l190-8M1004 380l190-6" stroke-width="4"/></g>
+<path d="M112 424c0-74 44-108 92-108s92 34 92 108Z" fill="#d9b45f"/><path d="M204 316c48 0 92 34 92 108h-60c6-50-6-86-32-108Z" fill="#a9833a"/><path d="M178 424c0-34 10-50 26-50s26 16 26 50Z" fill="var(--fig)"/><path d="M130 384h36M126 404h40M150 356h34M226 352h30M240 380h40M246 404h44" stroke="#7d5f26" stroke-width="3"/>
+<g fill="var(--fig)"><circle cx="330" cy="374" r="12" fill="var(--skin)"/><path d="M312 428c-2-30 6-42 18-42s22 12 24 42Z"/><path d="M340 396l28 16" stroke="var(--skin)" stroke-width="7" stroke-linecap="round"/></g>
+<path d="M376 432c-14-12-10-26 2-42 2 10 8 10 8 2 12 14 14 28 2 40Z" fill="var(--word)"/><path d="M362 436l40-6M362 430l40 8" stroke="var(--fig)" stroke-width="7" stroke-linecap="round"/><path d="M382 380c-12-24 14-34 2-62s10-34 4-54" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="7" stroke-linecap="round"/>
+<ellipse cx="700" cy="452" rx="142" ry="12" fill="#000" opacity=".22"/>
+<path d="M552 396c18 36 48 54 96 54h104c48 0 78-18 96-54-30 14-70 18-148 18s-118-4-148-18Z" fill="var(--bark)"/><path d="M586 432c18 12 36 18 62 18h104c48 0 78-18 96-54-26 30-70 40-130 42s-104 0-132-6Z" fill="var(--bark2)"/><path d="M606 414l6 26M660 417v32M716 417v32M772 416l-4 32" stroke="#e8c79a" stroke-width="3" stroke-opacity=".75"/>
+<path d="M744 414c-2-26 10-36 28-36s30 12 28 32Z" fill="#c79a4e"/><path d="M772 378c18 0 30 12 28 32l-18 2c2-14 0-24-10-34Z" fill="#94702f"/>
+<path d="M656 414c-4-40 6-60 24-60s30 22 28 60Z" fill="var(--word)"/><path d="M682 354c16 2 28 24 26 60h-20c4-24 2-44-6-60Z" fill="#8f2d0a"/><circle cx="682" cy="336" r="17" fill="var(--skin)"/><path d="M664 336c-2-18 8-26 20-26s20 10 16 24c-10-8-22-10-30-4Z" fill="var(--fig)"/>
+<path d="M600 344l52 104" stroke="#e0b87a" stroke-width="6" stroke-linecap="round"/><path d="M644 432l22 40-24-14Z" fill="#e0b87a"/><path d="M664 372l-42 14M668 386l-34 20" stroke="var(--skin)" stroke-width="9" stroke-linecap="round"/>
+<circle cx="680" cy="302" r="7" fill="#fff"/>
+<rect x="420" y="146" width="420" height="146" rx="30" fill="#fff"/>
+<g transform="translate(0 47)" font-family="Alegreya Sans,Gill Sans,sans-serif" font-weight="700" font-size="25" text-anchor="middle"><rect x="446" y="114" width="120" height="42" rx="21" fill="none" stroke="#00808c" stroke-width="3"/><text x="506" y="143" fill="#10292e">bends</text><rect x="620" y="114" width="194" height="42" rx="21" fill="none" stroke="#00808c" stroke-width="3"/><text x="717" y="143" fill="#10292e">splits easily</text>
+<path d="M506 158c0 22 60 14 96 32M717 158c0 22-60 14-96 32" fill="none" stroke="#c8400f" stroke-width="5" stroke-linecap="round"/><rect x="478" y="188" width="304" height="46" rx="23" fill="#c8400f"/><text x="630" y="219" fill="#fff">bends + splits easily</text></g>
+</svg></header>
+<nav aria-label="Parts of this page"><a href="#think">How they think</a><a href="#words">What a word is</a><a href="#try">Try it</a><a href="#made">What they made</a><a href="#rules">Their rules</a><a href="#wrong">What went wrong</a><a href="#given">What we gave them</a><a href="#checks">How we check</a></nav>
+
+<section class="band" id="think">
+<h2>How one of them understands something</h2>
+<p class="big">They learn from surprises. This is a true story from the second world, in the year 60. Daawaa’s family wants to carry things across a river. They know one small boat, but about boats in general they have only two hunches.</p>
+<ol class="steps">
+<li><div class="pic"><div class="r"><span class="c">bends</span><span>2 × better</span></div><div class="r"><span class="c">splits easily</span><span>a third worse</span></div></div><div><h3>Two hunches</h3><p>Things that bend carried more than they had thought. Things that split easily carried less. That is all they have noticed so far.</p></div></li>
+<li><div class="pic"><b class="k">15 kg</b><div class="bar" style="width:3%"></div></div><div><h3>A guess</h3><p>In front of them is a huge bowl of bark. It bends, and it splits easily. One good sign and one bad sign: they do not expect much.</p></div></li>
+<li><div class="pic"><b class="k">700 kg</b><div class="bar" style="width:100%"></div></div><div><h3>A surprise</h3><p>They try it on the water, and it carries 700 kg. Without a surprise they would have learned nothing. Now they want to know why.</p></div></li>
+<li><div class="pic"><div class="r"><span class="c">bends</span><span>4 × better</span></div><div class="r"><span class="c">splits easily</span><span>a bit better</span></div></div><div><h3>What was it?</h3><p>Whatever they had noticed about this bowl must be better than they thought. Both hunches move up a little.</p></div></li>
+<li><div class="pic"><span class="c w">bends<i>+</i>splits easily</span><b>4 × better on top</b></div><div><h3>A word</h3><p>And they tie the two together: <em>things that bend <strong>and</strong> split easily</em>. This pair is now one thought, with a worth of its own.</p></div></li>
+</ol>
+<p style="margin-top:28px">Next time they see such a bowl they expect about 220 kg. That is still too low, but much closer. A few more tries and they would be nearly right. So to understand something here means one thing: <strong>to guess better next time</strong>.</p>
+<p class="note">A family that shares a fire shares one mind here, so “Daawaa” stands for a whole family. The names, and English labels such as “bends”, are ours. They only feel the difference.</p>
+</section>
+
+<section class="band deep" id="words">
+<div class="two"><div>
+<h2>A word is not a sound. It is a knot</h2>
+<p class="big">They have no language you could hear. We say “word” because it does the most important thing a word does: it makes one thing out of several.</p>
+<p>Think of how a child learns <strong>ripe</strong>. Red alone does not help, because some red berries are bad. Soft alone does not help, because it may be rotten. But red, soft and sweet-smelling together mean one thing: good to eat. Once you have the knot, you no longer think of three signs. You think <em>ripe</em>.</p>
+<div class="eq"><span class="c">red</span>+<span class="c">soft</span>+<span class="c">smells sweet</span>=<span class="c w">ripe</span></div>
+<p>It is the same for them, but nobody tells them which signs belong together. They have to tie the knot themselves, and luck has a hand in it. They often tie the wrong ones.</p>
+</div><figure>
+<svg viewBox="0 0 520 400" role="img" aria-label="Bends and splits easily make Daawaa's word. That word and bowl-shaped make Ditidu's word, a word inside a word." style="width:100%;height:auto;max-width:560px" font-family="Alegreya Sans,Gill Sans,sans-serif" font-size="21" font-weight="700" text-anchor="middle">
+<g fill="none" stroke="#ffb08a" stroke-width="4" stroke-linecap="round"><path d="M76 50c0 60 100 40 128 92M248 50c0 60-20 50-44 92M204 192c0 60 60 50 92 100M424 50c0 160-90 140-128 242"/></g>
+<g fill="#0b4f58" stroke="#8fd0d0" stroke-width="2.5"><rect x="16" y="8" width="120" height="44" rx="22"/><rect x="164" y="8" width="168" height="44" rx="22"/><rect x="352" y="8" width="152" height="44" rx="22"/></g>
+<g fill="#eefaf8"><text x="76" y="37">bends</text><text x="248" y="37">splits easily</text><text x="428" y="37">bowl-shaped</text></g>
+<rect x="70" y="144" width="268" height="48" rx="24" fill="#c8400f"/><text x="204" y="175" fill="#fff">bends + splits easily</text>
+<rect x="76" y="294" width="440" height="52" rx="26" fill="#c8400f"/><rect x="84" y="301" width="244" height="38" rx="19" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2"/><text x="206" y="327" fill="#fff" font-size="20">bends + splits easily</text><text x="424" y="327" fill="#fff" font-size="20">+ bowl-shaped</text>
+<g fill="#b9dcdb" font-size="20" font-weight="500" text-anchor="start"><text x="20" y="222">Daawaa, year 60</text><text x="84" y="376">Ditidu, year 77</text></g>
+</svg>
+<figcaption>Words can be made of words. Ditidu already had the first word and built on it. We would say “like bark”, and then “a bowl of bark”. The second thought is only possible because of the first. The deepest we found has seven storeys.</figcaption></figure></div>
+<div class="three">
+<div><h3>A word saves room</h3><p>A family can keep 160 things in mind. A word takes one place, however many signs are tied up in it. What was no use for longest is forgotten.</p></div>
+<div><h3>A word travels</h3><p>Children take most of their parents’ words along. Visitors pick one up now and then, and it changes a little on the way.</p></div>
+<div><h3>A word can go into a rule</h3><p>In the year 300 Reikaa used a word for <span class="c w">has plenty<i>+</i>one of us</span>. We would say “our rich”. The rule that came of it: when somebody brings in a lot, <em>our rich</em> work 64 hours at the fence for game. 53 families agreed.</p></div>
+</div>
+</section>
+
+<section class="band" id="try">
+<h2>Try it: be the luck in Daawaa’s life</h2>
+<p>Hand the family something and see what they make of it. Below is what they know about carrying things over water, right after the big surprise. Orange means a word they made.</p>
+<div id="mind"><div><div id="things"></div><div class="act"><button class="go" id="ten">Let them try ten things</button><button id="again">Start again</button></div>
+<p class="note" style="margin-top:16px">Hand them the big bark bowl and the big grass basket in turn. To these people the two look and feel exactly the same, but one of them leaks. No word can settle that, so they never stop being surprised.</p></div>
+<div id="said" aria-live="polite"></div><ul id="head" aria-label="What they have in mind"></ul></div>
+<p class="note" style="margin-top:20px">This runs the same way of learning as the real worlds, with real things and real results from the second world. Luck decides which signs get tied, so it goes differently each time.</p>
+</section>
+
+<section class="band pale">
+<h2>Words can be wrong, and they change</h2>
+<div class="three">
+<div><h3>Blaming the wrong thing</h3><p>In the year 25 Daawohua’s family tried a small bark bowl as a boat. They hoped for 185 kg, and it carried nothing. They tied <span class="c w">soft<i>+</i>bowl-shaped</span>: no good on water. The bowl was simply too small.</p></div>
+<div><h3>Good news turns into a warning</h3><p>In the year 45 a big boat surprised Ramua’s family. They tied <span class="c w">light<i>+</i>splits easily</span> as a good sign. A century later 60 families had this word, and on average it now meant the opposite: do not bother.</p></div>
+<div><h3>Same knot, two worlds</h3><p>In the year 160 the same word, <span class="c w">light<i>+</i>splits easily</span>, was about storing food in two worlds. In the second world it meant “less than you would think”. In the third it meant nothing much. Each world learned from its own tries.</p></div>
+</div>
+</section>
+
+<section class="band" id="made">
+<h2>What they made of it: the second world, year by year</h2>
+<ul class="time" id="time"></ul>
+<p style="margin-top:26px">The other three worlds went their own way, but not far off. All four found good blades, nets, stone pots, huts and clothes, and in all four some families began to sow. The usual blade now cuts five to seven times better than bare hands.</p>
+</section>
+
+<section class="band deep" id="rules">
+<h2>The rules they agreed on</h2>
+<p class="big">They can say to each other “when this happens, let those do that”. No such sentence was given to them, and none is marked as good. Each family goes through what it remembers and asks: would we have been better off?</p>
+<blockquote><q>When somebody goes hungry, the one it happened to take twice as much from all of us.</q><p>The hungry may help themselves. First said by Weduwa in the first world, year 172. In the year 500 it held 18,585 people together. Fifty years later that group had fallen apart. Two other worlds came to the same sentence on their own.</p></blockquote>
+<blockquote><q>When somebody works at something that stays here, all of us give twice as much to the one who did it.</q><p>Whoever builds for everybody is paid back. This came up in all four worlds, in many groups that did not know each other.</p></blockquote>
+<blockquote><q>When somebody brings in a lot, all of us work 64 hours at a long fence for game and fish.</q><p>Good times are for building. Also in all four worlds.</p></blockquote>
+<blockquote><q>When somebody brings in a lot, those whom many owe something take twice as much from the one who did it.</q><p>People who have done many favours come to collect. This held 1,613 families in the second world, and they kept to it 84% of the time. You may think of tribute. That is our word, not theirs.</p></blockquote>
+</section>
+
+<section class="band" id="numbers">
+<h2>More and more people, and each hour brings less</h2>
+<p>All four worlds took the same path. New tools made gathering easier for about 250 years. Then the land filled up. By now there are 100 to 160 times as many people as in the year 100, and an hour spent on food brings about half of what it did at best. Few go hungry, but life is short: of 1,000 people more than 40 die each year.</p>
+<div class="two" style="margin-top:26px"><figure><h3>People in each world</h3><div class="chart" id="ch1"></div></figure><figure><h3>Food from one hour of work, in kcal</h3><div class="chart" id="ch2"></div></figure></div>
+<p class="note" style="margin-top:12px">Each line is one world. Point at a chart to see the numbers.</p>
+<details><summary>The numbers as a table</summary><div class="scroll"><table class="num" id="tab"></table></div></details>
+</section>
+
+<section class="band pale" id="wrong">
+<h2>What went wrong</h2>
+<div class="two"><div><h3>Their words are not shown to help them</h3><p>We grew the same worlds twice, once with words and once without. On one set of maps those with words had tools 8% better, on another 9% worse. We had asked for at least 10% better, so this test is <strong>not passed</strong>. Noticing single signs does help them: it makes each try about twice as good. Tying signs into words has not paid off so far.</p></div>
+<div><h3>Their heads fill up with one topic</h3><p>We found this while making this page. Families once had words for things, then for each other. Now most of their words are about one question: where does a fence for game pay off? They judge it once a year, and we made that judgement rough, because nobody can tell exactly. So they are surprised again and again, and keep tying new knots about what is only chance. This may be why their words do not help. We have not tested that yet.</p></div></div>
+<figure><div class="four" id="four"></div><figcaption>How many words a family in the second world has about each topic, from the year 100 to the year 600. In the other three worlds more than nine in ten words are about the fence by now.</figcaption></figure>
+<div class="three" style="margin-top:36px">
+<div><h3>Large groups bring nothing we can measure</h3><p>Some groups have more than ten thousand people. But when we took all agreements away in a copy of a practice world, its people lived neither better nor worse for it.</p></div>
+<div><h3>Some things they cannot feel</h3><p>They cannot tell by looking or touching that a basket leaks. What nobody can notice, nobody can learn, and no word can help. That is a gap in what we built.</p></div>
+<div><h3>What never came</h3><p>Metal, spinning, weaving, kilns, towns. Hardly anybody lives from fields: they give 6 to 14% of the food. A few families in each world keep pigs, goats or sheep.</p></div>
+</div>
+</section>
+
+<section class="band" id="given">
+<h2>What we gave them, and what we did not</h2>
+<div class="two"><div><h3>Given</h3><ul class="pl">
+<li>A piece of Earth, 240 by 240 km, with real stone, wood, plants, animals, seasons and rivers</li>
+<li>Bodies that get hungry, cold, ill and old</li><li>Fire</li>
+<li>Hands that can strike, cut, twist, tie, heat and more. Nature decides what comes of it</li>
+<li>A mind that guesses, is surprised, looks for a reason, tries things out and copies others</li>
+<li>Swapping one thing for another, and being able to say “when this, then that”</li>
+<li>Five kinds of large works, one of them the fence for game</li>
+<li>Farming and herding, once they have noticed that seeds come up or caught a young animal: the usual steps then come as a package. This is the largest shortcut</li></ul></div>
+<div><h3>Not given</h3><ul class="pl"><li>What any thing is good for</li><li>Which signs belong together</li><li>Any rule, and any hint which rule is good</li><li>Leaders, ranks, taxes, money, markets, borders, laws, punishments</li><li>A goal for a group, or for the world</li></ul>
+<p style="margin-top:1.2em">The rule for ourselves: <strong>we write how people learn, never what they learn.</strong> If one of the words above is ever used in a report, it is our name for something they did.</p></div></div>
+</section>
+
+<section class="band pale" id="checks">
+<h2>How we make sure we are not fooling ourselves</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Question</th><th>What we did</th><th>Result</th></tr></thead><tbody id="chk"></tbody></table></div>
+</section>
+
+<section class="band deep">
+<h2>Where this stands</h2>
+<p class="big">These four worlds are still growing. The numbers are from 25 December 2026, when they had reached the years 650 to 750 of a planned 1,000. While they run we change nothing.</p>
+<p>After that we take things away one by one, to see what these people would really miss. Then we look at what blocks them most. The first two suspects are on this page: heads full of fence, and things they cannot feel. If we add something, it will be a better sense or a better way to learn, never the answer. It is a long way from here to a civilisation, and we do not know if they will get there.</p>
+<p class="note">Four worlds on maps numbered 1301 to 1304. All of the program, the diary with every failed check, and the full reports are public at <a style="color:#ffb08a" href="https://github.com/bungerz/test_agents/tree/claude/wizardly-noether-fd36bo">github.com/bungerz/test_agents</a>.</p>
+</section>
+
+<script>
+{
+const $=i=>document.getElementById(i),nf=n=>n.toLocaleString('en-US');
+const W={'in threads':'stringy',splits:'splits easily','light stuff':'light',bowl:'bowl-shaped','lies in the hand':'fits the hand',many:'many at once','cold to touch':'cold to touch'};
+const nm=s=>W[s]||s,chip=s=>s.length>1?`<span class="c w">${s.map(nm).join('<i>+</i>')}</span>`:`<span class="c">${nm(s[0])}</span>`;
+
+$('time').innerHTML=[[50,'Bowls of bark','to keep food in. 21 families have one.'],[60,'A grindstone','a heavy lump of sandstone that crushes seeds.'],[120,'Seeds in the ground','Twelve families sow wild barley and harvest it.'],[130,'Blades baked in fire','Quartz cuts better if it was in the fire first. Nobody told them.'],[140,'The first larger group','113 people in 13 places agree on something. There are four smaller groups inside.'],[300,'“Our rich”','Reikaa’s word goes into a rule.'],[390,'Family huts','of grass, tied with cord, with room for everybody. 172 families.'],[460,'Stone pots','carved from granite, to cook in. 244 families.'],[570,'Clothes of hide','for 1,576 families. Thirty years later most take bark.'],[600,'53,496 people','and a fence for game in 298 of the 333 places where people live.']].map(([y,a,b])=>`<li><b class="y"><small>year</small>${y}</b><div><strong>${a}</strong>${/^[a-z]/.test(b)?', ':'. '}${b}</div></li>`).join('');
+
+$('chk').innerHTML=[['Did our own knowledge of Earth slip in?','We mixed up which stuff has which properties, so that knowing Earth would not help. They still got 91% as far. We had asked for 70%.',1],['Do they share for a reason?','When bad luck hits one family at a time, sharing came up in 20 of 20 worlds. When it hits all at once, in 1 of 20. That is what should happen.',1],['Do they do something about theft?','Theft was answered, or fell to a third, in 16 of 20 worlds. It failed at first; we then gave them 120 years instead of 40.',1],['Can our test find a cause?','We hid one real cause and five false ones. It found the real one and none of the false ones.',1],['Do their own words help?','8% better on one set of maps, 9% worse on another. We had asked for 10% better.',0],['Do large groups live better?','We had asked for 30% better. We found no difference.',0],['Is it fast enough?','100,000 people take 3 seconds a year. We wanted 2.',0]].map(([a,b,c])=>`<tr><td><strong>${a}</strong></td><td>${b}</td><td class="v${c?'':' n'}">${c?'Passed':'Not passed'}</td></tr>`).join('');
+
+$('four').innerHTML=[['Things and materials',[6,6.7,3.8,1.3,.4,0]],['Plants and soil',[8.5,2.6,4.8,4.5,1,.3]],['Other people',[5.5,14.5,24.6,26,20,10]],['The fence and other works',[.4,1.4,2.1,3.2,9.4,22.9]]].map(([t,v])=>{const m=Math.max(...v);return`<div><h3 style="min-height:2.3em">${t}</h3><div class="cols">${v.map((x,i)=>`<div style="height:${x/26*84}%" ${x===m?'class="top"':''} data-v="${Math.round(x)}" title="Year ${i+1}00: ${x} words"></div>`).join('')}</div><div class="yrs"><span>100</span><span>600</span></div></div>`}).join('');
+
+const P=[[358,561,901,1452,2453,4119,7587,13872,24103,37340,48518,55895,59470,59080],[373,570,927,1369,1988,3243,5080,7894,13366,24285,40512,53496,57920,58742],[311,452,676,1189,2113,3840,7102,13428,25014,42983,57522,64326,64588],[269,356,508,796,1392,2351,3770,6133,10221,18684,34003,48381,55075,56628,56188]],
+K=[[839,962,1162,1270,1308,1304,1257,1121,974,832,785,688,676,642],[839,889,974,1119,1062,1049,1029,1002,966,862,803,760,732,713],[871,973,1257,1379,1646,1928,1748,1594,1409,1104,910,818,738],[865,975,984,1073,1115,1101,1084,1075,1016,915,748,678,632,649,644]],N=15;
+const ord=['first','second','third','fourth'];
+function chart(id,D,top,ticks){const el=$(id);el.innerHTML='<svg role="img"></svg><div class="tip"></div>';const svg=el.firstChild,tip=el.lastChild;svg.setAttribute('aria-label','Line chart, four worlds, every 50 years; the numbers are in the table below');
+let X,Y,w;const draw=()=>{w=svg.clientWidth;if(!w)return;const l=52,b=230;X=i=>l+(w-l-8)*i/(N-1);Y=v=>b-(b-14)*v/top;
+svg.innerHTML=ticks.map(t=>`<line x1="${l}" x2="${w}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)"/><text x="${l-8}" y="${Y(t)+5}" text-anchor="end">${nf(t)}</text>`).join('')+[1,5,9,13].map(i=>`<text x="${X(i)}" y="252" text-anchor="middle">${(i+1)*50}</text>`).join('')+D.map(d=>`<polyline points="${d.map((v,i)=>X(i)+','+Y(v)).join(' ')}" fill="none" stroke="var(--teal)" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${X(d.length-1)}" cy="${Y(d.at(-1))}" r="4.5" fill="var(--teal)" stroke="var(--bg)" stroke-width="2"/>`).join('')+'<line class="h" y1="14" y2="230" stroke="var(--ink)" visibility="hidden"/>'};
+const ro=new ResizeObserver(draw);ro.observe(svg);
+el.onpointermove=e=>{if(!w)return;const x=e.clientX-svg.getBoundingClientRect().left,i=Math.max(0,Math.min(N-1,Math.round((x-52)/(w-60)*(N-1)))),h=svg.querySelector('.h');h.setAttribute('x1',X(i));h.setAttribute('x2',X(i));h.setAttribute('visibility','visible');tip.innerHTML=`<b>Year ${(i+1)*50}</b><br>`+D.map((d,k)=>d[i]?`${ord[k]} world ${nf(d[i])}`:'').filter(Boolean).join('<br>');tip.style.display='block';tip.style.left=Math.max(0,Math.min(X(i)+10,w-tip.offsetWidth))+'px'};
+el.onpointerleave=()=>{tip.style.display='none';svg.querySelector('.h')?.setAttribute('visibility','hidden')}}
+chart('ch1',P,66000,[0,20000,40000,60000]);chart('ch2',K,2000,[0,500,1000,1500,2000]);
+$('tab').innerHTML='<tr><th>Year</th>'+ord.map(o=>`<th>${o}: people</th><th>kcal</th>`).join('')+'</tr>'+Array.from({length:N},(_,i)=>`<tr><th>${(i+1)*50}</th>${P.map((p,k)=>`<td>${p[i]?nf(p[i]):'–'}</td><td>${K[k][i]?nf(K[k][i]):'–'}</td>`).join('')}</tr>`).join('');
+
+// The small mind: the same steps as `learn` in people/src/mind.rs.
+const bk=['in threads','bends','splits','light stuff','soft'],T=[['Huge bark bowl',[...bk,'bowl','long','big'],4.143,'bowl',1,'#8d4f2b'],['Big bark bowl',[...bk,'bowl','long','big','lies in the hand'],2.986,'bowl',.8,'#8d4f2b'],['Small bark bowl',[...bk,'bowl','lies in the hand'],0,'bowl',.5,'#8d4f2b'],['Eight small bark bowls',[...bk,'bowl','many','big'],2.293,'many',1,'#8d4f2b'],['Big grass basket',[...bk,'bowl','long','big','lies in the hand'],0,'bowl',.8,'#c9a43f'],['Huge basket of branches',['tough',...bk,'bowl','big'],0,'bowl',1,'#5d8a3a'],['Bark rope',[...bk,'cord','long','big','lies in the hand'],0,'rope',1,'#8d4f2b'],['Lump of sandstone',['hard','stiff','cold to touch','rough','brittle','weak','lump','lies in the hand'],0,'lump',1,'#b98a5a']];
+W.cord='rope-shaped';W.lump='lump-shaped';
+const pic=(k,s,c)=>{const bowl=(x,y,r)=>`<path d="M${x-r} ${y}q${r*.25} ${r*.75} ${r} ${r*.75}t${r} ${-r*.75}Z" fill="${c}"/><ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r*.16}" fill="#3a2417" opacity=".55"/>`;return`<svg viewBox="0 0 52 40" aria-hidden="true">${k==='bowl'?bowl(26,20-8*(s-.5),25*s):k==='many'?[8,20,32,44].map(x=>bowl(x,12,5.5)+bowl(x,26,5.5)).join(''):k==='rope'?`<path d="M6 28c10-26 18 12 26-8s12 4 16-8" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round"/>`:`<path d="M10 32l-4-12 12-12 18 0 10 14-6 11Z" fill="${c}"/><path d="M46 22l-6 11-30-1Z" opacity=".3"/>`}</svg>`};
+const kg=g=>{const k=20*Math.exp(g)/1.8;return k<11.5?'hardly any':k<100?Math.round(k)+' kg':nf(Math.round(k/10)*10)+' kg'},wd=g=>Math.max(0,Math.min(100,20*Math.exp(g)/1.8/7));
+const eff=w=>{const m=Math.exp(Math.abs(w)),t=m<1.15?'':m<10?m.toFixed(1).replace('.0',''):Math.round(m);return t?`${t} × ${w>0?'better':'worse'}`:'no difference'};
+const key=s=>[...s].sort().join('|'),R=a=>a[Math.floor(Math.random()*a.length)];
+let I,last,best,cur;
+const fresh=()=>{I=[{s:['bends'],w:1.349,n:3},{s:['splits'],w:.304,n:2},{s:['bends','splits'],w:1.34,n:1}];best=0;cur=-1;last=null};
+function meet(t){const [name,bits,y]=T[t],on=I.filter(i=>i.s.every(x=>bits.includes(x))),g=on.reduce((a,i)=>a+i.w,0),e=y-g;I.forEach(i=>i.f=0);cur=t;last={name,g,y,made:null,calm:Math.abs(e)<.4};
+if(!(on.length===0&&last.calm)){on.forEach(i=>{i.w+=.35*e/on.length;i.n++})}
+if(!last.calm){const neu=bits.filter(b=>!T[best][1].includes(b)),from=neu.length&&Math.random()<.8?neu:bits;let s;if(on.length>=2&&Math.random()<.5){const a=R(on),b=on.length>1&&Math.random()<.5?R(on).s:[R(from)];s=[...new Set([...a.s,...b])]}else s=[R(from)];
+if(!I.some(i=>key(i.s)===key(s))){I.push({s,w:.35*e,n:1,f:1});last.made=s}
+if(I.length>20)I=I.filter(i=>Math.abs(i.w)>.12||i.n<6)}
+if(y>T[best][2])best=t}
+function show(){$('things').innerHTML=T.map((t,i)=>`<button data-i="${i}" aria-pressed="${i===cur}">${pic(t[3],t[4],t[5])}<span>${t[0]}</span></button>`).join('');
+const L=last;$('said').innerHTML=L?`<div class="m g"><span>Expected</span><i style="width:${wd(L.g)}%"></i><b>${kg(L.g)}</b></div><div class="m"><span>Carried</span><i style="width:${L.y?wd(L.y):0}%"></i><b>${L.y?kg(L.y):'nothing'}</b></div><p>${L.calm?'About what they thought. No surprise, so nothing new to learn.':`A surprise. All thoughts that fit the ${L.name.toLowerCase()} shift a little${L.made?L.made.length>1?`, and they tie a new word: ${chip(L.made)}`:`, and they notice a new sign: ${chip(L.made)}`:'. They blame something they had thought of before'}.`}</p>`:'<p style="margin:0"><strong>Hand them something.</strong> They will first guess how much it carries, then see, then think about it.</p>';
+$('head').innerHTML=[...I].sort((a,b)=>(b.f||0)-(a.f||0)||(b.s.length>1)-(a.s.length>1)||Math.abs(b.w)-Math.abs(a.w)).map(i=>`<li class="${i.f?'new':''}"><span>${chip(i.s)}</span><em>${eff(i.w)}</em></li>`).join('')}
+$('things').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;meet(i);show();$('things').children[i].focus({preventScroll:true})};
+$('ten').onclick=()=>{for(let k=0;k<10;k++)meet(Math.floor(Math.random()*T.length));show()};$('again').onclick=()=>{fresh();show()};
+fresh();const h=window.claude?.hot;h?.snapshot?.(()=>({I,best}));const go=d=>{if(d?.I){I=d.I;best=d.best}show()};h?.ready?h.ready(go):go(h?.data);
+}
+</script></body></html>

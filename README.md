@@ -8,6 +8,7 @@ The one rule for whoever writes the program: **I write how people learn, never w
 
 | | |
 |---|---|
+| [docs/public/index.html](docs/public/index.html) | a page for everybody: how these people think and make words, what they found, what went wrong |
 | [docs/GIVEN.md](docs/GIVEN.md) | everything that *is* given to these people, so that nobody has to take it on trust |
 | [docs/DIARY.md](docs/DIARY.md) | what was tried, which checks passed and which did not |
 | [docs/RUN.md](docs/RUN.md) | how to grow a world, read its report, and find out what mattered |
