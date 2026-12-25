@@ -75,5 +75,17 @@ Two general words were missing, so that some things could not even be said. *Who
 
 Two mistakes in people's heads came to light at the same time. They went to punish others without a thought of getting hurt themselves, and a wrong that had been paid for made every group above them angry again.
 
+## Found by the reviewer on 25 December, still in
+
+The rules stand still until round 1 ends. Until then these are in the program although they come close to the list below, or break it:
+
+| What the program does | Where |
+|---|---|
+| A rule about what the dead leave is worth half a store more to people if it goes to those closest to them, and half a store less if it goes to anyone else. It is carried out by itself and cannot be broken | `pact.rs`, `foresee` and `what_they_leave` |
+| "Do this for us, or we will come and take it" is a ready-made move | `pact.rs`, `lean_on_someone` |
+| "The first one" and "what the first one says goes" are ready-made words with a fixed worth. Where they hold, nobody else can propose new words | `pact.rs`, `propose_change` |
+| Marks climb a fixed ladder: how many, who and what, anything | `marks.rs`, `can_say` |
+| Things taken only to pass them on are a ready-made idea, which prepares money | `deal.rs` |
+
 ## Never given
 Farming, property, trade, money, cities, armies, tribute, law, states, companies, science; and also owning, leaders, ranks, jobs, marriage, prices, writing, numbers, religion, calendars, inheritance. A test fails if any of these words stands in the world's code.

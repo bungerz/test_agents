@@ -16,9 +16,14 @@ Does that stop the climb? In most worlds it looks like it, but not in all:
 | 1001 | 12 | 21 | 20 | 16 | 16 | 55 |
 | 1002 | 19 | 19 | 20 | 18 | 18 | 55 |
 | 1003 | 11 | 11 | 11 | 11 | 11 | 52 |
-| 1004 | 11 | 12 | 15 | (19 in year 475) | | 54 |
+| 1004 | 11 | 12 | 15 | 22 | | 54 |
 
-Three of the four finished worlds stand no higher in year 600 than in year 300. World 1000 gained four storeys. World 1004 is still climbing. Also, the land fills up with people at about the same time. So the list is a strong suspicion for what slows the climb, not a proof. But no list can carry an endless one, whatever else is true.
+Three of the four finished worlds stand no higher in year 600 than in year 300. World 1000 gained four storeys. World 1004 climbed from 12 to 22 after its people knew 54 of the 56. So the list cannot be the whole answer. There are two more suspects:
+
+- **Full heads.** A head holds at most 100 ways of doing things, and whatever is used least drops out. In the four finished worlds a grown head holds 96 to 98 of them in year 600. But only about 45 of those are in use, and world 1004 climbed with heads just as full (97).
+- **Full land.** The number of people levels off around year 250 to 300.
+
+None of the three is proven. A cheap test can tell them apart: from the same saved moment, let several futures grow with heads for 200, with all facts known, and unchanged. Whatever the answer, no list can carry an endless climb.
 
 ## Where we stand against research
 
@@ -31,7 +36,7 @@ Three of the four finished worlds stand no higher in year 600 than in year 300. 
 | Where culture comes from | Language models that have read human history. In one study, their "emergent" customs could not be told apart from memory [5] | People know nothing of our history | Our strong point |
 | Nothing given | Farming that learning agents found by themselves [6] | Farming in all four finished worlds, but sowing and "seeds grow" are on my list | They are purer in this one step. We go through more steps |
 | Technology | SwarmWorld: language-model agents test materials and build working devices in a simulator [7] | Up to 22 storeys of things made with things | No common yardstick. Theirs are freer in form, ours needs no engineer's knowledge |
-| Whole societies from simple rules | Thalren Vale: economy, war and religion as nine layers of program [8] | Agreements put together from sentences | We give fewer finished parts. But our words for "first" and "obey" are given too |
+| Whole societies from simple rules | Thalren Vale: economy, war and religion as nine layers of program [8] | Agreements put together from sentences | We give fewer finished parts, but still too many: "first", "obey", a ready-made threat |
 | Large states | A model of states in Europe, Asia and Africa over 3,000 years, compared with real history [9] | 2,000 km2 of land, never compared with real history | They are far ahead in size and in checking |
 | Endless growth | Not reached. One recent test was passed only partly [10] | Not reached. See the finding above | The open problem for everyone |
 
@@ -77,18 +82,19 @@ Nobody can read a million lives. The reader looks for lasting patterns that no k
 1. **What had to happen?** A thousand histories from the same start. Which steps come nearly always, in which order, and which are luck? Then compare with what is known about real early societies.
 2. **Other natures.** A land without metal. Winters of three years. People who live 200 years, or who cannot lie. What do they build?
 3. **First contact.** Two peoples grow apart for 1,000 years, then a passage opens.
-4. **Institutions without a name.** See the next section. These may be the real treasure.
+4. **Institutions without a name.** Lasting ways of living together that no word of ours fits, traced back to the day they began.
 5. **An idea from outside.** One visitor may show or tell one thing, once. How far does it carry in 300 years?
 
-## Already there: rules nobody wrote for them
+## What the separate reviewer took back
 
-From the last look at the eight worlds:
+The first version of this page praised "rules nobody wrote for them". A second Claude who had not seen my reasoning tried to prove that wrong, and did. I checked the main points in the program afterwards.
 
-- **Something like inheritance.** "When the last grown one at a hearth dies, what they leave gives all there is in store to those closest to them." 1,649 of 2,074 homes in world 1003 are in a group that says so, and most homes in worlds 1000, 1005 and 1006. In world 1000 it is the most common rule without a name. The words were given, the rule was not.
-- **Those with less food teach.** "Every month, whoever has less food than most of us shows each of us how things are made." 1,642 homes in world 1003. I know no word for it.
-- **The robber gets the store.** "When one of us is robbed or attacked, the common heap gives all there is in store to the one who did it." 1,207 of 1,541 homes in world 1000. Buying peace, or a nonsense rule that nobody weeds out because it costs too little? That has to be looked into. If it is nonsense, it shows a weakness in how people judge their rules.
+- **Something like inheritance: not their own discovery.** The program scores a rule about what the dead leave half a store better if it goes to "those closest to them", and half a store worse if it goes to anyone else (`pact.rs`). That is my thumb on the scale. The program also hands things over by itself, so nobody can break the rule.
+- **The robber gets the store: a mistake in judging, not a way of buying peace.** When people weigh this rule, the robber's gain counts as if all of them shared it. So it looks as good to them as the same rule for the victim.
+- **"Acts as one" and "state" are too generous.** When a group sets out to punish a theft, the hours are counted as common work, but nobody loses them. Until that is repaired, the numbers for people acting as one, for layers of groups and for states don't count.
+- **Three more things come too close to handing people an outcome:** a ready-made threat ("do this for us, or we will come and take it"), a ready-made "first one" whose word goes, and a fixed ladder for marks from numbers to names to anything.
 
-How well these rules are kept has not been checked yet.
+What the review did not question: how high worlds climb in things made with things, how many facts people know, how many people live. It did not look closely at farming, herding or companies.
 
 ## Could it be a great game?
 
@@ -111,6 +117,7 @@ How well these rules are kept has not been checked yet.
 | | What | Needs | Done when |
 |---|---|---|---|
 | Now | Round 1 ends with the rules as they are | one small computer | see PLAN.md |
+| Next | Take out what the review found, find out what really stops the climb | a separate copy, small | rules judged without help from me; one of the three suspects confirmed |
 | 1 | Laws instead of the list | mostly design and program work | 45 of the 56 found, and one that was never listed |
 | 2 | Reasons for large groups, larger land | first try small | 1,000 beat ten times 100 by 30% |
 | 3 | Habits cheap, surprises in full, then the zoom | a computer with many cores helps | 10 times faster, twin test passed |
@@ -126,7 +133,7 @@ How well these rules are kept has not been checked yet.
 - The list of 56 facts, and a fixed set of acts that rules can be about.
 - No place has ever held more than 405 people (5 km square, eight worlds). No town, no city.
 - Large groups do little.
-- "State", "law" and "company" are my definitions, held against the record. They fit in all four finished worlds. That does not mean that life there is like in a state on Earth.
+- "State" and the number of people acting as one rest on hours that nobody really worked. "Law" needs only one punished breach. "Writing" hardly tells worlds apart. My definitions are too weak.
 - A few homes work more hours than a month has (at most 0.03% of all hours).
 - No comparison with real archaeology yet.
 

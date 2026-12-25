@@ -94,6 +94,19 @@ The user asked whether the plan contradicts the main rules. It did in places (st
 
 ### To weigh after round 1
 
+**First, what the reviewer found (25 December, checked in the code):**
+
+- Punishing hours are added to a group's common work (`p.did` in `act_on`) without being taken from anyone. Layers, acting as one and "state" rest on them.
+- The scoring of rules about what the dead leave favours those closest to them by hand. Take it out, and let people carry the rule out themselves, so that it can fail.
+- When people judge a gift from the common heap, a gift to the robber counts as if they all shared it. It has to count as nothing for everyone but the robber.
+- An empty heap does not count as a broken word as long as any other rule that fills it is unused.
+- `lean_on_someone`, "first one" and "obey", the ladder of marks and "things to pass on" come too close to outcomes. Each has to be built from something more general, or go.
+- "Law" fits after one punished breach, "writing" in every home that can read. Both need stricter definitions.
+- What stops the climb? Three suspects: the list of facts, full heads (96 to 98 of 100 ways, but only about 45 in use), full land. World 1004 climbed from 12 to 22 storeys although the first two held there too. Test: from the saves of year 200, several futures each with heads for 200, with all facts known, and unchanged.
+
+**Then the older points:**
+
+
 - **Large groups do little.** Since whole groups can join others, more than 1,000 people act as one within 175 years on a small land. But when all groups made of groups are taken away (`lab without --cut over`), little changes. In three practice worlds, six pairs of futures of 15 to 20 years each, homes lost 59 instead of 33 hours a year to others, 95 instead of 75, and 80 instead of 60 (worse in 17 of 18 pairs), and 4 to 6% fewer ways of doing things were in use (15 of 18). Hunger, births and storeys did not clearly change. On a small land one group soon holds nearly everyone and has no rival. Is a larger land what is missing, or something large enough to need so many hands?
 - **A few homes work more hours than the month has.** Found on 25 December with the strict version of the program (`debug_assert` in `step.rs`): when they get food, and sometimes in the fields or when they make things. In four worlds it was at most 0.03% of all hours, but in single months up to 1,900 hours instead of 490. Too little to bend a history, still work from nothing. Run the strict version before the next round.
 - Lifted water has no use, though people can build what lifts it. In nature it brings river water to fields that lie higher, and keeps deep mines dry.

@@ -14,6 +14,7 @@ saved worlds and the record. The world's own code cannot see it, and none of the
 | Ways | Ways of making things that lie behind what people have in their hands |
 | Layers | Groups within groups within groups. A family round one fire is layer 0. A group over another one counts as a layer only if it brings together at least half as many people again. Only groups that act as one (see below) count |
 | Acting as one | People in the largest group that acts as one: its sentences are kept more often than broken, and it is more than talk: at least one hour in a hundred of all their work in the last year was given, worked, watched, taught or fought because they had agreed on it |
+| *Careful, 25 December* | *The hours of people who set out to punish are counted as common work, but nobody loses them. One group reaches 51,371 hours a year for each home. So "layers", "acting as one" and "state" are too high until that is repaired* |
 | Energy | Fuel, animals, water and wind used for each person, in kcal a day, beyond food |
 
 A world has **stalled** when none of the five has grown for 500 years beyond a world where people copy at random.
