@@ -224,8 +224,8 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
                 // Sometimes a young one is brought home alive.
                 if got > 0.0 && b.place != 2 && l.chance(0.04 * h.curious(s.now)) || got > 0.0 && b.calm > 0.0 && h.knows(&Way::Keep(j as u8)).is_some() && !h.herd.iter().any(|x| x.kind == j as u8 && x.n > 2.0) && l.chance(0.3) {
                     match h.herd.iter_mut().find(|x| x.kind == j as u8) {
-                        Some(x) => x.n += 1.0,
-                        None => if h.herd.len() < 3 { h.herd.push(Herd { kind: j as u8, n: 2.0, tame: 0.0 }) },
+                        Some(x) => x.n += (sq.life.take_beast(&s.kinds, 0, j, b.kg) / b.kg).round(),
+                        None => if h.herd.len() < 3 { let n = (sq.life.take_beast(&s.kinds, 0, j, 2.0 * b.kg) / b.kg).round(); if n > 0.0 { h.herd.push(Herd { kind: j as u8, n, tame: 0.0 }) } },
                     }
                 }
             }

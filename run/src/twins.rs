@@ -54,38 +54,55 @@ fn live(b: &[u8], luck: u64, cut: Option<&str>, years: i32) -> Life {
     let lives = (l.lives / 4.0).max(1.0);
     Life { people: w.people() as f32, toil: (l.used + LIFE * l.died as f32) / lives, died: l.died as f32 / lives, work: l.used / lives }
 }
-pub struct Verdict { pub people: (f32, f32), pub toil: (f32, f32), pub missed: bool, pub hindrance: bool }
-/// Mean difference as a share, and how many times larger it is than what luck alone makes (t of the pairs).
-fn compare(a: &[f32], b: &[f32]) -> (f32, f32) {
+/// Mean difference as a share, how many times larger it is than luck makes it, and how often luck alone would do that.
+#[derive(Clone, Copy)]
+pub struct Diff { pub by: f32, pub t: f32, pub luck: f32, pub least: f32 }
+pub struct Verdict { pub people: Diff, pub toil: Diff, pub missed: bool, pub hindrance: bool }
+/// How often luck alone gives a value of t this large or larger, on either side, with so many pairs.
+fn by_luck(t: f32, pairs: usize) -> f32 {
+    let n = pairs.max(2) as f64 - 1.0;
+    let f = |x: f64| (1.0 + x * x / n).powf(-(n + 1.0) / 2.0);
+    // The area under the curve, with x = tan(a).
+    let area = |from: f64| { let (a, b, k) = (from.atan(), std::f64::consts::FRAC_PI_2, 2000); (0..k).map(|i| { let y = a + (b - a) * (i as f64 + 0.5) / k as f64; f(y.tan()) / y.cos().powi(2) }).sum::<f64>() * (b - a) / k as f64 };
+    (area(t.abs() as f64) / area(0.0)).min(1.0) as f32
+}
+/// Luck alone must do it less often than once in a hundred times.
+const SELDOM: f32 = 0.01;
+fn compare(a: &[f32], b: &[f32]) -> Diff {
     let d: Vec<f32> = a.iter().zip(b).map(|(a, b)| (b.max(1e-6) / a.max(1e-6)).ln()).collect();
     let n = d.len() as f32;
     let m = d.iter().sum::<f32>() / n;
     let v = d.iter().map(|x| (x - m).powi(2)).sum::<f32>() / (n - 1.0).max(1.0);
-    (m.exp() - 1.0, m / (v / n).sqrt().max(1e-6))
+    let e = (v / n).sqrt().max(1e-6);
+    // The smallest difference that would have counted.
+    let mut need = 1.0;
+    while by_luck(need, d.len()) > SELDOM && need < 100.0 { need += 0.05; }
+    Diff { by: m.exp() - 1.0, t: m / e, luck: by_luck(m / e, d.len()), least: (need * e).max(0.02) }
 }
-/// Set before the first comparison: a difference counts if it is at least 2% and 3.5 times what luck makes.
+/// A difference counts if it is at least 2% and luck alone would make it less often than once in a hundred times.
 pub fn judge(a: &[Life], b: &[Life]) -> Verdict {
     let col = |v: &[Life], f: fn(&Life) -> f32| v.iter().map(f).collect::<Vec<_>>();
     let people = compare(&col(a, |x| x.people), &col(b, |x| x.people));
     let toil = compare(&col(a, |x| x.toil), &col(b, |x| x.toil));
-    let counts = |x: (f32, f32), sign: f32| x.0 * sign > 0.02 && x.1 * sign > 3.5;
+    let counts = |x: Diff, sign: f32| x.by * sign > 0.02 && x.luck < SELDOM && x.t * sign > 0.0;
     Verdict { people, toil, missed: counts(people, -1.0) || counts(toil, 1.0), hindrance: counts(people, 1.0) || counts(toil, -1.0) }
 }
 pub fn run(b: &[u8], cuts: &[String], pairs: u64, years: i32) -> Vec<(String, Verdict)> {
-    // Pair by pair, so that whoever waits sees how far it is.
+    // Pair by pair, so that whoever waits sees how far it is. Every comparison has lives of its own to compare with:
+    // if all shared the same ones, one unlucky set would make all of them look alike.
     let t = std::time::Instant::now();
-    let mut got: Vec<(usize, Life)> = vec![];
+    let mut got: Vec<(usize, Life, Life)> = vec![];
     for p in 0..pairs {
-        // "Nothing" is lived with yet other luck, or it would be the very same history.
-        got.extend((0..=cuts.len()).into_par_iter().map(|c| (c, live(b, if c > 0 && cuts[c - 1].starts_with("nothing") { p + 1000 * c as u64 } else { p }, if c == 0 { None } else { Some(&cuts[c - 1]) }, years))).collect::<Vec<_>>());
+        let lives: Vec<Life> = (0..2 * cuts.len()).into_par_iter().map(|x| { let luck = p + 1000 * (x as u64 + 1); live(b, luck, if x % 2 == 0 { None } else { Some(&cuts[x / 2]) }, years) }).collect();
+        for c in 0..cuts.len() { got.push((c, lives[2 * c], lives[2 * c + 1])); }
         eprintln!("  pair {} of {pairs} lived ({:.0} s)", p + 1, t.elapsed().as_secs_f32());
     }
-    let of = |c: usize| got.iter().filter(|x| x.0 == c).map(|x| x.1).collect::<Vec<_>>();
-    let base = of(0);
-    cuts.iter().enumerate().map(|(i, c)| (c.clone(), judge(&base, &of(i + 1)))).collect()
+    let of = |c: usize, with: bool| got.iter().filter(|x| x.0 == c).map(|x| if with { x.2 } else { x.1 }).collect::<Vec<_>>();
+    cuts.iter().enumerate().map(|(i, c)| (c.clone(), judge(&of(i, false), &of(i, true)))).collect()
 }
 pub fn text(c: &str, v: &Verdict) -> String {
-    format!("without {c:44} people {:+5.0}% (x{:4.1} luck), toil and loss {:+5.0}% (x{:4.1} luck): {}", 100.0 * v.people.0, v.people.1.abs(), 100.0 * v.toil.0, v.toil.1.abs(),
-        match (v.missed, v.hindrance) { (true, false) => "MISSED", (false, true) => "better off without", (true, true) => "mixed: one better, one worse", _ => "no difference that luck could not make" })
-        + &if v.missed || v.hindrance { String::new() } else { let least = |x: (f32, f32)| 100.0 * (3.5 * (1.0 + x.0).ln().abs() / x.1.abs().max(0.01)).max(0.02); format!(" (only differences above {:.0}% in people or {:.0}% in toil would have shown)", least(v.people), least(v.toil)) }
+    let one = |x: Diff| format!("{:+5.1}% (luck alone: {})", 100.0 * x.by, if x.luck < 0.001 { "less than once in 1,000".to_string() } else if x.luck < 0.1 { format!("{:.1} times in 100", 100.0 * x.luck) } else { format!("{:.0} times in 100", 100.0 * x.luck) });
+    format!("without {c:24} people {:42} toil and loss {:42} {}", one(v.people), one(v.toil),
+        match (v.missed, v.hindrance) { (true, false) => "MISSED", (false, true) => "BETTER OFF WITHOUT", (true, true) => "MIXED: one better, one worse", _ => "no difference shown" })
+        + &if v.missed || v.hindrance { String::new() } else { format!(" (one of {:.0}% in people or {:.0}% in toil would have been)", 100.0 * v.people.least, 100.0 * v.toil.least) }
 }

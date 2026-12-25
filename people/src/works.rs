@@ -99,6 +99,7 @@ pub fn learn_from(s: &Shared, sq: &Square, h: &mut Home, homes: usize, l: &mut L
 pub fn on_ones_own(s: &Shared, put: &mut [f32; WORKS], works: &mut [f32; WORKS], h: &mut Home, pay: f32, l: &mut Luck) {
     if h.social.time < 40.0 { return; }
     let k = l.below(WORKS);
+    if s.opts.cut.works >> k & 1 == 1 { return; }
     let try_it = l.chance(0.04 * h.curious(s.now));
     if !try_it && brings(h, k) + pay < 1.1 { return; }
     let hours = l.between(10.0, 40.0).min(h.social.time * 0.3);

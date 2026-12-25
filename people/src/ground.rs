@@ -244,7 +244,8 @@ pub fn notice(s: &Shared, sq: &mut Square, h: &mut Home, l: &mut Luck) {
         if !plant.sow { continue; }
         // Where they shell, grind and eat them, some always fall.
         if h.brought >> p & 1 == 1 || h.food[s.seed_food[p]] > 5.0 {
-            sq.spilt[p] = s.now;
+            // What came up is noticed from the first time they lay there, not from the last.
+            if s.now - sq.spilt[p] >= 8 { sq.spilt[p] = s.now; }
             match h.deeds.iter_mut().find(|d| d.sq == h.sq && d.plant == p as u8) {
                 Some(d) => d.when = s.now,
                 None => {
@@ -263,7 +264,8 @@ pub fn notice(s: &Shared, sq: &mut Square, h: &mut Home, l: &mut Luck) {
             for d in h.deeds.clone() {
                 x -= w(&d);
                 if x <= 0.0 {
-                    if d.plant == p as u8 { h.know.push(Known::new(Way::Field(p as u8), h.margin, s.now)); h.forget(s.now); }
+                    // They can be wrong. Then they lay out the seeds of something else, and see.
+                    if h.knows(&Way::Field(d.plant)).is_none() { h.know.push(Known::new(Way::Field(d.plant), h.margin, s.now)); h.forget(s.now); }
                     break;
                 }
             }

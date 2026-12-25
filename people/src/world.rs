@@ -163,8 +163,8 @@ pub struct Square {
     /// what they want to try next season that nobody ever did
     pub asked: Vec<Try>,
     pub leaving: Vec<(usize, u32)>,
-    /// kcal that lie in the common heaps of groups here
-    pub heaps: Vec<(Gid, f32)>,
+    /// food that lies in the common heaps of groups here
+    pub heaps: Vec<(Gid, together::Pile)>,
     pub news: Vec<News>,
     pub log: Log,
 }
@@ -342,6 +342,7 @@ impl World {
             self.sq[i].homes = a;
             self.sq[j].homes = b;
             self.sq[i].log.deals.add(&tally);
+            self.sq[i].log.died += tally.killed;
             self.sq[i].news.extend(news.iter().cloned());
             self.sq[j].news.extend(news.into_iter().filter(|x| matches!(x, News::Join(..) | News::Leave(..) | News::Found(..))));
         }
@@ -456,6 +457,9 @@ impl World {
             w2.with = m.id;
             m2.with = w.id;
             h.who = vec![w2, m2];
+            // Small children stay with their mother, and with their father if she is not there.
+            for p in &hw.who { if p.mother == w.id && p.age(now) < 13.0 { h.who.push(*p); out.push((i, j, p.id)); } }
+            for p in &hm.who { if p.father == m.id && p.age(now) < 13.0 && !hm.who.iter().any(|q| q.id == p.mother) { h.who.push(*p); out.push((a, b, p.id)); } }
             // They know what they saw at home, both of them.
             for o in [hw, hm] {
                 for k in &o.know { if h.knows(&k.way).is_none() && (k.gives == NONE || !h.know.iter().any(|x| x.gives == k.gives)) && l.chance(0.93) { h.know.push(*k); } }
@@ -536,6 +540,19 @@ fn square(s: &Shared, sq: &mut Square, i: usize) -> (f32, f32, Option<Home>) {
             if let Some(to) = to { sq.homes[to].who.extend(who); } else { sq.log.died += who.len() as u32; }
         }
     }
+    // What a home leaves behind when its last one is gone lies there, and whoever comes first takes it.
+    let left: Vec<usize> = (0..n).filter(|&j| !sq.homes[j].who.is_empty()).collect();
+    for j in 0..n {
+        if !sq.homes[j].who.is_empty() || left.is_empty() { continue; }
+        let to = left[l.below(left.len())];
+        let o = std::mem::take(&mut sq.homes[j]);
+        let h = &mut sq.homes[to];
+        for f in 0..FOODS { h.food[f] += o.food[f]; }
+        for g in 0..h.game.len() { h.game[g] += o.game[g]; }
+        for it in o.items { match h.items.iter_mut().find(|x| x.d == it.d) { Some(x) => { x.left = (x.left * x.n + it.left * it.n) / (x.n + it.n).max(0.01); x.n += it.n; } None => h.items.push(it) } }
+        for b in o.herd { match h.herd.iter_mut().find(|x| x.kind == b.kind) { Some(x) => x.n += b.n, None => if h.herd.len() < 3 { h.herd.push(b) } } }
+        h.stale = true;
+    }
     sq.homes.retain(|h| !h.who.is_empty());
     if sq.homes.is_empty() { return (0.0, 1.0, None); }
     if s.opts.social && sq.homes.len() > 1 {
@@ -546,13 +563,15 @@ fn square(s: &Shared, sq: &mut Square, i: usize) -> (f32, f32, Option<Home>) {
         let (works, put) = (t.works, t.put);
         for k in 0..works::WORKS { sq.works[k] += works[k]; sq.put[k] += put[k]; tally.toil += put[k]; }
         sq.log.deals.add(&tally);
+        sq.log.died += tally.killed;
         let mut l = Luck::new(s.luck, s.now as u32, i as u64, 23);
         let mut homes = std::mem::take(&mut sq.homes);
         let n = homes.len();
         for h in &mut homes { works::learn_from(s, sq, h, n, &mut l); }
         sq.homes = homes;
     }
-    for h in &mut sq.heaps { h.1 *= 0.93; }
+    // A heap lies as dry as an ordinary store.
+    for h in &mut sq.heaps { for x in &mut h.1 { x.1 *= (-3.0 / (s.kinds.food(s.foods[x.0]).keeps * 0.7).max(0.1)).exp() * 0.95; } }
     live::tick(6, &mut tt);
     for j in 0..sq.homes.len() { visit(s, sq, i, j); }
     live::tick(7, &mut tt);

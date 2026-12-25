@@ -26,7 +26,7 @@ pub fn planted(seed: u64) -> bool {
     while w.people() < 3000 && w.s.now < 700 * 4 { for _ in 0..4 { w.season(); } }
     println!("  world {seed} in year {}, {} people", w.s.now / 4, w.people());
     let cuts: Vec<String> = ["harm:0.2", "nothing:1", "nothing:2", "nothing:3", "nothing:4", "nothing:5", "awake"].iter().map(|x| x.to_string()).collect();
-    let v = crate::twins::run(&w.bytes(), &cuts, 6, 24);
+    let v = crate::twins::run(&w.bytes(), &cuts, 8, 24);
     for (c, x) in &v { println!("  {}", crate::twins::text(c, x)); }
     let awake = &v[v.len() - 1].1;
     println!("everybody thinks about everything anew each season, instead of only when something surprises them: {}", if awake.missed || awake.hindrance { "it makes a difference" } else { "no difference" });
@@ -45,7 +45,7 @@ pub fn large(from: u64, count: u64) -> bool {
         for (c, x) in &v { println!("  {}", crate::twins::text(c, x)); }
         // 30% better, in toil and loss, or in how many the same land feeds.
         let x = &v[0].1;
-        any |= x.missed && (x.toil.0 >= 0.3 || x.people.0 <= -0.23);
+        any |= x.missed && (x.toil.by >= 0.3 || x.people.by <= -0.23);
     }
     println!("large groups: people live at least 30% better with them, somewhere: {}", if any { "yes" } else { "no" });
     any
@@ -93,7 +93,7 @@ pub fn mind(from: u64, count: u64, years: i32) -> bool {
 // Scenes: ten homes in one place, nothing else going on, and a trouble whose sensible answer is known.
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Scene { OneAtATime, AllAtOnce, Robbers }
+pub enum Scene { OneAtATime, AllAtOnce, Robbers, RichAndPoor }
 pub struct Seen { pub shared: f32, pub answered: f32, pub took: Vec<u32>, pub rewards: bool, pub says: Vec<(String, f32, u32)>, pub gave: u32, pub killed: u32 }
 
 pub fn scene(kind: Scene, seed: u64, years: i32, says: bool) -> Seen {
@@ -120,13 +120,14 @@ pub fn scene(kind: Scene, seed: u64, years: i32, says: bool) -> Seen {
             for p in &mut h.who { p.born += now; p.due = -1; }
             let need = people::together::need(h, now);
             h.food = [0.0; people::home::FOODS];
-            let hungry = match kind { Scene::OneAtATime => l.chance(0.1), Scene::AllAtOnce => bad, Scene::Robbers => false };
+            let hungry = match kind { Scene::OneAtATime => l.chance(0.1), Scene::AllAtOnce => bad, _ => false };
             h.now_fed = if hungry { 0.5 } else { 1.0 };
             h.margin = 1000.0;
             h.social.got = need;
             h.social.time = 200.0;
-            // Some have a full store, some have just enough for the next season.
-            let much = match kind { Scene::Robbers => if k < 5 { 2.0 } else { 0.4 }, _ => if hungry { 0.0 } else { 1.5 } };
+            // Among robbers everybody has about what they will need next, so that whatever is taken is missed.
+            // Among rich and poor half have a full store and half too little, again and again.
+            let much = match kind { Scene::RichAndPoor => if k < 5 { 2.0 } else { 0.4 }, Scene::Robbers => 0.8, _ => if hungry { 0.0 } else { 1.5 } };
             h.food[fat] = need * much / h.kcal[fat].max(1.0);
         }
         w.s.q = now % 4;
@@ -172,6 +173,9 @@ pub fn scenes(from: u64, count: u64, years: i32, show: bool) -> bool {
     let less = |x: &Seen| *x.took.last().unwrap() as f32 <= x.took.iter().copied().max().unwrap() as f32 / 3.0;
     let ok_c = c.iter().filter(|x| x.answered >= 0.5 || less(x)).count();
     if show { for (n, v) in [("one", &a), ("all", &b), ("robbers", &c)] { println!("  {n}: rewards {:?}", v.iter().flat_map(|x| x.says.iter()).filter(|y| y.1 > 0.3 && y.0.starts_with("When") && y.0.contains(" takes from ") && y.0.contains("give") && y.0.ends_with("to the one who did it.")).collect::<Vec<_>>()); } }
+    let d = run(Scene::RichAndPoor, true);
+    println!("half have a full store, half too little (no answer is known to be right): taken in the first and the last ten years {:.0} and {:.0}, answered {:.0}%", sum(&d, |x| x.took[0] as f32), sum(&d, |x| *x.took.last().unwrap() as f32), 100.0 * sum(&d, |x| x.answered.max(0.0)));
+    print(&d);
     let bad = c.iter().filter(|x| x.rewards).count();
     let hungry = a.iter().filter(|x| x.rewards).count();
     println!("some take from others: answered at least half the time, or fallen to a third, in {ok_c} of {n} (answered {:.0}%; taken in the last ten years {:.0}, without agreements {:.0})", 100.0 * sum(&c, |x| x.answered.max(0.0)), sum(&c, |x| *x.took.last().unwrap() as f32), sum(&c0, |x| *x.took.last().unwrap() as f32));

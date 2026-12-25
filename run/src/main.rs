@@ -38,7 +38,7 @@ fn main() {
             let all = what == "all";
             let mut ok = vec![];
             println!("Version {}", env!("WORLD_VERSION"));
-            if all || what == "scenes" { ok.push(("scenes", exam::scenes(arg("seed", 201.0) as u64, arg("count", 20.0) as u64, arg("years", 40.0) as i32, arg("show", 0.0) > 0.0))); }
+            if all || what == "scenes" { ok.push(("scenes", exam::scenes(arg("seed", 201.0) as u64, arg("count", 20.0) as u64, arg("years", 120.0) as i32, arg("show", 0.0) > 0.0))); }
             if all || what == "planted" { ok.push(("planted cause", exam::planted(arg("seed", 7.0) as u64))); }
             if all || what == "gatherers" { ok.push(("gatherers", exam::gatherers(arg("seed", 1.0) as u64, arg("count", 10.0) as u64, arg("years", 1000.0) as i32))); }
             if all || what == "mind" { ok.push(("mind", exam::mind(arg("seed", 101.0) as u64, arg("count", 8.0) as u64, arg("years", 250.0) as i32))); }

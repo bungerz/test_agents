@@ -11,7 +11,7 @@
 use crate::home::*;
 use crate::mind::*;
 use crate::works;
-use nature::things::{DesignId, NONE, TASKS};
+use nature::things::{DesignId, TASKS};
 use crate::world::Shared;
 use nature::luck::Luck;
 use nature::things::{Task, HANDS};
@@ -47,6 +47,9 @@ pub const LOOKS: [&str; 21] = [
     "with many things", "with fields", "with animals", "of us", "not of us", "of my kin", "stronger than me", "I owe something", "I am angry with",
 ];
 const PUBLIC: u32 = (1 << 17) - 1;
+/// How many signs look the same to everybody.
+const COMMON: usize = 15;
+const SIDES: u32 = US | THEM;
 
 /// What can happen.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize, Deserialize)]
@@ -157,6 +160,11 @@ pub struct Group {
     pub parts: u32,
 }
 
+impl Group {
+    /// Did they ever do together what they agreed on? A few times at least, and mostly.
+    pub fn lives(&self) -> bool { self.says.iter().any(|x| x.used > 3 && x.kept > 0.3) }
+}
+
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct Tie {
     pub home: Id,
@@ -180,11 +188,11 @@ pub struct Seen {
     pub n: f32,
     pub gain: f32,
     pub loss: f32,
-    /// how many homes were about, how many of them had plenty
+    /// how many homes were about, and how many of them looked how
     pub here: f32,
-    pub many: f32,
-    /// how many had nothing themselves
-    pub empty: f32,
+    pub looked: [u8; COMMON],
+    /// what a bit of food was worth then to the hungry, to those with plenty, and to the others
+    pub eat: [f32; 3],
     pub when: i32,
 }
 /// Something they did to somebody. In a year they will know what came of it.
@@ -226,6 +234,9 @@ pub struct Social {
     pub wanted: Option<(DesignId, f32)>,
     /// what somebody gave for such a thing lately, in hours
     pub passes: Vec<(DesignId, f32)>,
+    /// Does it hold people back to know what follows? 0: they have no idea (one half). They learn it from themselves, and
+    /// from seeing it done all the same.
+    pub heed: f32,
     /// kcal brought in this season, and people lost
     pub got: f32,
     pub lost: u8,
@@ -248,6 +259,7 @@ impl Social {
         }
         self.says.push((say, worth));
     }
+    fn heeds(&mut self, yes: bool) { self.heed += 0.1 * (if yes { 0.5 } else { -0.5 } - self.heed); }
     pub fn owe(&self, home: Id) -> f32 {
         self.ties.iter().find(|t| t.home == home).map_or(0.0, |t| t.owe)
     }
@@ -266,6 +278,8 @@ impl Social {
     }
     fn remember(&mut self, e: Seen) {
         assert!(e.gain.is_finite() && e.loss.is_finite() && e.n.is_finite(), "{e:?}");
+        // The same hunger is one thing to remember, also when they tell others of it.
+        if e.what == What::Hungry && self.seen.iter().any(|x| x.what == e.what && x.to == e.to && x.when == e.when) { return; }
         if self.seen.len() >= 18 {
             // The least important and the longest ago goes first.
             let w = |x: &Seen| (x.gain.abs() + x.loss.abs() + 1.0).ln() / (1.0 + (e.when - x.when) as f32 * 0.15);
@@ -386,6 +400,22 @@ fn view(s: &Shared, me: &Home, o: &Home, ours: bool, owe: f32) -> u32 {
 // What a sentence would have been worth.
 
 fn fits(word: u32, looks: u32) -> bool { word & looks == word }
+/// Hungry, with plenty, or neither.
+fn class(looks: u32) -> usize { if looks & HUNGRY > 0 { 0 } else if looks & PLENTY > 0 { 1 } else { 2 } }
+/// Is such a sentence about this case, and how likely? `m_by`, `m_to`: how likely those involved are bound by the same words.
+/// It is the business of those who agreed if one of them is in it, or if they said that it is about others.
+fn about(x: &Say, e: &Seen, m_by: f32, m_to: f32) -> f32 {
+    if e.what != x.when || !fits(x.by & !SIDES, e.by_looks) || !fits(x.to & !SIDES, e.to_looks) { return 0.0; }
+    let part = |word: u32, id: Id, m: f32| if id == 0 { (word & SIDES == 0) as u8 as f32 } else if word & US > 0 { m } else if word & THEM > 0 { 1.0 - m } else { 1.0 };
+    let w = part(x.by, e.by, m_by) * part(x.to, e.to, m_to);
+    if (x.by | x.to) & SIDES > 0 || e.by == 0 && e.to == 0 { w } else { w * (1.0 - (1.0 - m_by) * (1.0 - m_to)) }
+}
+/// How likely those involved are bound by the same words, if `us` homes are. Of a stranger nobody can expect that.
+fn bound(me: Id, e: &Seen, us: f32) -> (f32, f32) {
+    let p = (us / e.here.max(us)).min(1.0);
+    let one = |looks: u32, id: Id| if id == 0 { 0.0 } else if id == me || looks & US > 0 { 1.0 } else { p };
+    (one(e.by_looks, e.by), one(e.to_looks, e.to))
+}
 
 /// Hours a year that this home would have gained if `us` homes had always lived by these sentences, as far as it remembers.
 pub fn replay(h: &Home, says: &[Say], us: f32, now: i32) -> f32 {
@@ -394,18 +424,23 @@ pub fn replay(h: &Home, says: &[Say], us: f32, now: i32) -> f32 {
     let from = so.seen.iter().map(|e| e.when).min().unwrap();
     let years = ((now - from + 1) as f32 / 4.0).max(1.0);
     let v = h.margin.max(200.0);
+    // Every year ends once, also those they do not remember.
+    let ends = so.seen.iter().filter(|e| e.what == What::Year).count().max(1) as f32;
+    let often = |e: &Seen| if e.what == What::Year { years / ends } else { 1.0 };
     // What would be in the heap.
     let mut into = 0.0;
     let mut out = 0.0;
     if says.iter().any(|x| x.who == Who::Heap || x.toward == Who::Heap) {
         for x in says { for e in &so.seen {
-            if e.what != x.when || !fits(x.by, e.by_looks) || !fits(x.to, e.to_looks) { continue; }
-            if x.toward == Who::Heap && x.act == Act::Give { into += MUCH[x.much as usize] * e.n * if e.by == h.id { us } else { 0.0 }; }
-            if x.who == Who::Heap && x.act == Act::Give { out += MUCH[x.much as usize] * e.n; }
+            let (m_by, m_to) = bound(h.id, e, us);
+            let w = about(x, e, m_by, m_to) * often(e);
+            if w <= 0.0 { continue; }
+            if x.toward == Who::Heap && x.act == Act::Give { into += w * MUCH[x.much as usize] * e.n * if e.by == h.id { us } else if e.by == 0 { 1.0 } else { 0.0 }; }
+            if x.who == Who::Heap && x.act == Act::Give { out += w * MUCH[x.much as usize] * e.n; }
         } }
     }
     let heap = if out > 0.0 { (into / out).min(1.0) } else { 0.0 };
-    so.seen.iter().map(|e| case(h, says, e, us, heap, v)).sum::<f32>() / years
+    so.seen.iter().map(|e| often(e) * case(h, says, e, us, heap, v)).sum::<f32>() / years
 }
 /// How many do it, and whether this home is one of them.
 fn doers(h: &Home, w: Who, is: u32, e: &Seen, us: f32, not: Who) -> (f32, f32) {
@@ -419,9 +454,14 @@ fn doers(h: &Home, w: Who, is: u32, e: &Seen, us: f32, not: Who) -> (f32, f32) {
             ((us - out).max(1.0), i as u8 as f32)
         }
         Who::Those => {
-            let n = if is & PLENTY > 0 { e.many.min(us) } else if is & HEARD > 0 { 1.0 } else { (us * 0.3).max(1.0) };
-            let i = fits(is & PUBLIC, e.me) && !(matches!(not, Who::Doer) && e.by == me || matches!(not, Who::Other) && e.to == me);
-            (n, i as u8 as f32)
+            // As many as there were then who looked like that, among us or among the others here.
+            let out = |id: Id, looks: u32| id != 0 && fits(is & !SIDES, looks);
+            let gone = (matches!(not, Who::Doer) && out(e.by, e.by_looks) || matches!(not, Who::Other) && out(e.to, e.to_looks)) as u8 as f32;
+            let there = (0..COMMON).filter(|b| is >> b & 1 == 1).map(|b| e.looked[b] as f32).fold(e.here, f32::min) - gone;
+            let pool = if is & THEM > 0 { (e.here - us).max(0.0) } else { us };
+            let i = is & THEM == 0 && fits(is & !SIDES, e.me) && !(matches!(not, Who::Doer) && e.by == me || matches!(not, Who::Other) && e.to == me);
+            let i = i as u8 as f32;
+            ((there.max(0.0) / e.here.max(us) * pool).max(i), i)
         }
         Who::Heap => (1.0, 0.0),
     }
@@ -432,14 +472,17 @@ fn case(h: &Home, says: &[Say], e: &Seen, us: f32, heap: f32, v: f32) -> f32 {
     let Some((mine, mut each, on_doer, m_by, m_to)) = effects(h, says, e, us, heap, v) else { return 0.0 };
     // Would they have done it all the same, knowing this? And if it pays, would not everybody do it? They put themselves in that place.
     if matches!(e.what, What::Took | What::Hit | What::Gave | What::Broke | What::Toiled) {
+        let sure = 0.5 + h.social.heed;
         // What somebody works at for all brings something to each of them.
         // Whoever did it of their own accord found it worth it: nobody has to be saved from that.
         let gain = e.gain.max(0.0);
         let without = if e.what == What::Toiled { e.loss * m_by } else { (-felt(-e.loss) * m_to - gain * m_by) / us.max(1.0) };
         if on_doer < 0.0 && e.gain + felt(on_doer) < 0.0 {
-            return 0.5 * if e.to == h.id { -felt(-e.loss) } else if e.by == h.id { -gain } else { 0.0 } + 0.5 * without;
+            // Then it may never have happened. But they cannot be sure of that, and otherwise they have to do what they said.
+            let never = 0.5 * if e.to == h.id { -felt(-e.loss) } else if e.by == h.id { -gain } else { 0.0 } + 0.5 * without;
+            return sure * never + (1.0 - sure) * (0.5 * mine + 0.5 * each);
         }
-        if on_doer > 0.0 { each += (on_doer / (e.gain.abs() + 20.0)).min(2.0) * (each - without); }
+        if on_doer > 0.0 { each += sure * (on_doer / (e.gain.abs() + 20.0)).min(2.0) * (each - without); }
     }
     0.5 * mine + 0.5 * each
 }
@@ -448,28 +491,29 @@ fn felt(x: f32) -> f32 { if x < 0.0 { 2.0 * x } else { x } }
 /// What it does to them, to any one of us, and to the one who did it; and whether those involved are bound by the same words.
 fn effects(h: &Home, says: &[Say], e: &Seen, us: f32, heap: f32, v: f32) -> Option<(f32, f32, f32, f32, f32)> {
     let me = h.id;
-    // Is that one bound by the same words? Of a stranger nobody can expect that.
-    let p = (us / e.here.max(us)).min(1.0);
-    let bound = |looks: u32, id: Id| if id == 0 { 0.0 } else if id == me || looks & US > 0 { 1.0 } else { p };
-    let (m_by, m_to) = (bound(e.by_looks, e.by), bound(e.to_looks, e.to));
-    // What a kcal is worth to somebody who looks like that.
-    let eats = |looks: u32| if looks & HUNGRY > 0 { 6.0 } else if looks & PLENTY > 0 { 0.6 } else { 1.2 };
+    let (m_by, m_to) = bound(me, e, us);
+    // What a kcal was worth to somebody who looked like that.
+    let eats = |looks: u32| e.eat[class(looks)];
     let (mut mine, mut each, mut on_doer, mut filled) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
     let mut any = false;
     for x in says {
-        if e.what != x.when || !fits(x.by, e.by_looks) || !fits(x.to, e.to_looks) || !sensible(x) { continue; }
+        let w = about(x, e, m_by, m_to);
+        if w <= 0.0 || !sensible(x) { continue; }
         let (k, i_do) = doers(h, x.who, x.who_is, e, us, x.toward);
         let (r, i_get) = doers(h, x.toward, x.toward_is, e, us, x.who);
         let whom = match x.toward { Who::Doer => e.by_looks, Who::Other => e.to_looks, Who::Those => x.toward_is, _ => 0 };
         let whos = match x.who { Who::Doer => e.by_looks, Who::Other => e.to_looks, Who::Those => x.who_is, _ => 0 };
         // Whoever is hungry has nothing to give and nothing that could be taken.
-        let has = |w: Who, is: u32, looks: u32| match w { Who::Doer | Who::Other => (looks & HUNGRY == 0) as u8 as f32, Who::All => 1.0 - (e.empty / e.here.max(1.0)).min(1.0), Who::Those => if is & PLENTY > 0 { 1.0 } else if is & HUNGRY > 0 { 0.0 } else { 1.0 - (e.empty / e.here.max(1.0)).min(1.0) }, Who::Heap => 1.0 };
+        let has = |w: Who, is: u32, looks: u32| match w { Who::Doer | Who::Other => (looks & HUNGRY == 0) as u8 as f32, Who::All => 1.0 - (e.looked[0] as f32 / e.here.max(1.0)).min(1.0), Who::Those => if is & PLENTY > 0 { 1.0 } else if is & HUNGRY > 0 { 0.0 } else { 1.0 - (e.looked[0] as f32 / e.here.max(1.0)).min(1.0) }, Who::Heap => 1.0 };
         let (k, r) = match x.act { Act::Give => (k * has(x.who, x.who_is, whos), r), Act::Take => (k, r * has(x.toward, x.toward_is, whom)), _ => (k, r) };
         let (i_do, i_get) = match x.act { Act::Give if e.me & HUNGRY > 0 => (0.0, i_get), Act::Take if e.me & HUNGRY > 0 => (i_do, 0.0), _ => (i_do, i_get) };
-        if k < 0.5 || r < 0.5 { continue; }
+        // If there is less than one such home here, there sometimes is one and sometimes not.
+        let there = k.min(1.0) * r.min(1.0);
+        if there < 0.01 { continue; }
+        let (k, r) = (k.max(1.0), r.max(1.0));
         any = true;
         // Does it happen at all, and are those it is done to some of us?
-        let done = match x.who { Who::Doer => m_by, Who::Other => m_to, _ => 1.0 };
+        let done = w * there * match x.who { Who::Doer => m_by, Who::Other => m_to, _ => 1.0 };
         let ours = match x.toward { Who::Doer => m_by, Who::Other => m_to, Who::Those if x.toward_is & THEM > 0 => 0.0, _ => 1.0 };
         let mut food = MUCH[x.much as usize] * e.n * if x.who == Who::Heap { heap } else { 1.0 };
         let hand = h.hands(e.when).max(0.5);
@@ -502,7 +546,7 @@ fn effects(h: &Home, says: &[Say], e: &Seen, us: f32, heap: f32, v: f32) -> Opti
                 all = works::brings(h, x.kind()) * hours * k;
                 (-hours, 0.0)
             }
-            Act::Away => (0.0, -h.social.seen.iter().filter(|y| y.to == me && matches!(y.what, What::Gave | What::Hungry)).map(|y| y.loss.abs()).sum::<f32>() * 0.5 - 50.0),
+            Act::Away => (0.0, -h.social.seen.iter().filter(|y| y.to == me && matches!(y.what, What::Gave | What::Hungry)).map(|y| y.loss.abs()).sum::<f32>() * 0.5),
         };
         // What strangers do in return they have to learn.
         let does = if ours == 0.0 && !matches!(x.act, Act::Away | Act::Toil) { does - (x.act == Act::Take) as u8 as f32 * 6.0 + 20.0 * guess(&h.ideas, OF + x.act as u8, ((x.toward_is | THEM) as u64) | 1 << 33).clamp(-6.0, 6.0).sinh() } else { does };
@@ -519,6 +563,9 @@ pub fn sensible(x: &Say) -> bool {
     let by = !matches!(x.when, What::Hungry | What::Died | What::Year);
     let to = !matches!(x.when, What::Got | What::Came | What::Year);
     let there = |w: Who| match w { Who::Doer => by, Who::Other => to, _ => true };
+    // Nobody can promise what others will do, and nobody is one of us and one of the others.
+    if x.who == Who::Those && x.who_is & THEM > 0 || x.who == Who::Doer && x.by & THEM > 0 || x.who == Who::Other && x.to & THEM > 0 { return false; }
+    if [x.by, x.to, x.who_is, x.toward_is].iter().any(|w| w & SIDES == SIDES) { return false; }
     there(x.who) && there(x.toward) && (x.who != Who::Heap && x.toward != Who::Heap || x.act == Act::Give || x.act == Act::Toil && x.who != Who::Heap) && (x.act != Act::Toil || x.toward == Who::Heap && x.toward_is != 0) && !(x.who == x.toward && matches!(x.who, Who::Doer | Who::Other | Who::Heap))
 }
 
@@ -578,13 +625,15 @@ pub struct Tally {
 pub struct Table<'a> {
     pub s: &'a Shared,
     pub homes: &'a mut Vec<Home>,
-    pub heaps: &'a mut Vec<(Gid, f32)>,
+    pub heaps: &'a mut Vec<(Gid, Pile)>,
     pub news: &'a mut Vec<News>,
     pub tally: &'a mut Tally,
     pub l: Luck,
     of: Vec<Vec<Gid>>,
-    many: f32,
-    empty: f32,
+    looked: [u8; COMMON],
+    eat: [f32; 3],
+    /// groups here that have agreed on something about others
+    of_others: Vec<Gid>,
     /// what each home thinks an agreement is worth to it: thought through once a season, not each time
     worth: Vec<Vec<(Gid, Say, f32, f32)>>,
     /// hours put into the works of this place this season, and what these are worth with the tools they have
@@ -596,6 +645,9 @@ pub struct Table<'a> {
     pub robbed: [f32; 2],
 }
 
+/// Food that lies in a common heap: which, how many kg, and what a kg gives as those who put it there prepare it.
+pub type Pile = Vec<(usize, f32, f32)>;
+pub fn kcal(p: &Pile) -> f32 { p.iter().map(|x| x.1 * x.2).sum() }
 /// Takes that much food out of one home's stores.
 fn take_food(h: &mut Home, kcal: f32) -> Vec<(usize, f32)> {
     let store = h.store();
@@ -626,13 +678,24 @@ fn put_food(h: &mut Home, now: i32, v: &[(usize, f32)]) -> f32 {
 }
 
 impl<'a> Table<'a> {
-    pub fn new(s: &'a Shared, homes: &'a mut Vec<Home>, heaps: &'a mut Vec<(Gid, f32)>, news: &'a mut Vec<News>, tally: &'a mut Tally, l: Luck) -> Self {
+    pub fn new(s: &'a Shared, homes: &'a mut Vec<Home>, heaps: &'a mut Vec<(Gid, Pile)>, news: &'a mut Vec<News>, tally: &'a mut Tally, l: Luck) -> Self {
         look(s, homes);
         let of = homes.iter().map(|h| all_of(s, h)).collect();
-        let many = homes.iter().filter(|h| h.social.looks & PLENTY > 0).count() as f32;
+        let of: Vec<Vec<Gid>> = of;
         let n = homes.len();
-        let empty = homes.iter().filter(|h| h.social.looks & HUNGRY > 0).count() as f32;
-        Table { s, homes, heaps, news, tally, l, of, many, empty, worth: vec![vec![]; n], put: [0.0; works::WORKS], works: [0.0; works::WORKS], split: usize::MAX, bank: [0.0; 2], robbed: [0.0; 2] }
+        let looked = std::array::from_fn(|b| homes.iter().filter(|h| h.social.looks >> b & 1 == 1).count().min(255) as u8);
+        let mut eat = [(0.0f32, 0.0f32); 3];
+        for h in homes.iter().filter(|h| !h.who.is_empty()) {
+            let bit = 0.1 * need(h, s.now);
+            let e = &mut eat[class(h.social.looks)];
+            e.0 += meal(h, s.now, bit) / bit * h.margin.max(200.0);
+            e.1 += 1.0;
+        }
+        let eat = std::array::from_fn(|i| if eat[i].1 > 0.0 { eat[i].0 / eat[i].1 } else { 1.2 });
+        let mut of_others: Vec<Gid> = of.iter().flatten().copied().filter(|g| s.groups.get(g).map_or(false, |g| g.says.iter().any(|x| (x.say.by | x.say.to) & THEM > 0))).collect();
+        of_others.sort();
+        of_others.dedup();
+        Table { s, homes, heaps, news, tally, l, of, looked, eat, of_others, worth: vec![vec![]; n], put: [0.0; works::WORKS], works: [0.0; works::WORKS], split: usize::MAX, bank: [0.0; 2], robbed: [0.0; 2] }
     }
     /// People of two squares meet: `n` homes from one, the rest from the other.
     /// `often`: how easily they come to each other.
@@ -708,14 +771,18 @@ impl<'a> Table<'a> {
         // Which groups does it concern?
         let mut gs: Vec<Gid> = vec![];
         for i in [e.by, e.to] { if i != NOBODY { for g in &self.of[i] { if !gs.contains(g) { gs.push(*g); } } } }
+        let involved = gs.len();
+        for g in &self.of_others { if !gs.contains(g) { gs.push(*g); } }
         if e.what == What::Year { for v in &self.of { for g in v { if !gs.contains(g) { gs.push(*g); } } } }
         let mut stopped = false;
-        for g in gs {
+        let mut warned: Vec<Gid> = vec![];
+        for (a, g) in gs.into_iter().enumerate() {
             let Some(group) = self.s.groups.get(&g) else { continue };
             for x in &group.says {
-                if x.say.when != e.what || stopped { continue; }
+                if x.say.when != e.what || stopped || a >= involved && e.what != What::Year && (x.say.by | x.say.to) & THEM == 0 { continue; }
                 let sees = |i: usize| if i == NOBODY { 0 } else { self.homes[i].social.looks | if self.of[i].contains(&g) { US } else { THEM } };
                 if !fits(x.say.by, sees(e.by)) || !fits(x.say.to, sees(e.to)) { continue; }
+                if x.say.toward == Who::Doer && x.say.act != Act::Give && x.used > 0 && matches!(e.what, What::Took | What::Hit) { warned.push(g); }
                 self.answer(g, x, e);
                 if x.say.act == Act::Away { stopped = true; }
             }
@@ -725,13 +792,16 @@ impl<'a> Table<'a> {
         let all = h as f32;
         for i in 0..h {
             let mine = i == e.by || i == e.to;
-            if !mine && (e.what == What::Year || !self.l.chance((6.0 / all).min(0.7) * ((e.gain.abs() + e.loss.abs()) / 50.0).min(1.0))) { continue; }
+            if e.what == What::Year && !self.l.chance(0.2) { continue; }
+            if !mine && e.what != What::Year && (!self.l.chance((6.0 / all).min(0.7) * ((e.gain.abs() + e.loss.abs()) / 50.0).min(1.0))) { continue; }
             let sees = |j: usize| if j == NOBODY { 0 } else { self.homes[j].social.looks & PUBLIC | if self.ours(i, j) { US } else { THEM } };
             let seen = Seen {
                 what: e.what, by: if e.by == NOBODY { 0 } else { self.homes[e.by].id }, to: if e.to == NOBODY { 0 } else { self.homes[e.to].id }, by_looks: sees(e.by), to_looks: sees(e.to),
-                me: self.homes[i].social.looks, n: e.n, gain: e.gain, loss: e.loss, here: all, many: self.many - (e.to != NOBODY && self.homes[e.to].social.looks & PLENTY > 0) as u8 as f32, empty: self.empty, when: now,
+                me: self.homes[i].social.looks, n: e.n, gain: e.gain, loss: e.loss, here: all, looked: self.looked, eat: self.eat, when: now,
             };
             self.homes[i].social.remember(seen);
+            // They did it although they could know what follows.
+            if warned.iter().any(|g| self.of[i].contains(g)) { self.homes[i].social.heeds(false); }
         }
     }
 
@@ -750,6 +820,7 @@ impl<'a> Table<'a> {
     fn answer(&mut self, g: Gid, x: &Said, e: Now) {
         let say = x.say;
         let now = self.s.now;
+        if say.act == Act::Toil && self.s.opts.cut.works >> say.kind() & 1 == 1 { return; }
         let one = |w: Who| match w { Who::Doer => e.by, Who::Other => e.to, _ => NOBODY };
         let who = self.pick(say.who, say.who_is, g, &e, one(say.toward));
         let toward = self.pick(say.toward, say.toward_is, g, &e, one(say.who));
@@ -760,13 +831,11 @@ impl<'a> Table<'a> {
             let Some(p) = self.heaps.iter().position(|x| x.0 == g) else { return };
             if say.act != Act::Give { return; }
             for &t in &toward {
-                let kcal = (m / toward.len() as f32).min(self.heaps[p].1);
-                if kcal <= 1.0 { break; }
-                self.heaps[p].1 -= kcal;
-                let f = self.s.by_keeping[self.s.by_keeping.len() - 1];
-                let kg = kcal / self.homes[t].kcal[f].max(1.0);
-                put_food(&mut self.homes[t], now, &[(f, kg)]);
-                self.tally.given += kcal;
+                let lies = kcal(&self.heaps[p].1);
+                if lies <= 1.0 { break; }
+                let part = (m / toward.len() as f32 / lies).min(1.0);
+                let v: Vec<(usize, f32)> = self.heaps[p].1.iter_mut().map(|x| { let kg = x.1 * part; x.1 -= kg; (x.0, kg) }).collect();
+                self.tally.given += put_food(&mut self.homes[t], now, &v);
             }
             self.news.push(News::Kept(g, say, 1.0, 0.0));
             return;
@@ -831,8 +900,12 @@ impl<'a> Table<'a> {
                     Act::Give => {
                         if say.toward == Who::Heap {
                             let v = take_food(&mut self.homes[i], m / k);
-                            let kcal: f32 = v.iter().map(|(f, kg)| kg * self.homes[i].kcal[*f]).sum();
-                            match self.heaps.iter_mut().find(|x| x.0 == g) { Some(h) => h.1 += kcal, None => self.heaps.push((g, kcal)) }
+                            if !self.heaps.iter().any(|x| x.0 == g) { self.heaps.push((g, vec![])); }
+                            let pile = &mut self.heaps.iter_mut().find(|x| x.0 == g).unwrap().1;
+                            for (f, kg) in v {
+                                let k = self.homes[i].kcal[f];
+                                match pile.iter_mut().find(|x| x.0 == f) { Some(x) => { x.2 = (x.1 * x.2 + kg * k) / (x.1 + kg).max(1e-6); x.1 += kg; } None => pile.push((f, kg, k)) }
+                            }
                         } else {
                             for &t in &toward { if t != i { self.give(i, t, m / k / toward.len() as f32); } }
                         }
@@ -1011,6 +1084,7 @@ impl<'a> Table<'a> {
         let mut best: Option<(f32, Act, usize, f32, u64)> = None;
         let mut thing: Option<(f32, usize, DesignId, f32, f32, u64)> = None;
         let mut wanted: Option<(DesignId, f32)> = None;
+        let mut held_back = false;
         for t in who {
             if t == i || self.homes[t].who.is_empty() { continue; }
             let (h, o) = (&self.homes[i], &self.homes[t]);
@@ -1053,8 +1127,10 @@ impl<'a> Table<'a> {
                 let known = self.known_answer(i, t, match act { Act::Give => What::Gave, Act::Take => What::Took, _ => What::Hit }, n);
                 let y = now_worth + feel + guess + known + 8.0 * self.l.bell();
                 if y > 0.0 && best.map_or(true, |b| y > b.0) { best = Some((y, act, t, n, signs)); }
+                if y <= 0.0 && y - known > 0.0 { held_back = true; }
             }
         }
+        if held_back { self.homes[i].social.heeds(true); }
         self.homes[i].social.wanted = wanted;
         if let Some((y, t, d, good, cost, signs)) = thing {
             if best.map_or(true, |b| y > b.0) {
@@ -1178,9 +1254,11 @@ impl<'a> Table<'a> {
             let y = k.v[0];
             if u >= TASKS { continue; }
             let t = &self.s.nature.t;
+            // Too heavy to be brought over.
+            if t.get(d).can.kg > 25.0 * h.hands(self.s.now).min(o.hands(self.s.now)) { continue; }
             let lasts = (t.months(d) / 3.0).min(t.get(d).can.life / o.work[u].max(1.0)).clamp(0.3, 16.0);
             let used = if o.work[u] < 2.0 || y < o.speed[u] * 1.15 || o.has(d) { 0.0 } else { o.work[u] * (1.0 - o.speed[u] / y) * lasts };
-            // Whoever saw others give much for it takes it to pass it on.
+            // Whoever once swapped it for much takes it to pass it on.
             let known = |x: &Home| x.social.passes.iter().find(|x| x.0 == d).map_or(0.0, |x| x.1);
             let good = used.max(0.5 * known(o));
             if good < 3.0 { continue; }
@@ -1207,7 +1285,7 @@ impl<'a> Table<'a> {
                 if !fits(x.say.by, sees(i)) || !fits(x.say.to, sees(t)) { continue; }
                 let us = self.of.iter().filter(|v| v.contains(g)).count() as f32;
                 let h = &self.homes[i];
-                let e = Seen { what, by: h.id, to: if t == NOBODY { 0 } else { self.homes[t].id }, by_looks: sees(i), to_looks: sees(t), me: h.social.looks, n, gain: 1e9, loss: 0.0, here: us, many: self.many, empty: self.empty, when: self.s.now };
+                let e = Seen { what, by: h.id, to: if t == NOBODY { 0 } else { self.homes[t].id }, by_looks: sees(i), to_looks: sees(t), me: h.social.looks, n, gain: 1e9, loss: 0.0, here: us, looked: self.looked, eat: self.eat, when: self.s.now };
                 sum += effects(h, &[x.say], &e, (us * x.kept).max(1.0), 1.0, h.margin.max(200.0)).map_or(0.0, |x| felt(x.2)) * x.kept * 0.75;
             }
         }
@@ -1411,7 +1489,7 @@ pub fn tell(groups: &mut std::collections::BTreeMap<Gid, Group>, news: Vec<News>
             News::Found(g, m) => { for x in m { join.push((x, g.id)); } groups.insert(g.id, g); }
             News::Add(g, x) => if let Some(g) = groups.get_mut(&g) { if !g.says.iter().any(|y| y.say == x.say) && g.says.len() < 12 { g.says.push(x); } },
             News::Join(h, g) => join.push((h, g)),
-            News::JoinGroup(a, b) => { if most == 0 && a != b && !above(groups, b, a) { if let Some(g) = groups.get_mut(&a) { if !g.of.contains(&b) && g.of.len() < 3 { g.of.push(b); } } } }
+            News::JoinGroup(a, b) => { if (most == 0 || groups.get(&a).map_or(0, |g| g.homes) + groups.get(&b).map_or(0, |g| g.homes) <= most) && a != b && !above(groups, b, a) { if let Some(g) = groups.get_mut(&a) { if !g.of.contains(&b) && g.of.len() < 3 { g.of.push(b); } } } }
             News::Leave(h, g) => leave.push((h, g)),
             News::Drop(g, x) => if let Some(g) = groups.get_mut(&g) { g.says.retain(|y| y.say != x); },
             News::Kept(g, say, yes, no) => if let Some(g) = groups.get_mut(&g) { if let Some(x) = g.says.iter_mut().find(|x| x.say == say) { x.used += 1; x.kept += 0.15 * (yes / (yes + no) - x.kept); } },
@@ -1436,6 +1514,8 @@ fn above(groups: &std::collections::BTreeMap<Gid, Group>, a: Gid, b: Gid) -> boo
 /// How many live in each group, in how many squares; those with nobody left are gone.
 pub fn count(groups: &mut std::collections::BTreeMap<Gid, Group>, sq: &mut [crate::world::Square], now: i32) {
     if groups.is_empty() { return; }
+    // What was never needed in twenty years nobody remembers.
+    for g in groups.values_mut() { g.says.retain(|x| x.used > 0 || now - x.since < 80); }
     for g in groups.values_mut() { g.homes = 0; g.people = 0; g.squares = 0; g.parts = 0; }
     let up: Vec<(Gid, Vec<Gid>)> = groups.iter().map(|(k, g)| (*k, g.of.clone())).collect();
     for (_, of) in &up { for x in of { if let Some(g) = groups.get_mut(x) { g.parts += 1; } } }
@@ -1458,7 +1538,7 @@ pub fn count(groups: &mut std::collections::BTreeMap<Gid, Group>, sq: &mut [crat
                 if let Some(g) = groups.get_mut(&g) { g.homes += 1; g.people += h.who.len() as u32; g.squares += first as u32; }
             }
         }
-        s.heaps.retain(|x| x.1 > 1000.0);
+        s.heaps.retain(|x| kcal(&x.1) > 1000.0);
     }
     groups.retain(|_, g| g.homes >= 2 && !g.says.is_empty() || now - g.since < 2);
     let left: std::collections::BTreeSet<Gid> = groups.keys().copied().collect();

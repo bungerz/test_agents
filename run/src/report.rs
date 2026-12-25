@@ -28,7 +28,7 @@ pub fn write(w: &World) -> String {
     let _ = writeln!(s, "- **{} people** in {} homes, spread over {} squares.", p.people, p.homes, p.squares);
     let _ = writeln!(s, "- They work about {:.0} hours a year for each person, small children counted too. Of 1,000 people {:.0} die in a year. They miss {} of the food they need.", p.work, 1000.0 * p.died, pct(hungry));
     let _ = writeln!(s, "- An hour spent on getting food brings {:.0} kcal. {} of the food comes from fields.", p.kcal_hour, big(pct(p.field)));
-    let _ = writeln!(s, "- {} groups live by agreements. The largest has {} people.", p.groups, p.largest);
+    let _ = writeln!(s, "- {} groups live by an agreement that was needed more than three times and is kept. The largest of them has {} people.", p.groups, p.largest);
     let k: Vec<String> = (0..people::works::WORKS).filter(|&k| p.works[k] > 0).map(|k| format!("{} in {}", people::works::DOING[k], many(p.works[k], "square"))).collect();
     let _ = writeln!(s, "- Works that stay: {}.\n", if k.is_empty() { "none that is good for much".into() } else { k.join(", ") });
 
@@ -84,8 +84,10 @@ pub fn write(w: &World) -> String {
     let mut c: Vec<_> = c.into_iter().collect();
     c.sort_by_key(|x| std::cmp::Reverse(x.1.0));
     if c.is_empty() { let _ = writeln!(s, "Nothing."); }
+    let (all, idle) = w.s.groups.values().flat_map(|g| &g.says).fold((0, 0), |a, x| (a.0 + 1, a.1 + (x.used == 0) as u32));
+    if idle > 0 { let _ = writeln!(s, "Of {all} sentences that groups have agreed on, {idle} were never needed so far. They are not counted here.\n"); }
     for (t, (h, k, g, since, by)) in c.iter().take(12) { let _ = writeln!(s, "- {h} homes in {}, kept {} of the time, said since year {} (first by {}): \"{t}\"", many(*g, "group"), pct(k / *g as f32), since / 4, name(*by)); }
-    let _ = writeln!(s, "\nOf the things taken without asking, {} were answered in some way. For each person and year {:.2} takings and {:.4} killings.", pct(p.answered), p.took, p.killed);
+    let _ = writeln!(s, "\nOf the times that food was taken without asking, {} were followed by something that was agreed for such a case (one can be followed by several). For each person and year {:.2} takings and {:.4} killings.", pct(p.answered), p.took, p.killed);
 
     let _ = writeln!(s, "\n## What changes hands\n");
     let _ = writeln!(s, "For each 100 people and year: {:.1} swaps, {:.1} things given.", 100.0 * p.swaps, 100.0 * p.things);
@@ -102,7 +104,7 @@ pub fn write(w: &World) -> String {
     let _ = writeln!(s, "\n## The largest group\n");
     if let Some(g) = w.s.groups.get(&p.largest_id) {
         let _ = writeln!(s, "The {}, together since year {}: {} people in {} and {}, {} in it.{}", name(g.id), g.since / 4, g.people, many(g.homes, "home"), many(g.squares, "square"), many(g.parts, "smaller group"), if g.of.is_empty() { String::new() } else { format!(" It belongs to {} itself.", g.of.iter().map(|x| format!("the {}", name(*x))).collect::<Vec<_>>().join(" and ")) });
-        for x in &g.says { let _ = writeln!(s, "- \"{}\" (kept {} of the time)", x.say.text(), pct(x.kept)); }
+        for x in &g.says { let _ = writeln!(s, "- \"{}\" ({})", x.say.text(), if x.used == 0 { "never needed so far".into() } else { format!("needed {} times, kept {} of the time lately", x.used, pct(x.kept)) }); }
     } else { let _ = writeln!(s, "There is none, or it has just fallen apart."); }
 
     let _ = writeln!(s, "\n## One person\n");
@@ -119,7 +121,10 @@ pub fn write(w: &World) -> String {
     if !never.is_empty() { let _ = writeln!(s, "- Hardly anybody has anything of use for: {}.", never.join(", ")); }
     if p.field < 0.1 { let _ = writeln!(s, "- They do not live from fields: {} of the food.", pct(p.field)); }
     if !homes.iter().any(|h| h.know.iter().any(|k| matches!(k.way, Way::Keep(_)))) { let _ = writeln!(s, "- Nobody keeps animals."); }
-    for k in 0..people::works::WORKS { if p.works[k] == 0 { let _ = writeln!(s, "- Nowhere: {}.", people::works::DOING[k]); } }
+    for k in 0..people::works::WORKS { if p.works[k] == 0 {
+        let was = w.book.pages.iter().filter(|x| x.works[k] > 0).map(|x| x.year).collect::<Vec<_>>();
+        let _ = match (was.first(), was.last()) { (Some(a), Some(b)) => writeln!(s, "- Nowhere any more: {} (it was good enough somewhere between the years {a} and {b}, then it fell apart).", people::works::DOING[k]), _ => writeln!(s, "- Nowhere: {}.", people::works::DOING[k]) };
+    } }
     let kept: Vec<_> = w.s.groups.values().flat_map(|g| g.says.iter().filter(|x| x.kept > 0.5 && x.used > 10).map(move |x| (g, x))).collect();
     if !kept.iter().any(|x| x.1.say.toward == Who::Heap && x.1.say.act == Act::Give) { let _ = writeln!(s, "- No group really gives into a common heap."); }
     if !kept.iter().any(|x| x.1.say.act == Act::Toil) { let _ = writeln!(s, "- No group really keeps an agreement to work at something together."); }
