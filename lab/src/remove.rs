@@ -3,6 +3,7 @@
 //! first set; and with something unrelated wiped out instead. Only heads and agreements are touched, never nature.
 //!
 //! `lab remove --load FILE --cut fact:SeedsGrow --watch farming --other fact:Springs --futures 20 --years 200`
+//! Several B's can be watched at once: `--watch "farming,people>=5000,storeys>=12"`. Each gets its own answer.
 
 use crate::{arg, word};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -133,16 +134,15 @@ fn share(w: &World, x: &Part) -> f32 {
 }
 
 /// B: a name the watcher gives, "storeys>=9", "people>=20000", or something at least 1 hearth in 20 has in its head.
-fn there(w: &mut World, b: &str) -> bool {
+fn there(w: &World, h: &watch::Height, names: &[watch::Named], b: &str) -> bool {
     if let Some((what, n)) = b.split_once(">=") {
         let n: f32 = n.parse().expect("a number after >=");
-        let h = watch::height(w);
         return n <= match what { "storeys" => h.storeys as f32, "people" => h.people as f32, "ways" => h.ways as f32, "layers" => h.layers as f32, "together" => h.as_one as f32, "energy" => h.energy, _ => panic!("unknown measure {what}") };
     }
     if b.contains(':') || b == "marks" {
         return share(w, &part(b)) >= 0.05;
     }
-    watch::names(w).iter().find(|n| n.name == b).unwrap_or_else(|| panic!("the watcher has no name \"{b}\"")).fits
+    names.iter().find(|n| n.name == b).unwrap_or_else(|| panic!("the watcher has no name \"{b}\"")).fits
 }
 
 fn heads(w: &World) -> f32 {
@@ -166,19 +166,27 @@ fn hold(w: &mut World, aim: f32) {
     }
 }
 
+/// Which of the B's are there now.
+fn look(w: &mut World, bs: &[String]) -> (Vec<bool>, watch::Height, Vec<watch::Named>) {
+    let (h, names) = (watch::height(w), watch::names(w));
+    (bs.iter().map(|b| there(w, &h, &names, b)).collect(), h, names)
+}
+
 struct End {
-    /// first year of the run of looks in which B held
-    from: Option<i32>,
-    last: bool,
+    /// for each B: first year of the run of looks in which it held, and whether it is there at the end
+    from: Vec<Option<i32>>,
+    last: Vec<bool>,
+    /// everything the watcher saw, to look things up later
+    seen: Vec<serde_json::Value>,
     people: Vec<f32>,
     wiped: u32,
 }
 
-fn future(file: &str, salt: u64, years: i32, b: &str, cut: Option<&Part>, aim: Option<&[f32]>) -> End {
+fn future(file: &str, salt: u64, years: i32, bs: &[String], cut: Option<&Part>, aim: Option<&[f32]>) -> End {
     let mut w = World::load(file).unwrap();
     w.salt = salt;
-    let mut e = End { from: None, last: false, people: vec![], wiped: 0 };
-    let mut row = 0;
+    let mut e = End { from: vec![None; bs.len()], last: vec![false; bs.len()], seen: vec![], people: vec![], wiped: 0 };
+    let mut row = vec![0; bs.len()];
     for y in 1..=years {
         for _ in 0..12 {
             if let Some(c) = cut {
@@ -191,24 +199,53 @@ fn future(file: &str, salt: u64, years: i32, b: &str, cut: Option<&Part>, aim: O
         }
         e.people.push(heads(&w));
         if y % LOOK == 0 && w.alive().next().is_some() {
-            e.last = there(&mut w, b);
-            row = if e.last { row + 1 } else { 0 };
-            if row == HOLDS && e.from.is_none() {
-                e.from = Some(w.month / 12 - LOOK * (HOLDS as i32 - 1));
+            let (now, h, names) = look(&mut w, bs);
+            e.seen.push(serde_json::json!([h.year, h.people, h.storeys, h.tall, h.ways, h.layers, h.as_one, h.energy, names.iter().filter(|n| n.fits).map(|n| n.name).collect::<Vec<_>>()]));
+            for (i, &b) in now.iter().enumerate() {
+                row[i] = if b { row[i] + 1 } else { 0 };
+                if row[i] == HOLDS && e.from[i].is_none() {
+                    e.from[i] = Some(w.month / 12 - LOOK * (HOLDS as i32 - 1));
+                }
             }
+            e.last = now;
         }
     }
+    if w.alive().next().is_none() {
+        e.last = vec![false; bs.len()];
+    }
     e
+}
+
+/// The marks were written down before any of this was run. `x`: in how many of `n` futures B came as it was; `y`: without A;
+/// `z`: without A, but with as many people (nothing if B is itself a number of people: that set holds it by force); `u`: without something unrelated.
+fn verdict(n: usize, x: usize, y: usize, z: Option<usize>, u: usize) -> &'static str {
+    if 2 * x < n {
+        "not shown: B comes too seldom even as it was"
+    } else if 4 * y > x {
+        "not shown: B comes without A too"
+    } else if z.map_or(false, |z| 4 * z > x) {
+        "not shown: enough people are all it takes"
+    } else if (u as f32) < 0.7 * x as f32 {
+        "not shown: wiping out anything at all stops B"
+    } else {
+        "SHOWN for this history: A made B possible"
+    }
 }
 
 pub fn remove() {
     let file = word("--load").expect("--load FILE");
     let (a, b, c) = (word("--cut").expect("--cut A"), word("--watch").expect("--watch B"), word("--other").expect("--other SOMETHING UNRELATED"));
+    let bs: Vec<String> = b.split(',').map(|x| x.trim().to_string()).collect();
     let (n, years) = (arg("--futures", 20.0) as usize, arg("--years", 200.0) as i32);
     let cores = arg("--cores", std::thread::available_parallelism().map_or(1, |n| n.get()) as f64) as usize;
     let mut w = World::load(&file).unwrap();
-    println!("from year {} of {file}: did \"{a}\" make \"{b}\" possible? {n} futures of {years} years in each set", w.month / 12);
-    println!("at the start {:.1}% of homes have A, {:.1}% have the unrelated \"{c}\"; B is {}", 100.0 * share(&w, &part(&a)), 100.0 * share(&w, &part(&c)), if there(&mut w, &b) { "there already" } else { "not there" });
+    println!("from year {} of {file} ({} people, stamp {:016x}): what did \"{a}\" make possible? {n} futures of {years} years in each set", w.month / 12, heads(&w), w.stamp());
+    println!("at the start {:.1}% of homes have A, {:.1}% have the unrelated \"{c}\"", 100.0 * share(&w, &part(&a)), 100.0 * share(&w, &part(&c)));
+    for (b, x) in bs.iter().zip(look(&mut w, &bs).0) {
+        if x {
+            println!("CAREFUL: \"{b}\" is there already");
+        }
+    }
     drop(w);
     let set = |cut: Option<Part>, aim: Option<Vec<f32>>| -> Vec<End> {
         let next = AtomicUsize::new(0);
@@ -221,7 +258,7 @@ pub fn remove() {
                         break;
                     }
                     // The same luck in all four sets, as far as it goes.
-                    let e = future(&file, 5000 + i as u64, years, &b, cut.as_ref(), aim.as_deref());
+                    let e = future(&file, 5000 + i as u64, years, &bs, cut.as_ref(), aim.as_deref());
                     out.lock().unwrap().push((i, e));
                 }).unwrap();
             }
@@ -231,14 +268,21 @@ pub fn remove() {
         v.into_iter().map(|x| x.1).collect()
     };
     let mean = |v: &[End]| -> Vec<f32> { (0..years as usize).map(|y| v.iter().map(|e| e.people[y]).sum::<f32>() / v.len().max(1) as f32).collect() };
-    let say = |name: &str, v: &[End]| -> usize {
-        let came: Vec<i32> = v.iter().filter_map(|e| e.from).collect();
-        let m = mean(v);
-        let end = m.last().copied().unwrap_or(0.0);
+    let mut all = serde_json::Map::new();
+    let mut say = |name: &str, v: &[End]| -> Vec<usize> {
+        let end = mean(v).last().copied().unwrap_or(0.0);
         let wiped = v.iter().map(|e| e.wiped as u64).sum::<u64>() / v.len().max(1) as u64;
-        println!("  {name:<34} B in {:>2} of {:>2}{}; {} still have it at the end; people at the end {end:.0}; A or the other thing wiped out {wiped} times in each future; {} worlds died out",
-            came.len(), v.len(), if came.is_empty() { String::new() } else { format!(", from year {} to {}", came.iter().min().unwrap(), came.iter().max().unwrap()) }, v.iter().filter(|e| e.last).count(), v.iter().filter(|e| e.people.last() == Some(&0.0)).count());
-        came.len()
+        println!("\n{name}: {end:.0} people at the end; A or the other thing wiped out {wiped} times in each future; {} worlds died out", v.iter().filter(|e| e.people.last() == Some(&0.0)).count());
+        all.insert(name.into(), v.iter().map(|e| e.seen.clone().into()).collect::<Vec<serde_json::Value>>().into());
+        if let Some(f) = word("--out") {
+            std::fs::write(&f, serde_json::to_string(&serde_json::json!({ "cut": a, "watch": bs, "other": c, "sets": all })).unwrap()).unwrap();
+        }
+        bs.iter().enumerate().map(|(i, b)| {
+            let came: Vec<i32> = v.iter().filter_map(|e| e.from[i]).collect();
+            println!("  {b:<24} came in {:>2} of {:>2}{}; {} still have it at the end",
+                came.len(), v.len(), if came.is_empty() { String::new() } else { format!(", from year {} to {}", came.iter().min().unwrap(), came.iter().max().unwrap()) }, v.iter().filter(|e| e.last[i]).count());
+            came.len()
+        }).collect()
     };
     let first = set(None, None);
     let aim = mean(&first);
@@ -246,9 +290,20 @@ pub fn remove() {
     let y = say("without A", &set(Some(part(&a)), None));
     let z = say("without A, as many people", &set(Some(part(&a)), Some(aim)));
     let u = say("without something unrelated", &set(Some(part(&c)), None));
-    // The marks were written down before any of this was run.
-    let shown = 2 * x >= n && 4 * y <= x && 4 * z <= x && (u as f32) >= 0.7 * x as f32;
-    println!("{}", if shown { "shown for this history: A made B possible" } else if 2 * x < n { "not shown: B comes too seldom even as it was" } else if 4 * y > x { "not shown: B comes without A too" } else if 4 * z > x { "not shown: enough people are all it takes" } else { "not shown: wiping out anything at all stops B" });
+    println!("\nA: {a}");
+    for (i, b) in bs.iter().enumerate() {
+        println!("  {b:<24} {:>2} {:>2} {:>2} {:>2}  {}", x[i], y[i], z[i], u[i], verdict(n, x[i], y[i], if b.starts_with("people") { None } else { Some(z[i]) }, u[i]));
+    }
+}
+
+#[test]
+fn marks_of_the_proof() {
+    assert!(verdict(20, 20, 0, Some(0), 20).starts_with("SHOWN"));
+    assert!(verdict(20, 9, 0, Some(0), 9).contains("too seldom"));
+    assert!(verdict(20, 20, 6, Some(0), 20).contains("without A too"));
+    assert!(verdict(20, 20, 0, Some(6), 20).contains("enough people"));
+    assert!(verdict(20, 20, 0, None, 20).starts_with("SHOWN"));
+    assert!(verdict(20, 20, 0, Some(0), 13).contains("anything at all"));
 }
 
 /// Does life get worse without A? The same moment grows on as it was, and with A wiped out wherever it comes up.
