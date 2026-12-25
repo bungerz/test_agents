@@ -1,11 +1,11 @@
 8 worlds begun, 12 still waiting. Highest first.
 
    world   year  people  storeys  tall   ways  layers   as one  energy   what fits today's words
-   s1004    500   10441       22    22    611       8     7465    4488   storing, farming, herding, village, crafts for others, trade over distance, money, respect for what others have, law, tribute, common work, state, counting with marks, writing, company
    s1002    600    6818       18    20    518       9     5106    4273   storing, farming, herding, village, crafts for others, trade over distance, money, respect for what others have, law, tribute, common work, state, counting with marks, writing, company
+   s1007    400    7147       18    19    473       8     4394    8310   storing, farming, herding, village, crafts for others, trade over distance, money, respect for what others have, law, tribute, common work, state, counting with marks, writing, company
    s1001    600    9609       16    18    614       9     4738    3721   storing, farming, herding, village, crafts for others, trade over distance, money, respect for what others have, law, tribute, common work, state, counting with marks, writing, company
    s1000    600    5665       14    15    345      10     4372    3360   storing, farming, herding, village, crafts for others, trade over distance, money, law, tribute, common work, state, counting with marks, writing, company
+   s1005    400    9339       13    13    529       9     6320   13646   storing, farming, herding, village, crafts for others, trade over distance, money, law, tribute, common work, state, counting with marks, writing, company
    s1003    600    7604       11    11    590       9     5561    5127   storing, farming, herding, village, crafts for others, trade over distance, law, tribute, common work, state, counting with marks, writing, company
-   s1005    350   10517       11    11    559       6     5230   12020   storing, farming, herding, village, crafts for others, trade over distance, money, respect for what others have, law, tribute, common work, counting with marks, writing, company
-   s1006    325    7601       11    11    482      10     5710    3536   storing, farming, herding, village, crafts for others, money, respect for what others have, law, tribute, common work, state, counting with marks, writing, company
-   s1007    325    9290       11    13    473       6     1839    3954   storing, farming, herding, village, crafts for others, trade over distance, respect for what others have, law, tribute, common work, counting with marks, writing, company
+   s1006    400    7543       11    11    498      10     4968    3617   storing, farming, herding, village, crafts for others, trade over distance, money, respect for what others have, law, tribute, common work, state, counting with marks, writing, company
+   s1004    550    9158        9    12    596       9     6729    4483   storing, farming, herding, village, crafts for others, trade over distance, respect for what others have, law, tribute, common work, state, counting with marks, writing, company
