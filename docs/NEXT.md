@@ -1,6 +1,6 @@
 # Where the work stands, and what comes next
 
-Written on 24 December 2026, in step 4 of 5. Read this first, then DIARY.md. How to run worlds at home: AT_HOME.md.
+Last changed on 25 December 2026, in step 4 of 5. Read this first, then DIARY.md. How to run worlds at home: AT_HOME.md.
 
 ## The goal and its rules
 
@@ -36,6 +36,10 @@ cargo test --release
 ./target/release/lab herds FILE                                    # which animals they keep
 ./target/release/lab same --seed 5 --years 100                     # the same history twice
 ./target/release/lab room | stairs | earth | together              # the early tests
+./target/release/lab climb --load FILE --futures 20 --years 200    # many futures from one moment, follows the highest
+./target/release/lab remove --load FILE --cut A --watch B --other C --futures 20 --years 200   # did A make B possible?
+./target/release/lab balance --load FILE --step 25                 # births, what people die of, what they do with the crop
+./target/release/lab hungry | falls | lessons | taking | most --load FILE   # single homes: who goes short, what they learn, who robs whom
 ```
 
 ## The early tests
@@ -48,24 +52,31 @@ cargo test --release
 | Next problem | each of the first ten steps brings a new shortage or danger | not run |
 | Speed | 5,000 people for 1,000 years under 10 minutes on one core | missed |
 | Reach | the next storey turns up within a tenth of a century's tries | measured by `lab reach`; better since long thoughts, no pass mark checked |
-| Kept | a skill known to 1 in 50 is still there after 300 years in 8 of 10 worlds | not shown yet: 7 of 8 worlds, 6 more could not be tested. The test chose things that need oxen where there were none; that is repaired, the new run is still to come |
+| Kept | a skill known to 1 in 50 is still there after 300 years in 8 of 10 worlds | not passed: 6 of the 9 that could be tested, 7 could not be. To be done again, since much was repaired after it |
 | Room | about 40 ways of living together can be set up by hand | passes: 40 of 41 over three scenes |
 | Look-alikes | staged false successes are rejected | passes, after "law" and "money" had to be made stricter |
 
 ## The wall, and what to look at next
 
-Until the evening of 24 December every world stopped at 6 to 9 storeys and about 18,000 people. Four causes were found, each with a look at single homes (`why`, `lost`, `deep`, `spread`, `balance`, `lessons`):
+Up to the evening of 24 December every world stopped at 6 to 9 storeys and about 18,000 people. Height needs people: with 2 people on each km2 climbing above 7 storeys hardly pays, with 10 it pays up to about 12, with 30 up to about 14 (`lab stairs --people 1000 --per-km2 N`). So the question became: what keeps people few, in a land that could feed far more?
 
-1. **Can it be thought of?** Yes, but inventions were lost right after they were made. Repaired.
-2. **Is it passed on?** Hardly: people looked at random things of random neighbours. Repaired: attention follows trouble, and people ask who makes a thing.
-3. **Does it pay?** Above 7 storeys hardly, as long as 2 people live on each km2. With 10 it pays up to about 12 storeys, with 30 up to about 14 (`lab stairs --people 1000 --per-km2 N`).
-4. **What keeps people few?** Hunger in a land that could feed far more. They had learned to sow far less than they needed. Repaired: people remember hard years. They also walked away from their food because of a mistake in how they compared places. Repaired.
-5. **Why do herds fall?** Every ox was stolen about once a year: people expected the same trouble for taking an apple and an ox. Repaired.
+Nearly every answer was a mistake of mine that stood between people and something they wanted to do. Each was found by following single homes:
 
-Look at next, in this order:
+| What went wrong | What it did |
+|---|---|
+| Inventions were lost right after they were made; people looked at random things of random neighbours | nothing piled up |
+| Fixed formulas for how much to sow and store | people starved beside free land. Now these are habits that families try, judge and copy |
+| Every ox was stolen about once a year, since people expected the same trouble for taking an apple and an ox | no herds |
+| Raids were judged without what a wound costs | raids far too often |
+| Prices rested on other prices | a kilo of copper was worth billions of hours |
+| Things were made from stuff nobody had | up to 247 tonnes a year from nothing |
+| New sicknesses jumped from animals 400 times too often | a plague every 15 years |
+| People looked for the last crumb of the month and crossed off their own crop | five sixths of the harvest was left on the fields |
 
-- Do the worlds in which people remember hard years grow beyond 18,000 people, and does height follow? If people grow in number and height does not, reason 3 is wrong.
-- Three new worlds with all repairs from year 0: do herds hold, do people grow in number, does height follow?
-- *Kept*, with `lab kept`.
-- **More of real nature** above about 15 storeys: steam that pushes, lenses, magnets, acids, springs. Not before worlds get near it.
-- Then rounds (step 5): many futures, proof by four sets of 20 futures, one separate reviewer after each round, a short plain report, the page.
+Since the last repair four new worlds are growing from year 0. Look at next, in this order:
+
+1. Do people grow past 30,000, and does height follow? If numbers rise and height does not, the reason above is wrong.
+2. `lab climb` on the best worlds, then the first real use of `lab remove`.
+3. *Kept*, *Next problem* and the staged scenes of a group that changes its goal, splits and outlives its founders.
+4. **More of real nature** above about 15 storeys: steam that pushes, lenses, magnets, acids, springs. Not before worlds get near it.
+5. Then rounds (step 5): many futures, proof by four sets of 20 futures, one separate reviewer after each round, a short plain report, the page.
