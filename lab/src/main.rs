@@ -75,6 +75,7 @@ fn main() {
         "cattle" => cattle(),
         "falls" => falls(),
         "fare" => fare(),
+        "noticed" => noticed(),
         "taking" => taking(),
         "lessons" => lessons(),
         "balance" => balance(),
@@ -1680,6 +1681,19 @@ fn falls() {
     }
 }
 
+/// What people noticed about nature: how often someone came to see it by themselves, when first and last, and how many homes know it now.
+fn noticed() {
+    let file = std::env::args().skip_while(|a| a != "--load").nth(1).expect("--load FILE");
+    let w = world::world::World::load(&file).unwrap();
+    let homes = w.alive().count() as f32;
+    println!("year {}, {homes} homes: times noticed, first and last year, homes that know it now", w.month / 12);
+    for (f, name) in world::facts::FACT_TEXT.iter().enumerate() {
+        let when: Vec<i32> = w.log.events.iter().filter_map(|e| match e.2 { world::log::Event::Noticed { fact, .. } if fact as usize == f => Some(e.0 as i32 / 12), _ => None }).collect();
+        let know = w.alive().filter(|h| h.facts >> f & 1 == 1).count() as f32;
+        println!("  {:>6} {:>5} {:>5} {:>5.0}%  {name}", when.len(), when.first().copied().unwrap_or(-1), when.last().copied().unwrap_or(-1), 100.0 * know / homes);
+    }
+}
+
 /// Where homes think their food comes from best, and what holds back what they sow.
 fn fare() {
     use world::plan::Src;
@@ -1728,6 +1742,23 @@ fn fare() {
     println!("year {}, {} homes looked at. Their own plan for a year:", w.month / 12, homes.len());
     for (x, n) in sum.iter().zip(names) {
         println!("  {n:>13}: {:>5.1}% of the food, {:>6.0} kcal an hour on average, could be up to {:>5.0}%", 100.0 * x[0] / need, x[0] / x[1].max(1.0), 100.0 * x[2] / need);
+    }
+    // Does the land suit any crop, and what do they know about sowing?
+    {
+        use world::facts::{has, F};
+        let (mut fit, mut know, mut n) = (vec![], [0.0f32; 3], 0.0f32);
+        for &i in &homes {
+            let (sq, facts) = (w.hearths[i as usize].sq, w.hearths[i as usize].facts);
+            let p = w.place(sq);
+            fit.push((0..w.k.plants.len()).map(|j| p.fields[j]).fold(0.0, f32::max) * p.soil.min(1.2));
+            n += 1.0;
+            know[0] += has(facts, F::SeedsGrow) as i32 as f32;
+            know[1] += has(facts, F::BareGrows) as i32 as f32;
+            know[2] += (has(facts, F::SeedsGrow) && has(facts, F::BareGrows)) as i32 as f32;
+        }
+        fit.sort_by(f32::total_cmp);
+        println!("homes that know that seeds grow: {:.0}%, that loosened ground grows more: {:.0}%, both: {:.0}%", 100.0 * know[0] / n, 100.0 * know[1] / n, 100.0 * know[2] / n);
+        println!("how well the best crop suits their land (1 = as well as anywhere): a tenth below {:.2}, middle {:.2}, a tenth above {:.2}", fit[fit.len() / 10], fit[fit.len() / 2], fit[fit.len() * 9 / 10]);
     }
     println!("the best thing to sow, for homes that know of any ({} of {}); a tenth below, middle, a tenth above:", lim.len(), homes.len());
     for (k, n) in ["kcal an hour", "at most, share of a year's food", "planned, share of a year's food", "share of a crop they expect to keep", "habit of sowing", "speed of digging", "months it keeps"].iter().enumerate() {
