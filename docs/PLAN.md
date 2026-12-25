@@ -37,6 +37,12 @@ They stand above everything in this plan. Where the plan and a main rule disagre
 4. A second Claude who has not seen the reasoning has tried to prove the results wrong.
 5. Report and page show the new worlds.
 
+**A second set, if a cluster is at hand:** forty more fresh worlds (seeds 1100 to 1139) to year 1,500, with the same program. Phase 1 does not wait for them. Written down before they run, what they are to tell:
+
+- Are the first twenty a fair picture? A step counts as reliable only if it came by year 600 in at least half of the worlds of both sets.
+- Does the climb go on? In how many of the forty is at least one of the five heights greater at some time after year 1,000 than it ever was before?
+- What comes so seldom that twenty worlds may not show it?
+
 **At most two days of computing.** After that it ends with what there is. By the measured speed (about a thousandth of a second for each person and year) the four worlds need about 4 hours, the twenty about 4 to 5, the proof about 7.
 
 **Before phase 2:** at least 10 of the 20 fresh worlds must have climbed to 10 storeys, by whatever path. Otherwise the next round asks first what is missing.
