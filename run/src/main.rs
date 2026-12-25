@@ -15,7 +15,7 @@ grow    --seed 1 --years 1000 [--size 48] [--bands 20] [--dir worlds] [--load FI
 report  --load FILE                                                                  writes the report of a saved world
 twins   --load FILE --cut WHAT [--cut WHAT ...] [--pairs 12] [--years 24]             takes something away and compares
 exam    all | gatherers | mind | scenes | large | planted                            the checks with a known answer
-WHAT is one of: nothing, works, work:NAME, uses, use:NAME, act:NAME, fields, herds, things, swaps, groups, blame, large:HOMES, words, harm:0.1";
+WHAT is one of: nothing, works, work:NAME, uses, use:NAME, act:NAME, fields, herds, things, swaps, groups, blame, large:HOMES, words, harm:0.1, say:PART-OF-A-SENTENCE";
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
@@ -29,6 +29,7 @@ fn main() {
             if w.book.version != env!("WORLD_VERSION") { println!("Careful: this world was grown by version {}, this program is version {}.", w.book.version, env!("WORLD_VERSION")); }
             let cuts: Vec<String> = a.iter().enumerate().filter(|(i, _)| *i > 0 && a[i - 1] == "--cut").map(|x| x.1.clone()).collect();
             let (pairs, years) = (arg("pairs", 12.0) as u64, arg("years", 24.0) as i32);
+            for c in &cuts { let mut x = World::from_bytes(&w.bytes()); if let Err(e) = twins::apply(&mut x, c) { println!("{e}"); return; } }
             println!("World {} in year {}, version {}: {pairs} pairs, {years} years each, judged by the last {}.", w.s.seed, w.s.now / 4, env!("WORLD_VERSION"), years - years / 2);
             for (c, v) in twins::run(&w.bytes(), &cuts, pairs, years) { println!("{}", twins::text(&c, &v)); }
             return;

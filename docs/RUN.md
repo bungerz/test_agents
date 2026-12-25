@@ -50,7 +50,7 @@ The same world is lived again several times, with and without it. Every line has
 
 **How to read a line.** "MISSED" means that without it people are at least 2% worse off, in number or in toil and loss, and that luck alone would show this less often than once in 100 times. "No difference shown" does **not** mean "it does not matter". It means that a difference as large as the one in brackets would have been seen. With many cuts, now and then one of them is luck: whatever matters to you, ask a second time.
 
-What can be cut: `works`, `work:NAME`, `uses`, `use:NAME`, `act:NAME`, `fields`, `herds`, `things` (gifts and swaps of things), `swaps`, `groups` (all agreements), `large:20` (no group above 20 homes), `blame` (seeing a stranger as one of their people), `words`, `harm:0.1` (food a tenth harder to get, to see whether the test notices).
+What can be cut: `works`, `work:NAME`, `uses`, `use:NAME`, `act:NAME`, `fields`, `herds`, `things` (gifts and swaps of things), `swaps`, `groups` (all agreements), `large:20` (no group above 20 homes), `blame` (seeing a stranger as one of their people), `words`, `harm:0.1` (food a tenth harder to get, to see whether the test notices), `"say:goes hungry"` (every sentence with these words in it is forgotten once by everybody; they can think of it again).
 
 **5. Report.** Copy the reports of the round to `results/round-NN/` (make it if it is not there; the saved worlds themselves are too large for git), and write a `README.md` there with these parts, in this order, in short plain sentences:
 

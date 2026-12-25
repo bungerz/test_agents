@@ -15,7 +15,7 @@ pub struct Life {
     pub died: f32,
     pub work: f32,
 }
-/// Reads "use:cutting soft stuff", "work:3", "act:Heat", "fields", "herds", "things", "groups", "large:20", "words", "nothing", "harm:0.1".
+/// Reads "use:cutting soft stuff", "work:3", "act:Heat", "fields", "herds", "things", "groups", "large:20", "words", "nothing", "harm:0.1", "say:goes hungry".
 pub fn apply(w: &mut World, what: &str) -> Result<(), String> {
     let (a, b) = what.split_once(':').unwrap_or((what, ""));
     let mut c = Cut::default();
@@ -33,6 +33,13 @@ pub fn apply(w: &mut World, what: &str) -> Result<(), String> {
         "blame" => w.s.opts.blame = false,
         "groups" => { w.s.opts.says = false; w.s.groups.clear(); for h in w.sq.iter_mut().flat_map(|q| &mut q.homes) { h.social.of.clear(); h.social.says.clear(); } }
         "large" => { c.most = b.parse().map_err(|_| "large:NUMBER")?; let m = c.most; w.s.groups.retain(|_, g| g.homes <= m); }
+        // Every sentence with this in it is forgotten once, by everybody. They can think of it again.
+        "say" => {
+            let mut n = 0;
+            for g in w.s.groups.values_mut() { let k = g.says.len(); g.says.retain(|x| !x.say.text().contains(b)); n += k - g.says.len(); }
+            for h in w.sq.iter_mut().flat_map(|q| &mut q.homes) { h.social.says.retain(|x| !x.0.text().contains(b)); }
+            if n == 0 { return Err(format!("no group has agreed on a sentence with '{b}' in it")); }
+        }
         "words" => { w.s.opts.words = false; for h in w.sq.iter_mut().flat_map(|q| &mut q.homes) { h.ideas.retain(|i| i.deep == 0); } }
         "awake" => w.s.opts.awake = true,
         "harm" => c.harm = b.parse().map_err(|_| "harm:0.1")?,
