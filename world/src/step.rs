@@ -611,7 +611,8 @@ impl World {
         // First what is eaten now, then what is laid by.
         while rounds < 150 {
             rounds += 1;
-            let hungry = got < wanted;
+            // A crumb short is not hungry: whoever went on looking for the last crumb never came to lay anything by.
+            let hungry = wanted - got > 300.0;
             // Hours there are for each 1,000 kcal still missing: whoever cannot find enough out there in that time eats what is at home.
             let afford = (*left - rest).max(0.0) * 1000.0 / (wanted - got).max(1.0);
             let costs = |b: &Bite| if b.kind == 3 { b.cost + b.keep } else if b.cost > afford { b.cost + 100.0 } else { b.cost };

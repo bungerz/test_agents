@@ -100,6 +100,62 @@ fn tribute_and_look_alikes() {
 }
 
 #[test]
+fn company_and_look_alikes() {
+    let mut w = small_world();
+    let make = (rule(When::Each(1), Who::Each, Do::Make, Who::Heap), [20.0, 1.0]);
+    let share = (rule(When::Each(12), Who::Heap, Do::Give, Who::Each), [5.0, 0.1]);
+    // Everyone is a stranger to everyone.
+    let strangers = |w: &mut World| {
+        for (i, p) in w.people.iter_mut().enumerate() {
+            p.mother = 1_000_000 + i as u32;
+            p.father = 2_000_000 + i as u32;
+        }
+    };
+    let is = |w: &mut World, rules: Vec<(Rule, [f32; 2])>, came_in: f32, forced: bool| {
+        let mut p = group(w, rules);
+        p.came_in = came_in;
+        p.forced = forced;
+        w.pacts = vec![p];
+        fits(w, "company")
+    };
+    strangers(&mut w);
+    assert!(is(&mut w, vec![make, share], 500.0, false), "strangers who make things for others and share what comes in");
+    assert!(!is(&mut w, vec![make, share], 0.0, false), "nobody gives anything for what they make");
+    assert!(!is(&mut w, vec![make], 500.0, false), "nothing is shared out");
+    assert!(!is(&mut w, vec![make, share], 500.0, true), "they were made to");
+    assert!(!is(&mut w, vec![(make.0, [0.0, 9.0]), share], 500.0, false), "they said so and nobody does it");
+    for p in w.people.iter_mut() {
+        p.mother = 7;
+    }
+    assert!(!is(&mut w, vec![make, share], 500.0, false), "a family that works together");
+}
+
+#[test]
+fn writing_and_look_alikes() {
+    let mut w = small_world();
+    let homes: Vec<usize> = (0..w.hearths.len()).filter(|&i| w.hearths[i].alive).collect();
+    assert!(homes.len() >= 25);
+    let stage = |w: &mut World, signs: f32, hands: u32, notes: bool| {
+        for (n, &i) in homes.iter().enumerate() {
+            let h = &mut w.hearths[i];
+            h.hand = 1 + n as u32 % hands;
+            h.signs = signs;
+            h.facts &= !(1 << world::facts::F::SignSounds as u64);
+            h.notes = if notes { vec![u32::MAX - 5] } else { vec![] };
+        }
+    };
+    stage(&mut w, 600.0, 1, true);
+    assert!(fits(&mut w, "writing"), "signs for everything, and at home stands what nobody there has in the head");
+    stage(&mut w, 600.0, 1, false);
+    assert!(!fits(&mut w, "writing"), "signs for everything, and nothing put down");
+    stage(&mut w, 30.0, 1, true);
+    assert!(!fits(&mut w, "writing"), "signs that say only how many");
+    assert!(fits(&mut w, "counting with marks"));
+    stage(&mut w, 600.0, 1000, true);
+    assert!(!fits(&mut w, "writing"), "everyone has signs of their own, and nobody can read those of the others");
+}
+
+#[test]
 fn crowds_and_the_dead() {
     let mut w = small_world();
     // Everyone in one place, a thousand of them on paper: each home counted several times is still a crowd that feeds itself.

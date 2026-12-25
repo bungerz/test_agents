@@ -34,8 +34,9 @@ A world has **stalled** when none of the five has grown for 500 years beyond a w
 | Common work | at least 1,000 hours a year go into walls, roads or ditches in one square |
 | Army | 100 grown people or more who said they would stand by each other, with a first one whose word goes |
 | State | a group of 1,000 people or more, with at least 2 layers of groups below it, a first one, regular gifts or work for the first one or the common heap, and law (as above) |
-| Company | a group in which most are not kin, who work together on something they give to others, and share what it brings |
-| Writing | a mark stands for a thought, and someone who was not there acts on it |
+| Company | a group of 5 hearths or more in which most are not kin, who work together on things for others, get at least 100 hours' worth a year for them, and share out what comes in. Not if they were forced to |
+| Counting with marks | at least 20 hearths use the same signs to say how many |
+| Writing | at least 20 hearths can put any thought into the same signs, and at 5 of them or more something stands written that they use and that nobody there has in the head |
 | Science | people try things only to find out, tell others how they found out, and are fed by others for it |
 
 "Kin" and "hearth" are used as in life: born of the same parents or grandparents, and whoever sleeps round one fire.
@@ -45,5 +46,5 @@ A world has **stalled** when none of the five has grown for 500 years beyond a w
 **Patterns without a name.** Any sentence that at least 5% of hearths live by for 50 years and that fits none of the names is listed as it was said.
 
 ## Not possible yet in this world
-Companies (groups cannot yet make things together for others), writing (marks do not yet stand for thoughts) and science (nobody tries things only to find out).
-These need abilities of the head that are still missing. They are marked "cannot happen yet" in every report, not "did not happen".
+Science: nobody tries things only to find out. That needs an ability of the head that is still missing. It is marked "cannot happen yet" in every report, not "did not happen".
+(Until 25 December companies and writing stood here too. People have been able to do both for a while. Now the watcher looks for them.)

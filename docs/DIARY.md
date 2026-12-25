@@ -158,3 +158,47 @@ The same 40 years, from year 350, one future each:
 Both mistakes were mine, in how people reckon, and neither had to do with what they want. Whether worlds climb higher now is not known yet. Three new worlds are growing from year 0.
 
 **Two wrong guesses, for the record.** People who move often could not plan fields or keep animals, because my code said so. Nature doesn't, so I took it out. It changed nothing that I could measure in 30 years.
+
+## 25 December 2026: raids, teachers, and a kilo of copper worth billions of hours
+
+**Fear of dying.** In world 2 a quarter of all work was lost to others who took what it had made. People went out to take because my reckoning left out that they could die. Now they count it. They also know that one more basket is worth little to whoever has plenty. The share of work lost fell from 24% to 7%.
+
+**Learning from neighbours.** A family used to notice a certain thing at a neighbour's about once in 50 years. Now people notice what is new in their own place, set their mind on it, and go back to someone who can show them. In five years of world 3 this happened about 6,000 times: 1,547 times they learned to make it, 4,035 times they found that they could get it from someone, 407 times they gave up. The numbers of people and ways hardly changed in 12 years.
+
+**A mistake of mine with sowing.** I had let families go by the most they ever needed. That ran away: half of them sowed nearly four times their plan and brought in 17% of it. Now they weigh what too much cost them against what too little cost them.
+
+**The copper bubble.** Then I found a world in which people believed that a kilo of copper was worth billions of hours, and one home held 50,000 copper pots. Four mistakes of mine:
+
+- People learned what a thing is worth from what others asked for it, and asked more each time they passed it on.
+- They also learned it from swapping one useless thing for another.
+- They could pay with a millionth of a gram. No hand can do that.
+- A pot could be made of copper that was not there. In one world 196 tonnes of stuff came from nothing in a single year.
+
+Now only food, work and use teach what a thing is worth, a pinch of 10 g is the least that changes hands, and stuff has to be there before it is used. Stuff from nothing: 1 to 38 kg a year in the four worlds. A test now watches this.
+
+**What this means for older results.** Every world before today had some of these mistakes in it. Their heights and "money" do not count. New worlds are growing from year 0.
+
+**What they do so far** (practice seeds 1 to 4, one run each, stopped early): between years 275 and 325 they had 9,000 to 13,000 people and 5 to 7 storeys. World 2, followed to year 340, had 22,000 people and grew by 1.5% a year. Hunger took 1 person in 1,000 a year there, against 11 in the older world 2.
+
+**A tool for proof.** `lab remove` goes back to just before a thought A, and grows four sets of futures: as it was; without A; without A but with as many people; without something unrelated. It has not been used for a real claim yet.
+
+**Plagues that were far too many.** Four new worlds, begun with all of this repaired, stopped growing at about 22,000 people around year 400. Hunger was no longer the reason: it took 2 to 9 people in 1,000 a year. Sickness took 12 to 18. In world 1 six new sicknesses jumped from the herds within 90 years, and two of them killed a quarter and a third of all they reached.
+
+On Earth 8 of the 15 great sicknesses of the temperate zones may have come from kept animals, in 11,000 years, from all the herds of the Old World (Wolfe, Dunavan and Diamond, Nature 447, 2007). My number was a guess, and thousands of times too high for one small island. That is a fact of nature, so I set it from what is known, still far on the harsh side. Now such a sickness should come about once in 600 years to 100,000 animals, and more often as the herds of the world grow.
+
+**Sowing, once more.** Families without any crop learned each hard year to sow even more, although they had nothing to judge by. Now they come back to their plan.
+
+**The crumb.** With fewer plagues the four worlds still stopped, at 22,000 to 31,000 people. Hunger was back: 12 to 16 in 1,000 a year, while a third of all hours were free and five sixths of the crop was left on the fields. So I followed single homes at harvest time. In 187 of 322 harvest months the home had crossed its crop off the list while it still stood there. 120 of those homes had food for less than six months.
+
+The reason was a crumb. Part of what is cut is put aside for seed, so the month's food was always a little short. My program went on looking for the last few grams, found that fetching so little was not worth a trip, crossed that food off, then the next one, and never came to laying anything by.
+
+After the repair, 25 years from the same moment, one future each:
+
+| World | People at year 375, before and after | Share of the crop brought in (middle home) |
+|---|---|---|
+| 1 | 23,300 and 29,300 | |
+| 2 | 25,900 and 33,700 | |
+| 3 | 27,200 and 28,200 | 16% (year 425) and 44% |
+| 4 | 20,400 and 27,000 | |
+
+Hunger fell to between 0 and 3 in 1,000 a year. The habit of storing, which had run up to ten times the plan, came down by itself to 0.7. So the habits were not wrong: they had pushed against a door that my program held shut. All worlds before this one had the mistake in them. New ones are growing from year 0.

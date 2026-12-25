@@ -129,7 +129,12 @@ impl World {
         if let Some(c) = h.crop {
             // More on the field helps nobody who did not even bring in what stood there.
             let short = (s.dear > left || s.short > 0.0) && left <= 0.15 * s.ripe;
-            if s.ripe > 20.0 || short {
+            if s.ripe <= 20.0 {
+                // Without a crop there was nothing to judge by. Who sowed less than they had planned comes back to the plan.
+                if short {
+                    h.shift(SOW, g * (-h.habit[SOW]).max(0.0));
+                }
+            } else {
                 // Dear food less the work of bringing in and readying their own: that is what one more basket would have spared.
                 h.shift(SOW, g * lean(short, c.sow / (1.0 - ((c.all - c.sow) / dearest.max(0.01)).min(0.9))));
             }

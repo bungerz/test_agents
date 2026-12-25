@@ -10,6 +10,11 @@ use crate::people::*;
 use crate::world::World;
 use serde::{Deserialize, Serialize};
 
+/// Chance that one kept beast gives people a new sickness in a month.
+/// Of the 15 great sicknesses of the temperate zones, 8 may have come from kept beasts, in 11,000 years (Wolfe, Dunavan, Diamond 2007,
+/// Nature 447). With some 100 million beasts on average that is one in 10^11 for each beast and year. Taken here: a thousand times as many,
+/// as most will have burnt out without leaving a trace. Nobody knows this number well.
+const JUMPS: f64 = 1.5e-9;
 /// How many kinds can go round at one time (one bit each in `Person::safe`).
 const KINDS: usize = 64;
 
@@ -59,7 +64,7 @@ impl World {
                 continue;
             }
             let n: f32 = h.herd.iter().map(|s| s.n.min(20.0)).sum();
-            if l.chance(6e-7 * n) {
+            if l.rare(JUMPS * n as f64) {
                 let beast = h.herd[l.below(h.herd.len())].kind as u32;
                 let who = h.who[l.below(h.who.len())];
                 let x = Ill { deadly: l.between(-7.0, -1.2).exp(), catching: l.between(-0.7, 2.7).exp(), lasts: if l.chance(0.2) { l.between(8.0, 40.0) } else { 1.0 }, beast, parent: NOBODY, ..Default::default() };

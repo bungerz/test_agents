@@ -1404,7 +1404,10 @@ impl World {
                             let d = p.goods[j].0;
                             p.goods[j].1 -= q;
                             h.put_gear(d, q, 1.0);
-                            h.learn_passed(d, y.cost / q, 0.5);
+                            // What they paid in food they can tell others. What was asked in other things says nothing.
+                            if let crate::deal::Good::Food(f) = y.what {
+                                h.learn_brings(d, y.q * h.ready[f as usize].kcal / 1000.0 / q, 0.5);
+                            }
                             p.came_in += ask * q;
                             self.log.now.sold_together += ask * q;
                         }

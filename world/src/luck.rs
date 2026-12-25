@@ -44,6 +44,10 @@ impl Luck {
     pub fn chance(&mut self, p: f32) -> bool {
         self.unit() < p
     }
+    /// The same for things that hardly ever happen: `chance` cannot tell apart anything below one in ten million.
+    pub fn rare(&mut self, p: f64) -> bool {
+        ((self.next() >> 11) as f64 / (1u64 << 53) as f64) < p
+    }
     /// Bell-shaped, middle 0, typical size 1.
     pub fn bell(&mut self) -> f32 {
         let (u, v) = (self.unit().max(1e-7), self.unit());

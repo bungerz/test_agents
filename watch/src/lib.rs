@@ -117,6 +117,29 @@ fn has_law(w: &World, p: &Pact) -> bool {
     folk(w, p) >= 50 && w.month - p.born > 25 * 12 && p.rules.iter().enumerate().any(|(i, r)| r.when == When::Broken && follows(r) && r.who != Who::Sufferer && kept(p, i)) && p.rules.iter().any(|r| !follows(r))
 }
 
+/// They work together on things for others, others really gave something for them, and it is shared out.
+fn works_for_others(p: &Pact) -> bool {
+    !p.forced && p.folk.len() >= 5 && p.came_in >= 100.0
+        && p.rules.iter().enumerate().any(|(i, r)| r.act == Do::Make && kept(p, i))
+        && p.rules.iter().enumerate().any(|(i, r)| r.act == Do::Give && r.who == Who::Heap && r.whom != Who::Stranger && kept(p, i))
+}
+/// Do at least half of the hearths have a parent, child, brother or sister at another hearth of the group?
+fn mostly_kin(w: &World, p: &Pact) -> bool {
+    let mut of: BTreeMap<u32, HashSet<u32>> = BTreeMap::new();
+    for &x in &p.folk {
+        for &i in &w.hearths[x as usize].who {
+            let q = &w.people[i as usize];
+            for id in [q.id, q.mother, q.father] {
+                if id != world::people::NOBODY {
+                    of.entry(id).or_default().insert(x);
+                }
+            }
+        }
+    }
+    let near: HashSet<u32> = of.values().filter(|s| s.len() > 1).flatten().copied().collect();
+    2 * near.len() >= p.folk.len()
+}
+
 /// Which names fit this year. `far`: stuffs in use that nobody can fetch from where they live.
 pub fn names(w: &mut World) -> Vec<Named> {
     // Looking round a square makes people's picture of it new. Watching must not do that, so it is put back below.
@@ -197,6 +220,24 @@ pub fn names(w: &mut World) -> Vec<Named> {
     let state = live.iter().filter(|p| folk(w, p) >= 1000 && layers(w, p) >= 3 && p.first.is_some() && has_law(w, p) && p.rules.iter().enumerate().any(|(i, r)| matches!(r.when, When::Each(_)) && matches!(r.act, Do::Give | Do::Work) && matches!(r.whom, Who::First | Who::Heap) && kept(p, i))).count();
     let largest = live.iter().map(|p| folk(w, p)).max().unwrap_or(0);
     say("state", state > 0, format!("largest group: {largest} of {people} people; most layers: {}", live.iter().map(|p| layers(w, p)).max().unwrap_or(0)));
+    // Marks: the largest crowd that uses the same signs, first those that can count with them, then those that can say anything.
+    let mut hands: BTreeMap<u32, [u32; 3]> = BTreeMap::new();
+    for h in w.alive().filter(|h| h.hand != 0) {
+        let can = world::marks::can_say(h.signs, h.facts);
+        let e = hands.entry(h.hand).or_default();
+        e[0] += (can[0] >= 1.0) as u32;
+        if can[2] >= 1.0 {
+            e[1] += 1;
+            // Something they know how to do only because it stands there: it is in nobody's head at home.
+            e[2] += h.notes.iter().any(|n| !h.who.iter().any(|&p| w.people[p as usize].ways.iter().any(|x| x.0 == *n))) as u32;
+        }
+    }
+    let most = |i: usize| hands.values().map(|x| x[i]).max().unwrap_or(0);
+    say("counting with marks", most(0) >= 20, format!("{} hearths use the same signs to count, of {} sets of signs", most(0), hands.len()));
+    say("writing", hands.values().any(|x| x[1] >= 20 && x[2] >= 5), format!("{} hearths can put any thought into the same signs; at {} of them stands something that nobody there has in the head", most(1), most(2)));
+    let firms: Vec<&Pact> = live.iter().filter(|p| works_for_others(p)).collect();
+    let free: Vec<u32> = firms.iter().filter(|p| !mostly_kin(w, p)).map(|p| p.folk.len() as u32).collect();
+    say("company", !free.is_empty(), format!("{} groups make things together for others and share what comes in; in {} most are not kin, the largest with {} hearths", firms.len(), free.len(), free.iter().max().unwrap_or(&0)));
     w.places = before;
     // Records of the last year outlive the people. Names do not.
     if people == 0 {
