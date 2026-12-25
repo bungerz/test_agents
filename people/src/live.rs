@@ -165,8 +165,10 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
     let mut spent_food = 0.0;
     let mut sum_kcal = 0.0;
     for _ in 0..20 {
-        if n == 0 || have >= want || left <= 5.0 { break; }
-        if have >= need && spent_food > total * 0.75 { break; }
+        // A field is ripe now and not later: it is brought in also when the store is full, and spares them other trips.
+        let ripe = (0..n).any(|x| list[x].2 == 255 && list[x].0 > 1e9);
+        if n == 0 || have >= want && !ripe || left <= 5.0 { break; }
+        if have >= need && !ripe && spent_food > total * 0.75 { break; }
         let mut a = 0;
         for x in 0..n {
             // They walk the land and see what stands and moves there. What it is worth to eat they learned.

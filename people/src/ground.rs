@@ -195,6 +195,14 @@ pub fn weigh(s: &Shared, sq: &mut Square, h: &mut Home, j: usize, l: &mut Luck) 
     let rate = (p.got - p.seed * h.kcal[s.seed_food[p.plant as usize]]).max(0.0) / p.hours.max(1.0);
     let (soil, bare) = (sq.patches[p.at as usize].soil, sq.patches[p.at as usize].bare);
     let sign = signs(s, sq, i, p.acts, soil, bare);
+    // What they left standing says nothing about the ground. They had more than they could use, and sow less.
+    let stood = sq.patches[p.at as usize].stood * h.kcal[s.seed_food[p.plant as usize]];
+    if stood > 0.0 && p.got < 0.5 * stood {
+        p.ha *= 0.8;
+        (p.hours, p.seed, p.got) = (0.0, 0.0, 0.0);
+        h.plots[j] = p;
+        return;
+    }
     let of = USES as u8 + p.plant;
     let first = p.n == 0;
     if s.opts.ideas {
@@ -315,4 +323,51 @@ pub fn herd(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, l: &mut L
     }
     herd.retain(|b| b.n >= 1.0);
     h.herd = herd;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::world::World;
+
+    /// A home with a small field of einkorn that stands ripe, at a place where it grows, and a year's food in the store.
+    fn field(store: f32) -> (World, usize, usize, Home) {
+        let mut w = World::new(61, 8, 4, Default::default());
+        let plant = w.s.kinds.plants.iter().position(|p| p.name == "einkorn").unwrap();
+        let (i, j) = (0..w.sq.len()).find_map(|i| w.sq[i].homes.iter().position(|h| h.who.iter().any(|p| p.age(w.s.now) > 16.0)).map(|j| (i, j))).unwrap();
+        let mut h = w.sq[i].homes[j].clone();
+        let food = w.s.seed_food[plant];
+        let now = w.s.now;
+        h.know.push(Known::new(Way::Field(plant as u8), 500.0, now));
+        h.kcal[food] = h.kcal[food].max(2500.0);
+        h.food = [0.0; FOODS];
+        h.food[w.s.fat] = store * h.mouths(now) * 198_000.0 / h.kcal[w.s.fat].max(1.0);
+        let line = Line { kind: plant as u8, ..Default::default() };
+        w.sq[i].patches = vec![Patch { sq: 0, by: h.id as u32, bare: 1.0, ha: 0.1, line, sown: 0.0, sown_month: 0, ready: 1.0, soil: 1.0, water: 0.0, weeded: 1.0, fenced: 1.0, ripe: 80.0, stood: 80.0, led: 0.0, idle: 0 }];
+        h.plots = vec![Plot { at: 0, plant: plant as u8, acts: LOOSEN, before: LOOSEN, ha: 0.1, hours: 60.0, seed: 6.0, got: 0.0, rate: 800.0, n: 3 }];
+        (w, i, plant, h)
+    }
+    /// The harvest is brought in also when there is enough to eat.
+    #[test]
+    fn a_full_store_does_not_leave_the_harvest_standing() {
+        let (mut w, i, plant, mut h) = field(8.0);
+        w.s.q = ripe_in(&w.s, plant);
+        let mut sq = std::mem::take(&mut w.sq[i]);
+        crate::live::season(&w.s, &mut sq, i, &mut h, 1.0);
+        assert!(sq.patches[0].ripe < 8.0, "{} kg of 80 still stand there", sq.patches[0].ripe);
+    }
+    /// Nobody learns that a field brings nothing because they left it standing.
+    #[test]
+    fn what_was_left_standing_is_no_lesson() {
+        let (mut w, i, plant, mut h) = field(8.0);
+        let mut sq = std::mem::take(&mut w.sq[i]);
+        let before = (h.ideas.clone(), h.know.iter().find(|k| k.way == Way::Field(plant as u8)).unwrap().v);
+        weigh(&w.s, &mut sq, &mut h, 0, &mut Luck::new(1, 1, 1, 1));
+        assert!(h.ideas == before.0 && h.know.iter().find(|k| k.way == Way::Field(plant as u8)).unwrap().v == before.1);
+        // If nothing had stood there, it would be one.
+        sq.patches[0].stood = 0.0;
+        h.plots[0].hours = 60.0;
+        weigh(&w.s, &mut sq, &mut h, 0, &mut Luck::new(1, 1, 1, 1));
+        assert!(h.know.iter().find(|k| k.way == Way::Field(plant as u8)).unwrap().v[0] < before.1[0]);
+    }
 }
