@@ -235,6 +235,8 @@ pub struct Patch {
     /// kg standing ripe, and how much stood there when it became ripe
     pub ripe: f32,
     pub stood: f32,
+    /// share of it that came of water led here
+    pub led: f32,
     pub idle: u16,
 }
 

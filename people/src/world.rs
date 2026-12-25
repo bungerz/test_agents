@@ -7,6 +7,7 @@ use crate::home::*;
 use crate::live;
 use crate::mind::*;
 use crate::together::{self, Gid, Group, News, Table, Tally};
+use crate::works;
 use nature::acts::{Nature, Try};
 use nature::land::{Deposit, Land};
 use nature::life::{Kinds, Life, Patch, NO_KIND};
@@ -119,6 +120,11 @@ pub struct Square {
     /// rain this year compared with usual; how much water ditches bring to the fields
     pub wet: f32,
     pub water_brought: f32,
+    /// works that stay here (see `works.rs`): hours in them, how good they are (0 to 1), hours put in lately; how often strangers took lately
+    pub works: [f32; works::WORKS],
+    pub done: [f32; works::WORKS],
+    pub put: [f32; works::WORKS],
+    pub robbed: f32,
     /// when seeds of each plant last lay about here
     pub spilt: Vec<i32>,
     /// what they want to try next season that nobody ever did
@@ -270,7 +276,7 @@ impl World {
         let mut l = Luck::new(s.seed, s.now as u32, 0, 21);
         let (dx, dy) = [(1i32, 0i32), (0, 1), (1, 1), (-1, 1)][l.below(4)];
         let half = l.below(2);
-        let mut jobs: Vec<(usize, usize, Vec<Home>, usize)> = vec![];
+        let mut jobs: Vec<(usize, usize, Vec<Home>, usize, [f32; 4])> = vec![];
         for i in 0..self.sq.len() {
             let (x, y) = (i % w, i / w);
             if (if dy == 0 { x } else { y }) % 2 != half { continue; }
@@ -281,15 +287,22 @@ impl World {
             let mut a = std::mem::take(&mut self.sq[i].homes);
             let n = a.len();
             a.append(&mut self.sq[j].homes);
-            jobs.push((i, j, a, n));
+            let d = |i: usize, k: usize| self.sq[i].done[k];
+            let way = [d(i, works::BANK), d(j, works::BANK), d(i, works::PATH), d(j, works::PATH)];
+            jobs.push((i, j, a, n, way));
         }
-        let done: Vec<(usize, usize, Vec<Home>, usize, Vec<News>, Tally)> = jobs.into_par_iter().map(|(i, j, mut a, n)| {
+        let done: Vec<(usize, usize, Vec<Home>, usize, Vec<News>, Tally, [f32; 2])> = jobs.into_par_iter().map(|(i, j, mut a, n, way)| {
             let (mut news, mut tally, mut heaps) = (vec![], Tally::default(), vec![]);
             let l = Luck::new(s.seed, s.now as u32, i as u64, 22);
-            Table::new(s, &mut a, &mut heaps, &mut news, &mut tally, l).abroad(n);
-            (i, j, a, n, news, tally)
+            let mut t = Table::new(s, &mut a, &mut heaps, &mut news, &mut tally, l);
+            t.bank = [way[0], way[1]];
+            t.abroad(n, 1.0 + way[2] + way[3]);
+            let robbed = t.robbed;
+            (i, j, a, n, news, tally, robbed)
         }).collect();
-        for (i, j, mut a, n, news, tally) in done {
+        for (i, j, mut a, n, news, tally, robbed) in done {
+            self.sq[i].robbed += robbed[0];
+            self.sq[j].robbed += robbed[1];
             let b = a.split_off(n);
             self.sq[i].homes = a;
             self.sq[j].homes = b;
@@ -459,6 +472,7 @@ fn square(s: &Shared, sq: &mut Square, i: usize) -> (f32, f32, Option<Home>) {
     sq.life.wild[0] = [1.0 - used, (1.0 - used - sq.grazed / 10_000.0).max(0.02), 1.0];
     let wet = sq.wet;
     sq.life.season(&s.kinds, 0, s.q as usize, wet);
+    works::stand(s, sq, i);
     ground::grow(s, sq, i);
     if sq.homes.is_empty() { return (0.0, 1.0, None); }
     if s.now - sq.place.made > 40 { sq.place = place(s, sq, i); }
@@ -488,8 +502,16 @@ fn square(s: &Shared, sq: &mut Square, i: usize) -> (f32, f32, Option<Home>) {
     if s.opts.social && sq.homes.len() > 1 {
         let l = Luck::new(s.seed, s.now as u32, i as u64, 20);
         let mut tally = Tally::default();
-        Table::new(s, &mut sq.homes, &mut sq.heaps, &mut sq.news, &mut tally, l).season();
+        let mut t = Table::new(s, &mut sq.homes, &mut sq.heaps, &mut sq.news, &mut tally, l);
+        t.season();
+        let (works, put) = (t.works, t.put);
+        for k in 0..works::WORKS { sq.works[k] += works[k]; sq.put[k] += put[k]; tally.toil += put[k]; }
         sq.log.deals.add(&tally);
+        let mut l = Luck::new(s.seed, s.now as u32, i as u64, 23);
+        let mut homes = std::mem::take(&mut sq.homes);
+        let n = homes.len();
+        for h in &mut homes { works::learn_from(s, sq, h, n, &mut l); }
+        sq.homes = homes;
     }
     for h in &mut sq.heaps { h.1 *= 0.93; }
     live::tick(6, &mut tt);
@@ -506,6 +528,16 @@ fn square(s: &Shared, sq: &mut Square, i: usize) -> (f32, f32, Option<Home>) {
     }
     let people: f32 = sq.homes.iter().map(|h| h.who.len() as f32).sum();
     let fed = sq.homes.iter().map(|h| h.fed * h.who.len() as f32).sum::<f32>() / people;
+    // Whoever owes much to those who leave may go with them.
+    if !sq.leaving.is_empty() {
+        let go: Vec<(Id, u32)> = sq.leaving.iter().map(|&(j, to)| (sq.homes[j].id, to)).collect();
+        for j in 0..sq.homes.len() {
+            if sq.leaving.iter().any(|x| x.0 == j) { continue; }
+            let h = &sq.homes[j];
+            let fields: f32 = h.plots.iter().map(|p| p.ha).sum();
+            if let Some(x) = go.iter().find(|x| h.social.owe(x.0) > 60.0 * (1.0 + 4.0 * fields)) { if l.chance(0.5) { sq.leaving.push((j, x.1)); } }
+        }
+    }
     live::tick(8, &mut tt);
     let show = sq.homes[l.below(sq.homes.len())].clone();
     live::tick(9, &mut tt);

@@ -4,6 +4,7 @@ use crate::craft::*;
 use crate::ground;
 use crate::home::*;
 use crate::mind::*;
+use crate::works;
 use crate::world::{Shared, Square};
 use nature::body;
 use nature::life::How;
@@ -65,7 +66,7 @@ enum From { Part(usize), Beast(usize), Plot(usize) }
 fn rate(s: &Shared, sq: &Square, h: &Home, f: From, sp: &[f32; TASKS], hands: f32) -> f32 {
     match f {
         From::Part(j) => sq.life.picking(&s.kinds, 0, j, sp),
-        From::Beast(j) => sq.life.hunting(&s.kinds, 0, j, sp, hands.max(0.5)),
+        From::Beast(j) => sq.life.hunting(&s.kinds, 0, j, sp, hands.max(0.5)) * (1.0 + 2.0 * sq.done[works::FENCE]),
         From::Plot(j) => {
             let g = &sq.patches[h.plots[j].at as usize];
             let p = &s.kinds.parts[s.seed_part[h.plots[j].plant as usize]];
@@ -159,7 +160,8 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
             n += 1;
         }
     }
-    let haul = 1.5 / h.speed[Task::Haul as usize].max(16.0) * 1.5;
+    let path = 1.0 - 0.5 * sq.done[works::PATH];
+    let haul = 1.5 / h.speed[Task::Haul as usize].max(16.0) * 1.5 * path;
     let mut spent_food = 0.0;
     let mut sum_kcal = 0.0;
     for _ in 0..20 {
@@ -212,6 +214,7 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
                 let got = if b.kg > 25.0 { l.count(kg / b.kg) as f32 * b.kg } else { kg };
                 let got = sq.life.take_beast(&s.kinds, 0, j, got);
                 h.food[food] += got * b.meat;
+                h.social.thanks[works::FENCE] += got / v * 2.0 * sq.done[works::FENCE];
                 h.food[s.fat] += got * b.fat;
                 for (g, part) in [b.hide, b.bone, b.sinew, b.horn, 0.0].into_iter().enumerate() { h.game[g] += got * part * 0.6; }
                 let w = [(b.near * sp[Task::Near as usize], Task::Near), (b.far * sp[Task::Far as usize], Task::Far), (b.snare * sp[Task::Snare as usize], Task::Snare)];
@@ -234,6 +237,7 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
                 h.food[food] += kg;
                 work[Task::CutSoft as usize] += kg / v;
                 if j < 8 { reaped[j].0 += kg * h.kcal[food]; reaped[j].1 += time; }
+                h.social.thanks[works::LEAD] += kg * h.kcal[food] * g.led / h.margin.max(200.0);
                 if g.ripe < 5.0 {
                     g.ripe = 0.0;
                     let ha = g.ha;
@@ -246,6 +250,7 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
         }
         if h.prep[food] > 0.0 { work[Task::Grind as usize] += kg * h.prep[food] * 0.6; }
         work[Task::Haul as usize] += kg * haul * 0.5;
+        h.social.thanks[works::PATH] += kg * haul * 0.5 * (1.0 / path - 1.0);
         left -= time;
         h.used += time;
         spent_food += time;
@@ -274,11 +279,12 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
     // Wood for the fire: to cook on, and to keep warm.
     let wood = 56.0 * h.mouths(s.now).max(0.5).powf(0.6) * (0.5 + sq.place.cold[q]) * 3.0 * (1.1 - 0.5 * (h.speed[nature::senses::ROOF] / (4.0 * h.who.len().max(1) as f32)).min(1.0));
     let chop = sp[Task::Chop as usize].max(1.0);
-    let time = (wood / chop + wood / sp[Task::Haul as usize].max(16.0)).min(left * 0.8);
-    let warm = if sq.life.wood_full[0] > 0.0 { let part = time / (wood / chop + wood / sp[Task::Haul as usize].max(16.0)); sq.life.wood[0] = (sq.life.wood[0] - wood * part).max(0.0); left -= time; h.used += time; work[Task::Chop as usize] += wood * part / chop; work[Task::Haul as usize] += wood * part / sp[Task::Haul as usize].max(16.0); part } else { 0.3 };
+    let time = (wood / chop + wood * path / sp[Task::Haul as usize].max(16.0)).min(left * 0.8);
+    let warm = if sq.life.wood_full[0] > 0.0 { let part = time / (wood / chop + wood * path / sp[Task::Haul as usize].max(16.0)); sq.life.wood[0] = (sq.life.wood[0] - wood * part).max(0.0); left -= time; h.used += time; h.social.thanks[works::PATH] += wood * part / sp[Task::Haul as usize].max(16.0) * (1.0 - path); work[Task::Chop as usize] += wood * part / chop; work[Task::Haul as usize] += wood * part / sp[Task::Haul as usize].max(16.0); part } else { 0.3 };
     // With what time is left: things, tries, visits.
     h.spoilt = h.spoilt.min(1e8);
     make_things(s, sq, h, &mut left);
+    make_for(s, sq, h, &mut left);
     tick(3, &mut tt);
     if h.now_fed > 0.8 {
         if l.chance(0.15) { come_across(s, sq, h, &mut left, &mut l); }

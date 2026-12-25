@@ -8,4 +8,5 @@ pub mod home;
 pub mod live;
 pub mod mind;
 pub mod together;
+pub mod works;
 pub mod world;

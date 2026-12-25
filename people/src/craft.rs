@@ -2,6 +2,7 @@
 
 use crate::home::*;
 use crate::mind::*;
+use crate::works;
 use crate::world::{Shared, Square};
 use nature::acts::{Act, Outcome, Try, Why, ACTS};
 use nature::life::How;
@@ -140,17 +141,19 @@ pub fn prepared(s: &Shared, p: &Place, h: &Home, f: usize, bits: u8) -> Option<(
     Some((s.kinds.kcal(s.foods[f], bits & 1 > 0, bits & 2 > 0, bits & 4 > 0), t))
 }
 
+/// What is common lies close; for rare stones one walks and digs longer. A deep pit shortens that.
+fn down(deep: f32, pit: f32) -> f32 { (1.0 + 2e7 / deep.max(1e4) * (1.0 - 0.9 * pit)).min(30.0) * (1.0 - 0.5 * pit) }
 /// Hours for 1 kg of something that lies or grows here.
 pub fn raw_hours(s: &Shared, sq: &Square, h: &Home, r: &Raw) -> f32 {
     let sp = &h.speed;
-    let carry = 0.8 / sp[Task::Haul as usize].max(16.0);
+    let carry = 0.8 / sp[Task::Haul as usize].max(16.0) * (1.0 - 0.5 * sq.done[works::PATH]);
     match *r {
         Raw::Wood => 1.0 / sp[Task::Chop as usize].max(1.0) * (sq.life.wood_full[0] / sq.life.wood[0].max(1.0)).min(8.0).sqrt() + carry,
         Raw::Stone { pick, loose, at } => {
             let deep = sq.stones[at as usize].deep;
             let dig = if deep < 1.0 { NEVER } else if loose { 1.0 / (sp[Task::Dig as usize] * 1500.0) } else { 1.0 / sp[Task::Mine as usize].max(1e-6) };
             // What is common lies close; for rare stones one walks and digs longer.
-            pick.min(dig * (1.0 + 2e7 / deep.max(1e4)).min(30.0)) + carry + 0.02
+            pick.min(dig * down(deep, sq.done[works::PIT])) + carry + 0.02
         }
         Raw::Plant(x, chop) => x * if chop { 1.5 / (0.5 + (sp[Task::Chop as usize] / 20.0).min(2.5)) } else { 1.5 / (0.3 + 0.9 * sp[Task::CutSoft as usize].min(2.5)) } + carry,
         Raw::Game(g) => if h.game[g as usize] > 0.05 { 0.05 + 0.03 / sp[Task::CutSoft as usize].max(0.1) } else { let _ = s; NEVER },
@@ -256,9 +259,11 @@ pub fn use_up(sq: &mut Square, h: &mut Home, take: &[(DesignId, f32)], n: f32) {
             let kg = kg * n;
             match r {
                 Raw::Wood => sq.life.wood[0] = (sq.life.wood[0] - kg).max(0.0),
-                Raw::Stone { at, .. } => {
+                Raw::Stone { at, loose, .. } => {
+                    let pit = sq.done[works::PIT];
                     let x = &mut sq.stones[at as usize];
                     let top = kg.min(x.top);
+                    if pit > 0.0 && !loose { h.social.thanks[works::PIT] += ((kg - top) / h.speed[Task::Mine as usize].max(1e-3) * (down(x.deep, 0.0) - down(x.deep, pit))).min(300.0); }
                     x.top -= top;
                     x.deep = (x.deep - (kg - top)).max(0.0);
                 }
@@ -350,6 +355,23 @@ pub fn make_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32) {
         good(s, h, d, u);
         refresh(s, &sq.place, h);
     }
+}
+/// Somebody here would be glad of a thing they know how to make. With time left they make one more.
+pub fn make_for(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32) {
+    let Some((d, good)) = h.social.wanted.take() else { return };
+    let thought = about(s, sq, h, d);
+    if thought > (*left * 0.3).min(good) { return; }
+    let c = cost(s, sq, h, d, 6, None);
+    remember_cost(h, d, c);
+    if c > (*left * 0.5).min(good) { return; }
+    let mut take = vec![];
+    cost(s, sq, h, d, 6, Some(&mut take));
+    use_up(sq, h, &take, 1.0);
+    *left -= c;
+    h.used += c;
+    note_work(s, h, d, 1.0);
+    h.add_item(d, 1.0);
+    refresh(s, &sq.place, h);
 }
 /// Remember which kinds of work went into making this, so that better tools for them are worth something.
 fn note_work(s: &Shared, h: &mut Home, d: DesignId, n: f32) {

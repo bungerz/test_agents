@@ -29,8 +29,11 @@ pub fn grow(s: &Shared, sq: &mut Square, i: usize) {
     for p in &mut sq.patches {
         if p.ha <= 0.0 { continue; }
         if p.sown > 0.0 && s.q == ripe_in(s, p.line.kind as usize) && s.now - p.sown_month as i32 >= 0 {
+            let dry = p.promise(&s.kinds, g.warm, g.rain * wet);
             p.water = p.water.max(ditch);
-            p.ripe = p.promise(&s.kinds, g.warm, g.rain * wet) * p.ha;
+            let led = p.promise(&s.kinds, g.warm, g.rain * wet);
+            p.led = if led > 0.0 { (1.0 - dry / led).max(0.0) } else { 0.0 };
+            p.ripe = led * p.ha;
             p.stood = p.ripe;
             p.sown = 0.0;
             p.weeded = 0.0;
@@ -68,7 +71,7 @@ fn take_ground(s: &Shared, sq: &mut Square, h: &Home, plant: u8, ha: f32) -> Opt
     }
     let i = h.sq as usize;
     if free_ground(s, sq, i) < ha { return None; }
-    let p = Patch { sq: 0, by: h.id as u32, by_slot: 0, ha, line, sown: 0.0, sown_month: 0, ready: 0.0, soil: (0.5 + 0.6 * s.land.sq[i].soil).min(1.3), water: 0.0, weeded: 0.0, fenced: 0.0, ripe: 0.0, stood: 0.0, idle: 0 };
+    let p = Patch { sq: 0, by: h.id as u32, by_slot: 0, ha, line, sown: 0.0, sown_month: 0, ready: 0.0, soil: (0.5 + 0.6 * s.land.sq[i].soil).min(1.3), water: 0.0, weeded: 0.0, fenced: 0.0, ripe: 0.0, stood: 0.0, led: 0.0, idle: 0 };
     Some(match sq.patches.iter().position(|p| p.ha <= 0.0) {
         Some(j) => { sq.patches[j] = p; j as u32 }
         None => { sq.patches.push(p); sq.patches.len() as u32 - 1 }
