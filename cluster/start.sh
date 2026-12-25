@@ -32,7 +32,7 @@ HERE=$(pwd)
 
 # ---------- results into one file ----------
 if [ "${1:-}" = "pack" ]; then
-    cd "$OUT"
+    cd "$OUT" 2> /dev/null || { echo "There are no worlds in $OUT yet."; exit 1; }
     ls -d s[0-9]* > /dev/null 2>&1 || { echo "There are no worlds in $OUT yet."; exit 1; }
     # The histories and tables, not the saved worlds themselves: those are large and stay here.
     find . -path ./test -prune -o -name '*.seen' -o -name '*.json' -o -name '*.txt' | grep -v '^./test$' | tar -cJf results.tar.xz -T -
