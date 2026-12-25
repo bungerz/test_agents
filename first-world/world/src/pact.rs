@@ -120,7 +120,7 @@ pub struct Rule {
 
 /// Which places are taken, one bit for each.
 #[derive(Clone, Debug, Default)]
-struct Slots(Vec<u64>);
+pub struct Slots(Vec<u64>);
 impl Slots {
     #[inline]
     fn has(&self, x: u32) -> bool {
@@ -196,7 +196,7 @@ pub struct Pact {
     pub folk: Vec<u32>,
     /// the same once more, only to look up quickly who is in it
     #[serde(skip)]
-    members: Slots,
+    pub members: Slots,
     pub might: f32,
     /// where most of them live
     pub sq: u16,

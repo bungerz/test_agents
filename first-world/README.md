@@ -64,16 +64,16 @@ Twenty worlds were planned (seeds 1000 to 1019, about 2,000 km² of land each). 
 | What stops the chain of inventions? | Not full heads, and not a lack of facts: see below |
 | Did one step make another possible? | **Never proven.** The tool exists (`lab remove`), but the test did not run |
 
-**What stops the chain?** Several futures of world 1003 grew from year 200 to 300, up to three of each kind. This was a quick look, not a proof.
+**What stops the chain?** Several futures of world 1003 grew from year 200 to 300, three of each kind. This was a quick look, not a proof.
 
 | | Longest chain in year 300 | Ways of making things |
 |---|---|---|
 | Nothing changed | 12, 11, 11 | 536, 492, 553 |
-| Heads for 200 things instead of 100 | 11, 11 | 623, 634 |
+| Heads for 200 things instead of 100 | 11, 11, 14 | 623, 634, 496 |
 | Everyone knows all 56 facts | 10, 10, 11 | 525, 524, 542 |
-| Both | 10, 9 | 581, 602 |
+| Both | 10, 9, 10 | 581, 602, 587 |
 
-Bigger heads bring more variety, but no longer chains.
+None of this helped clearly. What does stop it is not known.
 
 ## Other caveats
 
