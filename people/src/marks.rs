@@ -7,6 +7,7 @@ use crate::mind::*;
 use crate::world::{Shared, Square};
 use nature::acts::{Try, ACTS};
 use nature::luck::Luck;
+use nature::senses::USES;
 use nature::things::{DesignId, Form, JOINTS, MAKEABLE, NONE};
 use serde::{Deserialize, Serialize};
 
@@ -70,7 +71,7 @@ fn thought(p: &[Option<Part>; LONG]) -> Option<(Way, u8)> {
 }
 
 /// They look at a row of marks. What comes to their mind?
-pub fn look_at(s: &Shared, sq: &Square, h: &mut Home, r: &Row, l: &mut Luck) -> bool {
+pub fn look_at(s: &Shared, sq: &Square, h: &mut Home, r: &Row) -> bool {
     let mut p = [None; LONG];
     let mut dark = None;
     for (i, m) in r.marks.iter().enumerate() {
@@ -99,12 +100,10 @@ pub fn look_at(s: &Shared, sq: &Square, h: &mut Home, r: &Row, l: &mut Luck) -> 
     // Nobody tells them how good it is or how long it takes. They will see.
     let mut k = Known { from: if r.by == h.id { 0 } else { r.by }, how, good: 0.3, ..Known::new(way, 300.0, s.now) };
     match way {
+        // What comes of it nobody tells them either: they set out to do it, and see.
         Way::Make(t) => {
-            let Some(Ok(o)) = s.nature.known(&t) else { return false };
-            let o = s.nature.outcome(o);
-            k.gives = o.made[0].0;
-            k.v = [o.hours + 5.0; 4];
-            if h.know.iter().any(|x| x.gives == k.gives) { return false; }
+            if h.next.is_none() { h.next = Some((t, (0..USES).max_by(|a, b| h.wish[*a].partial_cmp(&h.wish[*b]).unwrap()).unwrap() as u8)); }
+            return false;
         }
         Way::Use(u, _) => k.v = [(h.speed[u as usize] * 1.1).max(nature::senses::without(u as usize) * 1.1); 4],
         Way::Prep(f, b) => match crate::craft::prepared(s, &sq.place, h, f as usize, b) { Some(x) => k.v = [x.0; 4], None => return false },
@@ -113,7 +112,6 @@ pub fn look_at(s: &Shared, sq: &Square, h: &mut Home, r: &Row, l: &mut Luck) -> 
     }
     h.know.push(k);
     h.stale = true;
-    let _ = l;
     true
 }
 /// From now on this mark brings that to mind.
@@ -143,7 +141,14 @@ pub fn season(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, l: &mut
     let mut new = 0;
     for _ in 0..3.min(h.rows.len()) {
         let r = h.rows[l.below(h.rows.len())];
-        new += look_at(s, sq, h, &r, l) as u32;
+        let before = h.next;
+        new += look_at(s, sq, h, &r) as u32;
+        if h.next != before { if let Some((t, u)) = h.next {
+            if s.nature.known(&t).is_none() { sq.asked.push(t); continue; }
+            h.next = None;
+            crate::craft::see(s, sq, h, &t, u as usize, left, l, false);
+            new += h.knows(&Way::Make(t)).is_some() as u32;
+        } }
     }
     if new > 0 { useful(h); h.forget(s.now); }
     sq.log.read += new;
@@ -191,7 +196,7 @@ pub fn see(s: &Shared, sq: &Square, h: &mut Home, o: &Home, l: &mut Luck) -> u32
     let mut new = 0;
     for _ in 0..6.min(o.rows.len()) {
         let r = o.rows[l.below(o.rows.len())];
-        new += look_at(s, sq, h, &r, l) as u32;
+        new += look_at(s, sq, h, &r) as u32;
     }
     if new > 0 { useful(h); }
     new
@@ -280,8 +285,12 @@ mod tests {
         b[1].links = a[0].links[1..].to_vec();
         assert_eq!(see(&w.s, &sq, &mut b[1], &a[0], &mut l), 0);
         b[1].links = a[0].links.clone();
-        assert_eq!(see(&w.s, &sq, &mut b[1], &a[0], &mut l), 1);
-        assert!(b[1].knows(&way).is_some());
+        see(&w.s, &sq, &mut b[1], &a[0], &mut l);
+        let Way::Make(t) = way else { panic!() };
+        assert_eq!(b[1].next.map(|x| x.0), Some(t), "they set out to do it");
+        assert!(b[1].knows(&way).is_none(), "nobody told them what comes of it");
+        assert!(b[0].next.is_none());
+        b[1].know = a[0].know.clone();
         // To whoever thinks something else at one of these marks they say something else, or nothing.
         b[0].links = a[0].links.clone();
         let x = b[0].links.iter().position(|x| matches!(x.part, Part::Shape(_))).unwrap();
