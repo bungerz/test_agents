@@ -19,3 +19,18 @@ Written on 25 December 2026, before the round.
 - If neither: lands do not end the standstill, and I say so.
 
 **What I expect.** Four lands are slower at first, because each has fewer kinds and fewer people meet. In 8 practice maps after 400 years they had half as many people as one land, about the same number of kinds of things, and slightly poorer tools. I give the goal about 1 in 3.
+
+## Checks before the round (version d3ec3c6, fresh maps)
+
+| Check | Result |
+|---|---|
+| Scenes (1861 to 1880): bad luck one at a time brings sharing (needed 15 of 20) | 20 of 20, **passed** |
+| Bad luck for all at once brings no such agreement (at most 5) | 1 of 20, **passed** |
+| Theft is answered or falls (needed 15) | 17 of 20, **passed** |
+| Agreements that reward robbers (at most 2) | 0 of 20, **passed** |
+| Mixed-up Earth (1881 to 1896): 70% of the climb on Earth | 82%, **passed** |
+| With words of their own 10% further than without | 93%, **not passed** |
+
+Without looking for reasons people still end up with better tools (12.6 against 11.3). Both faults of the mind are old and not repaired. All tests of the program pass. Large groups and the planted cause were not asked again.
+
+**Started** with version d3ec3c6. The rules stand still until all eight worlds have ended.
