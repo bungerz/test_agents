@@ -66,6 +66,17 @@ pub struct Year {
     /// times someone was seen taking what others keep; how many came to meet; hours made and given out together
     #[serde(default)]
     pub crossed: u32,
+    /// times someone began to work ground that others had worked last; couples that went apart
+    pub dug: u32,
+    /// times someone walked far to see who lives there
+    pub trips: u32,
+    /// times a group broke in two because some did not want what others wanted
+    pub split: u32,
+    /// the furthest anyone went to take something by force (km), the most hearths that went together, and how many were taken from
+    pub raid_far: f32,
+    pub raid_most: u32,
+    pub raid_homes: u32,
+    pub parted: u32,
     /// people who fell ill of something that goes round, and who died of it; small children who died of foul water
     #[serde(default)]
     pub ill: u32,

@@ -20,6 +20,8 @@ pub enum Harm {
     Forced,
     /// did not do what they had said
     Failed,
+    /// began to work ground that others had worked last
+    Ground,
 }
 /// Something done to someone this month that at least the one it was done to knows of.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -40,6 +42,7 @@ pub struct Deed {
 pub struct Moved {
     pub won: f32,
     pub lost: f32,
+    pub kg: f32,
 }
 
 /// Marks the heap of a group as the place something is taken from.
@@ -59,7 +62,7 @@ fn wounds(homes: usize, lose: f32) -> f32 {
     (3.0 / homes.max(1) as f32).min(1.0).sqrt() * (0.06 + 0.2 * lose)
 }
 /// What going into such a fight weighs for each grown one, in hours. Everybody has seen or heard how fights end.
-fn peril(homes: usize, lose: f32) -> f32 {
+pub(crate) fn peril(homes: usize, lose: f32) -> f32 {
     0.7 * wounds(homes, lose) * (DEADLY * LIFE + WOUND)
 }
 /// Others come and want what is worth so many hours. Do they fight for it, or let it go?
@@ -82,6 +85,7 @@ impl World {
                 let h = &mut self.hearths[to as usize];
                 h.food[f] += q;
                 r.won += h.load_worth(f, q);
+                r.kg += q;
                 kg -= q;
             }
         }
@@ -91,7 +95,11 @@ impl World {
     /// Strength of a hearth if it comes to blows: grown people, their health and what is in their hands.
     pub fn might_of(&self, h: &Hearth) -> f32 {
         let arms = 1.0 + 0.6 * (h.own_speed[Task::Near as usize] / 0.35).min(3.0) + 0.6 * (h.own_speed[Task::Far as usize] / 0.35).min(3.0);
-        h.who.iter().map(|&p| { let p = &self.people[p as usize]; let age = (self.month - p.born) as f32 / 12.0; if age < 13.0 { 0.0 } else { crate::body::strength(age) * p.health * if p.due >= 0 { 0.4 } else { 1.0 } } }).sum::<f32>() * arms
+        h.who.iter().map(|&p| { let p = &self.people[p as usize]; let age = (self.month - p.born) as f32 / 12.0; if age < 13.0 { 0.0 } else { crate::body::strength(age) * p.health * if self.with_child(p) { 0.4 } else { 1.0 } } }).sum::<f32>() * arms
+    }
+    /// Whoever carries a child or nurses one cannot run and fight.
+    fn with_child(&self, p: &Person) -> bool {
+        p.woman && (p.due >= 0 || self.month - p.gave_birth < 18)
     }
     pub(crate) fn boldest(&self, h: &Hearth) -> f32 {
         h.who.iter().filter(|&&p| self.month - self.people[p as usize].born > 168).map(|&p| self.people[p as usize].bold).fold(0.0, f32::max)
@@ -128,16 +136,37 @@ impl World {
         }
         v
     }
+    /// What they fear it would cost them to take from these others, in the open, something that is worth so many hours to those.
+    pub(crate) fn trouble(&self, h: &Hearth, o: &Hearth, lost: f32) -> f32 {
+        let fond = h.tie(o.slot, o.id).map_or(0.0, |t| t.fond.max(0.0));
+        lost * (h.fear * (o.might / h.might.max(0.1)).clamp(0.3, 3.0) + 1.5 * fond) + self.pact_dread(h, o)
+    }
 
     /// Everything of the month that people do to each other against their will.
     pub(crate) fn strife(&mut self, order: &[u32]) {
         self.deeds.clear();
         let crossed = std::mem::take(&mut self.crossed);
-        self.deeds.extend(crossed);
         for &i in order {
             if self.hearths[i as usize].alive {
                 let x = self.might_of(&self.hearths[i as usize]);
                 self.hearths[i as usize].might = x;
+            }
+        }
+        for d in crossed {
+            let there = |x: (u32, u32)| self.hearths[x.0 as usize].alive && self.hearths[x.0 as usize].id == x.1;
+            if d.harm == Harm::Ground && there(d.doer) && there(d.to) {
+                let mut l = self.luck(d.doer.1 as u64 ^ (d.to.1 as u64) << 32, 17);
+                self.found_out(d.doer.0, d.to.0, d.harm, d.hours, &mut l);
+            } else {
+                self.deeds.push(d);
+            }
+        }
+        // Whoever was told no goes to see to it.
+        for (i, id, sq, more) in std::mem::take(&mut self.threats) {
+            if self.hearths[i as usize].alive && self.hearths[i as usize].id == id {
+                let mut l = self.luck(id as u64, 18);
+                let bold = self.boldest(&self.hearths[i as usize]);
+                self.go_out_and_take(i, &mut l, bold, Some((sq as usize, more)));
             }
         }
         for &i in order {
@@ -151,7 +180,7 @@ impl World {
                 self.pilfer(i, &mut l, bold);
             }
             if l.chance((0.02 + 0.1 * bold) * if hungry { 3.0 } else { 1.0 }) {
-                self.go_out_and_take(i, &mut l, bold);
+                self.go_out_and_take(i, &mut l, bold, None);
             }
         }
     }
@@ -252,24 +281,29 @@ impl World {
             return;
         }
         self.log.now.seen += 1;
+        self.found_out(slot, other, Harm::Took, moved.lost, l);
+    }
+
+    /// It is known who did it. Those who lost by it are angry, tell others, and may go and get it back.
+    fn found_out(&mut self, slot: u32, other: u32, harm: Harm, lost: f32, l: &mut Luck) {
         let (hid, oid, month) = (self.hearths[slot as usize].id, self.hearths[other as usize].id, self.month);
-        self.hearths[other as usize].feel(slot, hid, -0.2 - 0.3 * (moved.lost / 100.0).min(1.0), -0.4, month);
+        self.hearths[other as usize].feel(slot, hid, -0.2 - 0.3 * (lost / 100.0).min(1.0), -0.4, month);
         self.talk_about(other, slot, 0.05, 0.12, l);
-        let mut deed = Deed { harm: Harm::Took, doer: (slot, hid), to: (other, oid), hours: moved.lost, seen: true, settled: 0.0 };
+        let mut deed = Deed { harm, doer: (slot, hid), to: (other, oid), hours: lost, seen: true, settled: 0.0 };
         // Anger: will they go and get it back?
-        let anger = (moved.lost / 30.0).min(2.0) * (0.3 + self.boldest(&self.hearths[other as usize]));
+        let anger = (lost / 30.0).min(2.0) * (0.3 + self.boldest(&self.hearths[other as usize]));
         let ours: f32 = self.hearths[other as usize].might + self.helpers(other, slot, false).iter().map(|x| x.1).sum::<f32>();
         let theirs: f32 = self.hearths[slot as usize].might + self.helpers(slot, other, false).iter().map(|x| x.1).sum::<f32>();
         let mut cost = 3.0;
         if ours * anger > theirs * 0.6 {
-            let ask = moved.lost * (1.0 + 0.5 * anger);
+            let ask = lost * (1.0 + 0.5 * anger);
             let got = self.demand(other, slot, ask, ours, theirs, l);
             deed.settled = got.1;
             cost += got.0;
             self.log.now.back += (got.1 > 0.0) as u32;
         }
         let h = &mut self.hearths[slot as usize];
-        h.fear += 0.3 * ((cost / moved.lost.max(3.0)).min(10.0) - h.fear);
+        h.fear += 0.3 * ((cost / lost.max(3.0)).min(10.0) - h.fear);
         h.feel(other, oid, -0.05, -0.05, month);
         self.deeds.push(deed);
     }
@@ -306,8 +340,8 @@ impl World {
         let mut h = std::mem::take(&mut self.hearths[to as usize]);
         let mut o = std::mem::take(&mut self.hearths[from as usize]);
         let mut r = match what {
-            Good::Food(f) => Moved { won: h.load_worth(f as usize, q), lost: o.loss_worth(f as usize, q) },
-            _ => Moved { won: self.worth(&h, what, m) * q, lost: self.worth(&o, what, m) * q },
+            Good::Food(f) => Moved { won: h.load_worth(f as usize, q), lost: o.loss_worth(f as usize, q), kg: 0.0 },
+            _ => Moved { won: self.worth(&h, what, m) * q, lost: self.worth(&o, what, m) * q, kg: 0.0 },
         };
         match what {
             Good::Food(f) => {
@@ -418,6 +452,7 @@ impl World {
             let r = self.carry_off(to, from, g, q, NOBODY);
             all.won += r.won.max(0.1);
             all.lost += r.lost;
+            all.kg += w;
             kg -= w;
         }
         all
@@ -462,8 +497,8 @@ impl World {
             let danger = wounds(list.len(), if side == 0 { 1.0 - p } else { p }) * if (side == 0) == won { 0.7 } else { 1.3 };
             for &x in list {
                 for i in self.hearths[x as usize].who.clone() {
-                    let (age, woman) = { let q = &self.people[i as usize]; ((self.month - q.born) / 12, q.woman) };
-                    if age < 14 || age > 60 || woman && !l.chance(0.3) || !l.chance(danger) {
+                    let (age, stays) = { let q = &self.people[i as usize]; ((self.month - q.born) / 12, self.with_child(q)) };
+                    if age < 14 || age > 60 || stays || !l.chance(danger) {
                         continue;
                     }
                     // Most wounds heal. With this, peoples without words to bind them lose about 5 in 1,000 a year, as measured ones do.
@@ -483,23 +518,54 @@ impl World {
         (won, hurt[0], hurt[1])
     }
 
-    /// Goes out with friends to take from someone openly.
-    fn go_out_and_take(&mut self, slot: u32, l: &mut Luck, bold: f32) {
-        let sq = self.hearths[slot as usize].sq as usize;
-        let spots: Vec<usize> = std::iter::once(sq).chain(self.land.near(sq)).filter(|&s| !self.here[s].is_empty()).collect();
+    /// What a hearth can carry away, in kg.
+    fn can_carry(&self, h: &Hearth) -> f32 {
+        25.0 * h.hands + if crate::facts::has(h.facts, crate::facts::F::BeastsPull) { h.herd.iter().map(|x| x.n * self.k.beasts[x.kind as usize].pull * 60.0).sum::<f32>() } else { 0.0 }
+    }
+    /// What lies in store and stands about at this hearth, as `h` sees it: hours' worth of food, kg of it, and hours' worth of animals.
+    fn looks_rich(&self, h: &Hearth, o: &Hearth) -> (f32, f32, f32) {
+        ((0..self.foods.len()).map(|f| o.food[f] * h.dear[f]).sum(), o.food.iter().sum(), o.herd.iter().map(|s| s.n * self.worth(h, Good::Beast(s.kind), 0).max(5.0)).sum())
+    }
+
+    /// Goes out with friends to take from others openly, one home after the other, as long as it seems worth it and there are
+    /// hands to carry. How far they go is only a matter of hours. Everyone takes what they can get hold of.
+    /// `to`: a place they have threatened, and what it would bring them in a year if their word counted there.
+    fn go_out_and_take(&mut self, slot: u32, l: &mut Luck, bold: f32, to: Option<(usize, f32)>) {
+        let home = self.hearths[slot as usize].sq as usize;
+        let mut spots: Vec<usize> = vec![];
+        if let Some((s, _)) = to {
+            spots.extend([s; 6]);
+        } else {
+            let around: Vec<usize> = std::iter::once(home).chain(self.land.near(home)).filter(|&s| !self.here[s].is_empty()).collect();
+            for _ in 0..4 {
+                let Some(&s) = l.pick(&around) else { break };
+                let s = if l.chance(0.3) { let far: Vec<usize> = self.land.near(s).filter(|&j| !self.here[j].is_empty()).collect(); l.pick(&far).copied().unwrap_or(s) } else { s };
+                spots.push(s);
+            }
+            // They also think of places further off that they have heard of or where they know someone.
+            let h = &self.hearths[slot as usize];
+            spots.push(h.round[l.below(12)].0 as usize);
+            if let Some(t) = l.pick(&h.ties) {
+                let o = &self.hearths[t.slot as usize];
+                if o.alive && o.id == t.id {
+                    spots.push(o.sq as usize);
+                }
+            }
+        }
         let mut target: (f32, u32) = (0.0, NOBODY);
-        for _ in 0..4 {
-            let Some(&s) = l.pick(&spots) else { return };
-            let s = if l.chance(0.3) { let far: Vec<usize> = self.land.near(s).filter(|&j| !self.here[j].is_empty()).collect(); l.pick(&far).copied().unwrap_or(s) } else { s };
+        for s in spots {
+            if self.here[s].is_empty() {
+                continue;
+            }
             let t = self.here[s][l.below(self.here[s].len())];
             let o = &self.hearths[t as usize];
             let h = &self.hearths[slot as usize];
             if t == slot || !o.alive || h.tie(t, o.id).map_or(0.0, |x| x.fond) > 0.15 {
                 continue;
             }
-            // How rich do they look, and how weak?
-            let rich: f32 = (0..self.foods.len()).map(|f| o.food[f] * h.dear[f]).sum::<f32>() + o.herd.iter().map(|s| s.n * 20.0).sum::<f32>();
-            let v = rich / (1.0 + o.might);
+            // How rich do they look, and how weak? And is it far?
+            let rich = self.looks_rich(h, o);
+            let v = (rich.0 + rich.2) / (1.0 + o.might) / (1.0 + self.land.km(home, s) / 40.0);
             if v > target.0 {
                 target = (v, t);
             }
@@ -508,102 +574,208 @@ impl World {
         if t == NOBODY {
             return;
         }
-        // Who comes along? Those who are fond of them and have time.
+        let at = self.hearths[t as usize].sq as usize;
+        let km = self.land.km(home, at);
+        // Hours it takes each of them, there and back.
+        let toll = 4.0 + 0.5 * km;
+        // All who live there, and what a few of them seem to have.
+        let mut prey: Vec<u32> = self.here[at].iter().copied().filter(|&x| x != t && x != slot && { let o = &self.hearths[x as usize]; o.alive && self.hearths[slot as usize].tie(x, o.id).map_or(0.0, |y| y.fond) <= 0.15 }).collect();
+        prey.push(t);
+        let n = prey.len();
+        prey.swap(0, n - 1);
+        let mut seen = [0.0f32; 3];
+        for i in 0..n.min(5) {
+            let x = self.looks_rich(&self.hearths[slot as usize], &self.hearths[prey[i * n / n.min(5)] as usize]);
+            seen = [seen[0] + x.0, seen[1] + x.1, seen[2] + x.2];
+        }
+        let some = n.min(5) as f32;
+        let (each, all_kg, all_beasts) = ((seen[0] + seen[2]) / some, seen[1] / some * n as f32, seen[2] / some * n as f32);
+        let for_kg = seen[0] / seen[1].max(1.0);
+
+        // Who comes along? Those who are fond of them and have time, and those who gave their word, if they keep it.
         let mut band = vec![slot];
         let mut ours = self.hearths[slot as usize].might;
-        let sworn: Vec<u32> = self.sworn(slot, t, true).iter().map(|x| x.0).collect();
-        for (f, s) in self.helpers(slot, t, true) {
+        for (f, s) in self.friends_at_hand(slot, t) {
             let o = &self.hearths[f as usize];
-            if sworn.contains(&f) {
-                band.push(f);
-                ours += s;
-            } else if band.len() < 12 && o.spare > 0.1 && l.chance(0.3 + 0.7 * self.boldest(o)) && self.hearths[t as usize].tie(f, o.id).map_or(0.0, |x| x.fond) < 0.3 {
+            if o.spare > 0.1 && l.chance(0.3 + 0.7 * self.boldest(o)) && self.hearths[t as usize].tie(f, o.id).map_or(0.0, |x| x.fond) < 0.3 {
                 band.push(f);
                 ours += s;
             }
         }
-        let wall = crate::pact::wall_help(self.works[self.hearths[t as usize].sq as usize][0]);
-        let theirs = (self.hearths[t as usize].might + self.helpers(t, slot, false).iter().map(|x| x.1 * 0.8).sum::<f32>()) * wall;
-        let p = ours * ours / (ours * ours + theirs * theirs).max(1e-6);
-        let hands: f32 = band.iter().map(|&x| self.hearths[x as usize].hands).sum();
-        let h = &self.hearths[slot as usize];
-        let o = &self.hearths[t as usize];
-        let load = 25.0 * hands;
-        let food: f32 = o.food.iter().sum::<f32>().max(1.0);
-        let part = (load / food).min(1.0);
-        // Each of the band gets a share of it, and thinks of what that share is worth on top of what lies at home.
-        let share = part / band.len() as f32;
-        let kcal: f32 = (0..self.foods.len()).map(|f| o.food[f] * h.ready.get(f).map_or(0.0, |r| r.kcal)).sum::<f32>() * share;
-        let worth = (0..self.foods.len()).map(|f| o.food[f] * h.dear[f]).sum::<f32>() * part * h.plenty_with(kcal) + o.herd.iter().map(|s| s.n * self.worth(h, Good::Beast(s.kind), 0).max(5.0)).sum::<f32>();
-        let heap = self.heap_by(o);
-        let common = heap.map_or(0.0, |g| { let p = &self.pacts[g as usize]; let all: f32 = p.food.iter().sum(); (0..self.foods.len()).map(|f| p.food[f] * h.dear[f]).sum::<f32>() * (load / all.max(1.0)).min(1.0) * h.plenty() });
-        let worth = worth.max(common);
-        // Will it come to blows? They put themselves in the others' place. Some of them may not come back.
-        let theirs_to_lose = worth.max(common);
-        let fight = if stands_firm(p, theirs_to_lose, o.hands, 0.5) { 0.9 } else { 0.15 };
-        let cost = 6.0 * hands + fight * hands * peril(band.len(), 1.0 - p) * (1.5 - bold) + self.pact_dread(h, o) * 0.8;
-        let need = if h.fed < 0.95 { 1.6 } else { 1.0 - 0.5 * h.spare.clamp(0.0, 1.0) };
-        if p * worth * h.raid * need * h.way_of(crate::habits::TAKE) < cost * 1.2 + 20.0 {
-            return;
-        }
-        self.log.now.raids += 1;
-        let month = self.month;
-        let (hid, oid) = (h.id, o.id);
-        let gives_in = !stands_firm(p, theirs_to_lose, o.hands, self.boldest(o));
-        let mut hurt = 0.0;
-        let won = if gives_in { true } else {
-            let foes: Vec<u32> = std::iter::once(t).chain(self.helpers(t, slot, false).iter().map(|x| x.0)).collect();
-            let r = self.clash(&band, &foes, ours, theirs, l);
-            hurt = r.1;
-            r.0
-        };
-        let mut got = Moved::default();
-        if won && self.hearths[t as usize].alive {
-            for &x in &band {
-                if !self.hearths[x as usize].alive {
+        let called = self.called(slot, t, true);
+        let wall = crate::pact::wall_help(self.works[at][0]);
+        let strength = |w: &World, t: u32, beaten: &[u32]| (w.hearths[t as usize].might + w.helpers(t, slot, false).iter().filter(|x| !beaten.contains(&x.0)).map(|x| x.1 * 0.8).sum::<f32>()) * wall;
+        let theirs = strength(self, t, &[]);
+        let mut word: Vec<(u32, usize, bool)> = vec![];
+        {
+            let hope = ours + called.iter().filter(|x| !band.contains(&x.0)).map(|x| x.1).sum::<f32>();
+            let p = hope * hope / (hope * hope + theirs * theirs).max(1e-6);
+            let many = band.len() + called.len();
+            for &(x, s, g, r) in &called {
+                if band.contains(&x) {
+                    word.push((g, r, true));
                     continue;
                 }
-                let part = self.hearths[x as usize].hands / hands;
-                let r = match heap { Some(g) if common >= worth => self.from_heap(x, g, part, load * part), _ => self.seize(x, t, worth * part, load * part, l) };
-                got.won += r.won;
-                got.lost += r.lost;
-                self.hearths[x as usize].loot += 0.3 * r.won;
-                if !self.hearths[t as usize].alive {
-                    break;
+                let o = &self.hearths[x as usize];
+                let gain = p * (for_kg * self.can_carry(o).min(all_kg / many as f32) * o.plenty() + all_beasts / many as f32);
+                let risk = o.hands * (toll * (1.0 - 0.7 * o.spare.clamp(0.0, 1.0)) + 0.4 * peril(many, 1.0 - p) * (1.5 - self.boldest(o)));
+                let goes = self.will(&self.pacts[g as usize], x, risk - gain);
+                word.push((g, r, goes));
+                if goes {
+                    band.push(x);
+                    ours += s;
                 }
             }
         }
-        self.log.now.raid_hours += got.lost;
-        self.note_taking(1, slot, t, got.lost);
+        // Each of them thinks of what they can carry home themselves, on top of what lies there, and of what it may cost them.
+        let p = ours * ours / (ours * ours + theirs * theirs).max(1e-6);
+        let h = &self.hearths[slot as usize];
+        let o = &self.hearths[t as usize];
+        let kg = self.can_carry(h).min(all_kg / band.len() as f32);
+        let kcal = (0..self.foods.len()).map(|f| o.food[f] * h.ready.get(f).map_or(0.0, |r| r.kcal)).sum::<f32>() / o.food.iter().sum::<f32>().max(1.0);
+        let worth = for_kg * kg * h.plenty_with(kg * kcal) + all_beasts / band.len() as f32;
+        let common = self.heap_by(o).map_or(0.0, |g| { let p = &self.pacts[g as usize]; let all: f32 = p.food.iter().sum(); (0..self.foods.len()).map(|f| p.food[f] * h.dear[f]).sum::<f32>() * (self.can_carry(h) / all.max(1.0)).min(1.0 / band.len() as f32) * h.plenty() });
+        let worth = worth.max(common);
+        // Will it come to blows? They put themselves in the others' place. Some of them may not come back.
+        let fight = if stands_firm(p, each.max(common), o.hands, 0.5) { 0.9 } else { 0.15 };
+        let cost = h.hands * (toll + fight * peril(band.len(), 1.0 - p) * (1.5 - bold)) + self.pact_dread(h, o) * 0.8;
+        let need = if h.fed < 0.95 { 1.6 } else { 1.0 - 0.5 * h.spare.clamp(0.0, 1.0) };
+        if p * (worth * h.raid * need * h.way_of(crate::habits::TAKE) + to.map_or(0.0, |x| x.1)) < cost * 1.2 + 10.0 {
+            return;
+        }
+
+        // They go.
+        self.log.now.raids += 1;
+        self.log.now.raid_far = self.log.now.raid_far.max(km);
+        self.log.now.raid_most = self.log.now.raid_most.max(band.len() as u32);
+        for (g, r, goes) in word {
+            if let Some(k) = self.pacts[g as usize].kept.get_mut(r) {
+                k[!goes as usize] += 1.0;
+            }
+        }
+        let month = self.month;
+        let hid = self.hearths[slot as usize].id;
+        let mut load: Vec<f32> = band.iter().map(|&x| self.can_carry(&self.hearths[x as usize])).collect();
+        let mut got = vec![0.0f32; band.len()];
         for &x in &band {
-            let id = self.hearths[x as usize].id;
-            if self.hearths[t as usize].alive && self.hearths[x as usize].alive {
-                self.hearths[t as usize].feel(x, id, -0.8, -0.6, month);
-                self.hearths[x as usize].feel(t, oid, -0.2, 0.0, month);
-                for &y in &band {
-                    if x != y {
-                        let id = self.hearths[y as usize].id;
-                        self.hearths[x as usize].feel(y, id, 0.03, 0.03, month);
+            let h = &mut self.hearths[x as usize];
+            h.helped -= toll * h.hands;
+        }
+        let full: f32 = load.iter().sum();
+        let mut beaten: Vec<u32> = vec![];
+        let mut hurt = 0.0;
+        for (i, &t) in prey.iter().enumerate() {
+            let alive = |w: &World, x: u32| w.hearths[x as usize].alive;
+            let free: f32 = load.iter().sum();
+            if !alive(self, slot) || free < 0.1 * full {
+                break;
+            }
+            if !alive(self, t) || band.contains(&t) {
+                continue;
+            }
+            let theirs = strength(self, t, &beaten);
+            let ours = if i == 0 { ours } else { band.iter().filter(|&&x| alive(self, x)).map(|&x| self.might_of(&self.hearths[x as usize])).sum() };
+            let p = ours * ours / (ours * ours + theirs * theirs).max(1e-6);
+            let (h, o) = (&self.hearths[slot as usize], &self.hearths[t as usize]);
+            let rich = self.looks_rich(h, o);
+            let heap = self.heap_by(o);
+            let lose = (rich.0 + rich.2).max(heap.map_or(0.0, |g| (0..self.foods.len()).map(|f| self.pacts[g as usize].food[f] * h.dear[f]).sum()));
+            if i > 0 {
+                // On to the next one?
+                let there = lose * (free / rich.1.max(1.0)).min(1.0) * h.plenty() / band.len() as f32;
+                let fight = if stands_firm(p, lose, o.hands, 0.5) { 0.9 } else { 0.15 };
+                let cost = h.hands * (0.5 + fight * peril(band.len(), 1.0 - p) * (1.5 - bold)) + self.pact_dread(h, o) * 0.8 / band.len() as f32;
+                if p * there * h.raid * need * h.way_of(crate::habits::TAKE) < 1.2 * cost + 1.0 {
+                    continue;
+                }
+            }
+            let mut won = true;
+            if stands_firm(p, lose, o.hands, self.boldest(o)) {
+                let mut foes = vec![t];
+                for x in self.helpers(t, slot, false) {
+                    if !beaten.contains(&x.0) && !band.contains(&x.0) {
+                        foes.push(x.0);
+                    }
+                }
+                for (x, _, g, r) in self.called(t, slot, false) {
+                    if foes.contains(&x) {
+                        if let Some(k) = self.pacts[g as usize].kept.get_mut(r) {
+                            k[0] += 0.3;
+                        }
+                    }
+                }
+                let us: Vec<u32> = band.iter().copied().filter(|&x| alive(self, x)).collect();
+                let r = self.clash(&us, &foes, ours, theirs, l);
+                hurt += r.1;
+                won = r.0;
+                beaten.extend(foes);
+            }
+            let mut lost = 0.0;
+            if won {
+                self.log.now.raid_homes += 1;
+                // Whoever is strong and quick gets there first.
+                let mut turn: Vec<(f32, usize)> = band.iter().enumerate().map(|(j, &x)| (self.hearths[x as usize].might * l.unit(), j)).collect();
+                turn.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
+                for (_, j) in turn {
+                    let x = band[j];
+                    if !alive(self, x) || load[j] < 1.0 {
+                        continue;
+                    }
+                    if let Some(g) = heap {
+                        let r = self.from_heap(x, g, 1.0, load[j]);
+                        load[j] -= r.kg;
+                        got[j] += r.won;
+                        lost += r.lost;
+                    }
+                    if alive(self, t) && load[j] >= 1.0 {
+                        let r = self.seize(x, t, 1e6, load[j], l);
+                        load[j] = (load[j] - r.kg).max(0.0);
+                        got[j] += r.won;
+                        lost += r.lost;
                     }
                 }
             }
-        }
-        if self.hearths[t as usize].alive {
-            self.hearths[t as usize].scare = 1.0;
-            self.hearths[t as usize].hurt += 0.3 * got.lost + 20.0;
-            let b = &mut self.hearths[t as usize].band;
-            *b += 0.3 * (ours - *b);
-            if self.hearths[slot as usize].alive {
-                self.talk_about(t, slot, 0.15, 0.2, l);
+            self.log.now.raid_hours += lost;
+            self.note_taking(1, slot, t, lost);
+            let oid = self.hearths[t as usize].id;
+            if alive(self, t) {
+                for &x in &band {
+                    if alive(self, x) {
+                        let id = self.hearths[x as usize].id;
+                        self.hearths[t as usize].feel(x, id, -0.8, -0.6, month);
+                        self.hearths[x as usize].feel(t, oid, -0.2, 0.0, month);
+                    }
+                }
+                let o = &mut self.hearths[t as usize];
+                o.scare = 1.0;
+                o.hurt += 0.3 * lost + 20.0;
+                o.band += 0.3 * (ours - o.band);
+                if alive(self, slot) {
+                    self.talk_about(t, slot, 0.15, 0.2, l);
+                }
+            }
+            self.deeds.push(Deed { harm: Harm::Forced, doer: (slot, hid), to: (t, oid), hours: lost, seen: true, settled: 0.0 });
+            if !won {
+                break;
             }
         }
-        // How did it turn out, against what they had hoped?
-        if self.hearths[slot as usize].alive {
-            let real = ((got.won - hurt) / (worth * p).max(20.0)).clamp(-1.0, 2.0);
-            let h = &mut self.hearths[slot as usize];
+        // How did it turn out for each of them, against what they had hoped?
+        let hurt = hurt / band.len() as f32;
+        for (j, &x) in band.iter().enumerate() {
+            if !self.hearths[x as usize].alive {
+                continue;
+            }
+            let real = ((got[j] - hurt) / (worth * p).max(20.0)).clamp(-1.0, 2.0);
+            let h = &mut self.hearths[x as usize];
+            h.loot += 0.3 * got[j];
             h.raid = (h.raid + 0.25 * (real - h.raid)).clamp(0.05, 1.5);
+            for &y in band.iter().take(30) {
+                if x != y && self.hearths[y as usize].alive {
+                    let id = self.hearths[y as usize].id;
+                    self.hearths[x as usize].feel(y, id, 0.03, 0.03, month);
+                }
+            }
         }
-        self.deeds.push(Deed { harm: Harm::Forced, doer: (slot, hid), to: (t, oid), hours: got.lost, seen: true, settled: 0.0 });
     }
 
     /// At harvest time they see how much of it was gone.

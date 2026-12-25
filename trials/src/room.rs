@@ -74,7 +74,7 @@ pub fn ways(thing: DesignId) -> Vec<Way> {
     ]
 }
 fn claimed(w: &World, g: usize, _: &World) -> (bool, String) {
-    let n = w.claim.iter().flatten().filter(|&&c| c == g as u32).count();
+    let n = w.claim.iter().flatten().flatten().filter(|&&c| c == g as u32).count();
     (n > 0, format!("{n} squares kept, {} times others were seen there", w.log.years.iter().map(|y| y.crossed).sum::<u32>() + w.log.now.crossed))
 }
 fn sold(w: &World, _: usize, b: &World) -> (bool, String) {

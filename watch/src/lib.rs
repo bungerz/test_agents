@@ -67,7 +67,8 @@ pub fn folk(w: &World, p: &Pact) -> u32 {
     p.folk.iter().map(|&x| w.hearths[x as usize].who.len() as u32).sum()
 }
 pub fn layers(w: &World, p: &Pact) -> u32 {
-    1 + p.who.iter().filter(|m| m.group).map(|m| layers(w, &w.pacts[m.slot as usize])).max().unwrap_or(0)
+    // A group over another one is only a layer if it brings clearly more people together: half as many again.
+    p.who.iter().filter(|m| m.group).map(|m| { let q = &w.pacts[m.slot as usize]; layers(w, q) + (p.folk.len() * 2 >= q.folk.len() * 3) as u32 }).max().unwrap_or(1)
 }
 
 /// The longest necessary chain among things in use: its length, the thing on top, and the storey of every design.

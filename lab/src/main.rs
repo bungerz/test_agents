@@ -1774,6 +1774,13 @@ fn fare() {
 fn taking() {
     let file = std::env::args().skip_while(|a| a != "--load").nth(1).expect("--load FILE");
     let mut w = world::world::World::load(&file).unwrap();
+    println!("for each 1,000 people a year: raids, homes taken from, fights, killed | the furthest (km), the most homes together | someone else's ground dug, couples parted, far walks to see others");
+    for y in w.log.years.chunks(25) {
+        let n = |f: &dyn Fn(&world::log::Year) -> f32| y.iter().map(f).sum::<f32>();
+        let k = 1000.0 / n(&|y| y.people as f32).max(1.0);
+        let top = |f: &dyn Fn(&world::log::Year) -> f32| y.iter().map(f).fold(0.0, f32::max);
+        println!("  from {:>4}: {:>6} people | {:>5.1} {:>5.1} {:>5.1} {:>5.1} | {:>4.0} {:>4.0} | {:>5.1} {:>5.1} {:>6.1}", y[0].year, y.last().unwrap().people, k * n(&|y| y.raids as f32), k * n(&|y| y.raid_homes as f32), k * n(&|y| y.fights as f32), k * n(&|y| y.killed as f32), top(&|y| y.raid_far), top(&|y| y.raid_most as f32), k * n(&|y| y.dug as f32), k * n(&|y| y.parted as f32), k * n(&|y| y.trips as f32));
+    }
     let years = arg("--years", 2.0) as i32;
     w.log.takes = Default::default();
     let (mut homes, mut work) = (0.0f64, 0.0f64);
@@ -1785,12 +1792,15 @@ fn taking() {
         }
     }
     let all: f64 = w.log.takes.iter().flatten().map(|x| x[1]).sum();
-    println!("year {}, {:.0} homes. In a year each home loses {:.0} hours' worth to others, {:.1}% of all its work", w.month / 12, homes / years as f64, all / homes, 100.0 * all / work);
+    println!("year {}, {:.0} homes. In a year each home loses {:.0} hours' worth to others, {:.1}% of all its work", w.month / 12, homes / years.max(1) as f64, all / homes.max(1e-9), 100.0 * all / work.max(1e-9));
+    if w.alive().count() == 0 {
+        return;
+    }
     let who = ["the same group, which agreed to leave each other's things alone", "the same group, without such words", "neighbours", "people from further off"];
     for (how, x) in w.log.takes.iter().enumerate() {
         println!("{}", ["in passing", "openly, by a band"][how]);
         for (n, y) in x.iter().enumerate() {
-            println!("  {:>5.2} times a year for each home, {:>4.0} hours each time, {:>5.1}% of all losses: by {}", y[0] / homes, y[1] / y[0].max(1.0), 100.0 * y[1] / all, who[n]);
+            println!("  {:>5.2} times a year for each home, {:>4.0} hours each time, {:>5.1}% of all losses: by {}", y[0] / homes, y[1] / y[0].max(1.0), 100.0 * y[1] / all.max(1e-9), who[n]);
         }
     }
     let (mut g, mut n) = ([0.0f32; 4], [0.0f32; 2]);

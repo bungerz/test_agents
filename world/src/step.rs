@@ -2,7 +2,7 @@
 
 use crate::body::{ages, HOURS, LOAD, OLDEST};
 use crate::facts::{has, ALL_FACTS, F};
-use crate::habits::{ASK, OTHERS, SOW, STAY, STORE};
+use crate::habits::{ASK, KEEP, OTHERS, SOW, STAY, STORE};
 use crate::ideas::*;
 use crate::life::{How, Line, Patch};
 use crate::log::Year as Count;
@@ -30,6 +30,20 @@ struct Bite {
     take: f32, // hours for 1 kg, bringing it home included
     ready: f32,
     kcal: f32,
+}
+
+/// Things that nobody holds any more (see `first_come`).
+#[derive(Default)]
+pub(crate) struct Loose {
+    pub food: [f32; FOODS],
+    pub gear: Vec<Item>,
+    pub herd: Vec<Stock>,
+    pub seed: [f32; SOWN],
+    pub big: [f32; SOWN],
+    pub hold: [f32; SOWN],
+    pub hand: u32,
+    pub notes: Vec<IdeaId>,
+    pub from: u32,
 }
 
 /// What a month did to a hearth, for noticing and remembering.
@@ -590,7 +604,8 @@ impl World {
         }
         for &f in &self.fields_at[h.sq as usize] {
             let p = &self.patches[f as usize];
-            if p.by != h.id || p.ripe <= 0.0 {
+            // What was sown by people who are dead or gone stands there for whoever comes first.
+            if p.ripe <= 0.0 || p.by != h.id && !self.nobodys(p) {
                 continue;
             }
             let Some(pt) = k.parts.iter().find(|x| x.plant == p.line.kind && k.food(x.stuff).cooked > 0.0) else { continue };
@@ -1022,6 +1037,7 @@ impl World {
                     h.seed[j] -= s;
                     let q = &mut self.patches[p as usize];
                     q.by = h.id;
+                    q.by_slot = h.slot;
                     q.line = Line { kind: j as u8, big: h.big[j], hold: h.hold[j], ..Default::default() };
                     q.sown = s;
                     q.sown_month = m as u8;
@@ -1065,40 +1081,80 @@ impl World {
         }
     }
 
-    /// Ground to sow: what they worked before, what nobody works any more, or new ground (kg of trees to fell).
+    /// Is nobody left here who worked this patch?
+    fn nobodys(&self, q: &Patch) -> bool {
+        self.hearths.get(q.by_slot as usize).map_or(true, |o| !o.alive || o.id != q.by || o.sq != q.sq)
+    }
+
+    /// Ground to sow: what they worked before, what nobody works any more, what others worked last, or new ground (kg of trees to fell).
+    /// Nothing keeps anyone from digging where others dug last year. Those others may mind, and what comes of that
+    /// people know only from how it went before.
     fn find_ground(&mut self, h: &Hearth, j: usize) -> Option<(u32, f32)> {
         let sq = h.sq as usize;
-        let mut best: Option<(f32, u32)> = None;
-        // Others keep this ground for themselves: only their own old patches are left to them, unless they dare.
+        let mut l = self.luck(h.id as u64, 31);
+        // Everything is weighed in hours: what the harvest saves against clearing, digging and trouble.
+        let kcal = self.k.parts.iter().find(|x| x.plant as usize == j && self.k.food(x.stuff).cooked > 0.0).map_or(0.0, |x| h.ready[self.food_of[x.stuff as usize] as usize].kcal);
+        let worth = h.yields[j] * PATCH_HA * kcal / 1000.0 * h.lean.iter().sum::<f32>() / 12.0 * 0.7;
+        let loose = has(h.facts, F::BareGrows);
+        let dig = |ready: f32| if loose { 150.0 * PATCH_HA * (1.0 - 0.45 * ready) / h.speed[Task::Dig as usize] * h.ease[BREAK_GROUND] } else { 1.5 };
+        let land = &self.land.sq[sq];
+        let new_soil = (land.soil * 1.1).min(1.3);
+        let trees = ((1.0 - land.open).max(0.0) * 60_000.0 * PATCH_HA * 0.02).max(1.0);
+        let fell = trees / h.speed[Task::Chop as usize] * h.ease[FELL];
+        let room = self.arable(sq) - self.ha_at[sq] > PATCH_HA;
+        // Some say that all the ground here is for them.
         let kept = self.kept_from(h, sq, 1) != NOBODY;
-        let dares = !kept || self.nerve(h, sq, 1) < 1.5;
-        for &p in &self.fields_at[sq] {
+        let risk = if kept { 40.0 * (self.nerve(h, sq, 1) - 1.0) } else { 0.0 };
+        let new = if room { worth * new_soil - dig(0.0) - fell - risk } else { f32::MIN };
+        // How good, which patch, and what its loss means to those who worked it last.
+        let mut best: (f32, u32, f32) = (new, NOBODY, 0.0);
+        let mut others = 0;
+        let all = &self.fields_at[sq];
+        let from = l.below(all.len().max(1));
+        for &p in all[from..].iter().chain(&all[..from]) {
             let q = &self.patches[p as usize];
             if q.sown > 0.0 || q.ripe > 0.0 {
                 continue;
             }
-            let mine = q.by == h.id;
-            if mine || dares && q.idle > 60 {
-                let v = q.soil + if mine { 0.05 } else { 0.0 } + 0.1 * q.ready ;
-                if best.map_or(true, |b| v > b.0) {
-                    best = Some((v, p));
+            let mut v = worth * q.soil - dig(q.ready);
+            let mut lost = 0.0;
+            if q.by != h.id {
+                v -= risk;
+                if !self.nobodys(q) {
+                    // They look at a few of these, not at all.
+                    others += 1;
+                    if others > 6 || v <= best.0 {
+                        continue;
+                    }
+                    // Other ground can be made ready, if there is any. And who has not been there for long counts on it less.
+                    lost = if room { dig(0.0) + fell - dig(q.ready) } else { worth * q.soil }.max(0.0) / (1.0 + q.idle as f32 / 12.0);
+                    v -= self.trouble(h, &self.hearths[q.by_slot as usize], lost);
+                    if v <= 0.0 {
+                        continue;
+                    }
                 }
             }
-        }
-        let land = &self.land.sq[sq];
-        let free = dares && self.arable(sq) - self.ha_at[sq] > PATCH_HA;
-        let new_soil = land.soil * 1.1;
-        let trees = (1.0 - land.open).max(0.0) * 60_000.0 * PATCH_HA * 0.02;
-        if let Some(b) = best {
-            if !free || b.0 > new_soil * 0.75 {
-                return Some((b.1, 0.0));
+            if v > best.0 {
+                best = (v, p, lost);
             }
         }
-        if !free {
-            return best.map(|b| (b.1, 0.0));
+        if best.1 != NOBODY {
+            let q = &self.patches[best.1 as usize];
+            if best.2 > 0.0 {
+                let (to, id) = (q.by_slot, q.by);
+                self.crossed.push(crate::force::Deed { harm: crate::force::Harm::Ground, doer: (h.slot, h.id), to: (to, id), hours: best.2, seen: true, settled: 0.0 });
+                self.log.now.dug += 1;
+            }
+            if kept && self.patches[best.1 as usize].by != h.id {
+                self.cross(h, sq, 1, 20.0, &mut l);
+            }
+            return Some((best.1, 0.0));
+        }
+        if !room {
+            return None;
         }
         let new = Patch {
-            sq: h.sq, by: h.id, ha: PATCH_HA, line: Line { kind: j as u8, ..Default::default() }, sown: 0.0, sown_month: 0, ready: 0.0, soil: new_soil.min(1.3), water: 0.0, weeded: 0.0, fenced: 0.0, ripe: 0.0, stood: 0.0, idle: 0,
+            sq: h.sq, by: h.id, by_slot: h.slot, ha: PATCH_HA, line: Line { kind: j as u8, ..Default::default() }, sown: 0.0, sown_month: 0, ready: 0.0, soil: new_soil, water: 0.0, weeded: 0.0, fenced: 0.0, ripe: 0.0, stood: 0.0, idle: 0,
         };
         let i = match self.free_patches.pop() {
             Some(i) => {
@@ -1113,10 +1169,9 @@ impl World {
         self.fields_at[sq].push(i);
         self.ha_at[sq] += PATCH_HA;
         if kept {
-            let mut l = self.luck(h.id as u64, 31);
             self.cross(h, sq, 1, 20.0, &mut l);
         }
-        Some((i, trees.max(1.0)))
+        Some((i, trees))
     }
     /// Dung, water and thorns, where people know what they do and think them worth the work.
     fn better_ground(&mut self, h: &mut Hearth, j: usize, p: u32, left: &mut f32, tr: &mut Traces) {
@@ -1638,7 +1693,7 @@ impl World {
                 }
             }
             for s in spots {
-                if !self.land.sq[s].land || self.land.km(here, s) > 80.0 {
+                if !self.land.sq[s].land {
                     continue;
                 }
                 let closeness = self.closeness(h, s) - self.closeness(h, here);
@@ -1863,49 +1918,31 @@ impl World {
         }
     }
 
-    /// No grown-up is left: the children go to whoever takes them, their things with them.
+    /// No grown-up is left. The children go to whoever takes them. Their things lie there.
     pub fn break_up(&mut self, slot: u32) {
         self.what_they_leave(slot);
         let h = std::mem::take(&mut self.hearths[slot as usize]);
         let sq = h.sq as usize;
-        let mut to: Option<(f32, u32)> = None;
-        for s in std::iter::once(sq).chain(self.land.near(sq)) {
-            for &o in &self.here[s] {
-                let x = &self.hearths[o as usize];
-                if o != slot && x.alive {
-                    let v = h.tie(o, x.id).map_or(0.0, |t| t.fond) + if s == sq { 0.3 } else { 0.0 } + 0.2 * x.spare - 0.03 * x.who.len() as f32;
-                    if to.map_or(true, |t| v > t.0) {
-                        to = Some((v, o));
+        self.free_hearths.push(slot);
+        self.here[sq].retain(|&x| x != slot);
+        if !h.who.is_empty() {
+            let mut to: Option<(f32, u32)> = None;
+            for s in std::iter::once(sq).chain(self.land.near(sq)) {
+                for &o in &self.here[s] {
+                    let x = &self.hearths[o as usize];
+                    if x.alive {
+                        let v = h.tie(o, x.id).map_or(0.0, |t| t.fond) + if s == sq { 0.3 } else { 0.0 } + 0.2 * x.spare - 0.03 * x.who.len() as f32;
+                        if to.map_or(true, |t| v > t.0) {
+                            to = Some((v, o));
+                        }
                     }
                 }
             }
-        }
-        self.free_hearths.push(slot);
-        self.here[sq].retain(|&x| x != slot);
-        match to {
-            Some((_, o)) => {
-                for &p in &h.who {
+            for &p in &h.who {
+                if let Some((_, o)) = to {
                     self.people[p as usize].hearth = o;
                     self.hearths[o as usize].who.push(p);
-                }
-                for g in &h.gear {
-                    self.hearths[o as usize].give_gear(g.d, g.n);
-                }
-                for f in 0..FOODS {
-                    self.hearths[o as usize].lay_by(f, h.food[f], h.grew(f));
-                }
-                if self.hearths[o as usize].hand == h.hand && self.hearths[o as usize].notes.len() < h.notes.len() {
-                    self.hearths[o as usize].notes = h.notes.clone();
-                }
-                for x in &h.herd {
-                    self.hearths[o as usize].add_stock(*x);
-                }
-                if !h.who.is_empty() {
-                    self.gather_heads(o);
-                }
-            }
-            None => {
-                for &p in &h.who {
+                } else {
                     let ill = std::mem::take(&mut self.people[p as usize].ill);
                     if ill > 0 {
                         self.ills[ill as usize - 1].now -= 1;
@@ -1915,6 +1952,124 @@ impl World {
                     self.log.now.died += 1;
                 }
             }
+            if let Some((_, o)) = to {
+                self.gather_heads(o);
+            }
+        }
+        let near: Vec<(u32, u32, f32)> = h.ties.iter().map(|t| (t.slot, t.id, t.fond)).collect();
+        self.first_come(sq, Loose { food: h.food, gear: h.gear, herd: h.herd, seed: h.seed, big: h.big, hold: h.hold, hand: h.hand, notes: h.notes, from: h.id }, &near);
+    }
+
+    /// Things that nobody holds any more lie where they were left. Whoever comes takes what is of use to them and can be
+    /// carried, the next one finds what is left, and in the end the rest rots. Who stood near to those who left it
+    /// (`near`: where filed, name, how fond) hears of it first. Nothing here says who should have it.
+    pub(crate) fn first_come(&mut self, sq: usize, mut x: Loose, near: &[(u32, u32, f32)]) {
+        let mut l = self.luck(x.from as u64, 16);
+        let m = self.month.rem_euclid(12) as usize;
+        let mut come: Vec<(f32, u32)> = vec![];
+        for &o in &self.here[sq] {
+            let h = &self.hearths[o as usize];
+            if h.alive && h.mouths > 0.0 {
+                let fond = near.iter().find(|t| t.0 == o && t.1 == h.id).map_or(0.0, |t| t.2.max(0.0));
+                come.push((l.unit() / (0.05 + fond), o));
+            }
+        }
+        come.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+        for (_, o) in come {
+            if x.food.iter().sum::<f32>() + x.seed.iter().sum::<f32>() < 1.0 && x.gear.is_empty() && x.herd.is_empty() {
+                break;
+            }
+            let mut h = std::mem::take(&mut self.hearths[o as usize]);
+            let place = self.place(h.sq);
+            let (power, settled) = self.power_of(&h, &place);
+            // A few times to and fro.
+            let mut can = 100.0 * h.hands;
+            let mut left = vec![];
+            for g in std::mem::take(&mut x.gear) {
+                let kg = self.n.t.get(g.d).can.kg * g.n;
+                let use_for = kg <= can && (self.worth(&h, crate::deal::Good::Thing(g.d), m) > 0.0 || !self.n.t.is_bulk(g.d) && h.has(g.d) < 0.34 && self.gain(&h, &place, g.d, 1.0, &power, settled) > 0.05);
+                if use_for {
+                    can -= kg;
+                    h.give_gear(g.d, g.n);
+                } else {
+                    left.push(g);
+                }
+            }
+            x.gear = left;
+            for f in 0..self.foods.len() {
+                if x.food[f] > 0.0 && h.dear[f] > 0.0 && h.months_of_food() < 12.0 {
+                    let q = x.food[f].min(can);
+                    x.food[f] -= q;
+                    can -= q;
+                    h.lay_by(f, q, 0.0);
+                }
+            }
+            if has(h.facts, F::SeedsGrow) {
+                for j in 0..SOWN {
+                    let q = x.seed[j].min(can);
+                    x.seed[j] -= q;
+                    can -= q;
+                    self.put_aside(&mut h, j, q, x.big[j], x.hold[j]);
+                }
+            }
+            if has(h.facts, F::FedStay) {
+                x.herd.retain(|s| {
+                    let takes = h.herd.len() < 3 || h.herd.iter().any(|y| y.kind == s.kind);
+                    if takes {
+                        h.add_stock(*s);
+                        h.stale = true;
+                    }
+                    !takes
+                });
+            }
+            if x.hand != 0 && h.hand == x.hand && h.notes.len() < x.notes.len() {
+                h.notes = std::mem::take(&mut x.notes);
+            }
+            self.hearths[o as usize] = h;
+        }
+    }
+
+    /// Not every couple stays together. Who sees that life is much better at the home of someone they are close to goes there.
+    /// Small children go with their mother.
+    fn drift_apart(&mut self, l: &mut Luck) {
+        let pairs: Vec<u32> = (0..self.people.len() as u32).filter(|&i| { let p = &self.people[i as usize]; p.alive && p.woman && p.mate != NOBODY && self.people[p.mate as usize].hearth == p.hearth }).collect();
+        for a in pairs {
+            let (b, slot) = (self.people[a as usize].mate, self.people[a as usize].hearth);
+            if b == NOBODY || !self.people[a as usize].alive || self.people[b as usize].hearth != slot {
+                continue;
+            }
+            let h = &self.hearths[slot as usize];
+            if h.well <= -9.0 {
+                continue;
+            }
+            let mut best = (h.well + 0.25, NOBODY);
+            for t in &h.ties {
+                let o = &self.hearths[t.slot as usize];
+                if t.fond > 0.4 && o.alive && o.id == t.id && t.slot != slot && o.well > best.0 && self.land.km(o.sq as usize, h.sq as usize) < 40.0 {
+                    best = (o.well, t.slot);
+                }
+            }
+            if best.1 == NOBODY || !l.chance(0.3 * (best.0 - h.well).min(1.0)) {
+                continue;
+            }
+            let goes = if l.chance(0.5) { a } else { b };
+            let mut who = vec![goes];
+            if goes == a {
+                let id = self.people[a as usize].id;
+                who.extend(h.who.iter().copied().filter(|&c| self.people[c as usize].mother == id && self.month - self.people[c as usize].born < 12 * 12));
+                self.people[a as usize].mate = NOBODY;
+                let other = h.who.iter().copied().find(|&p| p != a && self.people[p as usize].woman && self.people[p as usize].mate == b);
+                self.people[b as usize].mate = other.unwrap_or(NOBODY);
+            } else {
+                for p in h.who.clone() {
+                    if self.people[p as usize].mate == b {
+                        self.people[p as usize].mate = NOBODY;
+                    }
+                }
+                self.people[b as usize].mate = NOBODY;
+            }
+            self.log.now.parted += 1;
+            self.go_live_with(&who, best.1);
         }
     }
 
@@ -1922,6 +2077,7 @@ impl World {
     /// another is less attractive, not impossible. (What people agree about it, if anything, is up to them.)
     fn pair_up(&mut self) {
         let mut l = self.luck(0, 6);
+        self.drift_apart(&mut l);
         let mut taken = vec![0u8; self.people.len()];
         for p in self.people.iter().filter(|p| p.alive && p.woman && p.mate != NOBODY) {
             taken[p.mate as usize] += 1;
@@ -2024,13 +2180,21 @@ impl World {
         let mut who = from_a;
         who.extend(from_b.iter().filter(|x| !who.contains(x)).copied().collect::<Vec<_>>());
         let new = self.new_hearth(sq, vec![]);
-        // What they take along: a fair part of the food, some tools, and what their hands have learned.
+        // What they take along: what those who stay let them have, and what their hands have learned.
         let mut first = true;
         for old in [ha, hb] {
             if old == hb && ha == hb {
                 break;
             }
-            let part = who.iter().filter(|&&p| self.people[p as usize].hearth == old).count() as f32 / self.hearths[old as usize].who.len().max(1) as f32;
+            // Each doubling of what one has feels like one step. So whoever is fond of the others as much as of themselves gives
+            // until all have the same, and others stop sooner. How fond they are is their nature, how much they keep their habit.
+            let part = {
+                let o = &self.hearths[old as usize];
+                let go = who.iter().filter(|&&p| self.people[p as usize].hearth == old).count() as f32;
+                let stay: Vec<f32> = o.who.iter().filter(|p| !who.contains(p)).map(|&p| self.people[p as usize].friendly).collect();
+                let fond = if stay.is_empty() { 1.0 } else { 0.4 + 0.6 * stay.iter().sum::<f32>() / stay.len() as f32 };
+                go * fond / (go * fond + stay.len() as f32 * o.way_of(KEEP)).max(0.1)
+            };
             let mut o = std::mem::take(&mut self.hearths[old as usize]);
             let mut h = std::mem::take(&mut self.hearths[new as usize]);
             for f in 0..FOODS {

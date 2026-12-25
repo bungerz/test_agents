@@ -87,13 +87,15 @@ pub struct World {
     pub log: Log,
     /// what people did to each other this month
     pub deeds: Vec<crate::force::Deed>,
+    /// who told whom to give in or else, was told no, and means to go there: where filed, name, place, and what it would be worth to them
+    pub threats: Vec<(u32, u32, u16, f32)>,
     /// what was taken this month from ground that others keep for themselves
     pub crossed: Vec<crate::force::Deed>,
     pub ills: Vec<crate::ills::Ill>,
     pub next_ill: u32,
     pub hands: Vec<crate::marks::Hand>,
-    /// for each square: the group that keeps what grows wild there, and the one that keeps the ground
-    pub claim: Vec<[u32; 2]>,
+    /// for each square: the groups that keep what grows wild there for themselves, and those that keep the ground
+    pub claim: Vec<[Vec<u32>; 2]>,
     pub pacts: Vec<crate::pact::Pact>,
     pub free_pacts: Vec<u32>,
     pub next_pact: u32,
@@ -157,7 +159,7 @@ impl World {
             about: vec![],
             rares: Default::default(),
             seed, salt: 0, heard: 0.0, month: START as i32, life, n, k: Arc::new(k), ideas: Ideas::default(), people: vec![], free_people: vec![], next_person: 0, hearths: vec![], free_hearths: vec![], next_hearth: 0,
-            patches: vec![], free_patches: vec![], knobs, log: Log::default(), deeds: vec![], crossed: vec![], ills: vec![], next_ill: 0, hands: vec![], claim: vec![[u32::MAX; 2]; c], pacts: vec![], free_pacts: vec![], next_pact: 0, group_slot: Default::default(), works: vec![[0.0; 3]; c], wet: vec![1.0; c], foods, food_of, here: vec![vec![]; c], fields_at: vec![vec![]; c], mouths_at: vec![0.0; c],
+            patches: vec![], free_patches: vec![], knobs, log: Log::default(), deeds: vec![], threats: vec![], crossed: vec![], ills: vec![], next_ill: 0, hands: vec![], claim: vec![Default::default(); c], pacts: vec![], free_pacts: vec![], next_pact: 0, group_slot: Default::default(), works: vec![[0.0; 3]; c], wet: vec![1.0; c], foods, food_of, here: vec![vec![]; c], fields_at: vec![vec![]; c], mouths_at: vec![0.0; c],
             ha_at: vec![0.0; c], grazed_at: vec![0.0; c], places: vec![None; c], notes: Notes::default(), pick: vec![0.0; c * 32], hunt: vec![0.0; c * 16], looked: vec![-1; c],
             hard_wood: bulk[0], soft_wood: bulk[1], charcoal: bulk[2], stone_coal: bulk[3], land,
         }

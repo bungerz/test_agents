@@ -577,7 +577,7 @@ impl World {
         // Something they have set their mind on: every other month they go back to who can show it, as long as that is near.
         if let Some(a) = self.hearths[slot as usize].after {
             let (h, o) = (&self.hearths[slot as usize], &self.hearths[a.slot as usize]);
-            let there = o.alive && o.id == a.id && o.knows(&self.n.t, a.d) && self.land.km(sq, o.sq as usize) < 16.0 && h.tie(a.slot, a.id).map_or(true, |t| t.fond > -0.3);
+            let there = o.alive && o.id == a.id && o.knows(&self.n.t, a.d) && self.land.km(sq, o.sq as usize) < 40.0 && h.tie(a.slot, a.id).map_or(true, |t| t.fond > -0.3);
             if h.cost_of(a.d) < FAR || h.knows(&self.n.t, a.d) || self.month - a.since > 36 {
                 self.hearths[slot as usize].after = None;
             } else if !there {
@@ -586,6 +586,8 @@ impl World {
                 let id = new.map(|x| (x, self.hearths[x as usize].id));
                 self.hearths[slot as usize].after = id.map(|(slot, id)| After { slot, id, ..a });
             } else if l.chance(0.5) {
+                let hours = 0.5 * self.land.km(sq, o.sq as usize);
+                self.hearths[slot as usize].free -= hours;
                 self.meet_with(slot, a.slot, Some(a.d), &mut l);
                 return;
             }
@@ -599,6 +601,32 @@ impl World {
             let near: Vec<usize> = self.land.near(sq).filter(|&j| !self.here[j].is_empty()).collect();
             if let Some(&j) = l.pick(&near) {
                 at = j;
+            }
+        }
+        // Now and then someone with time and nerve walks further, to see who lives there. It costs them the hours, and nothing else stops them.
+        let free = self.hearths[slot as usize].free;
+        if at == sq && free > 30.0 && l.chance(0.01 + 0.04 * self.boldest(&self.hearths[slot as usize])) {
+            let (w, x, y) = (self.land.w as i32, (sq % self.land.w) as i32, (sq / self.land.w) as i32);
+            for _ in 0..6 {
+                let (a, b) = (x + l.below(25) as i32 - 12, y + l.below(25) as i32 - 12);
+                if a < 0 || b < 0 || a >= w || b >= self.land.h as i32 {
+                    continue;
+                }
+                let j = (b * w + a) as usize;
+                let hours = 0.5 * self.land.km(sq, j);
+                if j != sq && !self.here[j].is_empty() && hours < 0.6 * free {
+                    self.hearths[slot as usize].free -= hours;
+                    self.log.now.trips += 1;
+                    // Once there, they talk to more than one.
+                    for _ in 0..2 {
+                        let o = self.here[j][l.below(self.here[j].len())];
+                        if self.hearths[o as usize].alive {
+                            self.meet_with(slot, o, None, &mut l);
+                        }
+                    }
+                    at = j;
+                    break;
+                }
             }
         }
         if self.here[at].is_empty() {

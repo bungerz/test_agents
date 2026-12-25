@@ -236,7 +236,7 @@ impl World {
     }
 
     /// Hours to carry so many kg to where the others live, with what they carry with.
-    fn carry(&self, h: &Hearth, to: u16, kg: f32) -> f32 {
+    pub(crate) fn carry(&self, h: &Hearth, to: u16, kg: f32) -> f32 {
         let km = if h.sq == to { 0.5 } else { self.land.km(h.sq as usize, to as usize) };
         kg * km / h.speed[Task::Haul as usize].max(HANDS[Task::Haul as usize]) * h.ease_carry()
     }
@@ -342,7 +342,8 @@ impl World {
     pub(crate) fn compare(&mut self, h: &mut Hearth, slot: u32, o: &mut Hearth, aim: Option<DesignId>, l: &mut Luck, fond: f32) {
         let m = self.month.rem_euclid(12) as usize;
         let rate = self.best_pay(h, o, 8.0, m, false, NONE).map_or(3.0, |p| (p.cost / 8.0).clamp(0.1, 6.0));
-        let far = if h.sq == o.sq { 0.3 } else { 3.0 };
+        // Hours to go there and back.
+        let far = if h.sq == o.sq { 0.3 } else { 0.5 * self.land.km(h.sq as usize, o.sq as usize) };
         let ask = |x: f32| x * (1.0 + o.margin) * rate;
         let month = self.month;
         let offer = |what: Good, asks: f32| Offer { what, asks, slot, id: o.id, month };
@@ -437,7 +438,7 @@ impl World {
                 break;
             }
             // Friends first, then whoever lives near.
-            let friend = if i % 2 == 0 { h.ties.iter().filter(|t| t.fond > 0.2 && !asked.contains(&t.slot) && { let o = &self.hearths[t.slot as usize]; o.alive && o.id == t.id && self.land.km(o.sq as usize, h.sq as usize) < 7.5 && o.months_of_food() > 2.5 }).max_by(|a, b| a.fond.partial_cmp(&b.fond).unwrap()).map(|t| t.slot) } else { None };
+            let friend = if i % 2 == 0 { h.ties.iter().filter(|t| t.fond > 0.2 && !asked.contains(&t.slot) && { let o = &self.hearths[t.slot as usize]; o.alive && o.id == t.id && self.land.km(o.sq as usize, h.sq as usize) < 20.0 && o.months_of_food() > 2.5 }).max_by(|a, b| a.fond.partial_cmp(&b.fond).unwrap()).map(|t| t.slot) } else { None };
             let slot = friend.unwrap_or_else(|| l.pick(&self.here[h.sq as usize]).copied().unwrap_or(NOBODY));
             if slot == NOBODY || slot == h.slot || asked.contains(&slot) {
                 continue;
@@ -502,7 +503,7 @@ impl World {
         let of = h.offers[i];
         let gone = |w: &World| {
             let o = &w.hearths[of.slot as usize];
-            !o.alive || o.id != of.id || w.land.km(h.sq as usize, o.sq as usize) > 12.0
+            !o.alive || o.id != of.id
         };
         if gone(self) {
             h.offers.swap_remove(i);
@@ -618,7 +619,7 @@ impl World {
         };
         // Both have to be carried: heavy things far away cost a lot of hours.
         let weighs = |g: Good, q: f32| match g { Good::Thing(d) => self.n.t.get(d).can.kg * q, Good::Food(_) => q, _ => 0.0 };
-        let way = self.carry(h, o.sq, weighs(of.what, q) + weighs(p.what, p.q));
+        let way = self.carry(h, o.sq, weighs(of.what, q) + weighs(p.what, p.q)) + if h.sq == o.sq { 0.0 } else { 0.5 * self.land.km(h.sq as usize, o.sq as usize) };
         if way > free.max(0.0) {
             self.log.talks[7] += 1.0;
             return None;

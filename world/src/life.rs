@@ -193,8 +193,9 @@ pub struct Line {
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct Patch {
     pub sq: u16,
-    /// who worked it last. Only a memory of who was seen there.
+    /// who worked it last, and where that hearth is filed. Only a memory of who was seen there.
     pub by: u32,
+    pub by_slot: u32,
     pub ha: f32,
     pub line: Line,
     /// kg of seed in the ground (0: nothing sown)
