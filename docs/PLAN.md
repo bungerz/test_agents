@@ -33,7 +33,9 @@ They stand above everything in this plan. Where the plan and a main rule disagre
 
 1. The rules given by mistake are out (done on 25 December), and twenty fresh worlds without them (seeds 1000 to 1019) have reached year 600. Then every step that came has a number: "x of 20".
 2. The first four of the twenty (seeds 1000 to 1003, fixed before they run) have reached year 1,500 under the same rules. Or earlier, once three of the four have not climbed on any of the five heights for 500 years, beyond a control world where people copy at random.
-3. One link is proven or refuted by four sets of 20 futures. First one: did seeing what grows on dug ground make villages of more than 1,000 people possible?
+3. One link is proven or refuted by four sets of 20 futures. The first question was: did seeing what grows on dug ground make villages of more than 1,000 people possible? It was dropped on 25 December before it ran, because no place in the first eight worlds ever held more than 405 people. **The new question, written down before it runs:** from year 100, 250 years on, did seeing that plants grow better in loosened ground (`BareGrows`) make possible: farming, 5,000 people, 1,000 people acting as one, 12 storeys, and what the watcher calls a state? Each gets its own answer. Something unrelated: that a bent rod jumps back (`Springs`). My guess beforehand: farming yes, 5,000 people yes, the other three no.
+   - On a small computer only for one history: world 1001, the first of the four in which all five came. The answer then holds for that history only.
+   - On a cluster for all four (1000 to 1003): `bash cluster/start.sh proof`. A step counts as shown in general if it is shown in at least three.
 4. A second Claude who has not seen the reasoning has tried to prove the results wrong.
 5. Report and page show the new worlds.
 
@@ -43,7 +45,7 @@ They stand above everything in this plan. Where the plan and a main rule disagre
 - Does the climb go on? In how many of the forty is at least one of the five heights greater at some time after year 1,000 than it ever was before?
 - What comes so seldom that twenty worlds may not show it?
 
-**At most two days of computing.** After that it ends with what there is. By the measured speed (about a thousandth of a second for each person and year) the four worlds need about 4 hours, the twenty about 4 to 5, the proof about 7.
+**At most two days of computing.** After that it ends with what there is. By the measured speed (about a thousandth of a second for each person and year) the four worlds need about 4 hours, the twenty about 4 to 5, the proof about 8 for one history (measured on 25 December: more like twice that for the worlds).
 
 **Before phase 2:** at least 10 of the 20 fresh worlds must have climbed to 10 storeys, by whatever path. Otherwise the next round asks first what is missing.
 

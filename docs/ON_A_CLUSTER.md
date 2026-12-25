@@ -34,7 +34,13 @@ bash cluster/start.sh
 
 If the time limit stops them, the same command goes on from the last save. It can also be given twice at once: the second job then waits for the first.
 
-At the end, one small file with all histories, and a table on the screen:
+The proof of round 1 (PLAN.md, phase 1, point 3): 4 jobs with 20 cores and 40 GB each, for at most 12 hours. That is at most 960 processor hours, and probably far fewer. It can run at the same time.
+
+```bash
+bash cluster/start.sh proof
+```
+
+At the end, one small file with all histories, and the tables on the screen:
 
 ```bash
 bash cluster/start.sh pack

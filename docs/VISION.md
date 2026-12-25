@@ -4,18 +4,21 @@ Written on 25 December 2026, during round 1. A vision, not a result. What is mea
 
 ## The finding everything here rests on
 
-**People have discovered nearly everything there was to discover, and then the climb stops.**
+**People have discovered nearly everything there was to discover.**
 
-The world holds 56 facts of nature that people can notice ("dung makes ground stronger again"). They are a list, written by hand. Of the eight counted worlds begun so far, seven have reached year 300. By then their people knew 52 to 55 of the 56. In the four worlds that have reached year 600 the height has hardly risen since:
+The world holds 56 facts of nature that people can notice ("dung makes ground stronger again"). They are a list, written by hand. All eight counted worlds begun so far have reached year 300. By then their people knew 49 to 55 of the 56. Soon after, hardly anything new about nature is left to find. People can only combine what they know.
+
+Does that stop the climb? In most worlds it looks like it, but not in all:
 
 | World | Storeys in year 200 | 300 | 400 | 500 | 600 | Facts known in year 300 |
 |---|---|---|---|---|---|---|
-| 1000 | 10 | 10 | 16 | 13 | 14 | 49 (53 in year 350) |
+| 1000 | 10 | 10 | 16 | 13 | 14 | 49 |
 | 1001 | 12 | 21 | 20 | 16 | 16 | 55 |
 | 1002 | 19 | 19 | 20 | 18 | 18 | 55 |
 | 1003 | 11 | 11 | 11 | 11 | 11 | 52 |
+| 1004 | 11 | 12 | 15 | (19 in year 475) | | 54 |
 
-Careful: the land fills up with people at about the same time (year 250 to 300). So this is a strong suspicion, not a proof. But no list can carry an endless climb, whatever else is true.
+Three of the four finished worlds stand no higher in year 600 than in year 300. World 1000 gained four storeys. World 1004 is still climbing. Also, the land fills up with people at about the same time. So the list is a strong suspicion for what slows the climb, not a proof. But no list can carry an endless one, whatever else is true.
 
 ## Where we stand against research
 
@@ -114,14 +117,14 @@ How well these rules are kept has not been checked yet.
 | 4 | Reader and live window | little computing | a stranger can retell one world's story |
 | 5 | A thousand histories, other natures, contact | a big computer | |
 
-**Why laws first?** Every world that lives long enough runs into the list. More people, more years and more computers only get it there sooner.
+**Why laws first?** Every world that lives long enough comes to the end of the list. More people, more years and more computers only get it there sooner.
 
 **What would prove me wrong:** if the list goes and the height still stops at the same place, something else was the wall. Then the four questions in PLAN.md are asked again. At most three approaches.
 
 ## What is weak today
 
 - The list of 56 facts, and a fixed set of acts that rules can be about.
-- No place has ever held more than 367 people (5 km square, eight worlds). No town, no city.
+- No place has ever held more than 405 people (5 km square, eight worlds). No town, no city.
 - Large groups do little.
 - "State", "law" and "company" are my definitions, held against the record. They fit in all four finished worlds. That does not mean that life there is like in a state on Earth.
 - A few homes work more hours than a month has (at most 0.03% of all hours).
