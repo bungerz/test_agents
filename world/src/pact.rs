@@ -702,6 +702,14 @@ impl World {
                     p.kept.remove(n);
                 }
             }
+            // What was said for a case that never comes up is forgotten within a generation, unless it stands written somewhere.
+            let mut l = self.luck(p.id as u64, 15);
+            for n in (0..p.rules.len()).rev() {
+                if p.rules[n].when != When::Always && p.kept[n][0] + p.kept[n][1] < 0.01 && l.chance(0.05 * (1.0 - 0.9 * say[2])) {
+                    p.rules.remove(n);
+                    p.kept.remove(n);
+                }
+            }
         }
         let over = p.who.len() < 2 || p.rules.is_empty();
         if over {
@@ -1656,6 +1664,8 @@ impl World {
         }).sum();
         // Each of these gets what it asks for, or its part if the heap is too small.
         let enough = if asked > 0.0 { (heap / asked).min(1.0) } else { 0.0 };
+        // However many sentences ask for work, it is one heap of hours. And nobody can give half of their store twice.
+        let (mut work, mut brought) = (0.0f32, 1.0f32);
         for (i, r) in rules.iter().enumerate() {
             let t = kept(i);
             let times = match r.when { When::Each(k) => 12.0 / k as f32, _ => 1.0 };
@@ -1708,7 +1718,10 @@ impl World {
                     let lacking = r.when == When::Lacking;
                     if matches!(r.when, When::Comes | When::Dies) {
                         // Once for whoever comes, once in a lifetime for what is left.
-                        let much = one(c.others_food, 0.0);
+                        let much = one(c.others_food, 0.0) * if r.when == When::Comes && r.who == Who::Sufferer { brought } else { 1.0 };
+                        if let (When::Comes, Who::Sufferer, Much::Part(k)) = (r.when, r.who, r.much) {
+                            brought *= 1.0 - 1.0 / (k as f32).max(1.0);
+                        }
                         let new = !c.known;
                         v += if r.when == When::Dies {
                             0.04 * match r.whom { Who::First => c.n * c.others_food / 3.0 * me(Who::First), Who::Heap | Who::Each => c.others_food / 3.0, _ => 0.0 } - 0.02 * store / 3.0
@@ -1757,7 +1770,10 @@ impl World {
                         v -= me(r.who) * q * hours * t;
                         v += match r.whom {
                             Who::First if c.first => others(r.who) * q * 0.6 * t,
-                            Who::Heap | Who::Each => { self.good_of_work(h, (others(r.who) + me(r.who)) * q * t) }
+                            Who::Heap | Who::Each => {
+                                work += (others(r.who) + me(r.who)) * q * t;
+                                0.0
+                            }
                             _ => 0.0,
                         };
                     }
@@ -1792,6 +1808,9 @@ impl World {
                 // Only worth it when talking things through with everyone takes too long.
                 Do::Obey => obey = if c.first { 10.0 } else { (c.n - 12.0).clamp(-10.0, 30.0) * 0.5 },
             }
+        }
+        if work > 0.0 {
+            v += self.good_of_work(h, work);
         }
         v + leave + come + watch + teach + obey
     }

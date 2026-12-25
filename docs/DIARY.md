@@ -248,3 +248,11 @@ Real people get used to what they have. Comfort is felt in steps, where each dou
 New worlds with all of this are growing from year 0.
 
 **A faster program.** The same history now takes about a third less computing.
+
+## 25 December, morning: nobody builds in an empty land
+
+**Height did not follow numbers.** World 4 had 10 storeys with 800 people and 9 with 19,000. The four questions pointed to "does it pay?". All hard work with tools took about 100 of a home's 619 hours a month, more than half of the hours were free, and the copper tools people had were about as good as the best ones Earth's ladder offers there. In an almost empty land better machines save next to nothing.
+
+**Small land.** I grew the same nature on land of about 2,000 km2 instead of 8,350 (`--size 12`). In world 4 of these (practice seed 4, one future) the wild food ran out around year 210. Hunger became the main cause of death, 15 to 32 of every 1,000 people a year. Only then did they begin to sow: nothing in year 220, 7% of what they ate around 245, 30% around 295. Digging rose from 12 to 59 hours a month for each home. The height went from 9 storeys in year 200 to 12 in year 325. This is one world, not a proof.
+
+**Groups said the same thing five times.** `lab lives` tells the lives of groups from the record. They change their words, up to 150 times, become parts of larger groups, and some are older than anyone in them. But their words were clutter. The reason was mine: when people imagined what working together would bring, the whole benefit was counted again for every sentence that asked for work. So the same duty said five ways looked five times as good, and filled the twelve places a group has. Now all hours go into one heap. Words for a case that never comes up are also forgotten within a generation, unless they are written down.

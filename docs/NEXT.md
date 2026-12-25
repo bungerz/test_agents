@@ -39,6 +39,7 @@ cargo test --release
 ./target/release/lab climb --load FILE --futures 20 --years 200    # many futures from one moment, follows the highest
 ./target/release/lab remove --load FILE --cut A --watch B --other C --futures 20 --years 200   # did A make B possible?
 ./target/release/lab balance --load FILE --step 25                 # births, what people die of, what they do with the crop
+./target/release/lab lives --load FILE                             # do groups change what they are after, join, split, outlive their founders?
 ./target/release/lab hungry | falls | lessons | taking | most --load FILE   # single homes: who goes short, what they learn, who robs whom
 ```
 

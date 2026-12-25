@@ -82,6 +82,7 @@ fn main() {
         "days" => days(),
         "stuck" => stuck(),
         "most" => most(),
+        "lives" => lives(),
         "kept" => kept::kept(),
         "record" => many::record(),
         "lost" => lost(),
@@ -724,6 +725,62 @@ fn hours(w: &world::world::World) {
         println!("  {n:<14} {} {:>5.0} | {:.2}", r[..7].iter().map(|v| format!("{:>5.0}", v / r[11].max(1.0))).collect::<Vec<_>>().join(" "), r[10] / r[11].max(1.0), r[11] / all);
     }
     println!("  food hours by hearth: making fresh food ready {:.0}, from the store {:.0}; gathering to eat {:.0}, reaping to eat {:.0}, hunting {:.0}; gathering for the store {:.0}, reaping for the store {:.0}", x[0][7] / all, x[0][8] / all, x[1][7] / all, x[1][8] / all, x[1][9] / all, x[2][7] / all, x[2][8] / all);
+}
+
+/// The lives of groups, from the record: do they decide, change what they are after, become part of larger ones, split, outlive those who began them?
+fn lives() {
+    use std::collections::{BTreeMap, BTreeSet};
+    use world::log::Event;
+    use world::pact::{Do, Rule};
+    let w = world::world::World::load(&word("--load").expect("--load FILE")).unwrap();
+    #[derive(Default)]
+    struct Life { first: Vec<Rule>, changed: Vec<(i32, Vec<Rule>)>, of_groups: bool, forced: bool, end: Option<(i32, u32, u16)> }
+    let mut all: BTreeMap<u32, Life> = Default::default();
+    for (m, _, e) in &w.log.events {
+        match e {
+            Event::Agreed { group, groups, rules, forced, .. } => {
+                all.insert(*group, Life { first: rules.clone(), of_groups: *groups > 0, forced: *forced, ..Default::default() });
+            }
+            Event::Changed { group, rules } => if let Some(x) = all.get_mut(group) { x.changed.push((*m, rules.clone())) },
+            Event::Parted { group, most, years } => if let Some(x) = all.get_mut(group) { x.end = Some((*m, *most, *years)) },
+            _ => {}
+        }
+    }
+    let part = |n: usize| 100.0 * n as f32 / all.len().max(1) as f32;
+    let what = |r: &[Rule]| -> BTreeSet<Do> { r.iter().map(|r| r.act).collect() };
+    println!("year {}: {} groups have ever been agreed on, {} of them made of groups, {} under threat; {} live now", w.month / 12, all.len(), all.values().filter(|x| x.of_groups).count(), all.values().filter(|x| x.forced).count(), all.values().filter(|x| x.end.is_none()).count());
+    println!("  {:.0}% changed their words at least once, {:.0}% five times or more", part(all.values().filter(|x| !x.changed.is_empty()).count()), part(all.values().filter(|x| x.changed.len() >= 5).count()));
+    println!("  {:.0}% did something at the end that was not in their words at the start, {:.1}% nothing any more of what they began with", part(all.values().filter(|x| x.changed.last().map_or(false, |c| !what(&c.1).is_subset(&what(&x.first)))).count()), part(all.values().filter(|x| x.changed.last().map_or(false, |c| what(&c.1).is_disjoint(&what(&x.first)))).count()));
+    let mut ages: Vec<u16> = all.values().filter_map(|x| x.end.map(|e| e.2)).collect();
+    ages.sort_unstable();
+    let at = |p: f32| ages.get((ages.len() as f32 * p) as usize).copied().unwrap_or(0);
+    println!("  those that are no more lasted {} years (middle), one in ten longer than {}, the longest {}", at(0.5), at(0.9), ages.last().copied().unwrap_or(0));
+    // Those who live now: who began before anyone in them was born?
+    let live: Vec<_> = w.pacts.iter().filter(|p| p.alive && p.folk.len() >= 2).collect();
+    let oldest = |p: &world::pact::Pact| p.folk.iter().flat_map(|&s| w.hearths[s as usize].who.iter()).map(|&i| w.people[i as usize].born).min().unwrap_or(i32::MAX);
+    let outlived: Vec<_> = live.iter().filter(|p| oldest(p) > p.born).collect();
+    println!("  of {} groups of two homes or more now, {} are part of a larger one; {} are older than anyone in them, the oldest {} years", live.len(), live.iter().filter(|p| !p.above.is_empty()).count(), outlived.len(), live.iter().map(|p| (w.month - p.born) / 12).max().unwrap_or(0));
+    let mut long: Vec<_> = live.clone();
+    long.sort_by_key(|p| p.born);
+    let mut big = live.clone();
+    big.sort_by_key(|p| std::cmp::Reverse(p.folk.len()));
+    for (title, v) in [("the oldest", &long), ("the largest", &big)] {
+        println!("  {title}:");
+        for p in v.iter().take(arg("--show", 3.0) as usize) {
+            let first = all.get(&p.id);
+            println!("    group {}, {} years, {} homes ({} members, {} of them groups), part of {} larger ones", p.id, (w.month - p.born) / 12, p.folk.len(), p.who.len(), p.who.iter().filter(|m| m.group).count(), p.above.len());
+            if let Some(x) = first {
+                println!("      began with: {}", x.first.iter().map(|r| r.say()).collect::<Vec<_>>().join("; "));
+                for c in x.changed.iter().take(4) {
+                    println!("      year {}: {}", c.0 / 12, c.1.iter().map(|r| r.say()).collect::<Vec<_>>().join("; "));
+                }
+                if x.changed.len() > 4 {
+                    println!("      ... {} changes in all", x.changed.len());
+                }
+            }
+            println!("      now: {}", p.text());
+        }
+    }
 }
 
 /// Who lives by which words.
