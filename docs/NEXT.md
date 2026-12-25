@@ -1,6 +1,6 @@
 # Where the work stands, and what comes next
 
-Last changed on 25 December 2026, in step 4 of 5. Read this first, then DIARY.md. How to run worlds at home: AT_HOME.md.
+Last changed on 25 December 2026, in step 4 of 5. Read this first, then PLAN.md (the phases and when each one ends) and DIARY.md. How to run worlds at home: AT_HOME.md.
 
 ## The goal and its rules
 
@@ -80,7 +80,7 @@ Nearly every answer was a mistake of mine that stood between people and somethin
 Between 24 and 25 December the rules of the world were changed about 35 times, and in step 4 no version ever ran longer than 500 years. Worlds that are thrown away every few hours show mistakes in the program, but not what a people does in the long run. So from the version of 25 December, 06:05 UTC (`eba55dd`) on:
 
 1. **Nothing in `world/src` or `world/data` changes while a round runs.** What looks wrong goes on the list below. Only a mistake that makes the world impossible (things from nothing, a crash) ends a round early, and then all its worlds start again.
-2. Four small lands (`--size 12`, seeds 1 to 4) grow with this version to year 1,500 or further.
+2. Four small lands (`--size 12`, seeds 1 to 4) grow with this version to year 1,500. When the round ends: PLAN.md, phase 1.
 3. Then everything on the list is weighed together, by one question: what holds back the climb most? At most a few changes, all at once, facts of nature or abilities of the head only. Then the next round.
 4. **Many worlds on a big computer** (`ON_A_CLUSTER.md`) only make sense for a version that has stood for a whole round and has a question that needs many worlds: how often does a step come, and did A make B possible?
 
@@ -88,7 +88,7 @@ What the worlds before showed (version `091643e`, four small lands, 400 to 500 y
 
 ### To weigh after round 1
 
-- **Why do groups stop at a few hundred people?** This may matter more than any tool. In two worlds of about 11,000 people each home loses 24 to 25% of all its work to others, 44% of that to bands from further off. So there is much to gain by standing together, but at most 385 people act as one, and only 2 to 7% of homes are in a group that agreed to leave each other's things alone (`lab taking`). Those homes lose no less than the others. Ask the four questions: can a big group protect at all, does it pay, can someone think of it, is it kept up?
+- **Why do groups stop at a few hundred people?** This may matter more than any tool. In two worlds of about 11,000 people each home loses 24 to 25% of all its work to others, 44% of that to bands from further off. So there is much to gain by standing together, but at most 385 people act as one, and only 2 to 7% of homes are in a group that agreed to leave each other's things alone (`lab taking`). Those homes lose no less than the others. Found in the code: a band can only fall upon one home, nobody goes further than about 15 km to take or 16 km to help, and no group can demand anything of a whole group. So no enemy is larger than a band. These limits are not from nature (PLAN.md, phase 2).
 - Lifted water has no use, though people can build what lifts it. In nature it brings river water to fields that lie higher, and keeps deep mines dry.
 - Ore costs the same to dig at any depth. In nature, deep ore is harder to reach, and below the water table pits fill up.
 - The best tools stay with one to three homes, though neighbours would gain by them. Do they not see them, or can nobody afford them?
