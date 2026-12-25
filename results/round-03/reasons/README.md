@@ -30,7 +30,7 @@ Then I switched off reasoning about one topic at a time, on the same 16 maps:
 - The harm is real: luck alone gives such a difference less than once in 1,000 times.
 - **Part of it** seems to be that they only try what already looks promising, and nothing odd. When chance has more say, a quarter to two thirds of the harm goes away. Each of the three ways alone could be luck (2, 4 and 20 in 100), so this is likely but not certain.
 - It is **not** that thoughts take the place of skills in their heads. I thought so, and it was wrong: more room does not help, less room does not hurt.
-- I ran seven variants besides the two that show the harm. With so many, one in 100 is a strong hint and no proof.
+- I ran nine variants besides the two that show the harm. With so many, one in 100 is a strong hint and no proof.
 
 **What to look at next:** how people choose what to try and with what (`try_things` in `people/src/craft.rs`). Any repair has to be a better way to be curious, not a hint what to try. Test it on fresh maps, from 1501 on.
 
