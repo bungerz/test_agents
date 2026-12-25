@@ -76,6 +76,10 @@ The user had the program looked over by another reviewer. I checked its main cla
 
 **Checked and not so:** the comparison of twins is not broken. With 16 pairs it finds the planted cause with the same luck or with different luck (+5.4% and +5.6% toil, practice map 8). The same luck makes it sharper for the number of people. The theft check of the scenes comes out the same (13 of 20) if only answers are counted that did something.
 
+## What knowledge outside of heads would be worth
+
+Measured after the round: [outside-heads/](outside-heads/README.md). If everybody could look up the best that was ever in use, tools would be clearly better (16.6 steps instead of 12.3).
+
 ## While it ran
 
 - In the year 400: 8,902 to 11,775 people in each world. 69 to 93% of homes chop with a handled tool, 4 to 33% have a bow. Nine in ten of the things they use every day are taken for at most 15% better than they are. In round 2 that was up to 32%.
