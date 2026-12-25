@@ -129,6 +129,13 @@ pub struct Log {
     pub deals: Tally,
 }
 
+impl Log {
+    pub fn add(&mut self, o: &Log) {
+        self.born += o.born; self.died += o.died; self.food_hours += o.food_hours; self.kcal += o.kcal; self.field += o.field; self.fed += o.fed; self.moved += o.moved;
+        self.lives += o.lives; self.used += o.used; self.tried += o.tried; self.worked += o.worked; self.better += o.better; self.deals.add(&o.deals);
+    }
+}
+
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Square {
     pub homes: Vec<Home>,
@@ -164,7 +171,9 @@ pub struct World {
     pub s: Shared,
     pub sq: Vec<Square>,
     pub log: Log,
-    pub drift: f32,
+    /// the same for the page of the book that is being written, and the book
+    pub page: Log,
+    pub book: crate::record::Book,
 }
 
 impl World {
@@ -199,7 +208,7 @@ impl World {
         }).collect();
         let count = land.sq.len();
         let s = Shared { seed, luck: seed, now: 0, q: 0, opts, nature: n, kinds: k, land, foods, free, raw, by_keeping, part_food, seed_food, seed_part, ripe, meat, fish, milk, fat, shown: vec![None; count], people: vec![(0.0, 1.0); count], first_stuffs, fits: all.plant_fit.clone(), herds: all.beast_full.iter().map(|x| x / nature::land::KM2).collect(), groups: Default::default() };
-        let mut w = World { s, sq, log: Log::default(), drift: 0.0 };
+        let mut w = World { s, sq, log: Log::default(), page: Log::default(), book: Default::default() };
         for i in 0..count {
             if w.s.land.sq[i].land { w.sq[i].place = place(&w.s, &w.sq[i], i); }
         }
@@ -284,12 +293,12 @@ impl World {
         if self.s.q == 0 { self.wander(); }
         let mut sum = Log::default();
         for sq in &mut self.sq {
-            let l = std::mem::take(&mut sq.log);
-            sum.born += l.born; sum.died += l.died; sum.food_hours += l.food_hours; sum.kcal += l.kcal; sum.field += l.field; sum.fed += l.fed; sum.moved += l.moved; sum.lives += l.lives; sum.used += l.used; sum.tried += l.tried; sum.worked += l.worked; sum.better += l.better; sum.deals.add(&l.deals);
+            sum.add(&std::mem::take(&mut sq.log));
         }
-        let g = &mut self.log;
-        g.born += sum.born; g.died += sum.died; g.food_hours += sum.food_hours; g.kcal += sum.kcal; g.field += sum.field; g.fed += sum.fed; g.moved += sum.moved; g.lives += sum.lives; g.used += sum.used; g.tried += sum.tried; g.worked += sum.worked; g.better += sum.better; g.deals.add(&sum.deals);
+        self.log.add(&sum);
+        self.page.add(&sum);
         self.s.now += 1;
+        if self.s.now % 4 == 0 { self.write_down(); }
     }
 
     /// People of squares side by side meet: every season other pairs of squares.
@@ -394,6 +403,7 @@ impl World {
             }
         }
         self.log.moved += on_the_way.len() as u32;
+        self.page.moved += on_the_way.len() as u32;
         for h in on_the_way { self.sq[h.sq as usize].homes.push(h); }
     }
 
@@ -476,23 +486,15 @@ impl World {
     pub fn homes(&self) -> impl Iterator<Item = &Home> { self.sq.iter().flat_map(|s| s.homes.iter()) }
 
     pub fn bytes(&self) -> Vec<u8> { bincode::serialize(self).unwrap() }
-    pub fn from_bytes(b: &[u8]) -> World { let mut w: World = bincode::deserialize(b).unwrap(); w.wake(); w }
+    pub fn from_bytes(b: &[u8]) -> World { let mut w: World = bincode::deserialize(b).unwrap(); w.s.nature.wake(); w }
     pub fn save(&self, path: &str) -> std::io::Result<()> {
         let f = std::io::BufWriter::new(std::fs::File::create(path)?);
         bincode::serialize_into(f, self).map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))
     }
-    /// What nature worked out before is worked out again after loading.
-    fn wake(&mut self) {
-        self.s.nature.wake();
-        let mut tries: Vec<Try> = self.homes().flat_map(|h| h.know.iter().filter_map(|k| if let Way::Make(t) = k.way { Some(t) } else { None }).chain(h.next.iter().map(|x| x.0))).collect();
-        tries.sort_by_key(|t| (t.on, t.also, t.with, t.fuel, t.act as u8, t.size, t.form as u8, t.joint as u8, t.air));
-        tries.dedup();
-        for t in tries { let _ = self.s.nature.look(&t); }
-    }
     pub fn load(path: &str) -> std::io::Result<World> {
         let f = std::io::BufReader::new(std::fs::File::open(path)?);
         let mut w: World = bincode::deserialize_from(f).map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
-        w.wake();
+        w.s.nature.wake();
         Ok(w)
     }
 }

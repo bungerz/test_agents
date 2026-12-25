@@ -7,6 +7,7 @@ pub mod ground;
 pub mod home;
 pub mod live;
 pub mod mind;
+pub mod record;
 pub mod together;
 pub mod works;
 pub mod world;

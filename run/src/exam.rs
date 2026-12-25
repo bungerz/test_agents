@@ -6,6 +6,47 @@ use people::together::{Act, Table, Tally, What, Who};
 use people::world::{Opts, World};
 use rayon::prelude::*;
 
+/// People who only gather, and never try anything new, have to last.
+pub fn gatherers(from: u64, count: u64, years: i32) -> bool {
+    let got: Vec<(u64, usize)> = (from..from + count).into_par_iter().map(|s| {
+        let mut o = Opts::default();
+        o.tries = 0.0;
+        let mut w = World::new(s, 32, 12, o);
+        for _ in 0..years * 4 { w.season(); if w.people() == 0 { break; } }
+        (s, w.people())
+    }).collect();
+    let k = got.iter().filter(|x| x.1 > 100).count();
+    println!("gatherers after {years} years, people on each map: {:?}: they last on {k} of {count}, needed 8 of 10", got.iter().map(|x| x.1).collect::<Vec<_>>());
+    k as f32 >= 0.8 * count as f32
+}
+/// Does "take it away and compare" find a cause that was put there, and does it leave alone one that is not there?
+pub fn planted(seed: u64) -> bool {
+    let mut w = World::new(seed, 24, 12, Opts::default());
+    for _ in 0..200 * 4 { w.season(); }
+    let cuts: Vec<String> = ["harm:0.2", "nothing:1", "nothing:2", "nothing:3", "nothing:4", "nothing:5", "nothing:6", "nothing:7", "nothing:8"].iter().map(|x| x.to_string()).collect();
+    let v = crate::twins::run(&w.bytes(), &cuts, 8, 40);
+    for (c, x) in &v { println!("  {}", crate::twins::text(c, x)); }
+    let wrong = v[1..].iter().filter(|x| x.1.missed || x.1.hindrance).count();
+    println!("planted cause (food a fifth harder to get): {}; causes that are not there, taken for one: {wrong} of 8, allowed 1", if v[0].1.missed { "found" } else { "not found" });
+    v[0].1.missed && wrong <= 1
+}
+/// Do 1,000 people live better than ten times 100? The same world, once as it is and once with no group above 100 people (20 homes).
+pub fn large(from: u64, count: u64) -> bool {
+    let mut any = false;
+    for s in from..from + count {
+        let mut w = World::new(s, 32, 12, Opts::default());
+        for _ in 0..350 * 4 { w.season(); }
+        let v = crate::twins::run(&w.bytes(), &["large:20".to_string(), "groups".to_string()], 6, 40);
+        println!("  world {s}, {} people in year 350, largest group {}", w.people(), w.s.groups.values().map(|g| g.people).max().unwrap_or(0));
+        for (c, x) in &v { println!("  {}", crate::twins::text(c, x)); }
+        // 30% better, in toil and loss, or in how many the same land feeds.
+        let x = &v[0].1;
+        any |= x.missed && (x.toil.0 >= 0.3 || x.people.0 <= -0.23);
+    }
+    println!("large groups: people live at least 30% better with them, somewhere: {}", if any { "yes" } else { "no" });
+    any
+}
+
 /// How much better than with bare hands people do each kind of work, all kinds together (steps of e).
 pub fn grip(w: &World) -> f32 {
     let n = w.homes().count().max(1) as f32;

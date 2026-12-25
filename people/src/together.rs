@@ -49,12 +49,12 @@ pub const LOOKS: [&str; 21] = [
 const PUBLIC: u32 = (1 << 17) - 1;
 
 /// What can happen.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize, Deserialize)]
 #[repr(u8)]
 pub enum What { Hungry, Got, Took, Hit, Gave, Came, Died, Broke, Year, Toiled }
 
 /// What one home can do to another.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize, Deserialize)]
 #[repr(u8)]
 pub enum Act { Give, Take, Hit, Away, Toil }
 pub const ACTS: [Act; 5] = [Act::Give, Act::Take, Act::Hit, Act::Away, Act::Toil];
@@ -62,7 +62,7 @@ pub const ACTS: [Act; 5] = [Act::Give, Act::Take, Act::Hit, Act::Away, Act::Toil
 pub const OF: u8 = 100;
 
 /// Who does it, or to whom.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize, Deserialize)]
 #[repr(u8)]
 pub enum Who { Doer, Other, All, Those, Heap }
 const WHO: [Who; 5] = [Who::Doer, Who::Other, Who::All, Who::Those, Who::Heap];
@@ -430,9 +430,11 @@ fn case(h: &Home, says: &[Say], e: &Seen, us: f32, heap: f32, v: f32) -> f32 {
     // Would they have done it all the same, knowing this? And if it pays, would not everybody do it? They put themselves in that place.
     if matches!(e.what, What::Took | What::Hit | What::Gave | What::Broke | What::Toiled) {
         // What somebody works at for all brings something to each of them.
-        let without = if e.what == What::Toiled { (e.loss - e.gain / us.max(1.0)) * m_by } else { (-felt(-e.loss) * m_to - e.gain * m_by) / us.max(1.0) };
+        // Whoever did it of their own accord found it worth it: nobody has to be saved from that.
+        let gain = e.gain.max(0.0);
+        let without = if e.what == What::Toiled { e.loss * m_by } else { (-felt(-e.loss) * m_to - gain * m_by) / us.max(1.0) };
         if on_doer < 0.0 && e.gain + felt(on_doer) < 0.0 {
-            return 0.5 * if e.to == h.id { -felt(-e.loss) } else if e.by == h.id { -e.gain } else { 0.0 } + 0.5 * without;
+            return 0.5 * if e.to == h.id { -felt(-e.loss) } else if e.by == h.id { -gain } else { 0.0 } + 0.5 * without;
         }
         if on_doer > 0.0 { each += (on_doer / (e.gain.abs() + 20.0)).min(2.0) * (each - without); }
     }

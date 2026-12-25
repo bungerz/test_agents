@@ -1,6 +1,7 @@
 use people::world::{Opts, World};
 mod exam;
 mod twins;
+mod report;
 use people::mind::Way;
 use std::time::Instant;
 
@@ -9,24 +10,46 @@ fn arg(name: &str, or: f64) -> f64 {
     a.iter().position(|x| x == &format!("--{name}")).and_then(|i| a.get(i + 1)).and_then(|x| x.parse().ok()).unwrap_or(or)
 }
 
+const HELP: &str = "\
+grow    --seed 1 --years 1000 [--size 48] [--bands 20] [--dir worlds] [--load FILE]   lets a world live; saves and reports every 100 years
+report  --load FILE                                                                  writes the report of a saved world
+twins   --load FILE --cut WHAT [--cut WHAT ...] [--pairs 8] [--years 40]             takes something away and compares
+exam    all | gatherers | mind | scenes | large | planted                            the checks with a known answer
+WHAT is one of: nothing, works, work:NAME, uses, use:NAME, act:NAME, fields, herds, things, groups, large:HOMES, words, harm:0.1";
+
 fn main() {
-    if std::env::args().nth(1).as_deref() == Some("exam") {
-        let what = std::env::args().nth(2).unwrap_or_default();
-        if what == "scenes" { exam::scenes(arg("seed", 201.0) as u64, arg("count", 20.0) as u64, arg("years", 40.0) as i32, arg("show", 0.0) > 0.0); return; }
-        exam::mind(arg("seed", 101.0) as u64, arg("count", 10.0) as u64, arg("years", 300.0) as i32);
-        return;
-    }
-    let words: Vec<String> = std::env::args().collect();
-    if words.get(1).map(|x| x.as_str()) == Some("twins") {
-        let f = words.iter().position(|x| x == "--load").and_then(|i| words.get(i + 1)).expect("--load FILE");
-        let b = World::load(f).unwrap().bytes();
-        let cuts: Vec<String> = words.iter().enumerate().filter(|(i, _)| *i > 0 && words[i - 1] == "--cut").map(|x| x.1.clone()).collect();
-        for (c, v) in twins::run(&b, &cuts, arg("pairs", 8.0) as u64, arg("years", 40.0) as i32) { println!("{}", twins::text(&c, &v)); }
-        return;
-    }
-    let opts = Opts { tries: arg("tries", 2.0) as f32, mixed_up: arg("mixed", 0.0) as u64, words: arg("words", 1.0) > 0.0, ideas: arg("ideas", 1.0) > 0.0, ..Opts::default() };
     let a: Vec<String> = std::env::args().collect();
     let text = |n: &str| a.iter().position(|x| x == n).and_then(|i| a.get(i + 1)).cloned();
+    let load = || { let f = text("--load").expect("--load FILE"); World::load(&f).unwrap_or_else(|e| panic!("{f} cannot be read (was it made by another version of the program?): {e}")) };
+    match a.get(1).map(|x| x.as_str()) {
+        Some("grow") => return grow(if text("--load").is_some() { Some(load()) } else { None }, &text("--dir").unwrap_or("worlds".into())),
+        Some("report") => { print!("{}", report::write(&load())); return; }
+        Some("twins") => {
+            let w = load();
+            if w.book.version != env!("WORLD_VERSION") { println!("Careful: this world was grown by version {}, this program is version {}.", w.book.version, env!("WORLD_VERSION")); }
+            let cuts: Vec<String> = a.iter().enumerate().filter(|(i, _)| *i > 0 && a[i - 1] == "--cut").map(|x| x.1.clone()).collect();
+            let (pairs, years) = (arg("pairs", 8.0) as u64, arg("years", 40.0) as i32);
+            println!("World {} in year {}, version {}: {pairs} pairs, {years} years each, judged by the last {}.", w.s.seed, w.s.now / 4, env!("WORLD_VERSION"), years - years / 2);
+            for (c, v) in twins::run(&w.bytes(), &cuts, pairs, years) { println!("{}", twins::text(&c, &v)); }
+            return;
+        }
+        Some("exam") => {
+            let what = a.get(2).cloned().unwrap_or_default();
+            let all = what == "all";
+            let mut ok = vec![];
+            println!("Version {}", env!("WORLD_VERSION"));
+            if all || what == "scenes" { ok.push(("scenes", exam::scenes(arg("seed", 201.0) as u64, arg("count", 20.0) as u64, arg("years", 40.0) as i32, arg("show", 0.0) > 0.0))); }
+            if all || what == "planted" { ok.push(("planted cause", exam::planted(arg("seed", 7.0) as u64))); }
+            if all || what == "gatherers" { ok.push(("gatherers", exam::gatherers(arg("seed", 1.0) as u64, arg("count", 10.0) as u64, arg("years", 1000.0) as i32))); }
+            if all || what == "mind" { ok.push(("mind", exam::mind(arg("seed", 101.0) as u64, arg("count", 8.0) as u64, arg("years", 250.0) as i32))); }
+            if all || what == "large" { ok.push(("large groups", exam::large(arg("seed", 5.0) as u64, arg("count", 2.0) as u64))); }
+            for (n, x) in ok { println!("== {n}: {}", if x { "passed" } else { "NOT passed" }); }
+            return;
+        }
+        Some("look") => {}
+        _ => { println!("{HELP}"); return; }
+    }
+    let opts = Opts { tries: arg("tries", 2.0) as f32, mixed_up: arg("mixed", 0.0) as u64, words: arg("words", 1.0) > 0.0, ideas: arg("ideas", 1.0) > 0.0, ..Opts::default() };
     let mut w = if let Some(f) = text("--load") { let mut w = World::load(&f).unwrap(); w.s.opts = opts; w } else { World::new(arg("seed", 1.0) as u64, arg("size", 48.0) as usize, arg("bands", 20.0) as usize, opts) };
     let every = arg("every", 50.0) as i32;
     let t = Instant::now();
@@ -59,6 +82,30 @@ fn main() {
     if arg("clock", 0.0) > 0.0 { println!("{:?}", ["bodies", "ground", "food", "eat", "make", "try", "end", "orphans", "visit", "move", "show"].len()); println!("ms: {:?}", people::live::CLOCK.iter().map(|x| x.load(std::sync::atomic::Ordering::Relaxed) / 1_000_000).collect::<Vec<_>>()); }
     if let Some(f) = text("--save") { w.save(&f).unwrap(); }
     for h in w.homes().take(arg("heads", 0.0) as usize) { head(&w, h); }
+}
+
+/// Lets a world live. Every 100 years it is saved, with its report beside it, so nothing is lost if the machine stops.
+fn grow(old: Option<World>, dir: &str) {
+    let seed = arg("seed", 1.0) as u64;
+    let mut w = old.unwrap_or_else(|| { let mut w = World::new(seed, arg("size", 48.0) as usize, arg("bands", 20.0) as usize, Opts::default()); w.book.version = env!("WORLD_VERSION").into(); w });
+    if w.book.version != env!("WORLD_VERSION") { println!("This world was grown by version {}, this program is version {}: histories of two versions must not be mixed. Stopped.", w.book.version, env!("WORLD_VERSION")); return; }
+    std::fs::create_dir_all(dir).unwrap();
+    let file = format!("{dir}/world-{}", w.s.seed);
+    let end = w.s.now / 4 + arg("years", 1000.0) as i32;
+    let t = Instant::now();
+    while w.s.now / 4 < end && w.people() > 0 {
+        for _ in 0..4 { w.season(); }
+        let y = w.s.now / 4;
+        if y % 50 == 0 { if let Some(p) = w.book.pages.last() { println!("year {y:5}: {:7} people, {:4.0} kcal an hour, {:2.0}% from fields, largest group {:6}, works {:?}   ({:.0} s)", p.people, p.kcal_hour, 100.0 * p.field, p.largest, p.works, t.elapsed().as_secs_f32()); } }
+        if y % 100 == 0 || y == end {
+            // First beside it, then in its place: a half-written file never replaces a good one.
+            w.save(&format!("{file}.new")).unwrap();
+            std::fs::rename(format!("{file}.new"), format!("{file}.bin")).unwrap();
+            std::fs::write(format!("{file}.md"), report::write(&w)).unwrap();
+        }
+    }
+    if w.people() == 0 { println!("Nobody is left in year {}.", w.s.now / 4); }
+    println!("Saved: {file}.bin, report: {file}.md");
 }
 
 /// Everything one home has in mind.

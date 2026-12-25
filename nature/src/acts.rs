@@ -106,12 +106,10 @@ pub struct Outcome {
 pub struct Nature {
     pub m: Matter,
     pub t: Things,
-    #[serde(skip)]
+    /// saved with the world: what somebody once tried stays known to nature, or a saved world would go on differently
     cache: FastMap<Try, Result<u32, Why>>,
-    #[serde(skip)]
     pub outcomes: Vec<Outcome>,
     /// what was tried with something that played no part, and the same without it
-    #[serde(skip)]
     pub plainer: FastMap<Try, Try>,
     /// questions asked since the last `mark`
     #[serde(skip)]

@@ -32,6 +32,7 @@ pub fn apply(w: &mut World, what: &str) -> Result<(), String> {
         "groups" => { w.s.opts.says = false; w.s.groups.clear(); for h in w.sq.iter_mut().flat_map(|q| &mut q.homes) { h.social.of.clear(); h.social.says.clear(); } }
         "large" => { c.most = b.parse().map_err(|_| "large:NUMBER")?; let m = c.most; w.s.groups.retain(|_, g| g.homes <= m); }
         "words" => { w.s.opts.words = false; for h in w.sq.iter_mut().flat_map(|q| &mut q.homes) { h.ideas.retain(|i| i.deep == 0); } }
+        "awake" => w.s.opts.awake = true,
         "harm" => c.harm = b.parse().map_err(|_| "harm:0.1")?,
         _ => return Err(format!("cannot take away '{what}'")),
     }
