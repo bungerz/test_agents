@@ -189,6 +189,12 @@ All four worlds (1431 to 1434) reached the year 1,000 and stand still like those
 
 **4. Marks that last.** See [GIVEN.md](GIVEN.md) for what is given. On 16 practice maps they made no difference to how people live. My first version told whoever read a mark for free what comes of the deed. That was knowledge from nowhere, so I took it out before the fresh maps: now they have to try it.
 
+## Round 4, and why some people go to space
+
+Curiosity and marks were tested on fresh maps: curiosity did not hold and is off, marks are in and bring nothing yet. All four worlds (1581 to 1584) reached the year 1,000 and stand still: 1 to 3 new kinds of things after the year 600, where 5 in two worlds were needed. Fields feed more people than before (11 to 29% of the food), and it does not make life easier, because the people become more. Marks do not spread. [Everything about it](../results/round-04/README.md).
+
+As decided before the round, single faults are no longer repaired one by one. The user asked whether people run out of ideas when there is no other land and nobody else to meet, and why some live in the forest while others go to space. The test and what research says: [results/contact](../results/contact/README.md).
+
 ## Maps used so far
 
-1 to 999 are for practice. Fresh ones, each used once: 1000 to 1007, 1020, 1021, 1101 to 1108, 1111 to 1118, 1201 to 1260, 1301 to 1304 (round 1), 1311 to 1338, 1341 to 1348 (used twice, once for each version), 1351 to 1354 (round 2), 1361 to 1376, 1401 to 1420, 1421 to 1430 and 1441 to 1446 (kept for the mind exam), 1431 to 1434 (round 3), 1501 to 1532 (curiosity and marks), 1541 to 1560, 1561 to 1576 (exams before round 4), 1581 to 1584 (round 4). **Take the next ones from 1601 on.**
+1 to 999 are for practice. Fresh ones, each used once: 1000 to 1007, 1020, 1021, 1101 to 1108, 1111 to 1118, 1201 to 1260, 1301 to 1304 (round 1), 1311 to 1338, 1341 to 1348 (used twice, once for each version), 1351 to 1354 (round 2), 1361 to 1376, 1401 to 1420, 1421 to 1430 and 1441 to 1446 (kept for the mind exam), 1431 to 1434 (round 3), 1501 to 1532 (curiosity and marks), 1541 to 1560, 1561 to 1576 (exams before round 4), 1581 to 1584 (round 4), 1601 to 1648 (marks again), 1701 to 1716 (contact). **Take the next ones from 1801 on.**

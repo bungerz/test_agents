@@ -53,3 +53,37 @@ Then I looked at what marks cost. One fault turned up: a home tried the same dee
   5. Do groups bring anything, now that agreements count only when something happens?
 
 I expect: more food from fields than in round 3 (nearly sure); tools that fall less (likely); marks in less than half of the homes (likely). On the first question I expect a no in most worlds: nothing I changed gives minds a new way of finding things, and curiosity, which was meant to, did not hold.
+
+## How it ended
+
+All four worlds reached the year 1,000 on 25 December 2026, in 50 minutes. None died out. Reports: [1581](world-1581.md), [1582](world-1582.md), [1583](world-1583.md), [1584](world-1584.md).
+
+| World | People | kcal for an hour of food work: at its best, and at the end | Hours of work a year: least, and at the end | Food from fields at the end | Largest group |
+|---|---|---|---|---|---|
+| 1581 | 15,307 | 1,095 (year 220), 774 | 837, 1,376 | 29% | 8,917 |
+| 1582 | 13,006 | 1,119 (year 290), 730 | 681, 1,286 | 13% | 11,046 |
+| 1583 | 9,337 | 1,269 (year 290), 772 | 691, 1,151 | 11% | 5,512 |
+| 1584 | 15,889 | 1,775 (year 290), 745 | 597, 1,272 | 25% | 15,355 |
+
+**In short: these worlds stand still too.**
+
+**1. Do new kinds of things still come after the year 600? No, not enough.** By hand, as in rounds 1 and 3 (things and ways new for that world, not better versions of old ones), and by a simple program that counts each new pair of use and build (it is more generous: it gives 4, 3, 7 and 6 for round 3, where I had counted 0, 0, 2 and 3):
+
+| World | After the year 600, by hand | By the program | What |
+|---|---|---|---|
+| 1581 | 1 | 2 | skins sewn together |
+| 1582 | 3 | 4 | bark vessels and nets for carrying, nets for small game, einkorn |
+| 1583 | 2 | 3 | wild sheep; a blade on a cord on a stick |
+| 1584 | 1 | 6 | skins sewn together |
+
+Needed were 5 or more in at least two worlds. By neither count is that so. **So, as decided before: no more repairs of single faults. We think anew about what is missing.**
+
+**2. Do tools still get worse after the year 600? In three of four worlds, yes.** Steps better than bare hands, all uses together (another measure than in the table of round 3): 1581 from 31.3 to 28.9, 1582 from 28.3 to 27.1, 1583 from 29.8 to 29.6 (the same), 1584 from 33.1 to 26.3. So the ripe fields that nobody fetched were one cause, not the only one.
+
+**3. Do people come to live from fields? Partly, and it lasts.** 11 to 29% of the food at the end, in round 3 it was 6 to 11%. Nobody lives mainly from fields.
+
+**4. Do marks spread? No.** At most 26% of homes had any, at the end 2 to 21%. Two neighbours who both have a mark for the same thing use the same one in 10 to 40% of the cases. The most common mark means the same to 26 to 47 homes among thousands. A mark tells somebody something new less than once a year among 100 people. I did not take marks away to compare, because hardly anybody uses them.
+
+**5. Do groups bring anything?** The check on two practice maps, with agreements that count only when something happens: on one no difference was shown, on the other (4,555 people) **people are better off without agreements**: 4% more people and 1.9% more toil without them; luck alone does each less than once in 100 times. Our people are held together by agreements that do not feed anybody.
+
+**The pattern is always the same:** life gets easier until about the year 300, then people fill the land, each hour brings less food, work nearly doubles, and nothing is left over for anything new. This is what most of human history looked like too. What got people on Earth out of it: [the question about contact](../contact/README.md).
