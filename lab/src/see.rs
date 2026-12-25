@@ -146,3 +146,20 @@ pub fn see() {
     let land = json!({ "w": w.land.w, "h": w.land.h, "sq": w.land.sq.iter().map(|s| json!([s.land as u8, s.height.round(), (s.warm * 10.0).round() / 10.0, s.rain.round(), (s.river * 10.0).round() / 10.0, (s.open * 100.0).round() / 100.0, s.rocks])).collect::<Vec<_>>() });
     println!("{}", json!({ "land": land, "years": out }));
 }
+
+/// Do two saved worlds hold the same people, homes, groups and things? `lab alike A B`
+pub fn alike() {
+    let f: Vec<String> = std::env::args().skip(2).collect();
+    let mut w: Vec<World> = f.iter().map(|f| World::load(f).unwrap()).collect();
+    for w in &mut w {
+        w.log.time = Default::default();
+        println!("month {}, {} people, stamp {:x}", w.month, w.count(), w.stamp());
+    }
+    let parts = |w: &World| [
+        ("people", bincode::serialize(&w.people).unwrap()), ("homes", bincode::serialize(&w.hearths).unwrap()), ("groups", bincode::serialize(&w.pacts).unwrap()),
+        ("things", bincode::serialize(&w.n.t).unwrap()), ("fields", bincode::serialize(&w.patches).unwrap()), ("log", bincode::serialize(&w.log).unwrap()),
+    ];
+    for (a, b) in parts(&w[0]).iter().zip(&parts(&w[1])) {
+        println!("  {:<8} {}", a.0, if a.1 == b.1 { "the same, byte for byte" } else { "DIFFERENT" });
+    }
+}

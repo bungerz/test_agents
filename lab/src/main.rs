@@ -54,6 +54,7 @@ fn main() {
         "remove" => remove::remove(),
         "without" => remove::without(),
         "see" => see::see(),
+        "alike" => see::alike(),
         "bodies" => bodies(),
         "same" => same(),
         "reach" => reach(),

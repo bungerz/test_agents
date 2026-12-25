@@ -180,6 +180,9 @@ impl World {
         w.n.wake();
         w.log.time = Default::default();
         w.ideas.reindex(&w.n);
+        for p in &mut w.pacts {
+            p.note_members();
+        }
         for h in &mut w.hearths {
             h.gear.sort_unstable_by_key(|i| i.d);
             crate::plan::kinds_made(&w.n.t, &h.plan.cost, &mut h.plan.kinds);

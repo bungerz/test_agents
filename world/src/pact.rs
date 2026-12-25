@@ -118,6 +118,26 @@ pub struct Rule {
     pub what: What,
 }
 
+/// Which places are taken, one bit for each.
+#[derive(Clone, Debug, Default)]
+struct Slots(Vec<u64>);
+impl Slots {
+    #[inline]
+    fn has(&self, x: u32) -> bool {
+        self.0.get(x as usize / 64).map_or(false, |b| b >> (x % 64) & 1 == 1)
+    }
+    /// Was it free until now?
+    fn add(&mut self, x: u32) -> bool {
+        let i = x as usize / 64;
+        if self.0.len() <= i {
+            self.0.resize(i + 1, 0);
+        }
+        let new = !self.has(x);
+        self.0[i] |= 1 << (x % 64);
+        new
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Member {
     /// a group, or else a hearth
@@ -174,6 +194,9 @@ pub struct Pact {
     pub watch: f32,
     /// all hearths in it, those of member groups too
     pub folk: Vec<u32>,
+    /// the same once more, only to look up quickly who is in it
+    #[serde(skip)]
+    members: Slots,
     pub might: f32,
     /// where most of them live
     pub sq: u16,
@@ -433,7 +456,15 @@ impl Pact {
         self.rules.iter().map(|r| r.say()).collect::<Vec<_>>().join("; ")
     }
     fn holds(&self, slot: u32) -> bool {
-        self.folk.contains(&slot)
+        debug_assert_eq!(self.members.has(slot), self.folk.contains(&slot));
+        self.members.has(slot)
+    }
+    /// Notes down anew who is in it (after loading).
+    pub(crate) fn note_members(&mut self) {
+        self.members = Slots::default();
+        for &x in &self.folk {
+            self.members.add(x);
+        }
     }
 }
 
@@ -520,17 +551,17 @@ impl World {
     }
     fn covers(&self, p: &Pact, who: Who, slot: u32) -> bool {
         match who {
-            Who::Each => p.folk.contains(&slot),
+            Who::Each => p.holds(slot),
             Who::First => self.is_first(p, slot),
-            Who::Rest => p.folk.contains(&slot) && !self.is_first(p, slot),
-            Who::Stranger => !p.folk.contains(&slot),
+            Who::Rest => p.holds(slot) && !self.is_first(p, slot),
+            Who::Stranger => !p.holds(slot),
             _ => false,
         }
     }
     /// Is this hearth the first one, or in the group that is first?
     pub fn is_first(&self, p: &Pact, slot: u32) -> bool {
         match p.first.and_then(|f| p.who.get(f as usize)) {
-            Some(m) if m.group => self.pacts[m.slot as usize].folk.contains(&slot),
+            Some(m) if m.group => self.pacts[m.slot as usize].holds(slot),
             Some(m) => m.slot == slot,
             None => false,
         }
@@ -666,14 +697,15 @@ impl World {
             p.first = head.and_then(|h| p.who.iter().position(|m| (m.group, m.slot, m.id) == h)).map(|x| x as u32);
         }
         p.folk.clear();
+        p.members.0.clear();
         for m in &p.who {
             if m.group {
                 for &x in &self.pacts[m.slot as usize].folk {
-                    if self.hearths[x as usize].alive && !p.folk.contains(&x) {
+                    if self.hearths[x as usize].alive && p.members.add(x) {
                         p.folk.push(x);
                     }
                 }
-            } else if !p.folk.contains(&m.slot) {
+            } else if p.members.add(m.slot) {
                 p.folk.push(m.slot);
             }
         }
@@ -1018,7 +1050,7 @@ impl World {
         p.did += hours.max(0.0);
         // Averaged over about three years, as hours a year.
         for m in &mut p.who {
-            if !m.group && m.slot == x || m.group && self.pacts[m.slot as usize].folk.contains(&x) {
+            if !m.group && m.slot == x || m.group && self.pacts[m.slot as usize].holds(x) {
                 m.tally += hours / 3.0;
             }
         }
@@ -1127,11 +1159,11 @@ impl World {
                 }
             }
             Do::Give => {
+                // Who has more and who has less only changes once someone really gave something. (Working it out
+                // anew for each one who gives took most of the time in large groups.)
+                let lasts = matches!(r.whom, Who::Each | Who::Rest | Who::More | Who::Less);
+                let mut known: Option<Vec<u32>> = None;
                 for x in actors {
-                    let to: Vec<u32> = self.some_of(p, r.whom, doer, sufferer).into_iter().filter(|&y| y != x && alive(self, y)).collect();
-                    if to.is_empty() && r.whom != Who::Heap {
-                        continue;
-                    }
                     let h = &self.hearths[x as usize];
                     let store: f32 = (0..self.foods.len()).map(|f| h.food[f] * h.dear[f]).sum();
                     // How much is that, in their own hours?
@@ -1150,10 +1182,29 @@ impl World {
                     if v < 0.5 {
                         continue;
                     }
+                    let all = known.take().unwrap_or_else(|| self.some_of(p, r.whom, doer, sufferer).into_iter().filter(|&y| alive(self, y)).collect());
+                    let to: Vec<u32> = all.iter().copied().filter(|&y| y != x).collect();
+                    if lasts {
+                        known = Some(all);
+                    }
+                    if to.is_empty() && r.whom != Who::Heap {
+                        continue;
+                    }
+                    let h = &self.hearths[x as usize];
                     // Nothing gets there by itself.
                     let kg = (v.min(can) / store.max(0.1)).min(0.7) * h.food.iter().sum::<f32>();
-                    let way = if r.whom == Who::Heap { self.bring(x, p.sq, kg) } else { to.iter().map(|&y| self.bring(x, self.hearths[y as usize].sq, kg / to.len() as f32)).sum() };
-                    if way > self.hearths[x as usize].free.max(0.0) + 5.0 {
+                    let most = self.hearths[x as usize].free.max(0.0) + 5.0;
+                    let way = if r.whom == Who::Heap { self.bring(x, p.sq, kg) } else {
+                        let mut way = 0.0;
+                        for &y in &to {
+                            way += self.bring(x, self.hearths[y as usize].sq, kg / to.len() as f32);
+                            if way > most {
+                                break;
+                            }
+                        }
+                        way
+                    };
+                    if way > most {
                         p.kept[n][1] += 0.5;
                         continue;
                     }
@@ -1163,6 +1214,7 @@ impl World {
                         }
                         continue;
                     }
+                    known = None;
                     self.hearths[x as usize].free -= way;
                     let part = (v.min(can) / store.max(0.1)).min(0.7);
                     let mut got = vec![0.0; to.len()];
@@ -1413,7 +1465,7 @@ impl World {
     fn put_in(&mut self, p: &mut Pact, x: u32, hours: f32) {
         p.did += hours;
         for m in &mut p.who {
-            if !m.group && m.slot == x || m.group && self.pacts[m.slot as usize].folk.contains(&x) {
+            if !m.group && m.slot == x || m.group && self.pacts[m.slot as usize].holds(x) {
                 m.put += hours;
             }
         }
@@ -1570,6 +1622,7 @@ impl World {
         } else {
             p.folk.retain(|&y| y != x);
         }
+        p.note_members();
         p.first = head.and_then(|h| p.who.iter().position(|m| m.group == h.group && m.slot == h.slot && m.id == h.id)).map(|x| x as u32);
         let slot = self.slot_of_group(p.id);
         if group { self.pacts[x as usize].above.retain(|&q| q != slot) } else { self.hearths[x as usize].pacts.retain(|&q| q != slot) }
@@ -1947,7 +2000,7 @@ impl World {
             if same.is_empty() {
                 continue;
             }
-            let both: Vec<u32> = folk.iter().copied().filter(|x| p.folk.contains(x)).collect();
+            let both: Vec<u32> = folk.iter().copied().filter(|&x| p.holds(x)).collect();
             if both.len() < 2 {
                 continue;
             }
@@ -2203,6 +2256,7 @@ impl World {
         let p = &mut self.pacts[i as usize];
         p.who.push(m);
         p.folk.push(slot);
+        p.members.add(slot);
         self.hearths[slot as usize].pacts.push(i);
         self.log.now.joined += 1;
         self.came.1 += 1.0;
@@ -2443,7 +2497,7 @@ impl World {
             if q.alive && q.folk.len() >= 3 && j as u32 != i {
                 let km = self.land.km(p.sq as usize, q.sq as usize);
                 // They live near, or someone here knows someone there.
-                if (km < 20.0 || km < 150.0 && h.ties.iter().any(|t| q.folk.contains(&t.slot))) && apart(i, j as u32) {
+                if (km < 20.0 || km < 150.0 && h.ties.iter().any(|t| q.holds(t.slot))) && apart(i, j as u32) {
                     near.push(j as u32);
                 }
             }
@@ -2451,7 +2505,7 @@ impl World {
         if near.is_empty() {
             return;
         }
-        let with = |q: &Pact| -> Vec<u32> { let mut f = q.folk.clone(); f.extend(p.folk.iter().filter(|x| !q.folk.contains(x))); f };
+        let with = |q: &Pact| -> Vec<u32> { let mut f = q.folk.clone(); f.extend(p.folk.iter().filter(|&&x| !q.holds(x))); f };
         // Would it be good to come to one of these groups, or to one that these are in, just as it is?
         let mut best: (f32, u32) = (8.0, NOBODY);
         for _ in 0..4 {

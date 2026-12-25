@@ -30,6 +30,12 @@ cargo run --release -p lab -- many --seeds 1-12 --years 2000 --cores 6 --out wor
 - `worlds/summary.txt` always shows how high each world stands. `worlds/s1.json` and the like hold the histories for the page.
 - After a new version of the program, choose another `--out` folder. Old worlds are never carried on with new rules.
 
+**For round 1** (from 25 December 2026): the second half of the twenty worlds that count. Do not change the numbers, otherwise they cannot be counted.
+
+```bash
+cargo run --release -p lab -- many --seeds 1010-1019 --size 12 --years 600 --keep 100 --cores 6 --out round1
+```
+
 Many futures of one saved world:
 
 ```bash
