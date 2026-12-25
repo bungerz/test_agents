@@ -75,3 +75,26 @@ fn numbers_stay_numbers() {
         }
     }
 }
+
+#[test]
+fn whoever_uses_a_thing_finds_out_how_good_it_is() {
+    use nature::things::TASKS;
+    use people::mind::Way;
+    let mut w = people::world::World::new(5, 16, 12, people::world::Opts::default());
+    for _ in 0..80 * 4 { w.season(); }
+    // Somebody told them all that everything is three times as good as it is.
+    for q in &mut w.sq { for h in &mut q.homes { for k in &mut h.know { if let Way::Use(..) = k.way { k.v[0] *= 3.0; } } } }
+    for _ in 0..3 * 4 { w.season(); }
+    let mut off: Vec<f32> = vec![];
+    for h in w.homes() {
+        for k in &h.know {
+            let Way::Use(u, d) = k.way else { continue };
+            let u = u as usize;
+            if u < TASKS && h.best[u] == d && h.work[u] > 10.0 { off.push(k.v[0] / h.speed[u]); }
+        }
+    }
+    off.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    assert!(off.len() > 30, "only {} things in use", off.len());
+    let half = off[off.len() / 2];
+    assert!(half < 1.2, "after three years of using it they still take it for {half} times as good as it is");
+}

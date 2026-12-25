@@ -25,28 +25,28 @@ The second one takes a few seconds and must end with `scenes: passed`. If it doe
 **2. Grow.** One command for each world:
 
 ```bash
-./target/release/run grow --seed 1401 --years 1000 --dir worlds
+./target/release/run grow --seed 1501 --years 1000 --dir worlds
 ```
 
 It prints a line every 50 years and saves the world and its report every 100 years, so nothing is lost if the machine stops. To go on from a saved world:
 
 ```bash
-./target/release/run grow --load worlds/world-1401.bin --years 500 --dir worlds
+./target/release/run grow --load worlds/world-1501.bin --years 500 --dir worlds
 ```
 
 `--size` is the width of the map in squares of 10 km, `--bands` the number of groups of about ten people it starts with. Smaller maps are quicker: `--size 16 --bands 12` instead of the usual `--size 48 --bands 20`. A program uses all processors. If you grow several worlds at once, give each its share, for example `RAYON_NUM_THREADS=2` in front of the command.
 
-**3. Read.** The report is `worlds/world-1401.md`. It is written by the program in plain words. Read it from top to bottom, above all "What did not come".
+**3. Read.** The report is `worlds/world-1501.md`. It is written by the program in plain words. Read it from top to bottom, above all "What did not come".
 
 **4. Ask what mattered.** The report tells what happened, never why. To find out whether something was needed, take it away and compare:
 
 ```bash
-./target/release/run twins --load worlds/world-1401.bin --cut nothing --cut works --cut groups --cut large:20
+./target/release/run twins --load worlds/world-1501.bin --cut nothing --cut works --cut groups --cut large:20
 ```
 
 The same world is lived again several times, with and without it. Every line has lives of its own to compare with. **Always include `--cut nothing`**: it must say "no difference shown". If it says anything else, do not believe the other lines either.
 
-`--pairs` (usually 12) is how often this is done, `--years` (usually 24) how long each life lasts; the last half is what counts. **How long it takes**: on four processors about one minute for each million years lived by a person. Multiply: 2 x cuts x pairs x years x people. Four cuts in a world of 10,000 people: 2 x 4 x 12 x 24 x 10,000 = 23 million, so about 23 minutes. After each pair it says how far it is.
+`--pairs` (usually 12) is how often this is done, `--years` (usually 24) how long each life lasts; the last half is what counts. **How long it takes**: on four processors about one minute for each million years lived by a person. Multiply: 2 x cuts x pairs x years x people. Four cuts in a world of 10,000 people: 2 x 4 x 12 x 24 x 10,000 = 23 million, so about 23 minutes. After each pair it says how far it is. In a world of only a few thousand people take `--pairs 16`: with 8, a real cause was missed once.
 
 **How to read a line.** "MISSED" means that without it people are at least 2% worse off, in number or in toil and loss, and that luck alone would show this less often than once in 100 times. "No difference shown" does **not** mean "it does not matter". It means that a difference as large as the one in brackets would have been seen. With many cuts, now and then one of them is luck: whatever matters to you, ask a second time.
 

@@ -304,7 +304,12 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
         match k.way {
             Way::Prep(f, _) if ate >> f & 1 == 1 => { k.good = (k.good * 0.9 + 0.12).min(1.5); k.last = s.now; }
             // The thing they take in hand for it, not all that would do as well.
-            Way::Use(u, d) if h.best[u as usize] == d => { if (u as usize) < TASKS && work[u as usize] > 3.0 || u as usize >= TASKS { k.good = (k.good * 0.9 + 0.12).min(1.5); k.last = s.now; } }
+            // Whoever works with a thing for a season notices how good it really is, whatever they had heard of it.
+            Way::Use(u, d) if h.best[u as usize] == d => { if (u as usize) < TASKS && work[u as usize] > 3.0 || u as usize >= TASKS {
+                k.good = (k.good * 0.9 + 0.12).min(1.5);
+                k.last = s.now;
+                k.v[0] += 0.5 * (h.speed[u as usize] * l.between(0.9, 1.1) - k.v[0]);
+            } }
             _ => {}
         }
     }

@@ -26,7 +26,7 @@ pub fn planted(seed: u64) -> bool {
     while w.people() < 3000 && w.s.now < 700 * 4 { for _ in 0..4 { w.season(); } }
     println!("  world {seed} in year {}, {} people", w.s.now / 4, w.people());
     let cuts: Vec<String> = ["harm:0.2", "nothing:1", "nothing:2", "nothing:3", "nothing:4", "nothing:5", "awake"].iter().map(|x| x.to_string()).collect();
-    let v = crate::twins::run(&w.bytes(), &cuts, 8, 24);
+    let v = crate::twins::run(&w.bytes(), &cuts, 16, 24);
     for (c, x) in &v { println!("  {}", crate::twins::text(c, x)); }
     let awake = &v[v.len() - 1].1;
     println!("everybody thinks about everything anew each season, instead of only when something surprises them: {}", if awake.missed || awake.hindrance { "it makes a difference" } else { "no difference" });

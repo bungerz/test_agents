@@ -29,6 +29,7 @@ One way of learning for everything:
 
 - They see and feel some signs of a thing, a place or a person (hard, sharp, heavy; dry, by water; hungry, strong, has a full store).
 - They expect nothing until something surprises them. Then they look for what was different, and remember that. If nothing they can see was different from the last time, they do not blame any of it: it was chance, or something they cannot see.
+- Whoever works with a thing for a season notices how good it really is, to within a tenth. What they only heard about a thing can stay wrong for ever. (Added after round 2: before, nobody ever noticed.)
 - Two thoughts that keep belonging together can become one: a word of their own. It can be part of the next word.
 - A home can keep 160 things in mind. What was of no use for longest is forgotten.
 - They wish for what they are doing with trouble, and try things out when they have time. How curious and how bold somebody is, they are born with.
