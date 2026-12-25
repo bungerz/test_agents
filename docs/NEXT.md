@@ -1,6 +1,6 @@
 # Where the work stands, and what comes next
 
-Last changed on 25 December 2026, in step 4 of 5. Read this first, then PLAN.md (the phases and when each one ends) and DIARY.md. How to run worlds at home: AT_HOME.md. Where it could go in the long run, and why laws of nature should replace the list of facts: VISION.md.
+Last changed on 25 December 2026, in step 4 of 5. Read this first, then PLAN.md (the phases and when each one ends) and DIARY.md. How to run worlds at home: AT_HOME.md. Where it could go in the long run, and why laws of nature should replace the list of facts: VISION.md. The newest proposal, one mind that finds its own words: ONE_MIND.md.
 
 ## The goal and its rules
 
