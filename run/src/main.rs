@@ -15,7 +15,7 @@ grow    --seed 1 --years 1000 [--size 48] [--bands 20] [--dir worlds] [--load FI
 report  --load FILE                                                                  writes the report of a saved world
 twins   --load FILE --cut WHAT [--cut WHAT ...] [--pairs 12] [--years 24]             takes something away and compares
 exam    all | gatherers | mind | scenes | large | planted                            the checks with a known answer
-WHAT is one of: nothing, works, work:NAME, uses, use:NAME, act:NAME, fields, herds, things, swaps, groups, blame, large:HOMES, words, harm:0.1, say:PART-OF-A-SENTENCE";
+WHAT is one of: nothing, works, work:NAME, uses, use:NAME, act:NAME, fields, herds, things, swaps, marks, groups, blame, large:HOMES, words, harm:0.1, say:PART-OF-A-SENTENCE";
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();

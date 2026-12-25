@@ -28,6 +28,7 @@ pub fn apply(w: &mut World, what: &str) -> Result<(), String> {
         "herds" => c.herds = true,
         "things" => c.things = true,
         "swaps" => c.swaps = true,
+        "marks" => c.marks = true,
         "blame" => w.s.opts.blame = false,
         "groups" => { w.s.opts.says = false; w.s.groups.clear(); for h in w.sq.iter_mut().flat_map(|q| &mut q.homes) { h.social.of.clear(); h.social.says.clear(); } }
         "large" => { c.most = b.parse().map_err(|_| "large:NUMBER")?; let m = c.most; w.s.groups.retain(|_, g| g.homes <= m); }

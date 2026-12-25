@@ -92,6 +92,10 @@ pub struct Home {
     /// for each thing they learn about: what it looked like the last time
     pub lately: Vec<(u8, u64)>,
     pub deeds: Vec<Deed>,
+    /// marks that bring something to their mind; rows of marks on their things; how often they scratch such rows, by habit (0 to 1)
+    pub links: Vec<crate::marks::Link>,
+    pub rows: Vec<crate::marks::Row>,
+    pub marking: f32,
     pub plots: Vec<Plot>,
     /// of which plants they brought seeds home last season (one bit each)
     pub brought: u32,
@@ -165,7 +169,7 @@ impl Home {
     }
     /// How many things they have in mind.
     pub fn full(&self) -> usize {
-        self.know.len() + self.ideas.len() + self.social.size()
+        self.know.len() + self.ideas.len() + self.social.size() + self.links.len() / 4
     }
     /// What has not been of any use for longest goes first.
     pub fn forget(&mut self, now: i32) {

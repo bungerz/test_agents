@@ -1277,6 +1277,8 @@ impl<'a> Table<'a> {
         let left = x.left;
         x.n -= 1.0;
         h.items.retain(|x| x.n >= 0.5);
+        // The marks on it go with it.
+        if !h.items.iter().any(|x| x.d == d) { let (go, stay) = std::mem::take(&mut h.rows).into_iter().partition(|r| r.on == d); h.rows = stay; o.rows.extend::<Vec<_>>(go); }
         h.stale = true;
         o.add_item(d, 1.0);
         if let Some(x) = o.items.iter_mut().find(|x| x.d == d) { if x.n <= 1.0 { x.left = left; } }

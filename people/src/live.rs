@@ -295,6 +295,7 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
         if l.chance(0.15) { come_across(s, sq, h, &mut left, &mut l); }
         try_things(s, sq, h, &mut left, &mut l);
         if l.chance(0.3 * h.curious(s.now)) { try_food(s, sq, h, &mut l); }
+        crate::marks::season(s, sq, h, &mut left, &mut l);
     }
     tick(4, &mut tt);
     // How they prepare what they ate: that did good too.

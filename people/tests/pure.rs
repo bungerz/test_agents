@@ -1,9 +1,9 @@
 //! Checks on whoever writes this program: people's rules must not stand in it.
 
 const FILES: [&str; 2] = ["src", "../nature/src"];
-const NEVER: [&str; 30] = [
+const NEVER: &[&str] = &[
     "owner", "owns", "property", "leader", "ruler", "king", "chief", "tax", "tribute", "law", "crime", "court", "state", "country", "empire", "army", "soldier", "city", "money", "price", "market", "wage", "rent", "slave",
-    "heir", "inherit", "company", "science", "priest", "religion",
+    "heir", "inherit", "company", "science", "priest", "religion", "writing", "alphabet", "letter", "letters", "library",
 ];
 
 fn sources() -> Vec<(String, String)> {

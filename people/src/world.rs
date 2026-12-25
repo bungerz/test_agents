@@ -31,6 +31,8 @@ pub struct Cut {
     /// things are not given away; nothing is swapped
     pub things: bool,
     pub swaps: bool,
+    /// marks do not stay
+    pub marks: bool,
     /// no group has more homes than this (0: no limit)
     pub most: u32,
     /// for the test of the test: food is harder to get by this share, and nobody is told
@@ -45,6 +47,8 @@ pub struct Opts {
     /// how often a curious person with time tries something in a season, and how many thoughts come before a deed
     pub tries: f32,
     pub thoughts: usize,
+    /// can a mark bring something to their mind
+    pub marks: bool,
     /// how much a hunch counts where they are not sure
     pub wonder: f32,
     /// how likely a curious person notices that a plant stands thick where they live
@@ -63,7 +67,7 @@ pub struct Opts {
 }
 impl Default for Opts {
     fn default() -> Self {
-        Opts { ideas: true, words: true, tries: 2.0, thoughts: 12, wonder: 3.0, notice: 0.05, awake: false, social: true, mixed_up: 0, says: true, obey: false, blame: true, cut: Cut::default() }
+        Opts { ideas: true, words: true, tries: 2.0, thoughts: 12, wonder: 3.0, marks: true, notice: 0.05, awake: false, social: true, mixed_up: 0, says: true, obey: false, blame: true, cut: Cut::default() }
     }
 }
 
@@ -131,13 +135,16 @@ pub struct Log {
     pub tried: u32,
     pub worked: u32,
     pub better: u32,
+    /// rows of marks made, and things that came to mind from marks which those who saw them did not know
+    pub marked: u32,
+    pub read: u32,
     pub deals: Tally,
 }
 
 impl Log {
     pub fn add(&mut self, o: &Log) {
         self.born += o.born; self.died += o.died; self.food_hours += o.food_hours; self.kcal += o.kcal; self.field += o.field; self.fed += o.fed; self.moved += o.moved;
-        self.lives += o.lives; self.used += o.used; self.tried += o.tried; self.worked += o.worked; self.better += o.better; self.deals.add(&o.deals);
+        self.lives += o.lives; self.used += o.used; self.tried += o.tried; self.worked += o.worked; self.better += o.better; self.marked += o.marked; self.read += o.read; self.deals.add(&o.deals);
     }
 }
 
@@ -468,6 +475,7 @@ impl World {
                 for d in &o.ideas { if !h.ideas.iter().any(|e| e.of == d.of && e.sign == d.sign) && l.chance(0.93) { h.ideas.push(*d); } }
                 for t in 0..h.skill.len() { h.skill[t] = h.skill[t].max(o.skill[t] * 0.6); h.work[t] = h.work[t].max(o.work[t] * 0.5); }
                 for q in 0..4 { h.aim[q] = h.aim[q].max(o.aim[q]); }
+                if self.s.opts.marks { crate::marks::grew_up_with(&mut h, o, &mut l); }
                 h.social.learn_from(&o.social, &mut l);
                 // They grew up among these people.
                 if o.sq as usize == at { for g in &o.social.of { if !h.social.of.contains(g) { h.social.of.push(*g); } } }
@@ -553,6 +561,7 @@ fn square(s: &Shared, sq: &mut Square, i: usize) -> (f32, f32, Option<Home>) {
         for g in 0..h.game.len() { h.game[g] += o.game[g]; }
         for it in o.items { match h.items.iter_mut().find(|x| x.d == it.d) { Some(x) => { x.left = (x.left * x.n + it.left * it.n) / (x.n + it.n).max(0.01); x.n += it.n; } None => h.items.push(it) } }
         for b in o.herd { match h.herd.iter_mut().find(|x| x.kind == b.kind) { Some(x) => x.n += b.n, None => if h.herd.len() < 3 { h.herd.push(b) } } }
+        h.rows.extend(o.rows);
         h.stale = true;
     }
     sq.homes.retain(|h| !h.who.is_empty());
@@ -653,6 +662,7 @@ fn visit(s: &Shared, sq: &mut Square, i: usize, j: usize) {
         let (a, b) = (pick(&mut l), pick(&mut l));
         Some(if well(a) > well(b) { a } else { b })
     };
+    let mut read = 0;
     if let Some(o) = o {
         if !o.know.is_empty() {
             // What they see in use catches the eye.
@@ -661,7 +671,8 @@ fn visit(s: &Shared, sq: &mut Square, i: usize, j: usize) {
                 let k = o.know[l.below(o.know.len())];
                 if h.knows(&k.way).is_none() && best.map_or(true, |b| k.good > b.good) { best = Some(k); }
             }
-            if let Some(k) = best { copy(s, &mut h, o, k, 3, &mut l); }
+            if let Some(k) = best { copy(s, &mut h, o, k, 3, &mut l); crate::marks::shown_with(s, &mut h, o, &k, &mut l); }
+            if let Some(k) = crate::marks::ask(s, &h, o, &mut l) { copy(s, &mut h, o, k, 3, &mut l); crate::marks::shown_with(s, &mut h, o, &k, &mut l); }
             // Whose field of the same plant stands better, they work theirs the same way.
             for k in &o.know {
                 let Way::Field(p) = k.way else { continue };
@@ -676,9 +687,13 @@ fn visit(s: &Shared, sq: &mut Square, i: usize, j: usize) {
             let d = o.ideas[l.below(o.ideas.len())];
             if !h.ideas.iter().any(|e| e.of == d.of && e.sign == d.sign) { h.ideas.push(Idea { w: d.w * l.between(0.6, 1.1), n: 1, ..d }); }
         }
+        read = crate::marks::see(s, sq, &mut h, o, &mut l);
+        // Whoever lives better is worth copying in this too.
+        if well(o) > well(&h) { h.marking += 0.2 * (o.marking - h.marking); }
         h.social.learn_from(&o.social, &mut l);
         h.forget(now);
     }
+    sq.log.read += read;
     sq.homes[j] = h;
 }
 /// Shows how it is done, with what is needed for it.
