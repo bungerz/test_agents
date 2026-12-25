@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>The world from above</title>
+<meta name="claude:search" content="An isometric view of a simulated island where a few food gatherers grow into villages by themselves. Drag to move, zoom in, tap a home to see who lives there, and slide or play through the years. Looks like a small strategy or city-building game, with mountains, woods, huts, fields and herds.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--ink:light-dark(#1d2a22,#f1ead9);--soft:light-dark(#4b5a50,#b9b8a8);--card:light-dark(#fffdf6,#16211f);--line:light-dark(#d8d3bf,#31413c);--sea:light-dark(#7fb8c4,#0c1f2b);--fire:light-dark(#b8400e,#ffa04d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sea);color:var(--ink);font:16px/1.45 "Schibsted Grotesk",system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-4px}
+canvas:active{cursor:grabbing}
+header{position:fixed;left:20px;top:16px;pointer-events:none;max-width:min(420px,calc(100% - 100px))}
+h1{font-size:17px;line-height:1.2;margin:0;font-weight:600}
+#year{font-size:clamp(40px,7vw,64px);line-height:1;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#count{margin:4px 0 0;font-weight:500}
+#new{margin:6px 0 0;font-weight:700;color:light-dark(#5a1c02,#ffb35c)}
+.card{background:var(--card);border-radius:14px;box-shadow:0 2px 14px #0003}
+#side{position:fixed;right:16px;top:16px;width:290px;max-height:calc(100% - 130px);overflow:auto;padding:4px 16px}
+#side details+details{border-top:1px solid var(--line)}
+summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";margin-left:auto;font-size:20px;font-weight:500}
+details[open]>summary::after{content:"–"}
+#side p,#side ul{margin:0 0 12px;font-size:14px}
+#side ul{padding:0;list-style:none}
+#groups li{padding:0 0 10px 22px;position:relative}
+#groups i{position:absolute;left:0;top:3px;width:14px;height:14px;border-radius:4px}
+#groups q{display:block;color:var(--soft);quotes:none;margin-top:3px}
+#bar{position:fixed;left:16px;right:16px;bottom:16px;display:flex;gap:8px;align-items:center;padding:8px 12px}
+#bar label{flex:1;display:flex;align-items:center}
+#t{width:100%;height:44px;accent-color:var(--fire);margin:0}
+button{font:inherit;font-weight:700;min-width:44px;min-height:44px;border:0;border-radius:10px;background:light-dark(#ece6d2,#26352f);color:var(--ink);cursor:pointer}
+#play{background:var(--fire);color:light-dark(#fff,#1d1206);padding:0 16px}
+:focus-visible{outline:3px solid var(--fire);outline-offset:2px}
+#tip{position:fixed;padding:10px 14px;font-size:14px;max-width:260px;pointer-events:none;transform:translate(-50%,calc(-100% - 14px))}
+#tip b{display:block}
+[hidden]{display:none!important}
+#wait{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 20px;font-weight:600}
+@media(max-width:760px){#side{top:auto;bottom:86px;left:16px;right:16px;width:auto;max-height:46%}header{max-width:none;right:16px}#zoom{display:none}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;600;700;800&display=swap">
+</head><body>
+<canvas id="c" tabindex="0" aria-label="Map of the island. Arrow keys move, plus and minus zoom, Q and E turn."></canvas>
+<header><h1>The world from above</h1><div id="year"></div><p id="count"></p><p id="new"></p></header>
+<div id="wait" class="card" role="status">Loading the island…</div>
+<div id="side" class="card">
+<details id="dg"><summary>Who holds together</summary><p>A roof’s colour shows the largest group its home really does something with. Grey: a smaller group. Bark-brown: none.</p><ul id="groups"></ul></details>
+<details><summary>What today’s words fit</summary><p id="fits"></p><p>What counts as farming, law or money was written down before. The simulation itself never sees these words.</p></details>
+<details id="dn"><summary>What is real here, what is drawn</summary>
+<p><b>From the simulation:</b> the land, its heights and woods; every home, person, animal, group and field, and the 5 km square each is in; how large the homes are; the area of the fields; the hours put into walls and roads.</p>
+<p><b>Drawn by me:</b> where exactly things stand inside a square, how people walk about, all shapes and colours. Homes, people, animals and trees are shown far too large, and heights are stretched, or you would see nothing.</p>
+<p>This is one practice world (seed 1), looked at every 10 years. It isn’t one of the twenty that count.</p></details></div>
+<div id="bar" class="card"><button id="play">Play</button><label><input id="t" type="range" min="0" max="0" value="0" aria-label="Year"></label><button id="left" aria-label="Turn left">↺</button><button id="right" aria-label="Turn right">↻</button><span id="zoom"><button id="out" aria-label="Zoom out">–</button> <button id="in" aria-label="Zoom in">+</button></span></div>
+<div id="tip" class="card" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>{
+const $=i=>document.getElementById(i),T=THREE,S=10,N=12,still=matchMedia('(prefers-reduced-motion:reduce)');
+const stir=h=>{h=Math.imul(h^(h>>>16),0x85ebca6b);h=Math.imul(h^(h>>>13),0xc2b2ae35);return h^(h>>>16)},rnd=(a,b=0,c=0)=>(stir(stir(stir(a+0x9e3779b9|0)+b*7919|0)+c*104729|0)>>>0)/4294967296;
+const HUES=['#d1452b','#2f6fd0','#8a4bc4','#0f9a86','#e08a00','#d6428a'],BARK='#8a6a48';
+const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme:dark)').matches};
+async function start(){
+const D=await(await fetch('world.json')).json(),W=D.land.w,H=D.land.h,sq=D.land.sq,Y=D.years;
+const at=(x,y)=>x<0||y<0||x>=W||y>=H?null:sq[y*W+x];
+// ---- the shape of the land: heights between the middles of the squares run smoothly into each other
+const lift=s=>!s||!s[0]?-1.1:.35+Math.pow(s[1]/1000,.8)*3.1;
+const bump=(x,y)=>{const f=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,a=u*u*(3-2*u),b=v*v*(3-2*v);return(rnd(i,j,5)*(1-a)+rnd(i+1,j,5)*a)*(1-b)+(rnd(i,j+1,5)*(1-a)+rnd(i+1,j+1,5)*a)*b-.5};return f(x*.32,y*.32)+.5*f(x*.8+9,y*.8)};
+const mix=(x,y,f)=>{const u=x/S-.5,v=y/S-.5,i=Math.floor(u),j=Math.floor(v),a0=u-i,b0=v-j,a=a0*a0*(3-2*a0),b=b0*b0*(3-2*b0);return(f(at(i,j))*(1-a)+f(at(i+1,j))*a)*(1-b)+(f(at(i,j+1))*(1-a)+f(at(i+1,j+1))*a)*b};
+const ground=(x,y)=>{const h=mix(x,y,lift);return h+bump(x,y)*(.35+Math.max(0,h)*.42)};
+const R=new T.WebGLRenderer({canvas:$('c'),antialias:true});
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,-400,800);
+const sun=new T.DirectionalLight('#fff',2.6),sky=new T.HemisphereLight('#dcefff','#7a6a4a',1.5);
+sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun,sun.target,sky);
+{const k=N,g=new T.PlaneGeometry(W*S,H*S,W*k,H*k);g.rotateX(-Math.PI/2);g.translate(W*S/2,0,H*S/2);
+const p=g.attributes.position,col=new Float32Array(p.count*3),c=new T.Color(),to=new T.Color();
+for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),h=ground(x,z);p.setY(i,h);
+ const open=mix(x,z,s=>s&&s[0]?s[5]:.8),warm=mix(x,z,s=>s?s[2]:9),e=rnd(i)*.06;
+ c.set('#5f8a3c').lerp(to.set('#b9b45a'),Math.min(1,open*1.05));
+ if(h>3.4)c.lerp(to.set('#8d8778'),Math.min(1,(h-3.4)/1.6));
+ if(warm<1.5)c.lerp(to.set('#f4f6f3'),Math.min(1,(1.5-warm)/1.5+Math.max(0,h-5)*.3));
+ if(h<.22)c.lerp(to.set('#e4cf96'),Math.min(1,(.22-h)/.12));
+ if(h<-.15)c.lerp(to.set('#3f7f86'),Math.min(1,(-.15-h)/.6));
+ c.offsetHSL(0,0,e-.03);col.set([c.r,c.g,c.b],i*3)}
+g.setAttribute('color',new T.BufferAttribute(col,3));g.computeVertexNormals();
+const m=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true}));m.receiveShadow=true;m.castShadow=true;m.name='land';scene.add(m)}
+scene.add(new T.Mesh(new T.PlaneGeometry(1200,1200).rotateX(-Math.PI/2).translate(W*S/2,-1.25,H*S/2),new T.MeshLambertMaterial({color:'#3f7f86'})));
+const sea=new T.Mesh(new T.PlaneGeometry(1200,1200).rotateX(-Math.PI/2).translate(W*S/2,0,H*S/2),new T.MeshLambertMaterial({color:'#5aa6b8',transparent:true,opacity:.78}));scene.add(sea);
+// ---- rivers run to the lowest neighbour
+{const pts=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++){const s=at(x,y);if(!s[0]||s[4]<.3)continue;let b=null,l=s[1];for(const[a,c]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=at(x+a,y+c);if(n&&(n[0]?n[1]:-9)<l){l=n[0]?n[1]:-9;b=[a,c]}}if(!b)continue;
+ const w=.16+Math.sqrt(s[4])*.16,n=26,row=[];for(let i=0;i<=n;i++){const t=i/n,o=Math.sin(t*9+x)*.7*Math.sin(t*Math.PI),px=(x+.5+b[0]*t)*S+b[1]*o,pz=(y+.5+b[1]*t)*S+b[0]*o;row.push([px-b[1]*w,pz-b[0]*w,px+b[1]*w,pz+b[0]*w])}
+ for(let i=0;i<n;i++){const A=row[i],B=row[i+1],q=(u,v)=>[u,Math.max(.02,ground(u,v)+.09),v];pts.push(...q(A[0],A[1]),...q(A[2],A[3]),...q(B[0],B[1]),...q(A[2],A[3]),...q(B[2],B[3]),...q(B[0],B[1]))}}
+const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.computeVertexNormals();scene.add(new T.Mesh(g,new T.MeshLambertMaterial({color:'#4b9db4',side:T.DoubleSide})))}
+// ---- where things stand inside a square: homes keep their place as long as they live there
+const C=sq.map((s,i)=>{let best=null;const x0=(i%W)*S,z0=(i/W|0)*S;for(let k=0;k<40;k++){const x=x0+S*(.28+.44*rnd(i,k,1)),z=z0+S*(.28+.44*rnd(i,k,2)),h=ground(x,z),st=Math.abs(ground(x+1,z)-ground(x-1,z))+Math.abs(ground(x,z+1)-ground(x,z-1)),v=st*3+Math.abs(h-.8)*.25+(h<.25?9:0);if(!best||v<best[2])best=[x,z,v]}return best});
+const spot=(s,n)=>{const r=.52*Math.sqrt(n+.6),a=n*2.39996+s;return[C[s][0]+r*Math.cos(a),C[s][1]+r*Math.sin(a)]};
+const held={},where=new Map();
+for(const y of Y){const live=new Map(y.homes.map(h=>[h[0],h[1]]));for(const[id,w]of where)if(live.get(id)!==w[0]){held[w[0]][w[1]]=0;where.delete(id)}
+ for(const h of y.homes){let w=where.get(h[0]);if(!w){const l=held[h[1]]??=[];let n=0;while(l[n])n++;l[n]=1;where.set(h[0],w=[h[1],n])}h.slot=w[1]}
+ y.reach={};for(const h of y.homes)y.reach[h[1]]=Math.max(y.reach[h[1]]||0,.52*Math.sqrt(h.slot+1)+.5)}
+// ---- the pieces
+const join=(...g)=>{const p=[],n=[];for(const a of g){const b=a.toNonIndexed();p.push(...b.attributes.position.array);n.push(...b.attributes.normal.array)}const o=new T.BufferGeometry();o.setAttribute('position',new T.Float32BufferAttribute(p,3));o.setAttribute('normal',new T.Float32BufferAttribute(n,3));return o};
+const box=(w,h,d,x,y,z)=>new T.BoxGeometry(w,h,d).translate(x,y,z);
+const mat=o=>new T.MeshLambertMaterial(o),geo={
+ hut:new T.ConeGeometry(.5,.62,9).translate(0,.5,0),body:new T.CylinderGeometry(.36,.4,.34,9).translate(0,.13,0),
+ hall:new T.BoxGeometry(.62,.4,1).translate(0,.16,0),gable:(()=>{const s=new T.Shape([[-.44,0],[.44,0],[0,.46]].map(p=>new T.Vector2(...p)));return new T.ExtrudeGeometry(s,{depth:1.12,bevelEnabled:false}).translate(0,.34,-.56)})(),
+ halo:new T.CircleGeometry(.42,20).rotateX(-Math.PI/2),fire:new T.ConeGeometry(.07,.2,5).translate(0,.1,0),tile:new T.PlaneGeometry(.47,.47).rotateX(-Math.PI/2),
+ tree:new T.ConeGeometry(.3,.95,6).translate(0,.62,0),round:new T.IcosahedronGeometry(.3,0).translate(0,.5,0),
+ man:join(new T.CylinderGeometry(.028,.055,.15,6).translate(0,.085,0),new T.IcosahedronGeometry(.036,1).translate(0,.195,0)),beast:join(box(.075,.075,.16,0,.095,0),box(.05,.055,.06,0,.145,.1),...[[-.024,-.055],[.024,-.055],[-.024,.055],[.024,.055]].map(([x,z])=>box(.018,.06,.018,x,.03,z))),
+ post:new T.CylinderGeometry(.035,.045,1,5).translate(0,.4,0)};
+const many=(g,m,n,shade=true)=>{const x=new T.InstancedMesh(g,m,n);x.count=0;x.castShadow=shade;x.receiveShadow=true;x.frustumCulled=false;scene.add(x);return x};
+const top=f=>Math.max(1,...Y.map(f)),peak=top(y=>y.homes.length),folk=top(y=>y.homes.reduce((a,h)=>a+h[2],0)),herds=top(y=>y.homes.reduce((a,h)=>a+h[5].reduce((b,k)=>b+k[1],0),0));
+const glow=new T.MeshBasicMaterial({color:'#ff9b3d'});
+const huts=many(geo.hut,mat({color:'#fff'}),peak),bodies=many(geo.body,mat({color:'#b99a70'}),peak),halls=many(geo.hall,mat({color:'#a9865c'}),peak),gables=many(geo.gable,mat({color:'#fff'}),peak),fires=many(geo.fire,glow,peak,false),
+ men=many(geo.man,mat({color:'#fff'}),folk),beasts=many(geo.beast,mat({color:'#fff'}),herds),tiles=many(geo.tile,mat({color:'#fff',side:T.DoubleSide}),top(y=>y.fields.length*2+y.fields.reduce((a,f)=>a+f[2]/25,0))|0,false),posts=many(geo.post,mat({color:'#7b5d3d'}),W*H*90);
+const halos=many(geo.halo,new T.MeshBasicMaterial({color:'#ff8a2b',transparent:true,opacity:.2,blending:T.AdditiveBlending,depthWrite:false}),peak,false);
+const trees=[];sq.forEach((s,i)=>{if(!s[0])return;const n=Math.round((1-s[5])*120);for(let k=0;k<n;k++){const x=(i%W+rnd(i,k,11))*S,z=((i/W|0)+rnd(i,k,12))*S,h=ground(x,z);if(h>.25&&h<6.4)trees.push([x,h,z,i,.7+rnd(i,k,13)*.7,s[2]<6||h>2.2])}});
+const firs=many(geo.tree,mat({color:'#2f6140'}),trees.length),oaks=many(geo.round,mat({color:'#5d8a3a'}),trees.length);
+let roads=null;
+const M=new T.Matrix4(),Q=new T.Quaternion(),P=new T.Vector3(),Z=new T.Vector3(),UP=new T.Vector3(0,1,0),K=new T.Color();
+const put=(m,x,y,z,s,turn=0,c,sy=s,sz=s)=>{m.setMatrixAt(m.count,M.compose(P.set(x,y,z),Q.setFromAxisAngle(UP,turn),Z.set(s,sy,sz)));if(c)m.setColorAt(m.count,K.set(c));return m.count++};
+const crops={'wild barley':'#ead27c','einkorn':'#d9ac3f','flax':'#8fa8dc','':'#8f6f4d'},hide={'wild pig':'#6d5044','wild goat':'#d8cdb8','wild sheep':'#f6f2e6','wild ox':'#5a3827','wild horse':'#94683d'};
+const hue=new Map();let walk=[],pick=[],cur=0;
+const paint=()=>{hue.clear();const used=new Set();// a group keeps its colour while it is among the six largest
+ for(let i=0;i<=cur;i++){const ids=Y[i].groups.map(g=>g.id);for(const[k]of hue)if(!ids.includes(k))hue.delete(k);used.clear();hue.forEach(v=>used.add(v));for(const id of ids)if(!hue.has(id)){const c=HUES.find(c=>!used.has(c));hue.set(id,c);used.add(c)}}};
+function show(i){cur=i;const y=Y[i];paint();walk=[];pick=[];
+ for(const m of[huts,bodies,halls,gables,fires,halos,men,beasts,tiles,posts,firs,oaks])m.count=0;
+ for(const h of y.homes){const[x,z]=spot(h[1],h.slot),g=ground(x,z),c=hue.get(h[3])||(h[3]<0?BARK:'#a89f8f'),turn=rnd(h[0])*6.28;h.xyz=[x,g,z];
+  if(h[4]>40){const l=Math.min(1.25,.72+h[4]/500);put(halls,x,g,z,.62,turn,null,.62,.62*l);put(gables,x,g,z,.62,turn,c,.62,.62*l)}
+  else{const s=h[4]<1?.34:.42+Math.min(.22,h[4]/180);put(bodies,x,g,z,s);put(huts,x,g,z,s,turn,c)}
+  put(fires,x+.3*Math.cos(turn),g,z+.3*Math.sin(turn),1);put(halos,x+.3*Math.cos(turn),g+.12,z+.3*Math.sin(turn),1);pick.push(h);
+  for(let k=0;k<h[2];k++){const s=h[0]*31+k,a=rnd(s,3)*6.28,r=.3+.22*rnd(s,2),u=x+r*Math.cos(a),v=z+r*Math.sin(a);walk.push([x,z,s,put(men,u,ground(u,v),v,1,0,['#6b4a35','#a4552f','#d8c49a','#54606a'][(h[0]+k)%4])])}
+  let b=0;for(const[k,n]of h[5])for(let j=0;j<n;j++,b++){const a=rnd(h[0],b,3)*6.28,r=.28+.3*rnd(h[0],b,4),u=x+r*Math.cos(a),v=z+r*Math.sin(a);put(beasts,u,ground(u,v),v,k==='wild ox'||k==='wild horse'?1.6:k==='wildfowl'?.5:1,a*3,hide[k]||'#c9b28c')}}
+ // one tile of a field stands for 25 patches of a quarter hectare: 0.47 of our lengths is about 235 m
+ const n={},seen=new Set();for(const[s,k,c]of y.fields){for(let j=0;j<Math.max(1,Math.round(c/25));j++){let u,v,g;const from=Math.ceil((y.reach[s]||.5)/.5);for(let q=n[s]??=0;;q++){n[s]=q+1;let r=from,m=q;while(m>=8*r){m-=8*r;r++}if(r>14){u=null;break}const e=m/(2*r)|0,f=m%(2*r)-r;const[a,b]=[[f,-r],[r,f],[-f,r],[-r,-f]][e];u=C[s][0]+a*.5;v=C[s][1]+b*.5;g=ground(u,v);if(g>.2&&Math.floor(u/S)===s%W&&Math.floor(v/S)===(s/W|0))break}if(u===null||tiles.count>=tiles.instanceMatrix.count)break;
+   seen.add(Math.round(u*2)+','+Math.round(v*2));const dx=(ground(u+.24,v)-ground(u-.24,v))/.48,dz=(ground(u,v+.24)-ground(u,v-.24))/.48;const nrm=P.set(-dx,1,-dz).normalize();const q2=new T.Quaternion().setFromUnitVectors(UP,nrm);tiles.setMatrixAt(tiles.count,M.compose(new T.Vector3(u,g+.07,v),q2,Z.set(1,1,1)));tiles.setColorAt(tiles.count,K.set(crops[k]||'#a7bb58').offsetHSL(0,0,(rnd(s,j)-.5)*.07));tiles.count++}}
+ for(const t of trees){const r=(y.reach[t[3]]||0)+.3,far=Math.hypot(t[0]-C[t[3]][0],t[2]-C[t[3]][1]);if(far<r)continue;let hit=false;for(let a=-1;a<2&&!hit;a++)for(let b=-1;b<2;b++)if(seen.has((Math.round(t[0]*2)+a)+','+(Math.round(t[2]*2)+b))){hit=true;break}if(!hit)put(t[5]?firs:oaks,t[0],t[1],t[2],t[4],t[4]*9)}
+ // walls: the more hours went into them, the higher and the more closed
+ const way=[],W0=Object.fromEntries(y.works.map(w=>[w[0],w]));for(const[s,w,r]of y.works){if(w>800&&y.reach[s]){const R0=y.reach[s]+.12,full=2*Math.PI*R0/.16,k=Math.min(1,w/(full*90));for(let a=0;a<Math.min(90,full);a++){const t=a/Math.min(90,full);if(t>k)break;const u=C[s][0]+R0*Math.cos(t*6.283),v=C[s][1]+R0*Math.sin(t*6.283);if(posts.count<posts.instanceMatrix.count)put(posts,u,ground(u,v),v,1.5,0,null,.3+Math.min(.45,w/90000))}}
+  if(r>1500)for(const d of[1,W]){const o=W0[s+d];if(!o||o[2]<1500||(d===1&&(s+1)%W===0))continue;const b=.05+Math.min(.12,Math.sqrt(Math.min(r,o[2]))/1800),A=C[s],B=C[s+d],n=40,L=Math.hypot(B[0]-A[0],B[1]-A[1]),px=-(B[1]-A[1])/L*b,pz=(B[0]-A[0])/L*b;let last=null;for(let j=0;j<=n;j++){const t=j/n,o2=Math.sin(t*7+s)*.5*Math.sin(t*Math.PI),x=A[0]+(B[0]-A[0])*t+px/b*o2,z=A[1]+(B[1]-A[1])*t+pz/b*o2,q=(u,v)=>[u,Math.max(.12,ground(u,v)+.08),v],e=[...q(x-px,z-pz)],f=[...q(x+px,z+pz)];if(last)way.push(...last[0],...last[1],...e,...last[1],...f,...e);last=[e,f]}}}
+ if(roads){scene.remove(roads);roads.geometry.dispose()}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(way,3));g.computeVertexNormals();roads=new T.Mesh(g,mat({color:'#d9bf8e',side:T.DoubleSide}));roads.receiveShadow=true;scene.add(roads);
+ for(const m of[huts,bodies,halls,gables,fires,halos,men,beasts,tiles,posts,firs,oaks]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
+ $('year').textContent='Year '+y.year;const F=n=>n.toLocaleString('en');$('count').textContent=`${F(y.people)} people in ${F(y.homes.length)} homes`;
+ const before=new Set(Y.slice(0,i).flatMap(o=>o.names)),fresh=y.names.filter(n=>!before.has(n));$('new').textContent=i&&fresh.length?'New: '+fresh.join(', '):'';
+ $('fits').textContent=y.names.join(', ')+'.';
+ $('groups').replaceChildren(...y.groups.map(g=>{const l=document.createElement('li'),b=document.createElement('i'),q=document.createElement('q');b.style.background=hue.get(g.id);q.textContent='“'+g.words[0]+'”'+(g.words.length>1?` and ${g.words.length-1} more`:'');l.append(b,`${F(g.homes)} homes, together since year ${g.since}. They say:`,q);return l}));
+ if(!y.groups.length)$('groups').textContent='Nobody yet.';
+ $('t').value=i;$('t').setAttribute('aria-valuetext','Year '+y.year);$('tip').hidden=true;dirty=true}
+// ---- looking around
+const view={x:W*S*.5,z:H*S*.5,size:64,turn:Math.PI/4};let dirty=true;
+function aim(){const w=innerWidth,h=innerHeight,a=w/h,s=view.size,o=w>760?s*a*.24*Math.min(1,1200/w):0;cam.left=-s*a+o;cam.right=s*a+o;cam.top=s;cam.bottom=-s;if(a<1){cam.left=-s*.8;cam.right=s*.8;cam.top=s*.8/a;cam.bottom=-s*.8/a}
+ const y=view.size<25?Math.max(0,ground(view.x,view.z)):1,t=view.turn;cam.position.set(view.x+100*Math.cos(t),y+82,view.z+100*Math.sin(t));cam.lookAt(view.x,y,view.z);cam.updateProjectionMatrix();
+ const d=Math.min(75,view.size*1.7);sun.position.set(view.x-60,y+75,view.z+25);sun.target.position.set(view.x,y,view.z);Object.assign(sun.shadow.camera,{left:-d,right:d,top:d,bottom:-d,near:1,far:260});sun.shadow.camera.updateProjectionMatrix();dirty=true}
+function size(){R.setPixelRatio(Math.min(2,devicePixelRatio));R.setSize(innerWidth,innerHeight,false);aim()}
+function light(){const d=dark();scene.background=new T.Color(d?'#0c1f2b':'#7fb8c4');sea.material.color.set(d?'#1d4c63':'#5aa6b8');sun.color.set(d?'#9db8e8':'#fff3d6');sun.intensity=d?1.1:2.6;sky.color.set(d?'#5b78a8':'#dcefff');sky.groundColor.set(d?'#1b2436':'#7a6a4a');sky.intensity=d?.95:1.5;glow.color.set(d?'#ffb14a':'#f0762b');halos.visible=d;dirty=true}
+const move=(dx,dy)=>{const k=2*(innerWidth<innerHeight?view.size*.8/innerWidth:view.size/innerHeight),c=Math.cos(view.turn),s=Math.sin(view.turn),u=dx*k,v=dy*k*1.58;view.x=Math.min(W*S,Math.max(0,view.x+(-s)*-u*-1+-c*v));view.z=Math.min(H*S,Math.max(0,view.z+c*-u+-s*v));aim()};
+const zoom=f=>{view.size=Math.min(80,Math.max(3,view.size*f));aim()};
+const el=$('c'),down=new Map();let gap=0,moved=0;
+el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);down.set(e.pointerId,[e.clientX,e.clientY]);moved=0;gap=0;$('tip').hidden=true});
+el.addEventListener('pointermove',e=>{const p=down.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];down.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy);
+ if(down.size>1){const[a,b]=[...down.values()],g=Math.hypot(a[0]-b[0],a[1]-b[1]);if(gap)zoom(gap/g);gap=g}else move(dx,dy)});
+const up=e=>{if(!down.delete(e.pointerId))return;gap=0;if(moved<6&&e.type==='pointerup')tell(e.clientX,e.clientY)};
+el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+el.addEventListener('wheel',e=>{e.preventDefault();$('tip').hidden=true;zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*.004))},{passive:false});
+el.addEventListener('keydown',e=>{const k={ArrowLeft:()=>move(60,0),ArrowRight:()=>move(-60,0),ArrowUp:()=>move(0,60),ArrowDown:()=>move(0,-60),'+':()=>zoom(.8),'=':()=>zoom(.8),'-':()=>zoom(1.25),q:()=>turn(-1),e:()=>turn(1)}[e.key];if(k){e.preventDefault();k()}});
+const turn=d=>{view.turn+=d*Math.PI/4;$('tip').hidden=true;aim()};
+$('left').onclick=()=>turn(-1);$('right').onclick=()=>turn(1);$('in').onclick=()=>zoom(.7);$('out').onclick=()=>zoom(1.4);
+function tell(px,py){const v=new T.Vector3();let b=null;for(const h of pick){v.set(h.xyz[0],h.xyz[1]+.25,h.xyz[2]).project(cam);const d=Math.hypot((v.x+1)/2*innerWidth-px,(1-v.y)/2*innerHeight-py);if(d<26&&(!b||d<b[0]))b=[d,h]}if(!b)return;const h=b[1],y=Y[cur],n=y.homes.filter(o=>o[1]===h[1]).length,g=y.homes.filter(o=>o[3]===h[3]).length,t=$('tip'),B=document.createElement('b');
+ B.textContent=h[2]===1?'One person lives here':h[2]+' people live here';const beasts=h[5].map(k=>k[1]+' '+k[0].replace('wild ','')+(k[1]>1&&!/sheep|fowl/.test(k[0])?k[0]==='wild ox'?'en':'s':'')).join(', ');
+ t.replaceChildren(B,[h[4]?`Largest room: about ${h[4]} m³.`:'No closed room.',beasts?`Animals: ${beasts}.`:'No animals.',h[3]<0?'They act with nobody else.':g>1?`They act together with ${(g-1).toLocaleString('en')} other home${g>2?'s':''}.`:'The rest of their group is far away.',n>1?`${n-1} other home${n>2?'s':''} in this square.`:'Alone in this square.'].join(' '));
+ t.hidden=false;t.style.left=Math.min(innerWidth-140,Math.max(140,px))+'px';t.style.top=Math.max(150,py)+'px'}
+let play=null;const stop=()=>{clearInterval(play);play=null;$('play').textContent='Play'};
+$('play').onclick=()=>{if(play)return stop();if(cur===Y.length-1)show(0);$('play').textContent='Pause';play=setInterval(()=>{if(cur>=Y.length-1)return stop();show(cur+1)},1500)};
+$('t').max=Y.length-1;$('t').oninput=e=>{stop();show(+e.target.value)};
+// ---- people walk about near home, a third of them moved on each frame
+let f=0;function frame(ms){requestAnimationFrame(frame);const near=view.size<30&&!still.matches;if(near){f++;for(let i=f%3;i<walk.length;i+=3){const w=walk[i],s=w[2],t=ms/1000*(.12+rnd(s)*.1)+rnd(s,1)*50,r=.3+.26*Math.abs(Math.sin(t*.7+rnd(s,2)*6)),a=rnd(s,3)*6.28+Math.sin(t)*1.6,x=w[0]+r*Math.cos(a),z=w[1]+r*Math.sin(a);men.setMatrixAt(w[3],M.makeTranslation(x,ground(x,z),z))}men.instanceMatrix.needsUpdate=true;dirty=true}
+ if(dirty){dirty=false;R.render(scene,cam)}}
+addEventListener('resize',size);matchMedia('(prefers-color-scheme:dark)').addEventListener('change',light);const mo=new MutationObserver(light);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+if(innerWidth>760)$('dg').open=true;
+light();size();show(Y.length-1);$('wait').hidden=true;window.look=(x,z,s,i)=>{if(i!=null)show(i);Object.assign(view,{x,z,size:s});aim()};window.centre=s=>C[s];requestAnimationFrame(frame)}
+start().catch(e=>{$('wait').textContent='The island could not be loaded: '+e.message});
+}</script></body></html>

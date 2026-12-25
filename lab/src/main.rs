@@ -1,6 +1,7 @@
 mod kept;
 mod many;
 mod remove;
+mod see;
 
 use trials::plan::*;
 use trials::stairs::*;
@@ -52,6 +53,7 @@ fn main() {
         "climb" => many::climb(),
         "remove" => remove::remove(),
         "without" => remove::without(),
+        "see" => see::see(),
         "bodies" => bodies(),
         "same" => same(),
         "reach" => reach(),

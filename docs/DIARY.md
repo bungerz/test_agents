@@ -291,3 +291,7 @@ New worlds with all of this are growing from year 0.
 | 4 | 15 | 17 | 17 | 6,200 |
 
 Two were still climbing slowly. World 4 had been at 14 to 17 since year 300, and world 2 fell from 17 to 13 around year 475 and came back.
+
+**The rules stand still from here on** (`974eda8`). At 07:09 UTC the twenty worlds that count began (seeds 1000 to 1019).
+
+**A view from above.** The user asked how this would look as a game. `page/iso` draws one practice world (seed 1) in isometric view, every ten years, from what `lab see` reads. Every home, person, animal, group and field is from the world, and so is the 5 km square it stands in. Where things stand inside a square is drawn by me, and the page says so.
