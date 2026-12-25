@@ -98,7 +98,7 @@ What the review did not question: how high worlds climb in things made with thin
 
 ## Could it be a great game?
 
-**Yes, in time, and of a kind I don't know.** In the games I know, designers write what can exist: trades, religions, governments. Here nobody has.
+**Yes, in time, and of a kind I don't know.** In the games I know, designers write what can exist: trades, religions, governments. Here the aim is that nobody does. The review shows we are not quite there yet.
 
 - **You are a person, not a god.** You go through the same door as everyone: make, show, tell, promise. You can't give orders unless people have agreed to follow you.
 - **Your idea can outlive you.** You show a family a new joint. 300 years later it holds up a mill, and you can follow the whole line.
