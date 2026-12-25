@@ -182,6 +182,8 @@ pub struct Pact {
     pub most: u32,
     /// how well members do, compared with others near: hours a year
     pub good: f32,
+    /// hours that were given, worked, watched, taught or fought because it had been agreed on, over about the last year (only written down)
+    pub did: f32,
 }
 
 pub const MOST_RULES: usize = 12;
@@ -680,6 +682,7 @@ impl World {
             m.put *= 0.96;
         }
         p.came_in *= 1.0 - 1.0 / 12.0;
+        p.did *= 1.0 - 1.0 / 12.0;
         p.goods.retain(|g| g.1 > 0.05);
         p.most = p.most.max(p.folk.len() as u32);
         // Nobody can keep hundreds of others in mind one by one: who gave, who did not. Marks help.
@@ -848,6 +851,18 @@ impl World {
             }
         }
     }
+    /// For tests: all groups made of groups end. How many were there?
+    pub fn disband_over(&mut self) -> u32 {
+        let mut n = 0;
+        for i in 0..self.pacts.len() as u32 {
+            if self.pacts[i as usize].alive && self.pacts[i as usize].who.iter().any(|m| m.group) {
+                self.pacts[i as usize].alive = false;
+                self.forget_group(i);
+                n += 1;
+            }
+        }
+        n
+    }
     pub fn sworn_to(&self, slot: u32) -> usize {
         self.sworn(slot, NOBODY, true).len()
     }
@@ -1000,6 +1015,7 @@ impl World {
         cost < follows + 0.1 * worth
     }
     fn tally(&mut self, p: &mut Pact, x: u32, hours: f32) {
+        p.did += hours.max(0.0);
         // Averaged over about three years, as hours a year.
         for m in &mut p.who {
             if !m.group && m.slot == x || m.group && self.pacts[m.slot as usize].folk.contains(&x) {
@@ -1199,6 +1215,7 @@ impl World {
                     self.tally(p, x, -cost);
                     if r.act == Do::Watch {
                         p.watch += q;
+                        p.did += q;
                     } else if r.act == Do::Make {
                         p.making += q;
                         self.put_in(p, x, q);
@@ -1244,6 +1261,7 @@ impl World {
                     won = r.0;
                 }
                 p.kept[n][if won { 0 } else { 1 }] += 1.0;
+                p.did += goes.iter().map(|&x| 4.0 + 0.5 * self.way_to(x, there)).sum::<f32>();
                 if !won || !alive(self, doer) {
                     return;
                 }
@@ -1320,6 +1338,7 @@ impl World {
                         continue;
                     }
                     self.hearths[x as usize].free -= way;
+                    p.did += way;
                     let h = std::mem::take(&mut self.hearths[x as usize]);
                     let mut o = std::mem::take(&mut self.hearths[y as usize]);
                     self.look_and_copy(&mut o, &h, None, l, 2.0);
@@ -1392,6 +1411,7 @@ impl World {
     }
     /// What someone put into the heap is remembered.
     fn put_in(&mut self, p: &mut Pact, x: u32, hours: f32) {
+        p.did += hours;
         for m in &mut p.who {
             if !m.group && m.slot == x || m.group && self.pacts[m.slot as usize].folk.contains(&x) {
                 m.put += hours;
@@ -1713,7 +1733,7 @@ impl World {
         }
         let kept = |i: usize| t[i.min(MOST_RULES)];
         // Saying the same twice over does not help twice.
-        let (mut leave, mut come, mut watch, mut teach, mut obey) = (0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
+        let (mut leave, mut come, mut watch, mut teach, mut obey, mut hush) = (0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
         // Every sentence is one more thing to keep in mind.
         v -= 2.0 * rules.len() as f32;
         let leaves = rules.iter().any(|r| r.act == Do::Leave);
@@ -1810,19 +1830,20 @@ impl World {
                     // What I give, what the others give, and who gets it.
                     let lacking = r.when == When::Lacking;
                     if matches!(r.when, When::Comes | When::Dies) {
-                        // Once for whoever comes, once in a lifetime for what is left.
-                        let much = one(c.others_food, 0.0) * if r.when == When::Comes && r.who == Who::Sufferer { brought } else { 1.0 };
+                        // How often does that happen? As often as they have seen it around them.
+                        let new = !c.known;
+                        let comes = self.often[1] * (c.n / 10.0).min(2.0);
+                        let much = one(if new { store } else { c.others_food }, 0.0) * if r.when == When::Comes && r.who == Who::Sufferer { brought } else { 1.0 };
                         if let (When::Comes, Who::Sufferer, Much::Part(k)) = (r.when, r.who, r.much) {
                             brought *= 1.0 - 1.0 / (k as f32).max(1.0);
                         }
-                        let new = !c.known;
                         v += if r.when == When::Dies {
-                            // Once in some 25 years a home comes to its end. What they leave to those they are fond of is not lost to them.
+                            // What they leave to those they are fond of is not lost to them.
                             let k = match r.much { Much::Part(k) => k as f32, _ => 3.0 };
-                            0.04 / k * (match r.whom { Who::First => c.n * c.others_food * me(Who::First), Who::Heap | Who::Each => c.others_food, Who::Dear => c.others_food * c.kin / 3.0, _ => 0.0 } + if r.whom == Who::Dear { 0.5 } else { -0.5 } * store)
+                            self.often[0] / k * (match r.whom { Who::First => c.n * c.others_food * me(Who::First), Who::Heap | Who::Each => c.others_food, Who::Dear => c.others_food * c.kin / 3.0, _ => 0.0 } + if r.whom == Who::Dear { 0.5 } else { -0.5 } * store)
                         } else if r.who == Who::Sufferer {
-                            if new { -0.3 * much } else { 0.05 * c.n.min(20.0) * much * match r.whom { Who::First => me(Who::First), Who::Rest => me(Who::Rest) / c.n, _ => 1.0 / c.n } }
-                        } else if new { 0.3 * much * others(r.who).min(10.0) } else { -me(r.who) * 0.05 * c.n.min(20.0) * much };
+                            if new { -0.3 * much } else { comes * much * match r.whom { Who::First => me(Who::First), Who::Rest => me(Who::Rest) / c.n, _ => 1.0 / c.n } }
+                        } else if new { 0.3 * much * others(r.who).min(10.0) } else { -me(r.who) * comes * much };
                         continue;
                     }
                     // A thing they have no use for and cannot pass on is worth little to them.
@@ -1900,7 +1921,7 @@ impl World {
                     let swaps = 1.0 + (h.got_for / h.by_work.max(200.0)).min(200.0) / 60.0;
                     v += times * (0.8 * swaps * (c.n.min(30.0) / 30.0).sqrt() * if r.whom == Who::Stranger { 1.3 } else { 1.0 } / (1.0 + times / 6.0) - 3.0 * hours);
                 }
-                Do::Hush => v += 0.05 * (h.got_for / h.by_work.max(200.0)).min(400.0) - 1.0,
+                Do::Hush => hush = hush.max(0.05 * (h.got_for / h.by_work.max(200.0)).min(400.0) - 1.0),
                 Do::Name => v -= 1.0,
                 // Only worth it when talking things through with everyone takes too long.
                 Do::Obey if r.whom == Who::Each => obey = obey.max((c.n - 12.0).clamp(-10.0, 30.0) * 0.4),
@@ -1910,7 +1931,7 @@ impl World {
         if work > 0.0 {
             v += self.good_of_work(h, work);
         }
-        v + leave + come + watch + teach + obey
+        v + leave + come + watch + teach + obey + hush
     }
     /// What it would add to what they already have. Whoever is already stood by by the same people gains nothing from hearing it
     /// said once more. `over`: only bother if it could be worth more than this.
@@ -2184,6 +2205,7 @@ impl World {
         p.folk.push(slot);
         self.hearths[slot as usize].pacts.push(i);
         self.log.now.joined += 1;
+        self.came.1 += 1.0;
         self.hear(slot, i);
         self.at_the_door(i, slot, When::Comes);
     }

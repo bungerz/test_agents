@@ -51,6 +51,7 @@ fn main() {
         "many" => many::many(),
         "climb" => many::climb(),
         "remove" => remove::remove(),
+        "without" => remove::without(),
         "bodies" => bodies(),
         "same" => same(),
         "reach" => reach(),
@@ -780,6 +781,11 @@ fn lives() {
                 }
             }
             println!("      now: {}", p.text());
+            // What each home put into the common store and common work, over about the last year; and how each sentence is lived by.
+            println!("      acts as one: {}, {:.0} hours a year for each home; each home put in {:.0} hours in a year; hours of common work waiting {:.0}; {:.0} kg of food in the common store", watch::acts(&w, p), p.did / p.folk.len().max(1) as f32, 0.48 * p.who.iter().map(|m| m.put).sum::<f32>() / p.folk.len().max(1) as f32, p.hours, p.food.iter().sum::<f32>());
+            for (r, k) in p.rules.iter().zip(&p.kept) {
+                println!("        kept {:>6.0} broken {:>6.0}  {}", k[0], k[1], r.say());
+            }
         }
     }
 }

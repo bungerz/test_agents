@@ -620,7 +620,7 @@ impl World {
                     // Once there, they talk to more than one.
                     for _ in 0..2 {
                         let o = self.here[j][l.below(self.here[j].len())];
-                        if self.hearths[o as usize].alive {
+                        if o != slot && self.hearths[o as usize].alive {
                             self.meet_with(slot, o, None, &mut l);
                         }
                     }
@@ -780,6 +780,10 @@ impl World {
         (if settled { Power { beasts, fire: self.fuel_hours(h).0, ..place.power } } else { Power::default() }, settled)
     }
     pub(crate) fn meet_with(&mut self, slot: u32, other: u32, aim: Option<DesignId>, l: &mut Luck) {
+        debug_assert!(slot != other);
+        if slot == other {
+            return;
+        }
         let month = self.month;
         let mut h = std::mem::take(&mut self.hearths[slot as usize]);
         let mut o = std::mem::take(&mut self.hearths[other as usize]);

@@ -29,6 +29,9 @@ enum Part {
     Swap,
     /// marks that stand for a thought
     Marks,
+    /// groups made of groups; or every group there is
+    Over,
+    Groups,
 }
 
 fn part(s: &str) -> Part {
@@ -40,7 +43,9 @@ fn part(s: &str) -> Part {
         "rule" => Part::Rule(at(1), at(2)),
         "swap" => Part::Swap,
         "marks" => Part::Marks,
-        _ => panic!("say fact:NAME, way:ACT[:KIND OF STUFF], rule:ACT[:WHOM], swap or marks, not {s}"),
+        "over" => Part::Over,
+        "groups" => Part::Groups,
+        _ => panic!("say fact:NAME, way:ACT[:KIND OF STUFF], rule:ACT[:WHOM], swap, marks, over or groups, not {s}"),
     }
 }
 
@@ -90,6 +95,11 @@ fn wipe(w: &mut World, x: &Part) -> u32 {
             }
         }
         Part::Swap => w.knobs.deals = false,
+        Part::Over => n += w.disband_over(),
+        Part::Groups => {
+            n += w.pacts.iter().filter(|p| p.alive).count() as u32;
+            w.disband();
+        }
         Part::Marks => {
             for p in w.people.iter_mut().filter(|p| p.alive && p.hand != 0) {
                 p.hand = 0;
@@ -116,6 +126,8 @@ fn share(w: &World, x: &Part) -> f32 {
             s.len() as f32 / all
         }
         Part::Swap => 1.0,
+        Part::Over => some(&|h| h.pacts.iter().any(|&g| !w.pacts[g as usize].above.is_empty())),
+        Part::Groups => some(&|h| !h.pacts.is_empty()),
         Part::Marks => some(&|h| h.hand != 0),
     }
 }
@@ -237,4 +249,57 @@ pub fn remove() {
     // The marks were written down before any of this was run.
     let shown = 2 * x >= n && 4 * y <= x && 4 * z <= x && (u as f32) >= 0.7 * x as f32;
     println!("{}", if shown { "shown for this history: A made B possible" } else if 2 * x < n { "not shown: B comes too seldom even as it was" } else if 4 * y > x { "not shown: B comes without A too" } else if 4 * z > x { "not shown: enough people are all it takes" } else { "not shown: wiping out anything at all stops B" });
+}
+
+/// Does life get worse without A? The same moment grows on as it was, and with A wiped out wherever it comes up.
+/// `lab without --load FILE --cut over --futures 6 --years 20`
+pub fn without() {
+    const SAID: [&str; 11] = ["people", "born for 1,000 a year", "died", "of hunger", "killed", "homes that eat too little %", "hours lost to others, each home", "ways", "storeys (tall)", "energy", "food in store (months)"];
+    let file = word("--load").expect("--load FILE");
+    let a = word("--cut").expect("--cut A");
+    let (n, years) = (arg("--futures", 6.0) as usize, arg("--years", 20.0) as i32);
+    let cores = arg("--cores", 4.0) as usize;
+    let one = |i: usize, cut: Option<&Part>| -> [f32; 11] {
+        let mut w = World::load(&file).unwrap();
+        w.salt = 7000 + i as u64;
+        let from = w.log.years.len();
+        let mut lean = 0.0;
+        for _ in 0..12 * years {
+            if let Some(c) = cut {
+                wipe(&mut w, c);
+            }
+            w.step();
+            lean += w.alive().filter(|h| h.fed < 0.95).count() as f32 / w.alive().count().max(1) as f32;
+        }
+        let h = watch::height(&mut w);
+        let y = &w.log.years[from..];
+        let sum = |f: &dyn Fn(&world::log::Year) -> f32| y.iter().map(f).sum::<f32>();
+        let (folk, homes) = (sum(&|y| y.people as f32).max(1.0) / 1000.0, sum(&|y| y.hearths as f32).max(1.0));
+        let store = w.alive().map(|h| h.months_of_food()).sum::<f32>() / w.alive().count().max(1) as f32;
+        [h.people as f32, sum(&|y| y.born as f32) / folk, sum(&|y| y.died as f32) / folk, sum(&|y| y.starved as f32) / folk, sum(&|y| y.killed as f32) / folk, 100.0 * lean / (12 * years) as f32, sum(&|y| y.taken_hours + y.raid_hours) / homes, h.ways as f32, h.tall as f32, h.energy, store]
+    };
+    let cut = part(&a);
+    let next = AtomicUsize::new(0);
+    let out: Mutex<Vec<(usize, [f32; 11])>> = Mutex::new(vec![]);
+    std::thread::scope(|x| {
+        for _ in 0..cores.clamp(1, 2 * n) {
+            std::thread::Builder::new().stack_size(256 << 20).spawn_scoped(x, || loop {
+                let i = next.fetch_add(1, Ordering::Relaxed);
+                if i >= 2 * n {
+                    break;
+                }
+                let e = one(i / 2, if i % 2 == 1 { Some(&cut) } else { None });
+                out.lock().unwrap().push((i, e));
+            }).unwrap();
+        }
+    });
+    let mut v = out.into_inner().unwrap();
+    v.sort_by_key(|x| x.0);
+    println!("{file}, {n} futures of {years} years each way. The last column: in how many pairs with the same luck was it higher as it was?");
+    println!("  {:<34}{:>12}{:>16}", "", "as it was", format!("without {a}"));
+    for (k, name) in SAID.iter().enumerate() {
+        let of = |w: usize| v.iter().filter(|x| x.0 % 2 == w).map(|x| x.1[k]).collect::<Vec<f32>>();
+        let (p, q) = (of(0), of(1));
+        println!("  {name:<34}{:>12.1}{:>16.1}{:>8} of {n}", p.iter().sum::<f32>() / n as f32, q.iter().sum::<f32>() / n as f32, p.iter().zip(&q).filter(|(a, b)| a > b).count());
+    }
 }

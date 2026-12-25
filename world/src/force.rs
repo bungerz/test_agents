@@ -652,6 +652,9 @@ impl World {
             if let Some(k) = self.pacts[g as usize].kept.get_mut(r) {
                 k[!goes as usize] += 1.0;
             }
+            if goes {
+                self.pacts[g as usize].did += toll;
+            }
         }
         let month = self.month;
         let hid = self.hearths[slot as usize].id;
@@ -702,6 +705,7 @@ impl World {
                         if let Some(k) = self.pacts[g as usize].kept.get_mut(r) {
                             k[0] += 0.3;
                         }
+                        self.pacts[g as usize].did += 3.0;
                     }
                 }
                 let us: Vec<u32> = band.iter().copied().filter(|&x| alive(self, x)).collect();

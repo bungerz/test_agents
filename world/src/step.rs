@@ -1920,6 +1920,7 @@ impl World {
 
     /// No grown-up is left. The children go to whoever takes them. Their things lie there.
     pub fn break_up(&mut self, slot: u32) {
+        self.came.0 += 1.0;
         self.what_they_leave(slot);
         let h = std::mem::take(&mut self.hearths[slot as usize]);
         let sq = h.sq as usize;
@@ -2321,6 +2322,14 @@ impl World {
     fn year_end(&mut self) {
         let mut c = std::mem::take(&mut self.log.now);
         c.year = self.month / 12;
+        // What people have seen around them this year: homes that came to an end, someone new in a group.
+        let groups = self.pacts.iter().filter(|p| p.alive).count() as f32;
+        let homes = self.hearths.iter().filter(|h| h.alive).count() as f32;
+        let (ends, comes) = std::mem::take(&mut self.came);
+        self.often[0] += 0.2 * (ends / homes.max(1.0) - self.often[0]);
+        if groups > 0.0 {
+            self.often[1] += 0.2 * ((comes / groups).min(3.0) - self.often[1]);
+        }
         let mut squares = vec![0u32; self.land.sq.len()];
         let mut facts = [0u32; 64];
         for x in &mut self.ideas.list {

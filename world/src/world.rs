@@ -87,6 +87,10 @@ pub struct World {
     pub log: Log,
     /// what people did to each other this month
     pub deeds: Vec<crate::force::Deed>,
+    /// what people have seen around them: how often in a year a home comes to its end, and how often someone new comes to a group;
+    /// and how often that was this year
+    pub often: [f32; 2],
+    pub came: (f32, f32),
     /// who told whom to give in or else, was told no, and means to go there: where filed, name, place, and what it would be worth to them
     pub threats: Vec<(u32, u32, u16, f32)>,
     /// what was taken this month from ground that others keep for themselves
@@ -159,7 +163,7 @@ impl World {
             about: vec![],
             rares: Default::default(),
             seed, salt: 0, heard: 0.0, month: START as i32, life, n, k: Arc::new(k), ideas: Ideas::default(), people: vec![], free_people: vec![], next_person: 0, hearths: vec![], free_hearths: vec![], next_hearth: 0,
-            patches: vec![], free_patches: vec![], knobs, log: Log::default(), deeds: vec![], threats: vec![], crossed: vec![], ills: vec![], next_ill: 0, hands: vec![], claim: vec![Default::default(); c], pacts: vec![], free_pacts: vec![], next_pact: 0, group_slot: Default::default(), works: vec![[0.0; 3]; c], wet: vec![1.0; c], foods, food_of, here: vec![vec![]; c], fields_at: vec![vec![]; c], mouths_at: vec![0.0; c],
+            patches: vec![], free_patches: vec![], knobs, log: Log::default(), deeds: vec![], often: [0.04, 0.5], came: (0.0, 0.0), threats: vec![], crossed: vec![], ills: vec![], next_ill: 0, hands: vec![], claim: vec![Default::default(); c], pacts: vec![], free_pacts: vec![], next_pact: 0, group_slot: Default::default(), works: vec![[0.0; 3]; c], wet: vec![1.0; c], foods, food_of, here: vec![vec![]; c], fields_at: vec![vec![]; c], mouths_at: vec![0.0; c],
             ha_at: vec![0.0; c], grazed_at: vec![0.0; c], places: vec![None; c], notes: Notes::default(), pick: vec![0.0; c * 32], hunt: vec![0.0; c * 16], looked: vec![-1; c],
             hard_wood: bulk[0], soft_wood: bulk[1], charcoal: bulk[2], stone_coal: bulk[3], land,
         }

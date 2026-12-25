@@ -52,9 +52,8 @@ pub fn height(w: &mut World) -> Height {
     h.tall = most.get((most.len() / 100).max(3) - 1).copied().unwrap_or(0);
     h.top = if top == NONE { String::new() } else { w.n.name(top) };
     for p in w.pacts.iter().filter(|p| p.alive) {
-        h.layers = h.layers.max(layers(w, p));
-        let good = !p.kept.is_empty() && p.kept.iter().map(|k| k[0]).sum::<f32>() > p.kept.iter().map(|k| k[1]).sum::<f32>();
-        if good {
+        h.layers = h.layers.max(if acts(w, p) { layers(w, p) } else { 0 });
+        if acts(w, p) {
             h.as_one = h.as_one.max(folk(w, p));
         }
     }
@@ -63,6 +62,13 @@ pub fn height(w: &mut World) -> Height {
     h
 }
 
+/// Does this group act as one? What they agreed on is more often done than not, and it is more than talk: at least one hour in
+/// a hundred of all their work went into it over the last year.
+pub fn acts(w: &World, p: &Pact) -> bool {
+    let sum = |i: usize| p.kept.iter().map(|k| k[i]).sum::<f32>();
+    let hands: f32 = p.folk.iter().map(|&x| w.hearths[x as usize].hands).sum();
+    p.alive && sum(0) > sum(1) && p.did >= 0.01 * hands * 270.0 * 12.0
+}
 pub fn folk(w: &World, p: &Pact) -> u32 {
     p.folk.iter().map(|&x| w.hearths[x as usize].who.len() as u32).sum()
 }
@@ -271,9 +277,9 @@ pub fn names(w: &mut World) -> Vec<Named> {
     say("tribute", !trib.is_empty(), format!("{} groups that began under threat and are 10 years old, in {} of them the first one gains 100 hours a year", live.iter().filter(|p| p.forced && w.month - p.born > 120).count(), trib.len()));
     let works = w.works.iter().map(|x| x.iter().cloned().fold(0.0, f32::max)).fold(0.0, f32::max);
     say("common work", y.built >= 1000.0, format!("{:.0} hours last year; the biggest work holds {works:.0} hours", y.built));
-    let come: Vec<u32> = live.iter().filter(|p| p.first.is_some() && p.rules.iter().any(|r| r.act == Do::Obey) && p.rules.iter().any(|r| r.act == Do::Come)).map(|p| grown(w, p)).collect();
-    say("army", come.iter().any(|x| *x >= 100), format!("{} groups who stand by each other under a first one, the largest with {} grown people", come.len(), come.iter().max().unwrap_or(&0)));
-    let state = live.iter().filter(|p| folk(w, p) >= 1000 && layers(w, p) >= 3 && p.first.is_some() && has_law(w, p) && p.rules.iter().enumerate().any(|(i, r)| matches!(r.when, When::Each(_)) && matches!(r.act, Do::Give | Do::Work) && matches!(r.whom, Who::First | Who::Heap) && kept(p, i))).count();
+    let come: Vec<u32> = live.iter().filter(|p| p.first.is_some() && p.rules.iter().any(|r| r.act == Do::Obey) && p.rules.iter().enumerate().any(|(i, r)| r.act == Do::Come && kept(p, i))).map(|p| grown(w, p)).collect();
+    say("army", come.iter().any(|x| *x >= 100), format!("{} groups who have stood by each other of late under a first one, the largest with {} grown people", come.len(), come.iter().max().unwrap_or(&0)));
+    let state = live.iter().filter(|p| folk(w, p) >= 1000 && acts(w, p) && layers(w, p) >= 3 && p.first.is_some() && has_law(w, p) && p.rules.iter().enumerate().any(|(i, r)| matches!(r.when, When::Each(_)) && matches!(r.act, Do::Give | Do::Work) && matches!(r.whom, Who::First | Who::Heap) && kept(p, i))).count();
     let largest = live.iter().map(|p| folk(w, p)).max().unwrap_or(0);
     say("state", state > 0, format!("largest group: {largest} of {people} people; most layers: {}", live.iter().map(|p| layers(w, p)).max().unwrap_or(0)));
     // Marks: the largest crowd that uses the same signs, first those that can count with them, then those that can say anything.
