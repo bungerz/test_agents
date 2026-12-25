@@ -92,7 +92,8 @@ pub fn learn_from(s: &Shared, sq: &Square, h: &mut Home, homes: usize, l: &mut L
         // Nobody can tell exactly.
         let y = got / sq.put[k] * l.between(0.6, 1.4);
         let bits = h.social.place[k];
-        learn(&mut h.ideas, OF + k as u8, bits, 0, (20.0 * y).asinh().min(5.0), s.now, s.opts.words, l);
+        let like = crate::mind::last_time(&mut h.lately, OF + k as u8, bits);
+        learn(&mut h.ideas, OF + k as u8, bits, like, (20.0 * y).asinh().min(5.0), s.now, s.opts.words, l);
     }
 }
 /// With time left: work at something for oneself, because it pays, or just to see. `pay`: hours that others give for an hour of it.

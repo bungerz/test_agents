@@ -1058,6 +1058,10 @@ pub fn speeds(c: &Can, power: &Power, drive: bool) -> [f32; TASKS] {
         set(Task::Mine, 150.0 * (c.blow / 50.0).min(1.3) * rate(4000.0).min(1.0) * tough(10.0) * (0.3 + 0.7 * c.point.max(c.edge)) * hold * hand);
         set(Task::Near, 0.15 * (c.blow / 40.0).min(1.3) * hand);
     }
+    // A plain stiff stick, with nothing on it: its blunt end goes into the ground half as well as a point.
+    if c.stick > 0.0 && c.reach > 0.6 && c.point.max(c.edge) == 0.0 && c.flat == 0.0 {
+        set(Task::Dig, 0.03 + 1.2 * 0.125 * tough(5.0) * harder(SOIL) * hold * hand);
+    }
     if c.point > 0.0 || c.flat > 0.0 && c.bendy < 0.5 || c.edge > 0.0 {
         let blade = if true { if c.wide >= 0.05 { (c.wide / 0.15).min(1.0) } else { 0.25 } } else { 0.25 };
         let lever = if c.reach > 0.6 { 1.0 } else { 0.35 };
@@ -1248,6 +1252,16 @@ mod tests {
         assert!(chop(cu) > 2.0 * chop(axe), "a copper axe beats a stone one");
         assert!(t.get(br).can.life > 1.2 * t.get(cu).can.life, "bronze lasts longer than copper");
         assert!(t.get(st).speed[Task::Peck as usize] > 1.5 * t.get(fe).speed[Task::Peck as usize], "quenched iron bites hard stone");
+    }
+
+    #[test]
+    fn a_plain_stick_digs_better_than_hands_and_worse_than_a_point() {
+        let m = Matter::new();
+        let mut t = Things::new();
+        let plain = p(&mut t, &m, "hard wood", Form::Rod, 3, 0);
+        let point = p(&mut t, &m, "hard wood", Form::Rod, 3, 6);
+        let dig = |d| t.get(d).speed[Task::Dig as usize];
+        assert!(dig(plain) > 1.5 * HANDS[Task::Dig as usize] && dig(plain) < dig(point), "{} {}", dig(plain), dig(point));
     }
 
     #[test]

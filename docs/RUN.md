@@ -25,23 +25,23 @@ The second one takes a few seconds and must end with `scenes: passed`. If it doe
 **2. Grow.** One command for each world:
 
 ```bash
-./target/release/run grow --seed 1311 --years 1000 --dir worlds
+./target/release/run grow --seed 1401 --years 1000 --dir worlds
 ```
 
 It prints a line every 50 years and saves the world and its report every 100 years, so nothing is lost if the machine stops. To go on from a saved world:
 
 ```bash
-./target/release/run grow --load worlds/world-1311.bin --years 500 --dir worlds
+./target/release/run grow --load worlds/world-1401.bin --years 500 --dir worlds
 ```
 
 `--size` is the width of the map in squares of 10 km, `--bands` the number of groups of about ten people it starts with. Smaller maps are quicker: `--size 16 --bands 12` instead of the usual `--size 48 --bands 20`. A program uses all processors. If you grow several worlds at once, give each its share, for example `RAYON_NUM_THREADS=2` in front of the command.
 
-**3. Read.** The report is `worlds/world-1311.md`. It is written by the program in plain words. Read it from top to bottom, above all "What did not come".
+**3. Read.** The report is `worlds/world-1401.md`. It is written by the program in plain words. Read it from top to bottom, above all "What did not come".
 
 **4. Ask what mattered.** The report tells what happened, never why. To find out whether something was needed, take it away and compare:
 
 ```bash
-./target/release/run twins --load worlds/world-1311.bin --cut nothing --cut works --cut groups --cut large:20
+./target/release/run twins --load worlds/world-1401.bin --cut nothing --cut works --cut groups --cut large:20
 ```
 
 The same world is lived again several times, with and without it. Every line has lives of its own to compare with. **Always include `--cut nothing`**: it must say "no difference shown". If it says anything else, do not believe the other lines either.

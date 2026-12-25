@@ -27,6 +27,13 @@ pub struct Idea {
     pub last: i32,
 }
 
+/// The signs of the last time something was tried for this, and from now on those of this time.
+pub fn last_time(lately: &mut Vec<(u8, u64)>, of: u8, bits: u64) -> u64 {
+    match lately.iter_mut().find(|x| x.0 == of) {
+        Some(x) => std::mem::replace(&mut x.1, bits),
+        None => { lately.push((of, bits)); 0 }
+    }
+}
 pub fn guess(ideas: &[Idea], of: u8, bits: u64) -> f32 {
     ideas.iter().filter(|i| i.of == of && i.sign & bits == i.sign).map(|i| i.w).sum()
 }
@@ -46,7 +53,8 @@ pub fn learn(ideas: &mut Vec<Idea>, of: u8, bits: u64, like: u64, y: f32, now: i
     if e.abs() < 0.4 {
         return e;
     }
-    // What was different this time?
+    // What was different this time? If nothing was that they can see, it was chance, or something they cannot see.
+    if bits == like { return e; }
     let new = bits & !like;
     let from = if new != 0 && l.chance(0.8) { new } else { bits };
     let part = |l: &mut Luck, from: u64| -> u64 {
@@ -121,5 +129,23 @@ pub struct Known {
 impl Known {
     pub fn new(way: Way, v: f32, now: i32) -> Self {
         Known { way, gives: nature::things::NONE, v: [v; 4], n: 0, from: 0, since: now, good: 0.0, last: now, how: 0 }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The same thing twice, once good and once bad: what they see cannot be the reason.
+    #[test]
+    fn no_reason_where_nothing_was_different() {
+        let mut l = Luck::new(5, 0, 0, 1);
+        let (mut a, mut b) = (vec![], vec![]);
+        for t in 0..40 {
+            let y = if t % 2 == 0 { 2.0 } else { 0.0 };
+            learn(&mut a, 1, 0b1011, if t == 0 { 0 } else { 0b1011 }, y, t, true, &mut l);
+            learn(&mut b, 1, 0b1011, 0, y, t, true, &mut l);
+        }
+        assert!(a.len() == 1 && b.len() > 1, "{} {}", a.len(), b.len());
     }
 }

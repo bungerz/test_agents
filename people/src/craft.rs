@@ -665,7 +665,10 @@ pub fn see(s: &Shared, sq: &mut Square, h: &mut Home, t: &Try, u: usize, left: &
 pub fn come_across(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, l: &mut Luck) {
     let raws: Vec<DesignId> = sq.place.raws.iter().filter(|r| !matches!(r.1, Raw::Game(_))).map(|r| r.0).collect();
     let Some(&on) = l.pick(&raws) else { return };
-    let mut t = match l.below(3) {
+    // Under trees and bushes broken branches lie about.
+    let woods: Vec<DesignId> = raws.iter().copied().filter(|&d| s.nature.t.stuff_of(d).map_or(false, |x| { let p = s.nature.m.get(x).p; p.fibre <= 0.6 && p.stiff > 1.0 && p.hard < 60.0 && p.burn > 0.0 })).collect();
+    let mut t = match l.below(if woods.is_empty() { 3 } else { 4 }) {
+        3 => Try { form: Form::Rod, size: 2 + l.below(2) as u8, ..Try::new(Act::Cut, *l.pick(&woods).unwrap()) },
         0 => Try { form: if l.chance(0.7) { Form::Flake } else { Form::Lump }, size: l.below(5) as u8, ..Try::new(Act::Strike, on) },
         1 => {
             let wood = sq.place.raws.iter().find(|r| matches!(r.1, Raw::Wood)).map_or(NONE, |r| r.0);

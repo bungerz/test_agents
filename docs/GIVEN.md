@@ -10,9 +10,11 @@ Worked out from numbers measured on Earth, not from a list of what can be found.
 - **Stuff**: what stone, wood, hide, bone, clay, ores and so on are made of, and what follows from that: how hard, heavy, tough, bendy, how it burns, melts, bakes.
 - **15 things hands can do to stuff**: strike, rub, cut, press, hammer, pour, twist, cross, join, lay, enclose, heat, soak and so on. Nature answers what comes of it. Only nature can say no.
 - **24 uses** of things (cutting, digging, carrying, wearing, cooking in …) and how well a thing with these properties does each of them.
+- **A plain stick is good for something**: it digs, half as well as a pointed one (that half is an estimate of mine, not a measurement). In round 1 it was good for nothing, so nobody kept one in mind, and nearly nobody found out what a stick does with a blade or a cord on it. That it can hold a blade or bend for a cord is not told to anyone.
+- **What can be seen and felt of a thing**: 49 signs, such as hard, heavy, bends, bowl-shaped. "Holds water" was added after round 1, because a tight bowl and a leaking basket looked the same to people.
 - **Plants and animals** of Earth, how they grow, what they feed, how they change when people keep sowing the same seeds.
 - **Ground that is bare by itself**: a narrow strip of mud that a river leaves every year, and the trodden, dunged ground round the homes. Seeds come up there without digging; on unbroken ground most of them fail. The strip is about as wide as the river when it is full. This was added when nobody could live from fields (see the diary). It follows [Sherratt 1980](https://doi.org/10.1080/00438243.1980.9979770) and [Cunniff and others 2014](https://doi.org/10.1371/journal.pone.0087586); others disagree that farming began like this ([Abbo and others 2005](https://doi.org/10.1007/s10722-004-7069-x)).
-- **Things happen by accident** (15% chance in a season): a stone splits, the ground under a fire bakes, something lies in water. Whoever sees it may think of doing it on purpose.
+- **Things happen by accident** (15% chance in a season): a stone splits, the ground under a fire bakes, something lies in water, a broken branch lies under a tree. Whoever sees it may think of doing it on purpose.
 - **Works that stay in a place**: water led to fields, a bank round the homes, cleared paths, a long fence for game and fish, a deep pit. For each, nature says how many hours it takes here (it differs from place to place), that half a work helps little, what it does, and how fast it falls apart. **That there are these five, and no others, is my choice.**
 
 ## Bodies
@@ -26,7 +28,7 @@ Worked out from numbers measured on Earth, not from a list of what can be found.
 One way of learning for everything:
 
 - They see and feel some signs of a thing, a place or a person (hard, sharp, heavy; dry, by water; hungry, strong, has a full store).
-- They expect nothing until something surprises them. Then they look for what was different, and remember that.
+- They expect nothing until something surprises them. Then they look for what was different, and remember that. If nothing they can see was different from the last time, they do not blame any of it: it was chance, or something they cannot see.
 - Two thoughts that keep belonging together can become one: a word of their own. It can be part of the next word.
 - A home can keep 160 things in mind. What was of no use for longest is forgotten.
 - They wish for what they are doing with trouble, and try things out when they have time. How curious and how bold somebody is, they are born with.

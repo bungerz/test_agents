@@ -1063,7 +1063,8 @@ impl<'a> Table<'a> {
             let d = h.social.did[j];
             if now - d.when >= 4 {
                 h.social.did.swap_remove(j);
-                learn(&mut h.ideas, OF + d.act as u8, d.signs, 0, (d.back / 20.0).asinh().clamp(-5.0, 5.0), now, words, &mut self.l);
+                let like = crate::mind::last_time(&mut h.lately, OF + d.act as u8, d.signs);
+                learn(&mut h.ideas, OF + d.act as u8, d.signs, like, (d.back / 20.0).asinh().clamp(-5.0, 5.0), now, words, &mut self.l);
             } else { j += 1; }
         }
         let h = &self.homes[i];

@@ -13,10 +13,10 @@ const FELT: [(&str, fn(&Props) -> f32); 19] = [
 ];
 const LESS: [(&str, usize); 4] = [("light stuff", 0), ("soft", 1), ("brittle", 2), ("weak", 3)];
 const FORMS: [&str; 11] = ["lump", "flake", "stick", "sheet", "cord", "cloth", "net", "bowl", "disc", "block", "pipe"];
-const WHOLE: [&str; 14] = [
-    "hollow print", "many", "put together", "room", "edge", "point", "long", "big", "small", "lies in the hand", "turns", "springs", "closed", "comes from fire",
+const WHOLE: [&str; 15] = [
+    "hollow print", "many", "put together", "room", "edge", "point", "long", "big", "small", "lies in the hand", "turns", "springs", "closed", "comes from fire", "holds water",
 ];
-pub const BITS: usize = 19 + 4 + 11 + 14;
+pub const BITS: usize = 19 + 4 + 11 + 15;
 
 /// What each bit is called when I write about it. People do not see these names.
 pub fn name(bit: usize) -> &'static str {
@@ -53,7 +53,7 @@ pub const ROOM: u64 = 1 << 37;
 pub fn of(m: &Matter, shape: Shape, c: &Can, shape_of: &dyn Fn(DesignId) -> Shape) -> u64 {
     let mut b = parts(m, shape, shape_of, 0);
     for (i, yes) in [
-        (4, c.edge > 0.2), (5, c.point > 0.2), (6, c.reach.max(c.long) > 0.8), (7, c.kg > 5.0), (8, c.kg < 0.3), (9, c.handy > 0.5), (10, c.turn > 0.0), (11, c.spring > 0.0), (12, c.closed > 0.5),
+        (4, c.edge > 0.2), (5, c.point > 0.2), (6, c.reach.max(c.long) > 0.8), (7, c.kg > 5.0), (8, c.kg < 0.3), (9, c.handy > 0.5), (10, c.turn > 0.0), (11, c.spring > 0.0), (12, c.closed > 0.5), (14, c.wet > 0.05),
     ] {
         b |= (yes as u64) << (34 + i);
     }

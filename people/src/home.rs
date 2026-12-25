@@ -89,6 +89,8 @@ pub struct Home {
     pub herd: Vec<Herd>,
     pub know: Vec<Known>,
     pub ideas: Vec<Idea>,
+    /// for each thing they learn about: what it looked like the last time
+    pub lately: Vec<(u8, u64)>,
     pub deeds: Vec<Deed>,
     pub plots: Vec<Plot>,
     /// of which plants they brought seeds home last season (one bit each)
