@@ -45,5 +45,14 @@ How much to sow, to lay by and to keep before giving; how readily to take from o
 - The first people arrive in June and already know how gatherers live.
 - One fire can roast an ore and melt it in the same go, where real smiths often needed two.
 
+## Given by mistake, to be taken out
+
+Found on 25 December 2026, when the program was read against the main rules. These are people's rules, and the program decides them:
+
+- **What the dead leave.** When the last grown one at a hearth dies, everything goes to one home nearby, the one they were fondest of. In nature it just lies there, and whoever comes takes it, unless people have agreed on something.
+- **What a new couple takes along.** A share of food, seed, tools and animals by the number of heads. That should be for them and their families to settle.
+- **Who gets what was taken together.** Each of the band gets a share by the number of hands.
+- **Limits that are not from nature:** a band can only fall upon one home, nobody goes further than about 15 km to take or 16 km to help, and a threat against a whole group is never carried out.
+
 ## Never given
 Farming, property, trade, money, cities, armies, tribute, law, states, companies, science; and also owning, leaders, ranks, jobs, marriage, prices, writing, numbers, religion, calendars, inheritance. A test fails if any of these words stands in the world's code.

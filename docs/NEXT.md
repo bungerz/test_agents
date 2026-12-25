@@ -86,6 +86,10 @@ Between 24 and 25 December the rules of the world were changed about 35 times, a
 
 What the worlds before showed (version `091643e`, four small lands, 400 to 500 years): 15 to 16, 13 to 14, 11 and 10 storeys. World 4 held 15 to 16 from year 150 to 500 with about 4,000 hungry people, no farming, iron tools and hand mills. Height does not follow numbers.
 
+### First: the program against the main rules
+
+The user asked whether the plan contradicts the main rules. It did in places (states and countries as goals, 300 years instead of 500), and so does the program (BUILT_IN.md, "Given by mistake"). So the four worlds that are running are practice only. Before the twenty fresh worlds: read all of `world/src` against the main rules, take out everything found in one go, test, and only then let the rules stand still.
+
 ### To weigh after round 1
 
 - **Why do groups stop at a few hundred people?** This may matter more than any tool. In two worlds of about 11,000 people each home loses 24 to 25% of all its work to others, 44% of that to bands from further off. So there is much to gain by standing together, but at most 385 people act as one, and only 2 to 7% of homes are in a group that agreed to leave each other's things alone (`lab taking`). Those homes lose no less than the others. Found in the code: a band can only fall upon one home, nobody goes further than about 15 km to take or 16 km to help, and a threat against a whole group is never carried out. So no enemy is larger than a band. These limits are not from nature (PLAN.md, phase 2).
