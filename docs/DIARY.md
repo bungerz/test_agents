@@ -98,6 +98,23 @@ And I found one more while reading a report: people swapped 16 grindstones of 20
 
 **What changed at once**, on a practice map of 16 x 16 squares after 400 years: 7,635 people, and for the first time agreements to work together. In 62 separate groups: *"When somebody brings in a lot, all of us work 64 hours at a long fence for game and fish."* In 12 groups, kept 83% of the time: *"When somebody brings in a lot, those strong take half of it from the one who did it."* Whether these help anybody has not been tested yet.
 
+## Third comparison: do groups help now?
+
+After the repairs, practice map 5 in year 400, 7,635 people, 8 pairs of 24 years, each cut with lives of its own to compare with:
+
+| Taken away | People | Toil and loss | Verdict |
+|---|---|---|---|
+| nothing | -0.4% | -0.2% | no difference, as it should be |
+| works that stay | -2.8% | +3.4% | **missed** (luck: less than once in 1,000) |
+| swaps | -0.5% | +1.4% | too small to count (needed 2%) |
+| fields | +0.1% | -0.5% | no difference |
+| groups above 20 homes | +0.1% | +0.2% | no difference |
+| all groups and agreements | 0.0% | +0.1% | no difference |
+
+Differences of 2% would have been seen. So groups no longer harm these people, but they do not help them either. **The check of step 4 stays "not passed".** What people build together helps, but they would build enough of it on their own.
+
+Why, as far as I can see (not tested): in year 400 there is still free land, and less than 1% of the food is lacking. Where nobody goes hungry there is nothing to share. All works serve only the square they stand in, so 1,000 people cannot do more than 100. Round 1 will show whether it changes when the land is full.
+
 ## Checks of the last version (1dbb0b4)
 
 | Check | Result |
@@ -108,7 +125,8 @@ And I found one more while reading a report: people swapped 16 grindstones of 20
 | Mixed-up Earth, 8 fresh maps (1111 to 1118) | **passed**: 91% as far as on the real Earth, needed 70% |
 | Words of their own, same maps | **not passed**: 108%, needed 110% |
 | Speed, 100,000 people | **not passed**: about 3 seconds a year, wanted 2 |
-| Large groups live 30% better | see below |
+| Large groups live 30% better | **not passed**: no difference (see the third comparison) |
+| Gatherers last 1,000 years, fresh maps | not finished with this version, it would have taken more than five minutes. The first version passed on 10 of 10 |
 
 ## Maps used so far
 
