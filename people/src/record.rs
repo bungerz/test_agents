@@ -54,6 +54,7 @@ pub struct Page {
     pub killed: f32,
     pub filled: f32,
     pub things: f32,
+    pub swaps: f32,
     pub toil: f32,
     pub groups: u32,
     pub largest: u32,
@@ -91,7 +92,7 @@ impl World {
         book.pages.push(Page {
             year, people: homes.iter().map(|h| h.who.len() as u32).sum(), homes: homes.len() as u32, squares: self.sq.iter().filter(|s| !s.homes.is_empty()).count() as u32,
             fed: mean(&|h| h.fed), spare: mean(&|h| h.spare), cold: mean(&|h| h.cold), died: l.died as f32 / lives, work: l.used / lives, kcal_hour: l.kcal / l.food_hours.max(1.0), field: l.field / l.kcal.max(1.0),
-            took: l.deals.took as f32 / lives, answered: l.deals.answered as f32 / (l.deals.took as f32).max(1.0), killed: l.deals.killed as f32 / lives, filled: l.deals.filled / l.deals.lack.max(1.0), things: l.deals.things as f32 / lives, toil: l.deals.toil / lives,
+            took: l.deals.took as f32 / lives, answered: l.deals.answered as f32 / (l.deals.took as f32).max(1.0), killed: l.deals.killed as f32 / lives, filled: l.deals.filled / l.deals.lack.max(1.0), things: l.deals.things as f32 / lives, swaps: l.deals.swaps as f32 / lives, toil: l.deals.toil / lives,
             groups: self.s.groups.len() as u32, largest: big.map_or(0, |g| g.people), largest_id: big.map_or(0, |g| g.id), works: std::array::from_fn(|k| self.sq.iter().filter(|s| s.done[k] > 0.5).count() as u32),
             better: (0..USES).map(|u| mean(&|h| (h.speed[u] / without(u)).max(1.0))).collect(),
         });

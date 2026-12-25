@@ -28,8 +28,9 @@ pub struct Cut {
     pub works: u32,
     pub fields: bool,
     pub herds: bool,
-    /// things are not given away
+    /// things are not given away; nothing is swapped
     pub things: bool,
+    pub swaps: bool,
     /// no group has more homes than this (0: no limit)
     pub most: u32,
     /// for the test of the test: food is harder to get by this share, and nobody is told
@@ -54,11 +55,13 @@ pub struct Opts {
     /// can they say "when this, then that"; does everyone always keep what was agreed (only to test)
     pub says: bool,
     pub obey: bool,
+    /// what one of a group did, they hold against (or in favour of) all of them
+    pub blame: bool,
     pub cut: Cut,
 }
 impl Default for Opts {
     fn default() -> Self {
-        Opts { ideas: true, words: true, tries: 2.0, thoughts: 12, notice: 0.05, awake: false, social: true, mixed_up: 0, says: true, obey: false, cut: Cut::default() }
+        Opts { ideas: true, words: true, tries: 2.0, thoughts: 12, notice: 0.05, awake: false, social: true, mixed_up: 0, says: true, obey: false, blame: true, cut: Cut::default() }
     }
 }
 

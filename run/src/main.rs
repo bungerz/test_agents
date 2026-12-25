@@ -15,7 +15,7 @@ grow    --seed 1 --years 1000 [--size 48] [--bands 20] [--dir worlds] [--load FI
 report  --load FILE                                                                  writes the report of a saved world
 twins   --load FILE --cut WHAT [--cut WHAT ...] [--pairs 8] [--years 40]             takes something away and compares
 exam    all | gatherers | mind | scenes | large | planted                            the checks with a known answer
-WHAT is one of: nothing, works, work:NAME, uses, use:NAME, act:NAME, fields, herds, things, groups, large:HOMES, words, harm:0.1";
+WHAT is one of: nothing, works, work:NAME, uses, use:NAME, act:NAME, fields, herds, things, swaps, groups, blame, large:HOMES, words, harm:0.1";
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
@@ -152,7 +152,7 @@ fn look(w: &World, y: i32, sec: f32) {
     println!("       hunger filled by others {:.2} | took {} answered {} hit {} killed {} gave {} | agreements kept {} broken {} said {} agreed {} | groups {} largest {:?} (homes, squares, sentences, parts, height {})", d.filled / d.lack.max(1.0), d.took, d.answered, d.hit, d.killed, d.gave, d.kept, d.broke, d.said, d.agreed, g.len(),
         g.values().map(|g| (g.homes, g.squares, g.says.len(), g.parts)).max().unwrap_or_default(), g.keys().map(|k| height(w, *k, 0)).max().unwrap_or(0));
     let good = |k: usize, x: f32| w.sq.iter().filter(|s| s.done[k] > x).count();
-    println!("       things given {} | works: hours {:.0}, squares where some of it stands / half of it: {}", d.things, d.toil, (0..5).map(|k| format!("{} {}/{}", ["water", "bank", "paths", "fence", "pit"][k], good(k, 0.1), good(k, 0.5))).collect::<Vec<_>>().join(", "));
+    println!("       swaps {} things given {} | works: hours {:.0}, squares where some of it stands / half of it: {}", d.swaps, d.things, d.toil, (0..5).map(|k| format!("{} {}/{}", ["water", "bank", "paths", "fence", "pit"][k], good(k, 0.1), good(k, 0.5))).collect::<Vec<_>>().join(", "));
     if arg("says", 0.0) > 0.0 {
         let mut c: std::collections::BTreeMap<String, (u32, f32, u32)> = Default::default();
         for g in g.values() { for x in &g.says { if x.used > 0 { let e = c.entry(x.say.text()).or_default(); e.0 += g.homes; e.1 += x.kept; e.2 += 1; } } }
