@@ -306,6 +306,7 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
     }
     for u in TASKS..h.wish.len() { h.wish[u] *= 0.85; }
     h.spare += 0.3 * ((left / total.max(1.0)).clamp(0.0, 1.0) - h.spare);
+    h.social.time = left.max(0.0);
     // Cold: what they wear, the roof, the fire.
     let roof = (h.speed[nature::senses::ROOF] / (4.0 * h.who.len().max(1) as f32)).min(1.0);
     h.cold = (sq.place.cold[q] - h.worn - 0.7 * warm - 0.5 * roof).max(0.0);

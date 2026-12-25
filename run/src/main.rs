@@ -91,4 +91,19 @@ fn look(w: &World, y: i32, sec: f32) {
         w.sq.iter().filter(|s| !s.homes.is_empty()).count(), w.log.born, w.log.died, w.log.moved, f(&|h| h.fed), f(&|h| h.spare), f(&|h| h.cold), w.log.kcal / w.log.food_hours.max(1.0), w.log.field / w.log.kcal.max(1.0),
         count(&|k| matches!(k, Way::Get(_))), count(&|k| matches!(k, Way::Use(..))), count(&|k| matches!(k, Way::Make(_))), count(&|k| matches!(k, Way::Prep(..))), count(&|k| matches!(k, Way::Field(_))), count(&|k| matches!(k, Way::Keep(_))),
         f(&|h| h.ideas.len() as f32), f(&|h| h.ideas.iter().filter(|i| i.deep > 0).count() as f32), w.s.nature.t.list.len(), w.s.nature.m.stuffs.len());
+    let d = &w.log.deals;
+    let g = &w.s.groups;
+    println!("       hunger filled by others {:.2} | took {} answered {} hit {} killed {} gave {} | agreements kept {} broken {} said {} agreed {} | groups {} largest {:?} (homes, squares, sentences, parts, height {})", d.filled / d.lack.max(1.0), d.took, d.answered, d.hit, d.killed, d.gave, d.kept, d.broke, d.said, d.agreed, g.len(),
+        g.values().map(|g| (g.homes, g.squares, g.says.len(), g.parts)).max().unwrap_or_default(), g.keys().map(|k| height(w, *k, 0)).max().unwrap_or(0));
+    if arg("says", 0.0) > 0.0 {
+        let mut c: std::collections::BTreeMap<String, (u32, f32, u32)> = Default::default();
+        for g in g.values() { for x in &g.says { if x.used > 0 { let e = c.entry(x.say.text()).or_default(); e.0 += g.homes; e.1 += x.kept; e.2 += 1; } } }
+        let mut c: Vec<_> = c.into_iter().collect(); c.sort_by_key(|x| std::cmp::Reverse(x.1.0));
+        for (t, (h, k, n)) in c.iter().take(arg("says", 0.0) as usize) { println!("       {h:5} homes in {n:4} groups, kept {:.2}: {t}", k / *n as f32); }
+    }
+}
+/// How many groups lie above this one, at most.
+fn height(w: &World, g: u64, n: u32) -> u32 {
+    if n > 12 { return n; }
+    w.s.groups.get(&g).map_or(n, |x| x.of.iter().map(|y| height(w, *y, n + 1)).max().unwrap_or(n + 1))
 }

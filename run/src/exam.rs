@@ -79,6 +79,7 @@ pub fn scene(kind: Scene, seed: u64, years: i32, says: bool) -> Seen {
             h.now_fed = if hungry { 0.5 } else { 1.0 };
             h.margin = 1000.0;
             h.social.got = need;
+            h.social.time = 200.0;
             // Some have a full store, some have just enough for the next season.
             let much = match kind { Scene::Robbers => if k < 5 { 2.0 } else { 0.4 }, _ => if hungry { 0.0 } else { 1.5 } };
             h.food[fat] = need * much / h.kcal[fat].max(1.0);
