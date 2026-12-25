@@ -96,6 +96,8 @@ pub struct Home {
     pub links: Vec<crate::marks::Link>,
     pub rows: Vec<crate::marks::Row>,
     pub marking: f32,
+    /// what they lately set out to do because of a mark
+    pub tried: Vec<Try>,
     pub plots: Vec<Plot>,
     /// of which plants they brought seeds home last season (one bit each)
     pub brought: u32,

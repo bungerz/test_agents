@@ -102,7 +102,12 @@ pub fn look_at(s: &Shared, sq: &Square, h: &mut Home, r: &Row) -> bool {
     match way {
         // What comes of it nobody tells them either: they set out to do it, and see.
         Way::Make(t) => {
-            if h.next.is_none() { h.next = Some((t, (0..USES).max_by(|a, b| h.wish[*a].partial_cmp(&h.wish[*b]).unwrap()).unwrap() as u8)); }
+            // Once is enough, for as long as they remember it.
+            if h.next.is_none() && !h.tried.contains(&t) {
+                if h.tried.len() >= 16 { h.tried.remove(0); }
+                h.tried.push(t);
+                h.next = Some((t, (0..USES).max_by(|a, b| h.wish[*a].partial_cmp(&h.wish[*b]).unwrap()).unwrap() as u8));
+            }
             return false;
         }
         Way::Use(u, _) => k.v = [(h.speed[u as usize] * 1.1).max(nature::senses::without(u as usize) * 1.1); 4],
@@ -144,6 +149,7 @@ pub fn season(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, l: &mut
         let before = h.next;
         new += look_at(s, sq, h, &r) as u32;
         if h.next != before { if let Some((t, u)) = h.next {
+            // Nobody ever did this: it takes some preparing.
             if s.nature.known(&t).is_none() { sq.asked.push(t); continue; }
             h.next = None;
             crate::craft::see(s, sq, h, &t, u as usize, left, l, false);
@@ -290,6 +296,9 @@ mod tests {
         assert_eq!(b[1].next.map(|x| x.0), Some(t), "they set out to do it");
         assert!(b[1].knows(&way).is_none(), "nobody told them what comes of it");
         assert!(b[0].next.is_none());
+        b[1].next = None;
+        see(&w.s, &sq, &mut b[1], &a[0], &mut l);
+        assert!(b[1].next.is_none(), "they do not try the same again and again");
         b[1].know = a[0].know.clone();
         // To whoever thinks something else at one of these marks they say something else, or nothing.
         b[0].links = a[0].links.clone();

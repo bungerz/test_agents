@@ -17,6 +17,8 @@ Worked out from numbers measured on Earth, not from a list of what can be found.
 - **Things happen by accident** (15% chance in a season): a stone splits, the ground under a fire bakes, something lies in water, a broken branch lies under a tree. Whoever sees it may think of doing it on purpose.
 - **Works that stay in a place**: water led to fields, a bank round the homes, cleared paths, a long fence for game and fish, a deep pit. For each, nature says how many hours it takes here (it differs from place to place), that half a work helps little, what it does, and how fast it falls apart. **That there are these five, and no others, is my choice.**
 
+- **A scratch stays** (added before round 4): an edge scratches what is softer than it, and the scratch stays on that thing for as long as the thing lasts. It goes where the thing goes.
+
 ## Bodies
 
 - Hunger, cold, illness (more where many live close together), ageing, births, death, wounds.
@@ -34,8 +36,21 @@ One way of learning for everything:
 - A home can keep 160 things in mind. What was of no use for longest is forgotten.
 - They wish for what they are doing with trouble, and try things out when they have time. How curious and how bold somebody is, they are born with.
 - Joy: a new look of a thing pleases a little, a useful thing more. A failure annoys.
+- **Curiosity is not in**: trying above all where one is unsure was tested before round 4, did not hold on fresh maps, and is switched off (`wonder`, 0).
 - They visit others, look at what those who live better do, and copy it, sometimes wrongly. Children know what was known at home.
 - They go by what a thing cost them last time.
+
+### Marks (added before round 4)
+
+What is given:
+
+- With time to spare, a home now and then scratches what is on its mind into something it has. The more often marks brought something back to mind, the more often it does so.
+- **A thought has parts**, and each part gets a mark of its own, side by side: what is done, to what, with what, which shape, what for. **This is the part most open to doubt.** People on Earth took a long time to come to one mark for one part of a thought. Here it is given that a mind can do it.
+- A mind can link a mark it sees with a part of a thought. This takes room in the head and is forgotten when it is of no use.
+- Children take their parents' marks for what these take them for. The curious ask about strange marks and are shown what they are for. Three times in 100 they take one for something else.
+- Whoever knows all marks of a row but one, and knows only one thing that fits, takes the last mark for what is missing.
+
+What is not given: which mark stands for what (each home begins with whatever its hand does), that others use the same marks, that a row tells how well something works or what comes of it (whoever makes sense of it has to try it), and that anybody keeps, collects or carries marked things on purpose.
 
 ## Between people
 
@@ -80,7 +95,7 @@ These are simplifications or choices of mine. Each could be wrong.
 
 ## Not given
 
-No field or herd to begin with (but see 7 and 8 above), and no market, common measure of worth, gift that must be returned, promise, office, rank, punishment, border or law. No goal for a group. No number in the program belongs to one kind of sentence. Words such as owner, leader or tax do not stand in the code of nature and people (a test fails if they do; it only looks for 30 words and cannot prove that no rule is hidden there).
+No field or herd to begin with (but see 7 and 8 above), and no market, common measure of worth, gift that must be returned, promise, office, rank, punishment, border or law. No goal for a group. No number in the program belongs to one kind of sentence. Words such as owner, leader or tax do not stand in the code of nature and people (a test fails if they do; it only looks for 35 words and cannot prove that no rule is hidden there).
 
 If one of these words is used in a report or a talk, it is ours, for something that people did.
 

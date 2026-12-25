@@ -101,6 +101,17 @@ pub fn write(w: &World) -> String {
     c.sort_by_key(|x| (std::cmp::Reverse(x.1.0), x.0));
     for (d, (k, idle, hours)) in c.into_iter().take(5) { let _ = writeln!(s, "- {}: {k} homes swapped one lately, for about {:.0} hours of work; {idle} of them know no use for it themselves", thing(d), hours / k as f32); }
 
+    let _ = writeln!(s, "\n## Marks\n");
+    let _ = writeln!(s, "{} of the homes have something with marks on it. For each 100 people and year they scratch {:.1} rows of marks, and {:.1} times a mark brings something to mind that whoever looks at it did not know.", big(pct(p.with_marks)), 100.0 * p.marked, 100.0 * p.read);
+    // Two homes of one square that both have a mark for the same thing: is it the same mark?
+    let mut parts: std::collections::BTreeMap<(u32, String), Vec<u16>> = Default::default();
+    let mut spread: std::collections::BTreeMap<(u16, String), u32> = Default::default();
+    for h in &homes { for x in &h.links { parts.entry((h.sq, format!("{:?}", x.part))).or_default().push(x.mark); *spread.entry((x.mark, format!("{:?}", x.part))).or_default() += 1; } }
+    let (mut pairs, mut same) = (0u64, 0u64);
+    for v in parts.values() { for i in 0..v.len() { for j in 0..i { pairs += 1; same += (v[i] == v[j]) as u64; } } }
+    if pairs > 0 { let _ = writeln!(s, "\nWhen two homes of one square both have a mark for the same thing, it is the same mark in {} of the cases.", pct(same as f32 / pairs as f32)); }
+    if let Some(((_, _), k)) = spread.iter().max_by_key(|x| *x.1) { let _ = writeln!(s, "\nThe mark that most agree on means the same to {}.", many(*k, "home")); }
+
     let _ = writeln!(s, "\n## The largest group\n");
     if let Some(g) = w.s.groups.get(&p.largest_id) {
         let _ = writeln!(s, "The {}, together since year {}: {} people in {} and {}, {} in it.{}", name(g.id), g.since / 4, g.people, many(g.homes, "home"), many(g.squares, "square"), many(g.parts, "smaller group"), if g.of.is_empty() { String::new() } else { format!(" It belongs to {} itself.", g.of.iter().map(|x| format!("the {}", name(*x))).collect::<Vec<_>>().join(" and ")) });

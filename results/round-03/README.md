@@ -76,6 +76,10 @@ The user had the program looked over by another reviewer. I checked its main cla
 
 **Checked and not so:** the comparison of twins is not broken. With 16 pairs it finds the planted cause with the same luck or with different luck (+5.4% and +5.6% toil, practice map 8). The same luck makes it sharper for the number of people. The theft check of the scenes comes out the same (13 of 20) if only answers are counted that did something.
 
+**Repaired before round 4**, each with a test: agreements count only when something happens, groups can agree with others and join, no houses on string, no clay room in the fire because of a bark bowl, no weaving frame from a blade with two handles, tanning is possible. **Not repaired:** clothes, pots and houses are never swapped; nothing turns by water or wind; unbaked clay stands too much heat. What came of it: [DIARY.md](../../docs/DIARY.md).
+
+**Why tools get worse after the year 600** is found too: the land is full of gatherers by then, food takes more and more hours, and little time is left for tools. Fields would have helped, but a quarter of them stood ripe and were never brought in, because the store was full. People then took it that fields bring nothing. That was a fault of mine, not a law of nature, and it is repaired.
+
 ## What knowledge outside of heads would be worth
 
 Measured after the round: [outside-heads/](outside-heads/README.md). If everybody could look up the best that was ever in use, tools would be clearly better (16.6 steps instead of 12.3).

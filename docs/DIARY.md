@@ -179,6 +179,16 @@ With sticks in the world, 53 to 83% of homes chop with a handled tool in the yea
 
 All four worlds (1431 to 1434) reached the year 1,000 and stand still like those of round 1: 0, 0, 2 and 3 new kinds of things after the year 600. Handles and bows stayed. **Tools get worse after the year 600**, in all four; I do not know why yet. A reviewer from outside then found faults that I had missed. The gravest: agreements count as kept while nothing happens, groups can hardly merge, and nature lets houses stand on string. All of it, with what I checked and what turned out not to be so, is in [results/round-03](../results/round-03/README.md). Practice map 8 was used for the twins.
 
+## Before round 4: repairs, curiosity, marks
+
+**1. The faults from the review** are repaired, each with a test (list in [round 3](../results/round-03/README.md)). On 16 practice maps people live neither better nor worse for it in the year 250 (tools 12.3 steps before and after). So the faults made the reports wrong, but they were not what holds people back.
+
+**2. Why tools got worse after the year 600.** The four worlds of round 3 were full of gatherers from about the year 500. Work rose from 714 to about 1,300 hours a year. Fields brought only 0.5 to 0.8 of what gathering brings in an hour, though nature gives 1.25. The reason was mine: whoever had a full store left the ripe field standing, and then learned that fields bring nothing. Now they bring in what is ripe, and what they left standing is no lesson. On 16 practice maps in the year 350 food from fields rose from 2 to 20%, on some maps to over 50%.
+
+**3. Curiosity.** Five ways were tried on practice maps. Trying what looks new did harm. Trying where one is unsure helped a little, mostly by bringing more kinds of things into use.
+
+**4. Marks that last.** See [GIVEN.md](GIVEN.md) for what is given. On 16 practice maps they made no difference to how people live. My first version told whoever read a mark for free what comes of the deed. That was knowledge from nowhere, so I took it out before the fresh maps: now they have to try it.
+
 ## Maps used so far
 
-1 to 999 are for practice. Fresh ones, each used once: 1000 to 1007, 1020, 1021, 1101 to 1108, 1111 to 1118, 1201 to 1260, 1301 to 1304 (round 1), 1311 to 1338, 1341 to 1348 (used twice, once for each version), 1351 to 1354 (round 2), 1361 to 1376, 1401 to 1420, 1421 to 1430 and 1441 to 1446 (kept for the mind exam), 1431 to 1434 (round 3). **Take the next ones from 1501 on.**
+1 to 999 are for practice. Fresh ones, each used once: 1000 to 1007, 1020, 1021, 1101 to 1108, 1111 to 1118, 1201 to 1260, 1301 to 1304 (round 1), 1311 to 1338, 1341 to 1348 (used twice, once for each version), 1351 to 1354 (round 2), 1361 to 1376, 1401 to 1420, 1421 to 1430 and 1441 to 1446 (kept for the mind exam), 1431 to 1434 (round 3), 1501 to 1532 (curiosity and marks), 1541 to 1560, 1561 to 1576 (exams before round 4), 1581 to 1584 (round 4). **Take the next ones from 1601 on.**
