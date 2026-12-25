@@ -83,4 +83,5 @@ pub fn run(b: &[u8], cuts: &[String], pairs: u64, years: i32) -> Vec<(String, Ve
 pub fn text(c: &str, v: &Verdict) -> String {
     format!("without {c:44} people {:+5.0}% (x{:4.1} luck), toil and loss {:+5.0}% (x{:4.1} luck): {}", 100.0 * v.people.0, v.people.1.abs(), 100.0 * v.toil.0, v.toil.1.abs(),
         match (v.missed, v.hindrance) { (true, false) => "MISSED", (false, true) => "better off without", (true, true) => "mixed: one better, one worse", _ => "no difference that luck could not make" })
+        + &if v.missed || v.hindrance { String::new() } else { let least = |x: (f32, f32)| 100.0 * (3.5 * (1.0 + x.0).ln().abs() / x.1.abs().max(0.01)).max(0.02); format!(" (only differences above {:.0}% in people or {:.0}% in toil would have shown)", least(v.people), least(v.toil)) }
 }

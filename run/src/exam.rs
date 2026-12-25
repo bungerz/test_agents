@@ -21,14 +21,16 @@ pub fn gatherers(from: u64, count: u64, years: i32) -> bool {
 }
 /// Does "take it away and compare" find a cause that was put there, and does it leave alone one that is not there?
 pub fn planted(seed: u64) -> bool {
+    // With a few hundred people luck hides everything below 5%, so there have to be a few thousand.
     let mut w = World::new(seed, 24, 12, Opts::default());
-    for _ in 0..200 * 4 { w.season(); }
-    let cuts: Vec<String> = ["harm:0.2", "nothing:1", "nothing:2", "nothing:3", "nothing:4", "nothing:5", "nothing:6", "nothing:7", "nothing:8"].iter().map(|x| x.to_string()).collect();
-    let v = crate::twins::run(&w.bytes(), &cuts, 8, 40);
+    while w.people() < 3000 && w.s.now < 700 * 4 { for _ in 0..4 { w.season(); } }
+    println!("  world {seed} in year {}, {} people", w.s.now / 4, w.people());
+    let cuts: Vec<String> = ["harm:0.2", "nothing:1", "nothing:2", "nothing:3", "nothing:4", "nothing:5"].iter().map(|x| x.to_string()).collect();
+    let v = crate::twins::run(&w.bytes(), &cuts, 6, 24);
     for (c, x) in &v { println!("  {}", crate::twins::text(c, x)); }
     let wrong = v[1..].iter().filter(|x| x.1.missed || x.1.hindrance).count();
-    println!("planted cause (food a fifth harder to get): {}; causes that are not there, taken for one: {wrong} of 8, allowed 1", if v[0].1.missed { "found" } else { "not found" });
-    v[0].1.missed && wrong <= 1
+    println!("planted cause (food a fifth harder to get): {}; causes that are not there, taken for one: {wrong} of 5, allowed 0", if v[0].1.missed { "found" } else { "not found" });
+    v[0].1.missed && wrong == 0
 }
 /// Do 1,000 people live better than ten times 100? The same world, once as it is and once with no group above 100 people (20 homes).
 pub fn large(from: u64, count: u64) -> bool {

@@ -49,8 +49,18 @@ pub fn grow(s: &Shared, sq: &mut Square, i: usize) {
         p.water *= 0.9;
         p.fenced *= if p.sown > 0.0 { 0.94 } else { 0.6 };
         if p.sown <= 0.0 { p.soil += 0.005 * (1.0 - p.soil).max(0.0); }
+        // New mud, and what falls from the homes, feed it.
+        p.soil += 0.02 * p.bare * (1.2 - p.soil).max(0.0);
         if p.idle > 120 { p.ha = 0.0; }
     }
+}
+
+/// ha that are bare by themselves and that nobody uses: mud that the river leaves every year (a strip about as wide as the
+/// river is when it is full, about 16 m times the root of its flow, on 12 km of river; less where it is steep), and 500 m2 round each home.
+fn bare_ground(s: &Shared, sq: &Square, i: usize) -> f32 {
+    let g = &s.land.sq[i];
+    let mud = if g.river > 0.0 { 19.0 * g.river.sqrt() * (60.0 / (g.steep + 30.0)).min(1.5) } else { 0.0 };
+    (mud + 0.05 * sq.homes.len() as f32 - sq.patches.iter().map(|p| p.bare * p.ha).sum::<f32>()).max(0.0)
 }
 
 fn free_ground(s: &Shared, sq: &Square, i: usize) -> f32 {
@@ -71,7 +81,9 @@ fn take_ground(s: &Shared, sq: &mut Square, h: &Home, plant: u8, ha: f32) -> Opt
     }
     let i = h.sq as usize;
     if free_ground(s, sq, i) < ha { return None; }
-    let p = Patch { sq: 0, by: h.id as u32, by_slot: 0, ha, line, sown: 0.0, sown_month: 0, ready: 0.0, soil: (0.5 + 0.6 * s.land.sq[i].soil).min(1.3), water: 0.0, weeded: 0.0, fenced: 0.0, ripe: 0.0, stood: 0.0, led: 0.0, idle: 0 };
+    // They sow where they saw it come up: on bare ground, as long as there is some.
+    let bare = (bare_ground(s, sq, i) / ha.max(0.01)).min(1.0);
+    let p = Patch { sq: 0, by: h.id as u32, bare, ha, line, sown: 0.0, sown_month: 0, ready: 0.0, soil: (0.5 + 0.6 * s.land.sq[i].soil).min(1.3), water: 0.0, weeded: 0.0, fenced: 0.0, ripe: 0.0, stood: 0.0, led: 0.0, idle: 0 };
     Some(match sq.patches.iter().position(|p| p.ha <= 0.0) {
         Some(j) => { sq.patches[j] = p; j as u32 }
         None => { sq.patches.push(p); sq.patches.len() as u32 - 1 }
@@ -82,9 +94,9 @@ fn best_line(sq: &Square, h: &Home, plant: u8) -> Line {
 }
 
 /// The signs of a piece of ground: what is done to it and how it is there.
-fn signs(s: &Shared, sq: &Square, i: usize, acts: u8, soil: f32) -> u64 {
+fn signs(s: &Shared, sq: &Square, i: usize, acts: u8, soil: f32, bare: f32) -> u64 {
     let g = &s.land.sq[i];
-    acts as u64 | ((sq.place.water as u64) << 8) | (((g.rain > 700.0) as u64) << 9) | (((g.warm > 12.0) as u64) << 10) | (((soil > 0.9) as u64) << 11) | (((soil < 0.5) as u64) << 12) | 1 << 13
+    acts as u64 | ((sq.place.water as u64) << 8) | (((g.rain > 700.0) as u64) << 9) | (((g.warm > 12.0) as u64) << 10) | (((soil > 0.9) as u64) << 11) | (((soil < 0.5) as u64) << 12) | 1 << 13 | (((bare > 0.4) as u64) << 14)
 }
 
 /// kg of this food they do not eat because they mean to put it in the ground.
@@ -131,9 +143,10 @@ pub fn tend(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, work: &mu
             let each = 3.0 + if p.acts & LOOSEN > 0 { 150.0 / dig } else { 0.0 } + if p.acts & DUNG > 0 && beasts > 0.0 { 20.0 } else { 0.0 } + if p.acts & CLOSE > 0 { 60.0 } else { 0.0 };
             ha = ha.min(*left * 0.7 / each);
             if ha < 0.01 { continue; }
+            let bare = bare_ground(s, sq, i);
             let x = &mut sq.patches[p.at as usize];
             // More ground than last time is fresh ground.
-            if ha > x.ha { x.soil = (x.soil * x.ha + (0.5 + 0.6 * s.land.sq[i].soil).min(1.3) * (ha - x.ha)) / ha; }
+            if ha > x.ha { x.bare = (x.bare * x.ha + (ha - x.ha).min(bare)) / ha; x.soil = (x.soil * x.ha + (0.5 + 0.6 * s.land.sq[i].soil).min(1.3) * (ha - x.ha)) / ha; }
             x.ha = ha;
             x.by = h.id as u32;
             x.line.kind = p.plant;
@@ -180,12 +193,12 @@ pub fn weigh(s: &Shared, sq: &mut Square, h: &mut Home, j: usize, l: &mut Luck) 
     let mut p = h.plots[j];
     // The seed was food too: they had it in their hands and put it in the ground.
     let rate = (p.got - p.seed * h.kcal[s.seed_food[p.plant as usize]]).max(0.0) / p.hours.max(1.0);
-    let soil = sq.patches[p.at as usize].soil;
-    let sign = signs(s, sq, i, p.acts, soil);
+    let (soil, bare) = (sq.patches[p.at as usize].soil, sq.patches[p.at as usize].bare);
+    let sign = signs(s, sq, i, p.acts, soil, bare);
     let of = USES as u8 + p.plant;
     let first = p.n == 0;
     if s.opts.ideas {
-        learn(&mut h.ideas, of, sign, if first { 0 } else { signs(s, sq, i, p.before, soil) }, (rate / 1000.0).max(0.02).ln().clamp(-3.0, 3.0), s.now, s.opts.words, l);
+        learn(&mut h.ideas, of, sign, if first { 0 } else { signs(s, sq, i, p.before, soil, bare) }, (rate / 1000.0).max(0.02).ln().clamp(-3.0, 3.0), s.now, s.opts.words, l);
     }
     if let Some(k) = h.knows(&Way::Field(p.plant)) {
         let k = &mut h.know[k];
@@ -206,7 +219,7 @@ pub fn weigh(s: &Shared, sq: &mut Square, h: &mut Home, j: usize, l: &mut Luck) 
         let mut best = (guess(&h.ideas, of, sign), p.acts);
         for b in 0..5 {
             let a = p.acts ^ 1 << b;
-            let g = guess(&h.ideas, of, signs(s, sq, i, a, soil));
+            let g = guess(&h.ideas, of, signs(s, sq, i, a, soil, bare));
             if g > best.0 + 0.05 { best = (g, a); }
         }
         p.acts = best.1;

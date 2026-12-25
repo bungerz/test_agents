@@ -10,6 +10,9 @@ use nature::things::{DesignId, NONE, TASKS};
 use std::fmt::Write;
 
 fn times(x: f32) -> String { if x >= 10.0 { format!("{x:.0} times") } else { format!("{x:.1} times") } }
+/// "1 square", "2 squares"
+fn many(n: u32, of: &str) -> String { if n == 1 { format!("1 {of}") } else { format!("{n} {of}s") } }
+fn big(x: String) -> String { let mut c = x.chars(); c.next().map_or(String::new(), |a| a.to_uppercase().collect::<String>() + c.as_str()) }
 fn pct(x: f32) -> String { if x > 0.0 && x < 0.005 { "less than 1%".into() } else { format!("{:.0}%", 100.0 * x) } }
 
 pub fn write(w: &World) -> String {
@@ -24,9 +27,9 @@ pub fn write(w: &World) -> String {
     let _ = writeln!(s, "## In short\n");
     let _ = writeln!(s, "- **{} people** in {} homes, spread over {} squares.", p.people, p.homes, p.squares);
     let _ = writeln!(s, "- They work about {:.0} hours a year for each person, small children counted too. Of 1,000 people {:.0} die in a year. They miss {} of the food they need.", p.work, 1000.0 * p.died, pct(hungry));
-    let _ = writeln!(s, "- An hour spent on getting food brings {:.0} kcal. {} of the food comes from fields.", p.kcal_hour, pct(p.field));
+    let _ = writeln!(s, "- An hour spent on getting food brings {:.0} kcal. {} of the food comes from fields.", p.kcal_hour, big(pct(p.field)));
     let _ = writeln!(s, "- {} groups live by agreements. The largest has {} people.", p.groups, p.largest);
-    let k: Vec<String> = (0..people::works::WORKS).filter(|&k| p.works[k] > 0).map(|k| format!("{} in {} squares", people::works::DOING[k], p.works[k])).collect();
+    let k: Vec<String> = (0..people::works::WORKS).filter(|&k| p.works[k] > 0).map(|k| format!("{} in {}", people::works::DOING[k], many(p.works[k], "square"))).collect();
     let _ = writeln!(s, "- Works that stay: {}.\n", if k.is_empty() { "none that is good for much".into() } else { k.join(", ") });
 
     let _ = writeln!(s, "## How it went\n\n| Year | People | Work, hours a year | Deaths of 1,000 | kcal an hour | From fields | Largest group | Hunger that others filled |\n|---|---|---|---|---|---|---|---|");
@@ -38,11 +41,11 @@ pub fn write(w: &World) -> String {
     let _ = writeln!(s, "\n## What they found, in the order in which it spread\n");
     for (y, e) in &b.events {
         let _ = match e {
-            Event::Thing { of, d, homes, instead } => writeln!(s, "- **Year {y}**, {}: {} ({homes} homes){}.", USE_NAMES[*of as usize], thing(*d), if *instead == NONE { String::new() } else { format!(", in place of {}", thing(*instead)) }),
+            Event::Thing { of, d, homes, instead } => writeln!(s, "- **Year {y}**, {}: {} ({homes} homes){}.", USE_NAMES[*of as usize], thing(*d), if *instead == NONE { String::new() } else if thing(*instead) == thing(*d) { ", a better one than before".into() } else { format!(", in place of {}", thing(*instead)) }),
             Event::Work { k, .. } => writeln!(s, "- **Year {y}**, for the first time good enough to help: {}.", people::works::DOING[*k as usize]),
             Event::Field { plant, homes } => writeln!(s, "- **Year {y}**: {homes} homes have sown {} and harvested it.", w.s.kinds.plants[*plant as usize].name),
             Event::Herd { kind, homes } => writeln!(s, "- **Year {y}**: {homes} homes keep {}.", w.s.kinds.beasts[*kind as usize].name),
-            Event::Group { id, people, squares, parts } => writeln!(s, "- **Year {y}**: the {} are {people} people in {squares} squares{}.", name(*id), if *parts > 0 { format!(", with {parts} smaller groups in them") } else { String::new() }),
+            Event::Group { id, people, squares, parts } => writeln!(s, "- **Year {y}**: the {} are {people} people in {}{}.", name(*id), many(*squares, "square"), if *parts > 0 { format!(", with {} in them", many(*parts, "smaller group")) } else { String::new() }),
             Event::Say { say, homes, by } => writeln!(s, "- **Year {y}**, {homes} homes keep to this, first said by {}: \"{}\"", name(*by), say.text()),
         };
     }
@@ -76,12 +79,12 @@ pub fn write(w: &World) -> String {
     let mut c: Vec<_> = c.into_iter().collect();
     c.sort_by_key(|x| std::cmp::Reverse(x.1.0));
     if c.is_empty() { let _ = writeln!(s, "Nothing."); }
-    for (t, (h, k, g, since, by)) in c.iter().take(12) { let _ = writeln!(s, "- {h} homes in {g} groups, kept {} of the time, said since year {} (first by {}): \"{t}\"", pct(k / *g as f32), since / 4, name(*by)); }
+    for (t, (h, k, g, since, by)) in c.iter().take(12) { let _ = writeln!(s, "- {h} homes in {}, kept {} of the time, said since year {} (first by {}): \"{t}\"", many(*g, "group"), pct(k / *g as f32), since / 4, name(*by)); }
     let _ = writeln!(s, "\nOf the things taken without asking, {} were answered in some way. For each person and year {:.2} takings and {:.4} killings.", pct(p.answered), p.took, p.killed);
 
     let _ = writeln!(s, "\n## The largest group\n");
     if let Some(g) = w.s.groups.get(&p.largest_id) {
-        let _ = writeln!(s, "The {}, together since year {}: {} people in {} homes and {} squares, {} smaller groups in it.{}", name(g.id), g.since / 4, g.people, g.homes, g.squares, g.parts, if g.of.is_empty() { String::new() } else { format!(" It belongs to {} itself.", g.of.iter().map(|x| format!("the {}", name(*x))).collect::<Vec<_>>().join(" and ")) });
+        let _ = writeln!(s, "The {}, together since year {}: {} people in {} and {}, {} in it.{}", name(g.id), g.since / 4, g.people, many(g.homes, "home"), many(g.squares, "square"), many(g.parts, "smaller group"), if g.of.is_empty() { String::new() } else { format!(" It belongs to {} itself.", g.of.iter().map(|x| format!("the {}", name(*x))).collect::<Vec<_>>().join(" and ")) });
         for x in &g.says { let _ = writeln!(s, "- \"{}\" (kept {} of the time)", x.say.text(), pct(x.kept)); }
     } else { let _ = writeln!(s, "There is none, or it has just fallen apart."); }
 
@@ -91,7 +94,7 @@ pub fn write(w: &World) -> String {
     let said = |id: u64| w.s.groups.values().flat_map(|g| g.says.iter().map(move |x| (g.homes, x))).filter(|x| x.1.by == id && x.1.kept > 0.3).max_by_key(|x| x.0);
     if let Some((h, q)) = homes.iter().flat_map(|h| h.who.iter().map(move |q| (h, q))).max_by_key(|(h, q)| (owed.get(&q.id).map_or(0, |x| x.0), h.id, q.id)) {
         let (k, hours) = owed.get(&q.id).copied().unwrap_or_default();
-        let _ = writeln!(s, "{} is {:.0} years old, a {}, and lives with {} others. {k} homes feel that they owe {} something, about {hours:.0} hours of work in all: more than anybody else alive.{}", name(q.id), q.age(w.s.now), if q.woman { "woman" } else { "man" }, h.who.len() - 1, if q.woman { "her" } else { "him" },
+        let _ = writeln!(s, "{} is {:.0} years old, a {}, and lives {}. {k} homes feel that they owe {} something, about {hours:.0} hours of work in all: more than anybody else alive.{}", name(q.id), q.age(w.s.now), if q.woman { "woman" } else { "man" }, if h.who.len() == 1 { "alone".to_string() } else { format!("with {}", many(h.who.len() as u32 - 1, "other")) }, if q.woman { "her" } else { "him" },
             said(q.id).map_or(String::new(), |x| format!(" {} homes live by a sentence {} said first: \"{}\"", x.0, if q.woman { "she" } else { "he" }, x.1.say.text())));
     }
 

@@ -11,6 +11,7 @@ Worked out from numbers measured on Earth, not from a list of what can be found.
 - **15 things hands can do to stuff**: strike, rub, cut, press, hammer, pour, twist, cross, join, lay, enclose, heat, soak and so on. Nature answers what comes of it. Only nature can say no.
 - **24 uses** of things (cutting, digging, carrying, wearing, cooking in …) and how well a thing with these properties does each of them.
 - **Plants and animals** of Earth, how they grow, what they feed, how they change when people keep sowing the same seeds.
+- **Ground that is bare by itself**: a narrow strip of mud that a river leaves every year, and the trodden, dunged ground round the homes. Seeds come up there without digging; on unbroken ground most of them fail. The strip is about as wide as the river when it is full. This was added when nobody could live from fields (see the diary). It follows [Sherratt 1980](https://doi.org/10.1080/00438243.1980.9979770) and [Cunniff and others 2014](https://doi.org/10.1371/journal.pone.0087586); others disagree that farming began like this ([Abbo and others 2005](https://doi.org/10.1007/s10722-004-7069-x)).
 - **Things happen by accident** (15% chance in a season): a stone splits, the ground under a fire bakes, something lies in water. Whoever sees it may think of doing it on purpose.
 - **Works that stay in a place**: water led to fields, a bank round the homes, cleared paths, a long fence for game and fish, a deep pit. For each, nature says how many hours it takes here (it differs from place to place), that half a work helps little, what it does, and how fast it falls apart. **That there are these five, and no others, is my choice.**
 
@@ -57,7 +58,7 @@ These are simplifications or choices of mine. Each could be wrong.
 4. Young people look for a partner near by first, then farther away.
 5. A field stays with whoever worked it last as long as something grows on it. Nobody can take the harvest from the field, only from the store.
 6. **Five things that can be done to a field**: loosen the ground, pull out other plants, pour water, lay dung, close it off. That any of them helps, people have to find out.
-7. People learn that a plant comes up where its seeds lay by noticing it near their hearth. The chance of noticing is a number of mine.
+7. People learn that a plant comes up where its seeds lay by noticing it near their hearth. The chance of noticing is a number of mine. They then sow where they saw it come up: on bare ground, as long as some is left.
 8. A common heap lies in one square, and part of it spoils.
 9. Somebody who owes much to a home that leaves may go with it.
 10. When a thing is given, the other home learns at once what it is good for.

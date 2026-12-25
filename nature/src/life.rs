@@ -217,9 +217,10 @@ pub struct Line {
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct Patch {
     pub sq: u16,
-    /// who worked it last, and where that hearth is filed. Only a memory of who was seen there.
+    /// who worked it last. Only a memory of who was seen there.
     pub by: u32,
-    pub by_slot: u32,
+    /// 0 to 1: how much of it nature or feet keep bare: fresh mud by a river, trodden and dunged ground round the homes
+    pub bare: f32,
     pub ha: f32,
     pub line: Line,
     /// kg of seed in the ground (0: nothing sown)
@@ -474,8 +475,8 @@ impl Patch {
         let p = &k.plants[self.line.kind as usize];
         let grow = grows(p, warm, rain, self.water);
         // Seeds thrown on unbroken ground mostly fail.
-        let ground = 0.08 + 0.92 * self.ready;
-        let clean = 0.55 + 0.45 * self.weeded;
+        let ground = 0.08 + 0.92 * self.ready.max(0.75 * self.bare);
+        let clean = 0.55 + 0.45 * self.weeded.max(0.5 * self.bare);
         let eaten = 0.75 + 0.25 * self.fenced;
         let enough = (self.sown / (p.seed * self.ha).max(0.01)).min(1.0).powf(0.7);
         p.field * (1.0 + 1.6 * self.line.big) * grow * ground * clean * eaten * enough * self.soil.min(1.3)

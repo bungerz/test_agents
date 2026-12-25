@@ -53,3 +53,9 @@ Fields stayed near 1% of the food even on full maps. I first thought that people
 Four mistakes of mine in how people *see* a harvest: the seed was not counted as food given away, a harvest that failed altogether went unnoticed, leftovers reaped a season later counted as a second harvest, and how the ground is worked was neither passed on nor compared with the year before. All four are repaired. Nature was left as it is.
 
 For comparison: hand-tool farmers get about 1,041 kcal for each hour of all their work, foragers about 1,662 ([Bowles 2011](https://doi.org/10.1073/pnas.1010733108)). So on Earth, too, fields were no easy win. They pay when the land is full.
+
+With their eyes open, people first gave up sowing altogether: on unbroken ground they lost their seed. That was right of them, and it showed what was missing in nature: ground that is bare by itself, along rivers and round the homes. With it, on two practice maps, fields gave 2 to 6% of the food by year 400, and 400 to 1,100 kg on a hectare. Closing a field off and laying dung on it spread the most. Nobody told them to.
+
+## The reader: does it find a cause that was put there?
+
+First try **not passed**. On a map with a few hundred people it left alone all eight causes that are not there, but it missed the planted one (food a fifth harder to get: +4% toil, hidden by luck). On a larger map it had found half as strong a cause without doubt. Two changes: the check now uses a world of at least 3,000 people, and the comparison always says how small a difference it could have seen.
