@@ -65,6 +65,12 @@ pub enum Why {
     NoPrintToPourIn,
     ItBurns,
 }
+impl Why {
+    pub const ALL: [Why; 16] = {
+        use Why::*;
+        [NothingHappens, ToolTooSoft, NoEdge, TooWeakABlow, ShattersOrTears, PieceTooBig, NotWetEnough, NoStrands, NothingToTieWith, NothingToGlueWith, CannotMakeAHole, DoesNotStand, FireNotHotEnough, VesselBreaksInFire, NoPrintToPourIn, ItBurns]
+    };
+}
 
 /// One thing to do: `act` on `on` (and `also`), with the tool `with`, aiming at a form.
 /// For a fire: `with` is the kiln or furnace (NONE: an open fire), `fuel` what burns, `air` 0 smothered, 1 open.
@@ -107,13 +113,17 @@ pub struct Nature {
     pub m: Matter,
     pub t: Things,
     /// saved with the world: what somebody once tried stays known to nature, or a saved world would go on differently
-    cache: FastMap<Try, Result<u32, Why>>,
+    cache: FastMap<Try, u32>,
+    nos: crate::nos::Nos,
     pub outcomes: Vec<Outcome>,
     /// what was tried with something that played no part, and the same without it
     pub plainer: FastMap<Try, Try>,
     /// questions asked since the last `mark`
     #[serde(skip)]
     asked: Vec<Try>,
+    /// is there a `mark`? Without one nobody will want to go back, and the questions are not kept
+    #[serde(skip)]
+    marked: bool,
     pub refused: std::collections::BTreeMap<Why, u64>,
     /// by design: one bit for each act that ever gave it. Worked out again after loading.
     #[serde(skip)]
@@ -122,7 +132,7 @@ pub struct Nature {
 
 impl Nature {
     pub fn new() -> Self {
-        let mut n = Nature { m: Matter::new(), t: Things::new(), cache: Default::default(), outcomes: vec![], plainer: Default::default(), asked: vec![], refused: Default::default(), by: vec![] };
+        let mut n = Nature { m: Matter::new(), t: Things::new(), cache: Default::default(), nos: Default::default(), outcomes: vec![], plainer: Default::default(), asked: vec![], marked: false, refused: Default::default(), by: vec![] };
         for i in 0..n.m.stuffs.len() {
             n.t.bulk(&n.m, i as StuffId);
         }
@@ -132,7 +142,7 @@ impl Nature {
     pub fn wake(&mut self) {
         self.t.reindex(&self.m);
         self.by.clear();
-        let all: Vec<(Act, u32)> = self.cache.iter().filter_map(|(t, r)| r.ok().map(|o| (t.act, o))).collect();
+        let all: Vec<(Act, u32)> = self.cache.iter().map(|(t, o)| (t.act, *o)).collect();
         for (a, o) in all { self.note(a, o); }
     }
     fn note(&mut self, a: Act, o: u32) {
@@ -157,7 +167,7 @@ impl Nature {
     }
     /// On an Earth where it is mixed up which stuff has which properties.
     pub fn mixed_up(seed: u64) -> Self {
-        let mut n = Nature { m: Matter::new(), t: Things::new(), cache: Default::default(), outcomes: vec![], plainer: Default::default(), asked: vec![], refused: Default::default(), by: vec![] };
+        let mut n = Nature { m: Matter::new(), t: Things::new(), cache: Default::default(), nos: Default::default(), outcomes: vec![], plainer: Default::default(), asked: vec![], marked: false, refused: Default::default(), by: vec![] };
         n.m.mix_up(seed);
         for i in 0..n.m.stuffs.len() {
             n.t.bulk(&n.m, i as StuffId);
@@ -167,23 +177,22 @@ impl Nature {
     /// What has been tried before by anyone comes out the same way again. None: nobody ever did.
     #[inline]
     pub fn known(&self, t: &Try) -> Option<Result<u32, Why>> {
-        self.cache.get(t).copied()
+        match self.cache.get(t) { Some(o) => Some(Ok(*o)), None => self.nos.get(t).map(Err) }
     }
     /// The same, but gives only the number of the outcome (see `outcome`).
     pub fn look(&mut self, t: &Try) -> Result<u32, Why> {
         if t.on == NONE {
             return Err(Why::NothingHappens);
         }
-        let r = match self.cache.get(t) {
-            Some(r) => *r,
+        let r = match self.known(t) {
+            Some(r) => r,
             None => {
                 let r = self.work_out(t).map(|o| {
                     self.outcomes.push(o);
                     self.outcomes.len() as u32 - 1
                 });
-                self.cache.insert(*t, r);
-                if let Ok(o) = r { self.note(t.act, o); }
-                self.asked.push(*t);
+                match r { Ok(o) => { self.cache.insert(*t, o); self.note(t.act, o); } Err(w) => self.nos.add(t, w) }
+                if self.marked { self.asked.push(*t); }
                 r
             }
         };
@@ -221,9 +230,10 @@ impl Nature {
     /// Clears the remembered outcomes when there are too many. They are worked out again when needed.
     /// Returns true if numbers given by `look` before are no longer good.
     pub fn tidy(&mut self, most: usize) -> bool {
-        if self.cache.len() > most {
+        if self.cache.len() + self.nos.len() > most {
             self.asked.clear();
             self.cache.clear();
+            self.nos.clear();
             self.outcomes.clear();
             return true;
         }
@@ -241,9 +251,12 @@ impl Nature {
     /// How many designs and stuffs there are now, and back to that number: for tries nobody kept.
     pub fn mark(&mut self) -> (usize, usize, usize) {
         self.asked.clear();
+        self.marked = true;
         (self.t.list.len(), self.m.stuffs.len(), self.outcomes.len())
     }
     pub fn undo(&mut self, mark: (usize, usize, usize)) {
+        self.marked = false;
+        self.nos.forget(&self.asked);
         for t in self.asked.drain(..) {
             self.cache.remove(&t);
         }

@@ -8,5 +8,6 @@ pub mod land;
 pub mod life;
 pub mod luck;
 pub mod matter;
+pub mod nos;
 pub mod senses;
 pub mod things;
