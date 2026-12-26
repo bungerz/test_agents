@@ -127,7 +127,7 @@ Of the homes that know copper but do not use it, about half lack a step. Mostly 
 
 ## Next test, written down before it was looked at: asking for what one lacks
 
-26 December 2026, 09:13 UTC. Whoever wants to make something and lacks a step asks about that first, if the other knows it. Still three steps a visit. Nothing in it is about metal. With everything above.
+26 December 2026, 09:13 UTC (first started with an old program by mistake, stopped, and started again at 09:16 after a look at one map up to year 100). Whoever wants to make something and lacks a step asks about that first, if the other knows it. Still three steps a visit. Nothing in it is about metal. With everything above.
 
 - **Expected:** metal is in use in year 320 on at least 4 of the 7 maps where homes were shown copper.
 - Eight practice maps from the beginning: the usual home not worse than with fetching alone.
