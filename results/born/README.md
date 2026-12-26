@@ -99,3 +99,36 @@ Three repairs of the same kind in a row are a sign to step back (`CLAUDE.md`), s
 - Places where copper is possible: 0 of 32 without it, 29 of 45 with it (maps 162, 163, 165 and 166, year 220).
 - **Expected:** copper is in use in year 320 on at least half of the maps where homes were shown it.
 - The eight practice maps from the beginning show what it does to ordinary life.
+
+### Result: wrong again, but much moved
+
+Homes that know how / that use metal in year 320, two lives each (map 161 had no place with five homes):
+
+| Map | 162 | 163 | 164 | 165 | 166 | 167 | 168 |
+|---|---|---|---|---|---|---|---|
+| Know how | 0 | 22 | 4 | 0 | 55 | 213 | 284 |
+| Use it | 0 | 0 | 0 | 0 | 0 | **9** | **126** |
+
+In use on 2 of 7 maps, not on half of them. **But ordinary life gains more than from any of the three repairs.** Eight practice maps from the beginning, year 350:
+
+| | People | Usual home | kcal an hour | Kinds |
+|---|---|---|---|---|
+| As it is | 3,635 | 18.7 | 1,306 | 243 |
+| Three repairs | 3,299 (t -1.5) | 19.8 (t 1.2) | 1,586 (t 2.3) | 238 |
+| **Three repairs and fetching** | 3,356 (t -0.5) | **23.9 (t 3.4)** | **1,648 (t 4.4)** | 271 (t 1.4) |
+
+### A surprise: on map 168 people found metal by themselves
+
+Nobody was shown anything in this life (`--homes 0`). In year 220, 26 homes work with **small blades of gold**, hammered from gold grains, mostly for carving. By year 320, 280 homes know of it and 152 own some, and many have put a handle on it, for chopping wood and for hunting. (In two lives of the same map without fetching nobody uses metal. One map only, so this proves nothing about fetching.) On Earth too gold and native copper, hammered cold, came before anything was smelted.
+
+### What is missing now
+
+Of the homes that know copper but do not use it, about half lack a step. Mostly it is the axe itself: they know what it is good for, not how it is made. The cause is in how people learn from each other: at most three steps a visit, and only what happens to catch the eye. Copper takes about twelve. **Nobody ever asks for what they lack.**
+
+## Next test, written down before it was looked at: asking for what one lacks
+
+26 December 2026, 09:13 UTC. Whoever wants to make something and lacks a step asks about that first, if the other knows it. Still three steps a visit. Nothing in it is about metal. With everything above.
+
+- **Expected:** metal is in use in year 320 on at least 4 of the 7 maps where homes were shown copper.
+- Eight practice maps from the beginning: the usual home not worse than with fetching alone.
+- After this no more parts are added. What looks good goes to fresh maps (from 1921 on) as one whole, against the world as it is, with a rule written down first.
