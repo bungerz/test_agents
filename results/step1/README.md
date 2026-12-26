@@ -67,3 +67,16 @@ So the third point of my rule measured variety, and people became better equippe
 ## Does a village know more once the work is divided? No.
 
 Things that twenty homes of one place can make, all together, year 760: 92 as it is and 84 with dividing on map 163, 83 and 72 on map 161. What each home knows about the use of things rises from about 55 to about 90 entries and takes the room. How it goes on: `results/step1b`.
+
+## All four maps (26 December, 17:06 UTC): the verdict stays
+
+Year 800, homes that get at least half of their food, net, for things (about the last year) / people / kinds of useful things:
+
+| Map | As it is | Wants | Dividing | Both |
+|---|---|---|---|---|
+| 163 | 0.06% / 15,731 / 112 | 1.6% / 16,900 / 95 | 6.7% / 19,161 / 81 | 6.6% / 17,975 / 91 |
+| 161 | 0.02% / 16,274 / 119 | 5.8% / 16,057 / 94 | 9.1% / 18,173 / 88 | 10.7% / 16,404 / 87 |
+| 165 | 0.08% / 16,192 / 88 | 7.5% / 19,334 / 66 | 12.0% / 18,445 / 71 | 9.4% / 17,089 / 68 |
+| 168 | 0.05% / 12,408 / 41 | 10.3% / 12,923 / 56 | 5.8% / 12,938 / 56 | 7.6% / 13,445 / 52 |
+
+With "both", homes that live from things on all four maps, people not fewer on any, kinds fewer on three. Endless wants and dividing do not add up: each alone does about as much as both together.

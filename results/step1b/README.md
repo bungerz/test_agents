@@ -26,3 +26,14 @@ The same full lands of the year 700, practice maps 161, 163, 165 and 168, and 10
 **What I expect:** 1 and 2 hold. 3 is what this is about; I give it two chances in three. 4 will probably fail again, because once the best thing for each of the 25 uses has spread there is nothing left to be different for. If only 4 fails, the list of uses is the next wall, and it is named here before I know.
 
 These maps have been looked at often. If it passes, it is tested again on fresh maps (from 1931) before it goes into the world.
+
+## After two of four maps (26 December, 17:06 UTC): by the rule, step 1b is wrong
+
+| Year 800 | 163: as it is | hands | 161: as it is | hands |
+|---|---|---|---|---|
+| 1. Half of their food, net, for things, over ten years (needs 5%) | 0.02% | **0.7%** | 0.00% | **3.8%** |
+| 2. People | 15,731 | 16,866 | 16,274 | 15,023 (-7.7%) |
+| 3. Things that twenty homes together can make | 94.3 | 95.5 | 81.2 | 83.1 |
+| 4. Kinds of useful things in use | 112 | 114 | 119 | 106 |
+
+The first point fails on two maps, which is enough. The other two maps are still lived to the end. What I had expected was wrong too: the first point was to be the easy one. Whoever is quick at one thing only finds too few who want just that thing.

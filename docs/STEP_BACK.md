@@ -107,3 +107,19 @@ What I took as given: that more people know more; that kinds of things in use me
 **What it means:** two ceilings, both made by me. All homes keep the same things in mind, so a thousand homes know hardly more than twenty. And there are 25 uses; once the best thing for each has spread, there is nothing left to be different for.
 
 **Checked:** do the homes of a village begin to know different things once the work is divided? No, they know even less (84 for 92, 72 for 83). A craft costs nothing to learn here, and hearing about things of others pushes crafts out of the head. Next: `results/step1b`.
+
+### 26 December 2026: how many *could* live from making things?
+
+**Sign:** a second, different try at the same thing (step 1b) had failed. I had never asked how much there is to be won.
+
+What I took as given: that people do not live from crafts because something about crafts is wrong; that a full land is full; that the way to towns leads over trade.
+
+**From numbers I already had:** in a full land, making things for oneself and for others is 3 to 14% of all work. About three quarters goes into food. If every single thing were made by somebody who does nothing else, 3 to 14 families in a hundred could live from it. So step 1, with 6 to 12% who get half of their food for things, was already near the most this world can carry. **My 5% over ten years was close to impossible on some maps**, and I had not worked that out before I wrote it down. The verdicts stay; the lesson is to reckon first what is possible.
+
+And a "full" land here holds about two people on a square kilometre. Farmers on Earth reached ten to twenty times as many. On map 163, in the year 510, 6.5 of 10,000 hectares were sown.
+
+- **Guess 1: food takes too many hours, so nobody can feed anybody else.** On Earth a plough drawn by oxen, a mill turned by water and better crops changed that. Nature here knows all of them, and people can use them once they have them; they never get there.
+- **Guess 2: more food for an hour of work only means more people, equally poor.** Then ploughs and mills bring people, and no crafts.
+- **Guess 3: it is the reach.** A thing finds buyers only within one square of 10 km with some fifty homes, and that is too few for one craft.
+
+**The cheapest check, running now:** everybody is *given* the speed of an ox plough (2.5 in place of about 0.25), of a water mill (20 kg an hour), of both, twice the harvest, or all of it, in a copy that is thrown away afterwards. Map 163, 60 years from the full land. **If with plough and mill together neither the people nor the kcal an hour are up by 20% in the year 760, guess 1 is wrong**, and I do not build anything for it.
