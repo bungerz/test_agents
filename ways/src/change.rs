@@ -9,6 +9,13 @@ pub fn slip(w: &Way, seen: &[Kind], l: &mut Luck) -> Way {
     let any = |l: &mut Luck| if seen.is_empty() { NONE } else { seen[l.below(seen.len())] };
     let j = l.below(w.steps.len());
     let n = w.who.len();
+    match l.below(11) {
+        // a step is forgotten
+        9 => { if w.steps.len() > 1 { w.steps.remove(j); while w.who.len() > 1 { let q = w.who.len() - 1; if w.steps.iter().any(|s| s.by >> q & 1 == 1 || s.to as usize == q) { break; } w.who.pop(); } } return w; }
+        // or something more is done with what was in hand
+        10 => { let s = w.steps[j]; w.steps.insert(j + 1, Step { deed: DEEDS[l.below(DEEDS.len())], with: if l.chance(0.5) { NONE } else { any(l) }, once: false, ..s }); return w; }
+        _ => {}
+    }
     let s = &mut w.steps[j];
     match l.below(9) {
         0 | 1 => s.what = any(l),

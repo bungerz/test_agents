@@ -6,7 +6,9 @@ fn one(which: usize) {
     let change = std::env::var("CHANGE").map_or(true, |x| x != "0");
     let mut good = 0;
     let mut t = String::new();
-    for seed in 1..=5 {
+    // luck 1 to 5 was used while building; LUCK=10 judges on 11 to 15
+    let from: u64 = std::env::var("LUCK").ok().and_then(|x| x.parse().ok()).unwrap_or(0);
+    for seed in from + 1..=from + 5 {
         let (a, b, w) = run(which, seed, false, change);
         let (c, d, v) = run(which, seed, true, change);
         let ok = b >= 0.6 * a && b >= 1.5 * d && a > 0.0 && b > 0.0;

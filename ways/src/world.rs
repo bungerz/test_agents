@@ -29,6 +29,11 @@ pub struct Seen {
     pub births: u32,
     pub broken: u32,
     pub refused: u32,
+    /// only for looking: hours of this season by deed (and asking, at the end), and the sum of it for the hungry and for the fed
+    pub spent: HashMap<u32, [f32; 14]>,
+    pub days: [[f32; 14]; 2],
+    pub lives: [f32; 2],
+    pub robbed: [f32; 2],
     /// which place of which way said no, or could not
     pub no: HashMap<(WayId, u8, bool), u32>,
     /// this season only: who used what, how much, from whose hands; and who took what from whom
@@ -73,7 +78,7 @@ impl World {
         self.camps[camp].push(id);
         id
     }
-    pub fn learn_way(&mut self, i: u32, w: Way) -> WayId { assert!(w.fine(), "{w:?}"); let id = self.ways.id(w); self.p[i as usize].keep(id, 0.5, self.now); id }
+    pub fn learn_way(&mut self, i: u32, mut w: Way) -> WayId { w.plain(); assert!(w.fine(), "{w:?}"); let id = self.ways.id(w); self.p[i as usize].keep(id, 0.5, self.now); id }
     pub fn alive(&self) -> usize { self.camps.iter().map(|c| c.len()).sum() }
 
     pub fn kin(&self, i: u32, j: u32) -> bool { let (a, b) = (self.p[i as usize].mother, self.p[j as usize].mother); a == j || b == i || (a == b && a != NOBODY) }
@@ -171,10 +176,10 @@ impl World {
     /// The way of somebody's that would do most for the other.
     fn lore(&self, i: u32, j: Option<u32>) -> Option<(WayId, f32)> {
         let a = &self.p[i as usize];
-        a.known.iter().filter(|k| k.n > 0 && j.map_or(true, |j| self.p[j as usize].knows(k.way).is_none())).map(|k| (k.way, self.brings(i, k))).max_by(|x, y| x.1.total_cmp(&y.1))
+        a.known.iter().filter(|k| k.n > 0 && j.map_or(true, |j| self.p[j as usize].knows(k.way).is_none())).map(|k| (k.way, self.brings(k))).max_by(|x, y| x.1.total_cmp(&y.1))
     }
-    /// What a way brings somebody in a season, above what they would have had anyway.
-    fn brings(&self, i: u32, k: &Known) -> f32 { (k.real * (1.0 - LATER) * (1.0 - self.p[i as usize].pace / k.val.max(0.01))).max(0.0) }
+    /// What a way brings somebody in a season, above the next best thing they know.
+    fn brings(&self, k: &Known) -> f32 { k.more * (1.0 - LATER) }
     fn easy(&self, w: WayId) -> f32 { SHOWN.powi(self.ways.all[w as usize].steps.len() as i32) }
     /// Knowing something is worth what it brings season after season.
     fn lore_worth(&self, _j: u32, w: WayId, val: f32) -> f32 { val / (1.0 - LATER) * self.easy(w) }
@@ -190,6 +195,10 @@ impl World {
         let mut b = Bring { good: 0.0, hours: 0.0, hope: 0.0 };
         let mut care = [0.0f32; PLACES];
         for r in 0..w.who.len() { if r != q { care[r] = self.care(i, cast[r]); } }
+        // what the others have more or less of in the end; what somebody fetched for it is no loss to them
+        let mut theirs = [(0usize, NONE, 0.0f32); 12];
+        let mut t = 0;
+        macro_rules! other { ($q:expr, $k:expr, $n:expr) => {{ let (r, k) = ($q, $k); if r != q && care[r] != 0.0 && k < ANY { match theirs[..t].iter_mut().find(|x| x.0 == r && x.1 == k) { Some(x) => x.2 += $n, None => if t < 12 { theirs[t] = (r, k, $n); t += 1; } } } }}; }
         macro_rules! add { ($k:expr, $n:expr, $t:expr) => {{ let k = $k; match bal[..m].iter_mut().find(|x| x.0 == k) { Some(x) => { x.1 += $n; x.2 = x.2.min($t); } None => if m < 12 { bal[m] = (k, $n, $t, false); m += 1; } } }}; }
         macro_rules! got { ($k:expr, $n:expr, $t:expr) => {{ add!($k, $n, $t); if let Some(x) = bal[..m].iter_mut().find(|x| x.0 == $k) { x.3 = true; } }}; }
         macro_rules! need { ($k:expr, $n:expr) => {{ let k = $k; let h = me.has(k) + bal[..m].iter().find(|x| x.0 == k).map_or(0.0, |x| x.1); if h + 1e-3 < $n { match lack { Some(v) => { v.push((k, $n - h)); add!(k, $n - h, 1.0); } None => return None } } }}; }
@@ -203,14 +212,15 @@ impl World {
             // what it does to others who are there
             match s.deed {
                 Deed::Give | Deed::Take => {
-                    let (f, t) = if s.deed == Deed::Give { (dq, tq) } else { (tq, dq) };
-                    if k != ANY {
-                        if t != q && care[t] != 0.0 { b.good += care[t] * self.p[cast[t] as usize].body(&self.law, k, n, false); }
-                        if f != q && care[f] != 0.0 { b.good -= care[f] * self.p[cast[f] as usize].body(&self.law, k, n, true); }
-                    }
+                    let (f, g) = if s.deed == Deed::Give { (dq, tq) } else { (tq, dq) };
+                    let n = if s.deed == Deed::Take { n.min(self.p[cast[f] as usize].has(k)) } else { n };
+                    other!(f, k, -n);
+                    other!(g, k, n);
                 }
+                Deed::Get | Deed::Pick => other!(dq, k, n),
+                Deed::Work => if let Some(Some(m)) = self.law.works.get(&(k, s.with)) { other!(dq, k, -n); if m.uses_with { other!(dq, s.with, -n); } other!(dq, m.kind, m.n * n); },
                 Deed::Strike => if tq != q { b.good -= care[tq] * PAIN; },
-                Deed::Show => if tq != q && dq != q && care[tq] > 0.0 { let (v, val) = self.lore(doer, Some(cast[tq]))?; b.good += care[tq] * self.lore_worth(cast[tq], v, val) * n; },
+                Deed::Show => if tq != q && dq != q && care[tq] > 0.0 { let (v, val) = self.lore(doer, Some(cast[tq]))?; let g = care[tq] * self.lore_worth(cast[tq], v, val) * n; b.good += g; b.hope += g; },
                 // one takes it to be as good or bad for them as for oneself
                 Deed::Mark => if tq != q && k != ANY { b.good += care[tq] * me.value(&self.law, k, 1.0, false); },
                 Deed::Unmark => if tq != q && k != ANY && self.p[cast[tq] as usize].bears(k) { b.good -= care[tq] * me.value(&self.law, k, 1.0, false); },
@@ -242,11 +252,11 @@ impl World {
                     if to { got!(k, n, self.trust(i, doer)); b.hours += 0.03; }
                 }
                 Deed::Take => {
-                    if mine { let v = cast[s.to as usize]; if self.p[v as usize].has(k) < 0.3 { return None; } got!(k, n.min(self.p[v as usize].has(k)), self.arm(i) / (self.arm(i) + self.arm(v))); b.hours += 0.3; b.good -= PAIN * self.risk(i, v); }
+                    if mine { let v = cast[s.to as usize]; if self.p[v as usize].has(k) < 0.3 { return None; } got!(k, n.min(self.p[v as usize].has(k)), self.arm(i) / (self.arm(i) + self.arm(v))); b.hours += 0.3; b.good -= PAIN * self.risk(i, v) + self.mind(i, v); }
                     if to { b.good -= me.trade(&self.law, k, n, true, self.now); }
                 }
                 Deed::Strike => {
-                    if mine { let v = cast[s.to as usize]; b.hours += 0.1; b.good -= PAIN * self.risk(i, v); }
+                    if mine { let v = cast[s.to as usize]; b.hours += 0.1; b.good -= PAIN * self.risk(i, v) + self.mind(i, v); }
                     if to { b.good -= PAIN; }
                 }
                 Deed::Mark => { if mine { b.hours += 0.03; } if to { b.good += me.value(&self.law, k, 1.0, false); } }
@@ -254,7 +264,7 @@ impl World {
                 Deed::Show => {
                     let (v, val) = self.lore(doer, Some(cast[s.to as usize]))?;
                     let good = self.lore_worth(cast[s.to as usize], v, val) * n;
-                    if mine { b.hours += 0.3 * n; b.good += care[tq].max(0.0) * good; }
+                    if mine { b.hours += 0.3 * n; b.good += care[tq].max(0.0) * good; b.hope += care[tq].max(0.0) * good; }
                     if to { b.hours += 0.3 * n; b.good += good; b.hope += good; }
                 }
                 Deed::Write => if mine {
@@ -268,12 +278,15 @@ impl World {
                 Deed::Go => if mine { let v = cast[s.to as usize]; if self.p[v as usize].camp == me.camp { return None; } b.hours += WALK; b.good += self.p[v as usize].felt - me.felt - CLOSE * NEEDS[0] * (1.0 - (-(self.now - me.since) as f32 / CLOSE_AFTER).exp()); },
             }
         }
+        for &(r, k, n) in &theirs[..t] { let o = &self.p[cast[r] as usize]; b.good += care[r] * if n > 0.0 { o.body(&self.law, k, n, false) } else { -o.body(&self.law, k, -n, true) }; }
         for x in &bal[..m] {
             if x.1 > 0.0 { b.good += x.2 * if x.3 { me.trade(&self.law, x.0, x.1, false, self.now) } else { me.value(&self.law, x.0, x.1, false) }; } else if x.1 < 0.0 { b.good -= me.trade(&self.law, x.0, -x.1, true, self.now); }
         }
         Some(b)
     }
     fn arm(&self, i: u32) -> f32 { 1.0 + self.p[i as usize].hold.iter().map(|h| self.law.thing(h.k).hard * h.n.min(1.0)).fold(0.0, f32::max) * 3.0 }
+    /// How unpleasant it is to make somebody angry; less so who is angry anyway.
+    fn mind(&self, i: u32, v: u32) -> f32 { self.p[i as usize].minds * DISLIKED * GRUDGE.min(1.0 + self.p[v as usize].tie(i).map_or(0.0, |t| t.like)) }
     /// How likely the other hits back.
     fn risk(&self, i: u32, v: u32) -> f32 { let (a, b) = (self.arm(i), self.arm(v)); 0.5 * b / (a + b) }
     fn tired(&self, i: u32) -> f32 { let u = 1.0 - self.p[i as usize].hours / HOURS; TIRED * u * u }
@@ -288,7 +301,8 @@ impl World {
         let h = (b.hours + ask).max(0.05);
         if h > me.hours { return None; }
         let (res, not, yes) = me.knows(id).map_or((0.0, 0.0, 1.0), |k| (me.known[k].res[q], me.known[k].not[q], me.known[k].yes));
-        let good = b.good + res - not;
+        // hopes weigh as much as earlier ones came true
+        let good = b.good - b.hope.max(0.0) * (1.0 - me.faith) + res - not;
         // whoever asks also knows how often it comes to nothing
         Some(if lead { (good * yes, h * yes + ask * (1.0 - yes)) } else { (good, h) })
     }
@@ -303,7 +317,9 @@ impl World {
             let w = &self.ways.all[k.way as usize];
             if w.unless != NONE && self.camps[me.camp].iter().any(|&j| self.p[j as usize].bears(w.unless)) { continue; }
             for q in 0..w.who.len() {
-                let Some(cast) = self.gather(i, q, w, k, &[], l) else { continue };
+                // they think of one or another, and put themselves in their place: would they want this?
+                for _ in 0..if w.who.len() > 1 { PLACES } else { 1 } {
+                let Some(cast) = self.gather(i, q, w, k, &[], l) else { break };
                 let mut lack = Some(vec![]);
                 let h = w.who[q].holds;
                 if h != NONE && !me.bears(h) { lack = Some(vec![(h, 1.0)]); }
@@ -311,14 +327,16 @@ impl World {
                 let Some((good, h)) = self.likes(k.way, w, &pick, &cast, q, true, &mut lack) else { continue };
                 let v = good / h.max(0.02);
                 if good <= 0.0 || v <= self.tired(i) { continue; }
+                if !(0..w.who.len()).all(|r| r == q || !w.acts(r) || self.likes(k.way, w, &pick, &cast, r, false, &mut None).map_or(false, |(g, h)| g + DIFFERENT * l.bell() * g.abs() > self.p[cast[r] as usize].pace * h)) { continue; }
                 let lack = lack.unwrap();
-                if lack.is_empty() { best.push((v, k.way, q, cast, pick)); continue; }
+                if lack.is_empty() { best.push((v, k.way, q, cast, pick)); break; }
                 let more = ((good - me.pace * h) / lack.iter().map(|x| x.1).sum::<f32>()).min(NEEDS[0]);
                 if more > 0.0 { for (k, n) in lack { let n = n + me.has(k); match want.iter_mut().find(|x| x.0 == k) { Some(x) => if more > x.1 { *x = (k, more, n); }, None => want.push((k, more, n)) } } }
+                break;
+                }
             }
         }
         best.sort_by(|a, b| b.0.total_cmp(&a.0));
-        best.truncate(ASK);
         (best, want)
     }
     /// Only for looking: why somebody does or does not begin a certain way just now.
@@ -361,15 +379,17 @@ impl World {
         if best.is_empty() && new && self.p[i as usize].looks < 6 { self.p[i as usize].looks += 1; return true; }
         self.p[i as usize].looks = 0;
         if best.is_empty() { return false; }
-        for (_, id, q, cast, pick) in best {
+        for (j, &(_, id, q, cast, pick)) in best.iter().enumerate() {
+            let other = best[j + 1..].iter().find(|x| x.1 != id).map_or(self.tired(i), |x| x.0);
             let w = self.ways.all[id as usize].clone();
-            if self.play(id, &w, q, cast, pick) { return true; }
+            if self.play(id, &w, q, cast, pick, other) { return true; }
+            if self.p[i as usize].hours < 0.1 { break; }
         }
         true
     }
 
     /// Asks the others, and if they agree it happens. `lead`: whose idea it is.
-    fn play(&mut self, id: WayId, w: &Way, lead: usize, cast: Cast, pick: Pick) -> bool {
+    fn play(&mut self, id: WayId, w: &Way, lead: usize, cast: Cast, pick: Pick, other: f32) -> bool {
         let now = self.now;
         let n = w.who.len();
         for q in 0..n {
@@ -378,6 +398,7 @@ impl World {
             if yes != Some(true) {
                 let far = (0..n).any(|q| self.p[cast[q] as usize].camp != self.p[cast[lead] as usize].camp);
                 self.p[cast[lead] as usize].hours -= if far { WALK } else { TALK };
+                self.seen.spent.entry(cast[lead]).or_default()[13] += if far { WALK } else { TALK };
                 self.comes(cast[lead], id, 0.0);
             }
             if yes != Some(true) { *self.seen.no.entry((id, q as u8, yes.is_some())).or_default() += 1; }
@@ -399,13 +420,13 @@ impl World {
                 }
             }
         }
-        self.run(id, w, lead, cast, pick);
+        self.run(id, w, lead, cast, pick, other);
         true
     }
 
     fn comes(&mut self, i: u32, id: WayId, y: f32) { if let Some(k) = self.p[i as usize].knows(id) { let x = &mut self.p[i as usize].known[k]; x.yes = (x.yes + LEARN * (y - x.yes)).max(0.002); } }
 
-    fn run(&mut self, id: WayId, w: &Way, lead: usize, cast: Cast, pick: Pick) {
+    fn run(&mut self, id: WayId, w: &Way, lead: usize, cast: Cast, pick: Pick, other: f32) {
         let now = self.now;
         let n = w.who.len();
         let far = (1..n).any(|q| self.p[cast[q] as usize].camp != self.p[cast[0] as usize].camp);
@@ -427,7 +448,10 @@ impl World {
                 if rest + res - not + me.minds * DISLIKED < 0.0 { left = cast[q]; }
             }
             if left != NOBODY { break; }
-            if !self.deed(s, pick[j], a, &cast, w, &mut good) { break; }
+            let was: Vec<f32> = (0..n).map(|q| self.p[cast[q] as usize].hours).collect();
+            let ok = self.deed(s, pick[j], a, &cast, w, &mut good);
+            for q in 0..n { let d = was[q] - self.p[cast[q] as usize].hours; if d > 0.0 { self.seen.spent.entry(cast[q]).or_default()[s.deed as usize] += d; } }
+            if !ok { break; }
             if matches!(s.deed, Deed::Give | Deed::Show) { got[s.to as usize] = true; }
         }
         let whole = left == NOBODY;
@@ -454,8 +478,8 @@ impl World {
                 if let Some(k) = k {
                     let x = &mut self.p[me].known[k];
                     x.val += LEARN * (g / h - x.val);
-                    x.sum += g.max(0.0);
-                    x.real += real.max(0.0);
+                    // what one would have done instead would have brought something, too
+                    x.more += (real - if q == lead { other } else { pace } * h).max(0.0);
                     x.n += 1;
                     x.last = now;
                     x.res[q] *= 1.0 - LEARN * 0.2;
@@ -491,6 +515,7 @@ impl World {
             let k = w.who[q].holds;
             if k != NONE && self.law.thing(k).mark { let x = self.p[cast[q] as usize].worth_mut(k); x.w += LEARN * (good[q] - x.w); }
         }
+        for q in 0..n { self.eat(cast[q]); }
         // others see it
         let c = &self.camps[self.p[cast[0] as usize].camp];
         if whole && n > 0 && !c.is_empty() {
@@ -605,7 +630,7 @@ impl World {
                 self.p[i as usize].hours -= 0.3 * n;
                 self.p[to as usize].hours -= 0.3 * n;
                 let mut l = Luck(self.l.next());
-                for _ in 0..s.n { if l.chance(self.easy(v)) { self.p[to as usize].keep(v, val, self.now); } }
+                for _ in 0..s.n { if l.chance(self.easy(v)) { let x = self.p[to as usize].keep(v, val, self.now); self.p[to as usize].known[x].told = val.max(1e-3); } }
                 good[s.to as usize] += self.lore_worth(to, v, val);
             }
             Deed::Write => {
@@ -621,7 +646,7 @@ impl World {
                 if !self.p[i as usize].bears(k) { return false; }
                 self.p[i as usize].hours -= 0.1 * self.ways.all[v as usize].steps.len() as f32;
                 let mut l = Luck(self.l.next());
-                if l.chance(SHOWN) { let p = self.p[i as usize].pace; self.p[i as usize].keep(v, p, self.now); }
+                if l.chance(SHOWN) { let p = self.p[i as usize].pace; let x = self.p[i as usize].keep(v, p, self.now); self.p[i as usize].known[x].told = (HOURS * p * (1.0 - LATER)).max(1e-3); }
             }
             Deed::Go => {
                 let there = if to == i { let mut l = Luck(self.l.next()); let e: Vec<usize> = (0..self.camps.len()).filter(|&c| self.camps[c].is_empty()).collect(); if e.is_empty() { return false; } e[l.below(e.len())] } else { self.p[to as usize].camp };
@@ -681,33 +706,58 @@ impl World {
         if w.who[q].holds != NONE { use_(w.who[q].holds, 1.0, false); }
     }
 
-    /// Out of curiosity: one of the four changes to something they know, tried once.
+    /// Takes one thing in their hands, or two, and sees what comes of it. What they did becomes a way.
+    fn fiddle(&mut self, i: u32, seen: &[Kind], l: &mut Luck) -> Option<Way> {
+        let things: Vec<Kind> = seen.iter().copied().filter(|&k| !self.law.thing(k).mark).collect();
+        if things.is_empty() { return None; }
+        let a = things[l.below(things.len())];
+        let b = if l.chance(0.3) { NONE } else { things[l.below(things.len())] };
+        self.p[i as usize].hours -= 0.3;
+        self.law.work(a, b)?;
+        let me = &self.p[i as usize];
+        let one = |deed, what, with| Step { by: 1, deed, what, with, to: 0, n: 1, once: false };
+        let mut steps = vec![];
+        for k in [a, b] {
+            if k == NONE { continue; }
+            if (k as usize) < self.law.raw { steps.push(one(Deed::Get, k, NONE)); continue; }
+            // something made: the way they make it themselves, if they know one
+            let how = me.known.iter().map(|x| &self.ways.all[x.way as usize]).find(|w| w.who.len() == 1 && w.steps.last().map_or(false, |s| s.deed == Deed::Work && matches!(self.law.works.get(&(s.what, s.with)), Some(Some(m)) if m.kind == k)));
+            if let Some(w) = how { steps.extend(w.steps.iter().copied()); }
+        }
+        steps.push(one(Deed::Work, a, b));
+        Some(Way { unless: NONE, who: vec![Who { near: Near::Anyone, holds: NONE, lacks: NONE }], steps })
+    }
+    /// Out of curiosity: they try things, or one of the four changes to something they know, tried once.
     fn wonder(&mut self, i: u32) {
         let mut l = Luck(self.l.next());
         let me = &self.p[i as usize];
         if me.known.is_empty() { return; }
         let a = self.ways.all[me.known[l.below(me.known.len())].way as usize].clone();
-        let mut seen: Vec<Kind> = me.hold.iter().map(|h| h.k).collect();
+        // what they hold, and what lies around
+        let mut seen: Vec<Kind> = me.hold.iter().map(|h| h.k).chain((0..self.law.raw).filter(|&k| self.law.rate[me.camp][k] > 0.0).map(|k| k as Kind)).collect();
         if !self.law.marks.is_empty() && l.chance(0.3) { seen = vec![self.law.marks.start + l.below(self.law.marks.len()) as Kind]; }
-        let mut w = match l.below(4) {
+        let mut w = match l.below(5) {
+            4 => match self.fiddle(i, &seen, &mut l) { Some(w) => w, None => return },
             0 => change::slip(&a, &seen, &mut l),
             1 => if self.can.join { let b = self.ways.all[me.known[l.below(me.known.len())].way as usize].clone(); change::join(&a, &b, &mut l) } else { return },
             2 => change::split(&a, &self.law, &mut l),
             _ => change::whom(&a, &seen, &mut l),
         };
         if !self.can.widen && !w.steps.iter().any(|s| s.deed == Deed::Go) { for q in w.who.iter_mut().skip(1) { if q.near == Near::Anyone { q.near = Near::Camp; } } }
+        w.plain();
         if !w.fine() || w == a { return; }
         let id = self.ways.id(w.clone());
         if self.p[i as usize].knows(id).is_some() { return; }
         // nature is asked what comes of a work nobody ever did only when somebody does it
         for s in &w.steps { if s.deed == Deed::Work && s.what < ANY && self.p[i as usize].has(s.what) > 0.0 { self.law.work(s.what, s.with); } }
-        let k = Known { way: id, res: [0.0; PLACES], not: [0.0; PLACES], val: 0.0, sum: 0.0, real: 0.0, yes: 1.0, n: 0, last: self.now, with: [NOBODY; PLACES] };
+        let k = Known { way: id, res: [0.0; PLACES], not: [0.0; PLACES], val: 0.0, more: 0.0, told: 0.0, yes: 1.0, n: 0, last: self.now, with: [NOBODY; PLACES] };
         for _ in 0..2 {
             let Some(cast) = self.gather(i, 0, &w, &k, &[], &mut l) else { continue };
             let Some(pick) = self.settle(&w, &cast) else { continue };
             let Some(b) = self.bring(&w, &pick, &cast, 0, 0) else { continue };
             if b.hours > self.p[i as usize].hours || !self.fits(i, &w.who[0], i, true) { continue; }
-            if self.play(id, &w, 0, cast, pick) {
+            let pace = self.p[i as usize].pace;
+            if self.play(id, &w, 0, cast, pick, pace) {
                 if b.good > 0.0 { let v = b.good / b.hours.max(0.05); let now = self.now; self.p[i as usize].keep(id, v, now); }
                 return;
             }
@@ -721,7 +771,7 @@ impl World {
         order.sort_unstable();
         let mut l = Luck(self.l.next());
         l.mixup(&mut order);
-        for &i in &order { self.p[i as usize].hours = HOURS; }
+        for &i in &order { self.p[i as usize].hours = HOURS; self.eat(i); }
         if self.can.change { for &i in &order { if l.chance(CURIOUS * self.p[i as usize].curious) { self.wonder(i); } } }
         let mut on = order.clone();
         while !on.is_empty() { on.retain(|&i| self.p[i as usize].hours > 0.1 && self.act(i)); }
@@ -741,26 +791,42 @@ impl World {
         self.now += 1;
     }
 
-    /// The end of a season: the body takes what it needs, things wear, some are born and some die.
+    /// A body does not wait: whoever has something to eat and room for it eats.
+    fn eat(&mut self, i: u32) {
+        let p = &mut self.p[i as usize];
+        let mut j = 0;
+        while j < p.hold.len() {
+            let h = p.hold[j];
+            let t = self.law.thing(h.k);
+            j += 1;
+            if t.need == NO_NEED || !t.eaten { continue; }
+            let d = t.need as usize;
+            let m = ((FULL - p.inside[d].iter().sum::<f32>()) / t.good).min(h.n);
+            if m <= 0.0 { continue; }
+            for f in 0..FROM { p.inside[d][f] += m * t.good * h.from[f]; }
+            self.seen.ate.push((i, h.k, m, h.from));
+            if h.n - m < 0.02 { j -= 1; p.hold.swap_remove(j); } else { p.hold[j - 1].n -= m; }
+        }
+    }
+    /// The end of a season: the body feels what it had, things wear, some are born and some die.
     fn body(&mut self, i: u32, l: &mut Luck) {
         let me = i as usize;
-        let mut left = [FULL; NEEDS.len()];
+        self.eat(i);
         let mut felt = -self.p[me].hurt;
         self.p[me].hurt = 0.0;
         let mut got = [0.0f32; NEEDS.len()];
-        let mut from = [[0.0f32; FROM]; NEEDS.len()];
+        let mut from = std::mem::take(&mut self.p[me].inside);
+        for d in 0..NEEDS.len() { got[d] = from[d].iter().sum(); }
         let mut j = 0;
         while j < self.p[me].hold.len() {
             let h = self.p[me].hold[j];
             let t = *self.law.thing(h.k);
             let mut n = h.n;
-            if t.need != NO_NEED {
+            if t.need != NO_NEED && !t.eaten {
                 let d = t.need as usize;
-                let m = if t.eaten { (left[d] / t.good).min(n) } else { n };
-                if t.eaten { left[d] -= m * t.good; n -= m; }
-                got[d] += m * t.good;
-                self.seen.ate.push((i, h.k, m, h.from));
-                for f in 0..FROM { from[d][f] += m * t.good * h.from[f]; }
+                got[d] += n * t.good;
+                self.seen.ate.push((i, h.k, n, h.from));
+                for f in 0..FROM { from[d][f] += n * t.good * h.from[f]; }
             }
             n *= t.keep;
             if n < if t.mark { 0.3 } else { 0.02 } { self.p[me].hold.swap_remove(j); } else { self.p[me].hold[j].n = n; j += 1; }
@@ -777,12 +843,17 @@ impl World {
         let p = &mut self.p[me];
         p.felt = if self.now == p.born { felt } else { p.felt + LEARN * (felt - p.felt) };
         for t in &mut p.ties { t.like *= 0.97; }
-        for k in &mut p.known { k.sum *= LATER; k.real *= LATER; k.yes += 0.02 * (1.0 - k.yes); }
+        for k in &mut p.known { k.more *= LATER; k.yes += 0.02 * (1.0 - k.yes); }
+        let (came, told) = p.known.iter().filter(|k| k.told > 0.0).fold((0.0, 0.0), |x, k| (x.0 + k.more * (1.0 - LATER), x.1 + k.told));
+        if told > 0.0 { p.faith += LEARN * LEARN * ((came / told).min(1.0) - p.faith); }
         for w in &mut p.worth {
             w.used += LEARN * (w.now_used - w.used);
             if w.earn > 0.0 || w.now_used > 0.0 && w.earn != 0.0 { let long = 1.0 / (1.0 - self.law.things[w.k as usize].keep * LATER); w.w += LEARN * (w.earn * long - w.w); } else if self.law.things[w.k as usize].mark { w.w *= 1.0 - LEARN * 0.1; }
             w.now_used = 0.0; w.earn = 0.0;
         }
+        let h = (got[0] >= 0.6) as usize;
+        self.seen.lives[h] += 1.0;
+        if let Some(x) = self.seen.spent.remove(&i) { for d in 0..14 { self.seen.days[h][d] += x[d]; } }
         // births and deaths
         let hungry = (1.0 - got[0]).max(0.0);
         let age = (self.now - p.born) as f32;
@@ -800,10 +871,9 @@ impl World {
     fn die(&mut self, i: u32) {
         let c = self.p[i as usize].camp;
         self.camps[c].retain(|&j| j != i);
-        // what they held lies there for those who were closest
-        let heir = self.camps[c].iter().copied().filter(|&j| self.kin(i, j)).next().or_else(|| self.camps[c].first().copied());
+        // what they held lies there; nobody is given it
         let h = std::mem::take(&mut self.p[i as usize].hold);
-        if let Some(j) = heir { for x in h { if !self.law.thing(x.k).mark { let mut from = [0.0; FROM]; from[1] = 1.0; self.p[j as usize].put(&self.law, x.k, x.n, from); } } }
+        for x in h { if !self.law.thing(x.k).mark { self.lies[c].push(Lies { k: x.k, n: x.n, by: i, ripe: self.now }); } }
         let p = &mut self.p[i as usize];
         p.alive = false;
         p.known = vec![]; p.worth = vec![]; p.ties = vec![]; p.ideas = vec![]; p.skill = vec![];
@@ -811,7 +881,7 @@ impl World {
     /// A child grows up among those of the camp and learns most from its mother.
     fn child(&mut self, m: u32, c: usize, l: &mut Luck) {
         let id = self.add(c, m);
-        let (minds, curious, ideas, pace, felt, wish) = { let p = &self.p[m as usize]; (p.minds, p.curious, p.ideas.clone(), p.pace, p.felt, p.wish) };
+        let (minds, curious, ideas, pace, felt, wish, faith) = { let p = &self.p[m as usize]; (p.minds, p.curious, p.ideas.clone(), p.pace, p.felt, p.wish, p.faith) };
         // it sees every day what is done around it, most of all by its mother; the longer a way, the harder
         for x in 0..2 * GROW {
             let o = if x % 2 == 0 { m } else { self.camps[c][l.below(self.camps[c].len())] };
@@ -831,7 +901,7 @@ impl World {
         let p = &mut self.p[id as usize];
         p.minds = (minds + DIFFERENT * l.bell()).clamp(0.0, 2.0);
         p.curious = (curious + DIFFERENT * l.bell()).clamp(0.05, 3.0);
-        p.wish = wish; p.ideas = ideas; p.pace = pace; p.felt = felt; p.worth = worth;
+        p.wish = wish; p.faith = faith; p.ideas = ideas; p.pace = pace; p.felt = felt; p.worth = worth;
     }
 
     pub fn name(&self, k: Kind) -> String {

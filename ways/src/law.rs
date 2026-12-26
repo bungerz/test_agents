@@ -63,8 +63,8 @@ impl Law {
         l.rough = 0.25;
         for k in 0..raw as u64 {
             let f = |c| fixed(seed, k, c);
-            // the first two feed; of the rest some are good for something as they are
-            let need = if k < 2 { 0 } else if f(1) < 0.4 { (f(2) * NEEDS.len() as f32) as u8 } else { NO_NEED };
+            // what lies around feeds; it rarely meets another need as it is
+            let need = if k < 2 { 0 } else if f(1) < 0.1 { (f(2) * NEEDS.len() as f32) as u8 } else { NO_NEED };
             l.things.push(Thing { need, good: 0.5 + f(3), eaten: need == 0 || f(4) < 0.4, keep: 0.5 + 0.49 * f(5), hard: if f(6) < 0.3 { f(7) } else { 0.0 }, hands: if f(8) < 0.12 { 3 } else { 1 }, ..PLAIN });
         }
         l.raw = raw;

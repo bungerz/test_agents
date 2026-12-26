@@ -50,11 +50,16 @@ pub const OLD: f32 = 160.0;
 pub const WALK: f32 = 0.2;
 /// Hours it takes to ask somebody of one's own camp for something.
 pub const TALK: f32 = 0.05;
-/// How many people one asks before giving up.
-pub const ASK: usize = 5;
 /// Chance to die in a season without any of the first need.
 pub const STARVE: f32 = 0.25;
 /// How angry it makes to be robbed, struck or left standing.
 pub const GRUDGE: f32 = 0.6;
 /// So many times a growing child looks closely at what its mother does, and as often at somebody else of the camp.
 pub const GROW: usize = 10;
+
+#[cfg(test)]
+mod tests {
+    /// Whoever wants to give people one more thing has to take another away, or ask the user.
+    #[test]
+    fn at_most_thirty() { assert!(include_str!("given.rs").lines().filter(|l| l.starts_with("pub const ")).count() <= 30); }
+}

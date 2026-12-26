@@ -1,7 +1,6 @@
 //! Twelve arrangements people really built, each written as nothing but ways. Tests only: they never enter a world that grows.
 //! Names stand here and only here; the engine sees numbers.
 use ways::law::*;
-use ways::person::Tie;
 use ways::way::{Deed::*, *};
 use ways::world::*;
 
@@ -125,16 +124,18 @@ pub fn scene(which: usize, seed: u64, without: bool) -> Scene {
         }
         5 => {
             let mut l = Land::new(s, 2);
-            l.law.rough = 1.5;
+            // a larger place, where most of the others are not close
+            l.law.room = 180.0;
+            l.law.rough = 2.5;
             let grain = l.raw(0, 1.0, true, 0.5, &[1.2, 1.2]);
             // sealed in the temple's dry store grain keeps
             let sealed = l.made(0, 1.0, true, 0.98);
-            l.work(grain, NONE, sealed, 1.0, 0.05);
+            l.work(grain, NONE, sealed, 1.0, 0.01);
             let (key, token) = (l.mark(), l.mark());
-            let mut w = people(l.law, seed, 36);
+            let mut w = people(l.law, seed, 100);
             let farm = way(&[ME], &[st("A", Get, grain, NONE, 'A', 1)]);
-            let bring = way(&[Who { near: Near::Anyone, holds: grain, lacks: token }, holds(Near::Camp, key)], &[st("A", Give, grain, NONE, 'B', 4), also("B", Mark, token, NONE, 'A', 1), st("B", Work, grain, NONE, 'B', 4)]);
-            let out = way(&[holds(Near::Anyone, token), holds(Near::Camp, key)], &[st("B", Give, sealed, NONE, 'A', 4), also("B", Unmark, token, NONE, 'A', 1)]);
+            let bring = way(&[Who { near: Near::Anyone, holds: grain, lacks: token }, holds(Near::Camp, key)], &[st("A", Give, grain, NONE, 'B', 8), also("B", Mark, token, NONE, 'A', 1), st("B", Work, grain, NONE, 'B', 8)]);
+            let out = way(&[holds(Near::Anyone, token), holds(Near::Camp, key)], &[st("B", Give, sealed, NONE, 'A', 8), also("B", Unmark, token, NONE, 'A', 1)]);
             let keep = Way { unless: key, ..way(&[ME], &[st("A", Mark, key, NONE, 'A', 1)]) };
             teach(&mut w, None, &[&farm, &bring, &keep]);
             if !without { teach(&mut w, None, &[&out]); }
@@ -146,13 +147,15 @@ pub fn scene(which: usize, seed: u64, without: bool) -> Scene {
         }
         6 => {
             let mut l = Land::new(s, 2);
+            // a larger place, where most of the others are not close
+            l.law.room = 180.0;
             let grain = l.raw(0, 1.0, true, 0.8, &[1.2, 1.2]);
             let clay = l.raw(NO_NEED, 0.0, true, 0.9, &[1.5, 1.5]);
             let raw = l.made(NO_NEED, 0.0, true, 0.6);
             let pot = l.made(1, 1.0, false, 0.85);
             l.work(clay, NONE, raw, 1.0, 0.5);
             l.work(raw, NONE, pot, 1.0, 0.5);
-            let mut w = people(l.law, seed, 36);
+            let mut w = people(l.law, seed, 100);
             let farm = way(&[ME], &[st("A", Get, grain, NONE, 'A', 1)]);
             let mut v = vec![];
             if !without { v.push(st("A", Give, grain, NONE, 'B', 1)); }
@@ -164,6 +167,8 @@ pub fn scene(which: usize, seed: u64, without: bool) -> Scene {
         }
         7 => {
             let mut l = Land::new(s, 2);
+            // a larger place, where most of the others are not close
+            l.law.room = 180.0;
             let grain = l.raw(0, 1.0, true, 0.8, &[1.5, 1.5]);
             let wood = l.raw(NO_NEED, 0.0, true, 0.9, &[1.0, 1.0]);
             let chair = l.made(1, 1.0, false, 0.85);
@@ -174,48 +179,50 @@ pub fn scene(which: usize, seed: u64, without: bool) -> Scene {
             l.law.things[spear as usize].hard = 1.0;
             let mail = l.made(NO_NEED, 0.0, false, 1.0);
             l.law.things[mail as usize].hard = 3.0;
-            let mut w = people(l.law, seed, 36);
+            let mut w = people(l.law, seed, 100);
             let farm = way(&[ME], &[st("A", Get, grain, NONE, 'A', 1)]);
             let make = way(&[ME], &[st("A", Get, wood, NONE, 'A', 1), st("A", Work, wood, NONE, 'A', 1)]);
             let steal = way(&[ME, holds(Near::Camp, chair)], &[st("A", Take, chair, NONE, 'B', 1)]);
-            // the robbed one gives the judge a little; the judge says who is a thief; the guard fetches the things back and keeps a part
-            let court = way(&[holds(Near::Anyone, wood), holds(Near::Camp, judge), holds(Near::Angry, chair), holds(Near::Camp, guard)],
-                &[st("A", Give, wood, NONE, 'B', 1), st("B", Mark, thief, NONE, 'C', 1), st("D", Take, chair, NONE, 'C', 2), also("D", Give, chair, NONE, 'A', 1)]);
+            // the robbed one gives the judge a little; the judge says who is a thief; guards strike whoever is called a thief
+            let court = way(&[holds(Near::Anyone, wood), holds(Near::Camp, judge), who(Near::Angry)], &[st("A", Give, wood, NONE, 'B', 1), st("B", Mark, thief, NONE, 'C', 1)]);
+            let punish = way(&[holds(Near::Anyone, guard), holds(Near::Camp, thief), who(Near::Camp)], &[st("A", Strike, NONE, NONE, 'B', 1), st("C", Give, grain, NONE, 'A', 1)]);
             let be = |k: Kind| Way { unless: k, ..way(&[ME], &[st("A", Mark, k, NONE, 'A', 1)]) };
-            teach(&mut w, None, &[&farm, &make, &way(&[ME], &[st("A", Get, wood, NONE, 'A', 1)]), &steal, &be(guard), &court]);
+            teach(&mut w, None, &[&farm, &make, &way(&[ME], &[st("A", Get, wood, NONE, 'A', 1)]), &steal, &be(guard), &court, &punish]);
             if !without { teach(&mut w, None, &[&be(judge)]); }
-            give_all(&mut w, guard, 1.0, |_, j| j == 0 || j == 1);
-            give_all(&mut w, spear, 1.0, |_, j| j < 12);
-            give_all(&mut w, mail, 1.0, |_, j| j < 2);
-            if !without { give_all(&mut w, judge, 1.0, |_, j| j == 2); }
+            give_all(&mut w, guard, 1.0, |_, j| j < 4);
+            give_all(&mut w, spear, 1.0, |_, j| j < 34);
+            give_all(&mut w, mail, 1.0, |_, j| j < 4);
+            if !without { give_all(&mut w, judge, 1.0, |_, j| j == 4 || j == 5); }
             worth_all(&mut w, judge, 0.5);
             worth_all(&mut w, guard, 0.5);
-            worth_all(&mut w, thief, -0.2);
+            worth_all(&mut w, thief, -2.0);
             for p in &mut w.p { p.worth_mut(thief).used = 1.0; }
             Scene { w, measure: Box::new(move |w| { let all: f64 = w.camps.iter().flatten().map(|&i| w.p[i as usize].has(chair) as f64).sum(); let took: f64 = w.seen.took.iter().filter(|x| x.2 == chair).map(|x| x.3 as f64).sum(); Some((1.0 - took / all.max(0.1)).max(0.0) * all / head(w)) }) }
         }
         8 => {
             let mut l = Land::new(s, 2);
+            // a larger place, where most of the others are not close
+            l.law.room = 180.0;
             let grain = l.raw(0, 1.0, true, 0.8, &[1.5, 1.5]);
             let ore = l.raw(NO_NEED, 0.0, true, 0.9, &[1.5, 1.5]);
-            let v: Vec<Kind> = (0..5).map(|_| l.made(NO_NEED, 0.0, true, 0.9)).collect();
+            let v: Vec<Kind> = (0..4).map(|_| l.made(NO_NEED, 0.0, true, 0.9)).collect();
             let blade = l.made(1, 4.0, false, 0.8);
             let mut chain = vec![ore]; chain.extend(&v); chain.push(blade);
             for x in chain.windows(2) { l.work(x[0], NONE, x[1], 1.0, 0.2); }
-            let c = v[4];
-            let mut w = people(l.law, seed, 36);
+            let c = v[3];
+            let mut w = people(l.law, seed, 100);
             let farm = way(&[ME], &[st("A", Get, grain, NONE, 'A', 1)]);
             let mut steps = vec![st("A", Get, ore, NONE, 'A', 1)];
-            for x in &chain[..6] { steps.push(st("A", Work, *x, NONE, 'A', 1)); }
+            for x in &chain[..5] { steps.push(st("A", Work, *x, NONE, 'A', 1)); }
             let craft = way(&[ME], &steps);
             // the pupil's own mother or father brings the food: somebody close to the pupil
             let mut v = vec![];
             v.push(st("A", Get, grain, NONE, 'A', 4));
-            v.push(st("A", Give, grain, NONE, 'B', 4));
-            v.push(st("B", Show, ANY, NONE, 'C', 8));
-            let school = if without { way(&[ME, who(Near::Close)], &[st("A", Show, ANY, NONE, 'B', 8)]) } else { way(&[ME, holds(Near::Camp, blade), lacks(Near::Close, blade)], &v) };
+            if !without { v.push(st("A", Give, grain, NONE, 'B', 4)); }
+            v.push(st("B", Show, ANY, NONE, 'C', 16));
+            let school = way(&[ME, holds(Near::Camp, blade), lacks(Near::Close, blade)], &v);
             teach(&mut w, None, &[&farm, &school]);
-            for c in 0..2 { for i in w.camps[c].clone().into_iter().take(12) { w.learn_way(i, craft.clone()); } }
+            for c in 0..2 { for i in w.camps[c].clone().into_iter().take(34) { w.learn_way(i, craft.clone()); } }
             Scene { w, measure: Box::new(move |w| Some(w.camps.iter().flatten().filter(|&&i| w.p[i as usize].known.iter().any(|k| w.ways.all[k.way as usize].steps.iter().any(|s| s.deed == Work && s.what == c))).count() as f64 / head(w))) }
         }
         9 => {
@@ -313,21 +320,17 @@ pub fn scene(which: usize, seed: u64, without: bool) -> Scene {
     }
 }
 #[allow(dead_code)]
-pub fn unused(_: Tie) {}
 
 /// Years 10 to 20 and years 80 to 100: what the arrangement did.
 pub fn run(which: usize, seed: u64, without: bool, change: bool) -> (f64, f64, World) {
     let Scene { mut w, measure } = scene(which, seed, without);
     w.can.change = change;
     let mut a = [(0.0, 0u32); 2];
-    let old = w.p.len() as u32;
     for t in 0..400 {
         w.season();
         let j = if (40..80).contains(&t) { 0 } else if t >= 320 { 1 } else { continue };
         if let Some(x) = measure(&w) { a[j].0 += x; a[j].1 += 1; }
-        if t % 40 == 39 { w.seen.by.retain(|_, _| true); }
     }
-    let _ = old;
     let m = |x: (f64, u32)| if x.1 == 0 { 0.0 } else { x.0 / x.1 as f64 };
     (m(a[0]), m(a[1]), w)
 }

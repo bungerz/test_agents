@@ -63,6 +63,16 @@ pub const STEPS: usize = 8;
 impl Way {
     /// Does this place do anything? Whoever does nothing is not asked.
     pub fn acts(&self, p: usize) -> bool { self.steps.iter().any(|s| s.by >> p & 1 == 1) }
+    /// Leaves out what makes no difference to what is done, so that the same way is not taken for two.
+    pub fn plain(&mut self) {
+        for (j, s) in self.steps.iter_mut().enumerate() {
+            if j == 0 { s.once = false; }
+            if !matches!(s.deed, Deed::Get | Deed::Work | Deed::Write) { s.with = NONE; }
+            if matches!(s.deed, Deed::Show | Deed::Go | Deed::Strike) { s.what = ANY; }
+            if matches!(s.deed, Deed::Get | Deed::Work | Deed::Write | Deed::Read | Deed::Lay | Deed::Pick) && s.by != 0 { s.to = s.by.trailing_zeros() as u8; }
+            if matches!(s.deed, Deed::Write | Deed::Read | Deed::Go | Deed::Strike | Deed::Mark | Deed::Unmark) { s.n = 1; }
+        }
+    }
     pub fn fine(&self) -> bool {
         let n = self.who.len();
         n >= 1 && n <= PLACES && !self.steps.is_empty() && self.steps.len() <= STEPS

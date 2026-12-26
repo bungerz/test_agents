@@ -17,10 +17,11 @@ pub struct Known {
     pub not: [f32; PLACES],
     /// good felt for an hour of it, lately
     pub val: f32,
-    /// good it brought them, all in all, the older the less; and how often it comes about when they ask
-    pub sum: f32,
-    /// the same without what was only hoped for
-    pub real: f32,
+    /// how much better it was than the next best they could have done instead, the older the less: what they would miss without it
+    pub more: f32,
+    /// how much it was said to bring in a season, when somebody showed it to them
+    pub told: f32,
+    /// how often it comes about when they ask
     pub yes: f32,
     pub n: u32,
     pub last: i32,
@@ -45,7 +46,9 @@ pub struct Person {
     pub born: i32,
     pub mother: u32,
     pub hold: Vec<Held>,
+    /// what they have of each need this season: eaten or still in their hands; and what is eaten already, and from whose hands
     pub level: [f32; NEEDS.len()],
+    pub inside: [[f32; FROM]; NEEDS.len()],
     /// how much good one more would have done them, lately: why one keeps something for later
     pub wish: [f32; NEEDS.len()],
     pub hours: f32,
@@ -61,6 +64,8 @@ pub struct Person {
     pub want: Vec<(Kind, f32, f32)>,
     pub looks: u8,
     pub skill: Vec<(Kind, f32)>,
+    /// how much of what they had hoped for from what they were shown came true
+    pub faith: f32,
     pub ideas: Vec<Idea>,
     pub bits: u64,
     pub ties: Vec<Tie>,
@@ -71,8 +76,8 @@ pub struct Person {
 
 impl Person {
     pub fn new(camp: usize, now: i32, mother: u32) -> Person {
-        Person { alive: true, camp, since: now, born: now, mother, hold: vec![], level: [0.0; NEEDS.len()], wish: NEEDS.map(|x| x / (1.0 + FULL)), hours: 0.0, pace: 0.1, hour: 0.0, felt: 0.0, hurt: 0.0,
-            known: vec![], worth: vec![], want: vec![], looks: 0, skill: vec![], ideas: vec![], bits: 0, ties: vec![], minds: 0.5, curious: 1.0 }
+        Person { alive: true, camp, since: now, born: now, mother, hold: vec![], level: [0.0; NEEDS.len()], inside: [[0.0; FROM]; NEEDS.len()], wish: NEEDS.map(|x| x / (1.0 + FULL)), hours: 0.0, pace: 0.1, hour: 0.0, felt: 0.0, hurt: 0.0,
+            known: vec![], worth: vec![], want: vec![], looks: 0, skill: vec![], faith: 1.0, ideas: vec![], bits: 0, ties: vec![], minds: 0.5, curious: 1.0 }
     }
     pub fn has(&self, k: Kind) -> f32 { self.hold.iter().find(|h| h.k == k).map_or(0.0, |h| h.n) }
     pub fn bears(&self, k: Kind) -> bool { self.has(k) >= 0.3 }
@@ -155,10 +160,10 @@ impl Person {
     pub fn keep(&mut self, w: WayId, val: f32, now: i32) -> usize {
         if let Some(j) = self.knows(w) { return j; }
         if self.known.len() >= HEAD {
-            let j = (0..self.known.len()).min_by(|&a, &b| self.known[a].sum.total_cmp(&self.known[b].sum)).unwrap();
+            let j = (0..self.known.len()).min_by(|&a, &b| self.known[a].more.total_cmp(&self.known[b].more)).unwrap();
             self.known.swap_remove(j);
         }
-        self.known.push(Known { way: w, res: [0.0; PLACES], not: [0.0; PLACES], val, sum: val.clamp(0.0, 1.0), real: 0.0, yes: 1.0, n: 0, last: now, with: [NOBODY; PLACES] });
+        self.known.push(Known { way: w, res: [0.0; PLACES], not: [0.0; PLACES], val, more: val.clamp(0.0, 1.0), told: 0.0, yes: 1.0, n: 0, last: now, with: [NOBODY; PLACES] });
         self.known.len() - 1
     }
     pub fn got(&mut self, k: Kind, hours: f32, now: i32) { let w = self.worth_mut(k); w.cost = if w.at < now - 4 { hours } else { w.cost + LEARN * (hours - w.cost) }; w.at = now; }
