@@ -63,7 +63,8 @@ pub struct Person {
     /// what they would need for something they would like to do: how much good one of it would do, and how many they need in all
     pub want: Vec<(Kind, f32, f32)>,
     pub looks: u8,
-    pub skill: Vec<(Kind, f32)>,
+    /// hours spent on it, and how fast that makes them
+    pub skill: Vec<(Kind, f32, f32)>,
     /// how much of what they had hoped for from what they were shown came true
     pub faith: f32,
     pub ideas: Vec<Idea>,
@@ -168,10 +169,13 @@ impl Person {
     }
     pub fn got(&mut self, k: Kind, hours: f32, now: i32) { let w = self.worth_mut(k); w.cost = if w.at < now - 4 { hours } else { w.cost + LEARN * (hours - w.cost) }; w.at = now; }
     pub fn hand(&self, seed: u64, me: u32, k: Kind) -> f32 {
-        let h = self.skill.iter().find(|s| s.0 == k).map_or(0.0, |s| s.1);
+        if let Some(s) = self.skill.iter().find(|s| s.0 == k) { return s.2; }
+        Self::fast(0.0, seed, me, k)
+    }
+    fn fast(h: f32, seed: u64, me: u32, k: Kind) -> f32 {
         (1.0 + SKILL * (1.0 - (-h / SKILL_AFTER).exp())) * (TALENT * crate::luck::fixed_bell(seed ^ 3, me as u64, k as u64)).exp()
     }
-    pub fn practise(&mut self, k: Kind, hours: f32) {
-        match self.skill.iter_mut().find(|s| s.0 == k) { Some(s) => s.1 += hours, None => self.skill.push((k, hours)) }
+    pub fn practise(&mut self, seed: u64, me: u32, k: Kind, hours: f32) {
+        match self.skill.iter_mut().find(|s| s.0 == k) { Some(s) => { s.1 += hours; s.2 = Self::fast(s.1, seed, me, k); } None => self.skill.push((k, hours, Self::fast(hours, seed, me, k))) }
     }
 }

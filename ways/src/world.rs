@@ -48,12 +48,16 @@ pub struct World {
     pub camps: Vec<Vec<u32>>,
     pub lies: Vec<Vec<Lies>>,
     pub land: Vec<Vec<f32>>,
+    /// how good this year is in each place
+    pub good_year: Vec<f32>,
     pub now: i32,
     pub l: Luck,
     pub can: Can,
     pub seen: Seen,
     /// follow one life: what this person does is written down
     pub follow: Option<u32>,
+    /// for each way, what comes of it
+    pub same: Vec<u64>,
     pub book: Vec<String>,
 }
 type Cast = [u32; PLACES];
@@ -66,8 +70,8 @@ struct Bring { good: f32, hours: f32, /// the part that is only hoped for, from 
 impl World {
     pub fn new(law: Law, seed: u64) -> World {
         let s = law.rate.len();
-        World { land: law.rate.iter().map(|r| vec![1.0; r.len()]).collect(), law, ways: Ways::default(), p: vec![], camps: vec![vec![]; s], lies: vec![vec![]; s], now: 0, l: Luck(crate::luck::mix(seed, 1, 2)),
-            can: Can { widen: true, join: true, change: true }, seen: Seen::default(), follow: None, book: vec![] }
+        World { land: law.rate.iter().map(|r| vec![1.0; r.len()]).collect(), law, ways: Ways::default(), p: vec![], camps: vec![vec![]; s], lies: vec![vec![]; s], good_year: vec![1.0; s], now: 0, l: Luck(crate::luck::mix(seed, 1, 2)),
+            can: Can { widen: true, join: true, change: true }, seen: Seen::default(), follow: None, same: vec![], book: vec![] }
     }
     pub fn add(&mut self, camp: usize, mother: u32) -> u32 {
         let id = self.p.len() as u32;
@@ -78,7 +82,8 @@ impl World {
         self.camps[camp].push(id);
         id
     }
-    pub fn learn_way(&mut self, i: u32, mut w: Way) -> WayId { w.plain(); assert!(w.fine(), "{w:?}"); let id = self.ways.id(w); self.p[i as usize].keep(id, 0.5, self.now); id }
+    pub fn learn_way(&mut self, i: u32, mut w: Way) -> WayId { w.plain(); assert!(w.fine(), "{w:?}"); let id = self.ways.id(w); self.known_end(id); self.p[i as usize].keep(id, 0.5, self.now); id }
+    fn known_end(&mut self, id: WayId) { while self.same.len() <= id as usize { let e = self.end(&self.ways.all[self.same.len()]); self.same.push(e); } }
     pub fn alive(&self) -> usize { self.camps.iter().map(|c| c.len()).sum() }
 
     pub fn kin(&self, i: u32, j: u32) -> bool { let (a, b) = (self.p[i as usize].mother, self.p[j as usize].mother); a == j || b == i || (a == b && a != NOBODY) }
@@ -116,7 +121,7 @@ impl World {
         let c = self.p[i as usize].camp;
         let r = self.law.rate[c].get(k as usize).copied().unwrap_or(0.0);
         if r == 0.0 { return 0.0; }
-        r * self.land[c][k as usize] * self.law.year(c, self.now) * self.law.tool(with, k) * self.p[i as usize].hand(self.law.seed, i, k)
+        r * self.land[c][k as usize] * self.good_year[c] * self.law.tool(with, k) * self.p[i as usize].hand(self.law.seed, i, k)
     }
 
     fn fits(&self, j: u32, w: &Who, zero: u32, is_zero: bool) -> bool {
@@ -176,7 +181,32 @@ impl World {
     /// The way of somebody's that would do most for the other.
     fn lore(&self, i: u32, j: Option<u32>) -> Option<(WayId, f32)> {
         let a = &self.p[i as usize];
-        a.known.iter().filter(|k| k.n > 0 && j.map_or(true, |j| self.p[j as usize].knows(k.way).is_none())).map(|k| (k.way, self.brings(k))).max_by(|x, y| x.1.total_cmp(&y.1))
+        a.known.iter().filter(|k| k.n > 0 && j.map_or(true, |j| self.p[j as usize].knows(k.way).is_none())).map(|k| (k.way, self.brings(k) * j.map_or(1.0, |j| self.better(k, j)))).filter(|x| x.1 > 0.0).max_by(|x, y| x.1.total_cmp(&y.1))
+    }
+    /// How much of it would be new to them: if they already do something that leaves the same, only what it does better.
+    fn better(&self, k: &Known, j: u32) -> f32 {
+        let a = &self.same[k.way as usize];
+        let have = self.p[j as usize].known.iter().filter(|x| self.same[x.way as usize] == *a).map(|x| x.val).fold(0.0, f32::max);
+        if k.val <= 0.0 { return 0.0; }
+        (1.0 - have / k.val).clamp(0.0, 1.0)
+    }
+    /// What comes of a way in the end, so that one can tell that two do the same.
+    fn end(&self, w: &Way) -> u64 {
+        let mut v: Vec<(Kind, i32)> = vec![];
+        let mut add = |k: Kind, n: i32| match v.iter_mut().find(|x| x.0 == k) { Some(x) => x.1 += n, None => v.push((k, n)) };
+        let mut s = 0u64;
+        for t in &w.steps {
+            match t.deed {
+                Deed::Get | Deed::Pick => add(t.what, 1),
+                Deed::Work => { add(t.what, -1); if let Some(Some(m)) = self.law.works.get(&(t.what, t.with)) { add(m.kind, 1); } }
+                Deed::Give => {}
+                d => s |= 1 << (d as u32),
+            }
+        }
+        let mut k: Vec<Kind> = v.iter().filter(|x| x.1 > 0).map(|x| x.0).collect();
+        k.sort_unstable();
+        if k.is_empty() { for t in &w.steps { s |= 1 << (t.deed as u32); } }
+        k.iter().fold(crate::luck::mix(s, 7, w.who.len().min(2) as u64 * k.is_empty() as u64), |h, k| crate::luck::mix(h, *k as u64, 9))
     }
     /// What a way brings somebody in a season, above the next best thing they know.
     fn brings(&self, k: &Known) -> f32 { k.more * (1.0 - LATER) }
@@ -546,7 +576,7 @@ impl World {
                 let r = self.rate(i, k, s.with);
                 if r <= 0.0 || (hands.len() as u8) < self.law.thing(k).hands { return false; }
                 let h = n / r / hands.len() as f32;
-                for &j in &hands { self.p[j as usize].hours -= h; self.p[j as usize].practise(k, h); *self.seen.hours.entry((j, k)).or_default() += h; }
+                for &j in &hands { self.p[j as usize].hours -= h; self.p[j as usize].practise(self.law.seed, j, k, h); *self.seen.hours.entry((j, k)).or_default() += h; }
                 self.land[c][k as usize] *= (-n / self.law.room).exp();
                 self.p[i as usize].put(&self.law, k, n, own);
                 self.p[i as usize].got(k, h * hands.len() as f32 / n, self.now);
@@ -557,7 +587,7 @@ impl World {
                 let Some(m) = self.law.work(k, s.with) else { self.p[i as usize].hours -= 0.3; return false };
                 if m.uses_with && self.p[i as usize].has(s.with) + 1e-3 < n { return false; }
                 let h = m.hours * n / self.p[i as usize].hand(self.law.seed, i, m.kind) / hands.len() as f32;
-                for &j in &hands { self.p[j as usize].hours -= h; self.p[j as usize].practise(m.kind, h); *self.seen.hours.entry((j, m.kind)).or_default() += h; }
+                for &j in &hands { self.p[j as usize].hours -= h; self.p[j as usize].practise(self.law.seed, j, m.kind, h); *self.seen.hours.entry((j, m.kind)).or_default() += h; }
                 self.p[i as usize].drop(&self.law, k, n);
                 if m.uses_with { self.p[i as usize].drop(&self.law, s.with, n); } else if s.with != NONE { self.wear(i, s.with, h); }
                 self.p[i as usize].put(&self.law, m.kind, m.n * n, own);
@@ -747,9 +777,11 @@ impl World {
         w.plain();
         if !w.fine() || w == a { return; }
         let id = self.ways.id(w.clone());
+        self.known_end(id);
         if self.p[i as usize].knows(id).is_some() { return; }
         // nature is asked what comes of a work nobody ever did only when somebody does it
         for s in &w.steps { if s.deed == Deed::Work && s.what < ANY && self.p[i as usize].has(s.what) > 0.0 { self.law.work(s.what, s.with); } }
+        self.same[id as usize] = self.end(&w);
         let k = Known { way: id, res: [0.0; PLACES], not: [0.0; PLACES], val: 0.0, more: 0.0, told: 0.0, yes: 1.0, n: 0, last: self.now, with: [NOBODY; PLACES] };
         for _ in 0..2 {
             let Some(cast) = self.gather(i, 0, &w, &k, &[], &mut l) else { continue };
@@ -765,6 +797,7 @@ impl World {
     }
 
     pub fn season(&mut self) {
+        for c in 0..self.good_year.len() { self.good_year[c] = self.law.year(c, self.now); }
         self.seen.ate.clear();
         self.seen.took.clear();
         let mut order: Vec<u32> = self.camps.iter().flatten().copied().collect();
@@ -785,13 +818,13 @@ impl World {
         for c in 0..self.camps.len() {
             for x in self.land[c].iter_mut() { *x += (1.0 - *x) * 0.4; }
             let (law, now) = (&self.law, self.now);
-            for x in self.lies[c].iter_mut() { if x.ripe < now { x.n *= law.thing(x.k).keep * 0.8; } }
+            for x in self.lies[c].iter_mut() { if x.ripe < now { let t = law.thing(x.k); x.n *= t.keep * if t.eaten { 0.8 } else { 1.0 }; } }
             self.lies[c].retain(|x| x.n > 0.05);
         }
         self.now += 1;
     }
 
-    /// A body does not wait: whoever has something to eat and room for it eats.
+    /// A body does not wait for the end of a season: people eat when there is something, unless keeping it is worth more to them.
     fn eat(&mut self, i: u32) {
         let p = &mut self.p[i as usize];
         let mut j = 0;
@@ -801,10 +834,21 @@ impl World {
             j += 1;
             if t.need == NO_NEED || !t.eaten { continue; }
             let d = t.need as usize;
-            let m = ((FULL - p.inside[d].iter().sum::<f32>()) / t.good).min(h.n);
+            let was = p.inside[d].iter().sum::<f32>();
+            let (wish, count) = p.want.iter().find(|x| x.0 == h.k).map_or((0.0, 0.0), |x| (x.1, x.2));
+            let (led, used) = p.worth.iter().find(|x| x.k == h.k).map_or((0.0, 0.0), |x| (x.w.min(NEEDS[0]), x.used / (1.0 - t.keep * LATER)));
+            // bite by bite: the fuller one is, the less one more does; and the fewer are left, the more each is worth keeping
+            let mut m = 0.0;
+            while m < h.n && was + m * t.good < FULL {
+                let left = h.n - m;
+                let keep = (led * ((used + 1.0) / (left + 1.0)).min(1.0) + if left <= count { wish } else { 0.0 }) * t.keep * LATER;
+                if keep > NEEDS[d] * t.good / (1.0 + was + m * t.good) { break; }
+                m += 0.25f32.min(left).min(((FULL - was) / t.good - m).max(1e-3));
+            }
             if m <= 0.0 { continue; }
             for f in 0..FROM { p.inside[d][f] += m * t.good * h.from[f]; }
             self.seen.ate.push((i, h.k, m, h.from));
+            let m = m.min(h.n);
             if h.n - m < 0.02 { j -= 1; p.hold.swap_remove(j); } else { p.hold[j - 1].n -= m; }
         }
     }

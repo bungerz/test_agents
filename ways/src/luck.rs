@@ -25,3 +25,17 @@ impl Luck {
     }
     pub fn mixup<T>(&mut self, v: &mut [T]) { for i in (1..v.len()).rev() { let j = self.below(i + 1); v.swap(i, j); } }
 }
+
+/// A plain quick way to find something in a table by its numbers; it changes no result.
+#[derive(Default, Clone, Copy)]
+pub struct Quick(u64);
+impl std::hash::Hasher for Quick {
+    fn finish(&self) -> u64 { self.0 ^ (self.0 >> 29) }
+    fn write(&mut self, b: &[u8]) { for x in b { self.write_u64(*x as u64); } }
+    fn write_u8(&mut self, x: u8) { self.write_u64(x as u64); }
+    fn write_u16(&mut self, x: u16) { self.write_u64(x as u64); }
+    fn write_u32(&mut self, x: u32) { self.write_u64(x as u64); }
+    fn write_u64(&mut self, x: u64) { self.0 = (self.0.rotate_left(5) ^ x).wrapping_mul(0x9e37_79b9_7f4a_7c15); }
+    fn write_usize(&mut self, x: usize) { self.write_u64(x as u64); }
+}
+pub type Table<K, V> = std::collections::HashMap<K, V, std::hash::BuildHasherDefault<Quick>>;

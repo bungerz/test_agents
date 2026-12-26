@@ -15,6 +15,8 @@ fn lacks(near: Near, k: Kind) -> Who { Who { near, holds: NONE, lacks: k } }
 fn st(by: &str, deed: Deed, what: Kind, with: Kind, to: char, n: u8) -> Step { Step { by: by.bytes().map(|b| 1 << (b - b'A')).sum(), deed, what, with, to: to as u8 - b'A', n, once: false } }
 /// the same moment as the step before
 fn also(by: &str, deed: Deed, what: Kind, with: Kind, to: char, n: u8) -> Step { Step { once: true, ..st(by, deed, what, with, to, n) } }
+/// Taking up what somebody left behind: nobody is given what the dead held.
+fn pick_up(k: Kind) -> Way { way(&[ME], &[st("A", Pick, k, NONE, 'A', 1)]) }
 fn way(who: &[Who], steps: &[Step]) -> Way { Way { unless: NONE, who: who.to_vec(), steps: steps.to_vec() } }
 
 struct Land { law: Law }
@@ -102,6 +104,7 @@ pub fn scene(which: usize, seed: u64, without: bool) -> Scene {
                 v.push(way(&[ME], &[st("A", Get, x, NONE, 'A', 1)]));
                 if !(without && x == b) { v.push(way(&[holds(Near::Anyone, shell), holds(Near::Anyone, x)], &[st("A", Give, shell, NONE, 'B', 1), also("B", Give, x, NONE, 'A', 3)])); }
             }
+            v.push(pick_up(shell));
             teach(&mut w, None, &v.iter().collect::<Vec<_>>());
             give_all(&mut w, shell, 4.0, |_, _| true);
             worth_all(&mut w, shell, 0.6);
@@ -116,7 +119,7 @@ pub fn scene(which: usize, seed: u64, without: bool) -> Scene {
             let farm = way(&[ME], &[st("A", Get, grain, NONE, 'A', 1)]);
             let ask = way(&[holds(Near::Anyone, spear), Who { near: Near::Camp, holds: grain, lacks: spear }], &[st("B", Give, grain, NONE, 'A', 1)]);
             let hit = way(&[holds(Near::Anyone, spear), lacks(Near::Angry, spear)], &[st("A", Strike, ANY, NONE, 'B', 1)]);
-            teach(&mut w, None, &[&ask]);
+            teach(&mut w, None, &[&ask, &pick_up(spear)]);
             if !without { teach(&mut w, None, &[&hit]); }
             for c in 0..2 { for i in w.camps[c].clone().into_iter().skip(6) { w.learn_way(i, farm.clone()); } }
             give_all(&mut w, spear, 1.0, |_, j| j < 6);
@@ -187,7 +190,7 @@ pub fn scene(which: usize, seed: u64, without: bool) -> Scene {
             let court = way(&[holds(Near::Anyone, wood), holds(Near::Camp, judge), who(Near::Angry)], &[st("A", Give, wood, NONE, 'B', 1), st("B", Mark, thief, NONE, 'C', 1)]);
             let punish = way(&[holds(Near::Anyone, guard), holds(Near::Camp, thief), who(Near::Camp)], &[st("A", Strike, NONE, NONE, 'B', 1), st("C", Give, grain, NONE, 'A', 1)]);
             let be = |k: Kind| Way { unless: k, ..way(&[ME], &[st("A", Mark, k, NONE, 'A', 1)]) };
-            teach(&mut w, None, &[&farm, &make, &way(&[ME], &[st("A", Get, wood, NONE, 'A', 1)]), &steal, &be(guard), &court, &punish]);
+            teach(&mut w, None, &[&farm, &make, &way(&[ME], &[st("A", Get, wood, NONE, 'A', 1)]), &steal, &be(guard), &court, &punish, &pick_up(spear), &pick_up(mail), &pick_up(chair)]);
             if !without { teach(&mut w, None, &[&be(judge)]); }
             give_all(&mut w, guard, 1.0, |_, j| j < 4);
             give_all(&mut w, spear, 1.0, |_, j| j < 34);
@@ -249,7 +252,7 @@ pub fn scene(which: usize, seed: u64, without: bool) -> Scene {
             let lend = way(&[holds(Near::Anyone, grain), holds(Near::Camp, writ)], &[st("A", Give, grain, NONE, 'B', 1), st("B", Give, writ, NONE, 'A', 1), st("A", Read, writ, NONE, 'A', 1), st("A", Give, writ, NONE, 'B', 1)]);
             let copy = way(&[holds(Near::Anyone, writ)], &[st("A", Get, clay, NONE, 'A', 1), st("A", Write, clay, writ, 'A', 1)]);
             let be = Way { unless: keeper, ..way(&[ME], &[st("A", Mark, keeper, NONE, 'A', 1)]) };
-            teach(&mut w, None, &[&farm, &lend, &be]);
+            teach(&mut w, None, &[&farm, &lend, &be, &pick_up(writ)]);
             if !without { teach(&mut w, None, &[&copy]); }
             for c in 0..2 { for i in w.camps[c].clone().into_iter().take(12) { w.learn_way(i, craft.clone()); } }
             give_all(&mut w, keeper, 1.0, |_, j| j == 0);
@@ -276,7 +279,7 @@ pub fn scene(which: usize, seed: u64, without: bool) -> Scene {
             if !without { v.push(also("A", Give, shell, NONE, 'B', 1)); }
             let hire = way(&[holds(Near::Anyone, boss), lacks(Near::Camp, boss)], &v);
             let buy = |x: Kind, n: u8| way(&[holds(Near::Anyone, shell), holds(Near::Camp, x)], &[st("A", Give, shell, NONE, 'B', 1), also("B", Give, x, NONE, 'A', n)]);
-            teach(&mut w, None, &[&farm, &way(&[holds(Near::Anyone, loom)], &[st("A", Work, yarn, loom, 'A', 2)]), &hire, &buy(cloth, 1), &buy(grain, 2)]);
+            teach(&mut w, None, &[&farm, &way(&[holds(Near::Anyone, loom)], &[st("A", Work, yarn, loom, 'A', 2)]), &hire, &buy(cloth, 1), &buy(grain, 2), &pick_up(loom), &pick_up(shell)]);
             give_all(&mut w, boss, 1.0, |_, j| j < 2);
             give_all(&mut w, shell, 6.0, |_, _| true);
             worth_all(&mut w, shell, 0.8);
@@ -305,6 +308,7 @@ pub fn scene(which: usize, seed: u64, without: bool) -> Scene {
             teach(&mut w, Some(0), &[&farm, &cloth_for, &make, &deliver, &buy]);
             if !without { teach(&mut w, Some(0), &[&fetch]); }
             for c in 1..3 { teach(&mut w, Some(c), &[&make, &deliver, &buy, &cloth_for, &farm]); if !without { teach(&mut w, Some(c), &[&fetch]); } }
+            teach(&mut w, None, &[&pick_up(shell)]);
             give_all(&mut w, carrier, 1.0, |c, j| c > 0 && j < 4);
             give_all(&mut w, shop, 1.0, |c, j| c > 0 && (4..6).contains(&j));
             give_all(&mut w, shell, 10.0, |_, _| true);
@@ -319,8 +323,6 @@ pub fn scene(which: usize, seed: u64, without: bool) -> Scene {
         _ => unreachable!(),
     }
 }
-#[allow(dead_code)]
-
 /// Years 10 to 20 and years 80 to 100: what the arrangement did.
 pub fn run(which: usize, seed: u64, without: bool, change: bool) -> (f64, f64, World) {
     let Scene { mut w, measure } = scene(which, seed, without);

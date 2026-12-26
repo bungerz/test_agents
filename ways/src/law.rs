@@ -2,9 +2,8 @@
 //! People never see any of this. They see what happens.
 
 use crate::given::NEEDS;
-use crate::luck::{fixed, fixed_bell, mix};
+use crate::luck::{fixed, fixed_bell, mix, Table};
 use crate::way::{Kind, WayId, NONE};
-use std::collections::HashMap;
 
 pub const NO_NEED: u8 = 255;
 
@@ -45,16 +44,16 @@ pub struct Law {
     pub rate: Vec<Vec<f32>>,
     /// how many hours of fetching a spot bears in a season before half is gone
     pub room: f32,
-    pub works: HashMap<(Kind, Kind), Option<Made>>,
-    pub tools: HashMap<(Kind, Kind), f32>,
-    pub writs: HashMap<(Kind, WayId), Kind>,
+    pub works: Table<(Kind, Kind), Option<Made>>,
+    pub tools: Table<(Kind, Kind), f32>,
+    pub writs: Table<(Kind, WayId), Kind>,
     /// how much good and bad years differ
     pub rough: f32,
 }
 
 impl Law {
     pub fn empty(seed: u64, spots: usize) -> Law {
-        Law { seed, random: false, things: vec![], raw: 0, marks: 0..0, rate: vec![vec![]; spots], room: 60.0, works: HashMap::new(), tools: HashMap::new(), writs: HashMap::new(), rough: 0.0 }
+        Law { seed, random: false, things: vec![], raw: 0, marks: 0..0, rate: vec![vec![]; spots], room: 60.0, works: Table::default(), tools: Table::default(), writs: Table::default(), rough: 0.0 }
     }
     /// A world nobody has seen before.
     pub fn draw(seed: u64, spots: usize, raw: usize, marks: usize) -> Law {
