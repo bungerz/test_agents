@@ -1,0 +1,317 @@
+diff --git a/people/src/craft.rs b/people/src/craft.rs
+index e1e4541..b4dce62 100644
+--- a/people/src/craft.rs
++++ b/people/src/craft.rs
+@@ -333,6 +333,8 @@ pub fn make_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32) {
+     for _ in 0..3 {
+         let mut best: Option<(f32, DesignId, usize, f32)> = None;
+         let plenty: [f32; USES] = std::array::from_fn(|u| enough(h, s.now, u));
++        // What each thing costs, going by the first way they know to it: looked up once.
++        let mut price: Option<Vec<(DesignId, u32)>> = None;
+         for k in &h.know {
+             let Way::Use(u, d) = k.way else { continue };
+             let u = u as usize;
+@@ -350,7 +352,10 @@ pub fn make_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32) {
+                 (h.wish[u] * 0.2, 1.0)
+             };
+             if gain <= 0.5 { continue; }
+-            let c = about(s, sq, h, d) * count;
++            let c = if d == NONE || s.nature.t.is_bulk(d) { about(s, sq, h, d) } else {
++                let p = price.get_or_insert_with(|| { let mut v: Vec<(DesignId, u32)> = h.know.iter().enumerate().map(|(i, k)| (k.gives, i as u32)).collect(); v.sort_unstable(); v });
++                match p.get(p.partition_point(|x| x.0 < d)) { Some(x) if x.0 == d => h.know[x.1 as usize].v[0], _ => NEVER }
++            } * count;
+             let t = s.nature.t.get(d);
+             let lasts = (s.nature.t.months(d) / 3.0).min(if u < TASKS { t.can.life / h.work[u].max(1.0) } else { 40.0 }).clamp(0.3, 16.0);
+             let worth = gain * lasts - c;
+@@ -425,12 +430,14 @@ fn good(s: &Shared, h: &mut Home, d: DesignId, u: usize) {
+     let now = s.now;
+     let mut todo = vec![d];
+     let mut seen = 0;
++    let gives: Vec<DesignId> = h.know.iter().map(|k| k.gives).collect();
++    let used = h.knows(&Way::Use(u as u8, d)).unwrap_or(usize::MAX);
+     while let Some(x) = todo.pop() {
+         seen += 1;
+         if seen > 24 { break; }
+-        for i in 0..h.know.len() {
+-            let k = &mut h.know[i];
+-            if k.gives == x || x == d && k.way == Way::Use(u as u8, d) {
++        for i in 0..gives.len() {
++            if gives[i] == x || x == d && i == used {
++                let k = &mut h.know[i];
+                 k.good = (k.good * 0.8 + 0.3).min(1.5);
+                 k.last = now;
+                 if let Way::Make(t) = k.way {
+@@ -481,6 +488,7 @@ pub fn try_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, l:
+         if let Some((t, _, v)) = h.stuck { if l.chance(0.4) { u = v as usize; let _ = t; } }
+         let hand = at_hand(s, sq, h);
+         let makes: Vec<Known> = h.know.iter().filter(|k| k.gives != NONE).copied().collect();
++        let done: std::collections::HashSet<Try, std::hash::BuildHasherDefault<crate::together::Plain>> = makes.iter().filter_map(|k| match k.way { Way::Make(t) => Some(t), _ => None }).collect();
+         let burns: Vec<DesignId> = h.know.iter().filter_map(|k| match k.way { Way::Use(x, d) if x as usize == FUEL => Some(d), _ => None }).collect();
+         // Some of what is at hand looks more promising for this than the rest.
+         let look: Vec<f32> = hand.iter().map(|&d| if s.opts.ideas && d != NONE { { let b = s.nature.t.bits[d as usize]; guess(&h.ideas, u as u8, b) + s.opts.wonder / 3.0 * unsure(&h.ideas, u as u8, b) * l.bell() } } else { 0.0 }).collect();
+@@ -488,7 +496,7 @@ pub fn try_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, l:
+         let mut best: Option<(f32, Try)> = None;
+         for _ in 0..s.opts.thoughts {
+             let Some(t) = think_of(s, h, u, &hand, &look, &makes, &burns, top, l) else { continue };
+-            if makes.iter().any(|k| k.way == Way::Make(t)) { continue; }
++            if done.contains(&t) { continue; }
+             // Will anything come of it? And would it be any good?
+             // Where they are not sure, a hunch decides: that is how they get to know what they do not know.
+             let g = if s.opts.ideas {
+diff --git a/people/src/home.rs b/people/src/home.rs
+index bdb3e65..8c80599 100644
+--- a/people/src/home.rs
++++ b/people/src/home.rs
+@@ -175,11 +175,32 @@ impl Home {
+     pub fn full(&self) -> usize {
+         self.know.len() + self.ideas.len() + self.social.size() + self.links.len() / 4
+     }
++    /// What they do not use fades. What one has hardly practised is mostly gone after 3 to 6 years; what one did for years stays for
++    /// more than 25 without any use, and what else one learns does not push it out (Bahrick 1984). Each grown person remembers for
++    /// themselves: it is lost to the home when none of them knows it any more.
++    pub fn fade(&mut self, now: i32, l: &mut nature::luck::Luck) {
++        let heads = self.who.iter().filter(|p| p.age(now) > 14.0).count().max(1) as i32;
++        let left = |n: u16, good: f32, a: i32| {
++            let well = (n as f32 / 16.0 + if *crate::mind::MIND > 1 { good * 0.7 } else { 0.0 }).min(0.95);
++            let one = well * (-((a - 120).max(0) as f32) / 40.0).exp() + (1.0 - well) * (-a as f32 / *crate::mind::TAU).exp();
++            1.0 - (1.0 - one).powi(heads)
++        };
++        let mut gone = |n: u16, good: f32, last: i32| { let a = now - last; a > 0 && l.chance(1.0 - left(n, good, a) / left(n, good, a - 1).max(1e-6)) };
++        let n = self.know.len();
++        self.know.retain(|k| !gone(k.n, k.good, k.last));
++        if self.know.len() < n { self.stale = true; }
++        self.ideas.retain(|i| i.sign == 0 || !gone(i.n, 0.0, i.last));
++    }
+     /// What has not been of any use for longest goes first.
+     pub fn forget(&mut self, now: i32) {
+         // What turned out to make no difference is not kept in mind.
+         if self.ideas.len() > 20 { self.ideas.retain(|i| i.sign == 0 || i.w.abs() > 0.12 || i.n < 6); }
+-        while self.full() > crate::mind::HEAD {
++        let useful = |i: &Idea| i.w.abs().min(2.0) * 0.3 * (i.n as f32 / 5.0).min(1.0) / (1.0 + (now - i.last) as f32 * 0.06) + if now - i.last < 6 { 0.05 } else { 0.0 };
++        while self.ideas.len() > *crate::mind::IDEAS {
++            let b = self.ideas.iter().enumerate().map(|(i, k)| (i, useful(k))).min_by(|a, b| a.1.partial_cmp(&b.1).unwrap()).unwrap();
++            self.ideas.swap_remove(b.0);
++        }
++        while self.full() > *crate::mind::HEAD {
+             let worth = |k: &Known| (k.good + 0.02) / (1.0 + (now - k.last) as f32 * 0.15) + if now - k.since < 12 { 0.3 } else { 0.0 };
+             let a = self.know.iter().enumerate().map(|(i, k)| (i, worth(k))).min_by(|a, b| a.1.partial_cmp(&b.1).unwrap());
+             let useful = |i: &Idea| i.w.abs().min(2.0) * 0.3 * (i.n as f32 / 5.0).min(1.0) / (1.0 + (now - i.last) as f32 * 0.06) + if now - i.last < 6 { 0.05 } else { 0.0 };
+diff --git a/people/src/live.rs b/people/src/live.rs
+index d96b9a5..c6547fb 100644
+--- a/people/src/live.rs
++++ b/people/src/live.rs
+@@ -135,12 +135,12 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
+     let need = h.mouths(s.now) * 198_000.0 * (1.0 + 0.04 * sq.place.cold[q]);
+     let mut have = h.store();
+     let want = need * (1.0 + h.aim[q]);
+-    let mut list: [(f32, From, u8); SOURCES] = [(0.0, From::Part(0), 0); SOURCES];
++    let mut list: [(f32, From, u16); SOURCES] = [(0.0, From::Part(0), 0); SOURCES];
+     let mut n = 0;
+     for (j, k) in h.know.iter().enumerate() {
+         if let Way::Get(src) = k.way {
+             if n < SOURCES {
+-                list[n] = (k.v[q], match src { Src::Part(p) => From::Part(p as usize), Src::Beast(b) => From::Beast(b as usize) }, j as u8);
++                list[n] = (k.v[q], match src { Src::Part(p) => From::Part(p as usize), Src::Beast(b) => From::Beast(b as usize) }, j as u16);
+                 n += 1;
+             }
+         }
+@@ -148,16 +148,16 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
+     let mut reaped = [(0.0f32, 0.0f32); 8];
+     for j in 0..h.plots.len().min(8) {
+         let g = &sq.patches[h.plots[j].at as usize];
+-        if g.ripe > 1.0 && n < SOURCES { list[n] = (9e9, From::Plot(j), 255); n += 1; }
++        if g.ripe > 1.0 && n < SOURCES { list[n] = (9e9, From::Plot(j), u16::MAX); n += 1; }
+     }
+     // Now and then somebody tastes what they never ate, or goes after what they never hunted.
+     if l.chance(0.08 * h.curious(s.now) + if h.fed < 0.9 { 0.1 } else { 0.0 }) && n < SOURCES {
+         let x = l.below(s.kinds.parts.len() + s.kinds.beasts.len());
+         let src = if x < s.kinds.parts.len() { Src::Part(x as u8) } else { Src::Beast((x - s.kinds.parts.len()) as u8) };
+         let food = match src { Src::Part(p) => s.kinds.food(s.kinds.parts[p as usize].stuff).cooked > 0.0, _ => true };
+-        if food && h.knows(&Way::Get(src)).is_none() && h.full() < HEAD {
++        if food && h.knows(&Way::Get(src)).is_none() && h.full() < *HEAD {
+             h.know.push(Known::new(Way::Get(src), 100.0, s.now));
+-            list[n] = (100.0, match src { Src::Part(p) => From::Part(p as usize), Src::Beast(b) => From::Beast(b as usize) }, h.know.len() as u8 - 1);
++            list[n] = (100.0, match src { Src::Part(p) => From::Part(p as usize), Src::Beast(b) => From::Beast(b as usize) }, h.know.len() as u16 - 1);
+             list.swap(0, n);
+             n += 1;
+         }
+@@ -168,13 +168,13 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
+     let mut sum_kcal = 0.0;
+     for _ in 0..20 {
+         // A field is ripe now and not later: it is brought in also when the store is full, and spares them other trips.
+-        let ripe = (0..n).any(|x| list[x].2 == 255 && list[x].0 > 1e9);
++        let ripe = (0..n).any(|x| list[x].2 == u16::MAX && list[x].0 > 1e9);
+         if n == 0 || have >= want && !ripe || left <= 5.0 { break; }
+         if have >= need && !ripe && spent_food > total * 0.75 { break; }
+         let mut a = 0;
+         for x in 0..n {
+             // They walk the land and see what stands and moves there. What it is worth to eat they learned.
+-            if list[x].2 != 255 { list[x].0 = sees(s, sq, h, list[x].1, &sp, hands, haul); }
++            if list[x].2 != u16::MAX { list[x].0 = sees(s, sq, h, list[x].1, &sp, hands, haul); }
+             if list[x].0 > list[a].0 { a = x; }
+         }
+         let (_, f, at) = list[a];
+@@ -197,7 +197,7 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
+         time = time.min(lacking / real.max(1.0)).min(stock * hours);
+         if let From::Plot(_) = f { time = (stock * hours).min(left); }
+         if real < 30.0 || time <= 0.05 {
+-            if at != 255 { let k = &mut h.know[at as usize]; k.v[q] += 0.5 * (real.min(k.v[q]) - k.v[q]); k.last = s.now; }
++            if at != u16::MAX { let k = &mut h.know[at as usize]; k.v[q] += 0.5 * (real.min(k.v[q]) - k.v[q]); k.last = s.now; }
+             n -= 1;
+             list[a] = list[n];
+             continue;
+@@ -261,7 +261,7 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
+         sum_kcal += kg * kcal;
+         sq.log.food_hours += time;
+         have = h.store();
+-        if at != 255 {
++        if at != u16::MAX {
+             let k = &mut h.know[at as usize];
+             k.v[q] += 0.4 * (real - k.v[q]);
+             k.n = k.n.saturating_add(1);
+@@ -269,7 +269,7 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
+             k.good = (k.good * 0.9 + 0.1 * (time / 50.0).min(2.0)).min(1.5);
+             h.margin += 0.1 * (real - h.margin);
+         }
+-        list[a].0 = if at == 255 { if sq.patches[match f { From::Plot(j) => h.plots[j].at, _ => 0 } as usize].ripe > 1.0 { 9e9 } else { 0.0 } } else { real };
++        list[a].0 = if at == u16::MAX { if sq.patches[match f { From::Plot(j) => h.plots[j].at, _ => 0 } as usize].ripe > 1.0 { 9e9 } else { 0.0 } } else { real };
+         if list[a].0 < 30.0 { n -= 1; list[a] = list[n]; }
+     }
+     for j in (0..h.plots.len().min(8)).rev() {
+@@ -305,19 +305,36 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
+     for k in &h.know {
+         if k.last == s.now { match k.way { Way::Get(Src::Part(p)) => ate |= 1u32.checked_shl(s.part_food[p as usize] as u32).unwrap_or(0), Way::Get(Src::Beast(b)) => ate |= if s.kinds.beasts[b as usize].place == 2 { 1 << s.fish } else { 1 << s.meat }, Way::Field(p) => ate |= 1 << s.seed_food[p as usize], _ => {} } }
+     }
++    // Whoever has a thing and takes it to be better than what they use tries it, and feels what comes of it.
++    if *TRY {
++        let mut told: Vec<(usize, f32)> = vec![];
++        for (i, k) in h.know.iter().enumerate() {
++            let Way::Use(u, d) = k.way else { continue };
++            let u = u as usize;
++            if h.best[u] == d || k.v[0] <= h.speed[u] * 1.03 || u < TASKS && work[u] <= 3.0 || !h.has(d) { continue; }
++            told.push((i, crate::craft::yields_here(s, &sq.place, h, d, u)));
++        }
++        for (i, y) in told.into_iter().rev() {
++            let Way::Use(u, _) = h.know[i].way else { continue };
++            // Good for nothing: they stop believing it.
++            if y < nature::senses::without(u as usize) { h.know.swap_remove(i); } else { h.know[i].v[0] = y * l.between(0.9, 1.1); }
++        }
++    }
+     for k in &mut h.know {
+         match k.way {
+-            Way::Prep(f, _) if ate >> f & 1 == 1 => { k.good = (k.good * 0.9 + 0.12).min(1.5); k.last = s.now; }
++            Way::Prep(f, _) if ate >> f & 1 == 1 => { k.good = (k.good * 0.9 + 0.12).min(1.5); k.last = s.now; if *crate::mind::FADE { k.n = k.n.saturating_add(1); } }
+             // The thing they take in hand for it, not all that would do as well.
+             // Whoever works with a thing for a season notices how good it really is, whatever they had heard of it.
+             Way::Use(u, d) if h.best[u as usize] == d => { if (u as usize) < TASKS && work[u as usize] > 3.0 || u as usize >= TASKS {
+                 k.good = (k.good * 0.9 + 0.12).min(1.5);
++                if *crate::mind::FADE && k.last != s.now { k.n = k.n.saturating_add(1); }
+                 k.last = s.now;
+                 k.v[0] += 0.5 * (h.speed[u as usize] * l.between(0.9, 1.1) - k.v[0]);
+             } }
+             _ => {}
+         }
+     }
++    if *crate::mind::FADE { h.fade(s.now, &mut Luck::new(s.luck, s.now as u32, h.id, 91)); }
+     for t in 0..TASKS {
+         h.work[t] = 0.75 * h.work[t] + 0.25 * work[t];
+         h.skill[t] = h.skill[t] * 0.985 + work[t];
+@@ -387,3 +404,5 @@ fn eat(s: &Shared, sq: &mut Square, h: &mut Home, need: f32, q: usize) {
+     let over = lost / need.max(1.0);
+     if over > 0.2 { let a = &mut h.aim[(q + 3) % 4]; *a = (*a - 0.1 * (over - 0.2).min(1.0)).max(0.0); }
+ }
++
++pub static TRY: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::var("TRY").is_ok());
+diff --git a/people/src/mind.rs b/people/src/mind.rs
+index f47e25a..4e8d697 100644
+--- a/people/src/mind.rs
++++ b/people/src/mind.rs
+@@ -10,7 +10,14 @@ use nature::things::DesignId;
+ use serde::{Deserialize, Serialize};
+ 
+ /// How many things a home can keep in mind.
+-pub const HEAD: usize = 160;
++pub static HEAD: std::sync::LazyLock<usize> = std::sync::LazyLock::new(|| std::env::var("ROOM").map_or(if *FADE { 4000 } else { 160 }, |x| x.parse().unwrap()));
++/// How many guesses at most; and how often one must have seen something before one trusts it half.
++pub static IDEAS: std::sync::LazyLock<usize> = std::sync::LazyLock::new(|| std::env::var("IDEAS").map_or(100_000, |x| x.parse().unwrap()));
++pub static TRUST: std::sync::LazyLock<f32> = std::sync::LazyLock::new(|| std::env::var("TRUST").map_or(0.0, |x| x.parse().unwrap()));
++/// 1: seeing something done reminds; 2: also what did good stays better in mind.
++pub static MIND: std::sync::LazyLock<u8> = std::sync::LazyLock::new(|| std::env::var("MIND").map_or(0, |x| x.parse().unwrap()));
++pub static TAU: std::sync::LazyLock<f32> = std::sync::LazyLock::new(|| std::env::var("TAU").map_or(8.0, |x| x.parse().unwrap()));
++pub static FADE: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::var("FADE").is_ok());
+ 
+ /// "What is like this gives more (or less) of that than one would think." `sign`: one bit is something seen or felt,
+ /// several bits are a word somebody made up.
+@@ -35,6 +42,7 @@ pub fn last_time(lately: &mut Vec<(u8, u64)>, of: u8, bits: u64) -> u64 {
+     }
+ }
+ pub fn guess(ideas: &[Idea], of: u8, bits: u64) -> f32 {
++    if *TRUST > 0.0 { return ideas.iter().filter(|i| i.of == of && i.sign & bits == i.sign).map(|i| i.w * i.n as f32 / (i.n as f32 + *TRUST)).sum(); }
+     ideas.iter().filter(|i| i.of == of && i.sign & bits == i.sign).map(|i| i.w).sum()
+ }
+ 
+diff --git a/people/src/world.rs b/people/src/world.rs
+index 2efd338..459179f 100644
+--- a/people/src/world.rs
++++ b/people/src/world.rs
+@@ -301,6 +301,7 @@ impl World {
+         for i in 0..self.sq.len() {
+             for t in std::mem::take(&mut self.sq[i].asked) { self.s.nature.plain(&t); }
+         }
++        if *LIB > 0 { self.read(); }
+         if self.s.opts.social { self.meet(); self.cross(); self.news(); }
+         let mut tt = std::time::Instant::now();
+         self.pair();
+@@ -759,8 +760,11 @@ fn learn_from(s: &Shared, sq: &Square, h: &mut Home, o: &Home, l: &mut Luck) ->
+         if !o.know.is_empty() {
+             // What they see in use catches the eye.
+             let mut best: Option<Known> = None;
++            // One can only watch what they do; of the rest one hears now and then.
++            let doing: Vec<usize> = if *SEE { (0..o.know.len()).filter(|&i| o.know[i].last >= now - 4 && o.know[i].good > 0.05).collect() } else { vec![] };
++            if *crate::mind::MIND > 0 { for &i in &doing { if let Some(x) = h.knows(&o.know[i].way) { h.know[x].last = now; } } }
+             for _ in 0..4 {
+-                let k = o.know[l.below(o.know.len())];
++                let k = o.know[if !doing.is_empty() && l.chance(0.85) { doing[l.below(doing.len())] } else { l.below(o.know.len()) }];
+                 if h.knows(&k.way).is_none() && best.map_or(true, |b| k.good > b.good) { best = Some(k); }
+             }
+             if let Some(k) = best { copy(s, h, o, k, 3, l); crate::marks::shown_with(s, h, o, &k, l); }
+@@ -819,3 +823,39 @@ fn copy(s: &Shared, h: &mut Home, o: &Home, k: Known, most: usize, l: &mut Luck)
+     }
+     let _ = USES;
+ }
++
++/// Only for measuring what knowledge outside of heads would be worth. LIB=1: every square keeps the best that was ever in use there.
++/// LIB=2: everybody can look up the best that was ever in use anywhere.
++pub static LIB: std::sync::LazyLock<u32> = std::sync::LazyLock::new(|| std::env::var("LIB").map_or(0, |x| x.parse().unwrap()));
++static BOOKS: std::sync::Mutex<Vec<Vec<Option<(f32, Home)>>>> = std::sync::Mutex::new(vec![]);
++impl World {
++    fn read(&mut self) {
++        use nature::senses::{without, USES};
++        let mut books = BOOKS.lock().unwrap();
++        let all = *LIB == 2;
++        if books.is_empty() { *books = vec![vec![None; USES]; if all { 1 } else { self.sq.len() }]; }
++        for (i, sq) in self.sq.iter().enumerate() {
++            let b = &mut books[if all { 0 } else { i }];
++            for h in &sq.homes { for u in 0..USES - 1 {
++                if h.best[u] == NONE || h.speed[u] <= without(u) * 1.05 { continue; }
++                if b[u].as_ref().map_or(true, |x| h.speed[u] > x.0 * 1.02) && h.knows(&Way::Use(u as u8, h.best[u])).is_some() { b[u] = Some((h.speed[u], h.clone())); }
++            } }
++        }
++        let s = &self.s;
++        for (i, sq) in self.sq.iter_mut().enumerate() {
++            let b = &books[if all { 0 } else { i }];
++            for h in &mut sq.homes {
++                let mut l = Luck::new(s.luck, s.now as u32, h.id, 77);
++                if !l.chance(0.5) { continue; }
++                // They look up what they work at most, or anything.
++                let u = if l.chance(0.5) { (0..nature::things::TASKS).max_by(|&a, &b| h.work[a].partial_cmp(&h.work[b]).unwrap()).unwrap() } else { l.below(USES - 1) };
++                let Some((v, o)) = &b[u] else { continue };
++                if *v < h.speed[u] * 1.1 { continue; }
++                let Some(k) = o.know.iter().find(|k| matches!(k.way, Way::Use(x, d) if x as usize == u && d == o.best[u])) else { continue };
++                copy(s, h, o, *k, 6, &mut l);
++                h.forget(s.now);
++            }
++        }
++    }
++}
++pub static SEE: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::var("SEE").is_ok());
