@@ -34,3 +34,22 @@ Written on 25 December 2026, before the round.
 Without looking for reasons people still end up with better tools (12.6 against 11.3). Both faults of the mind are old and not repaired. All tests of the program pass. Large groups and the planted cause were not asked again.
 
 **Started** with version d3ec3c6. The rules stand still until all eight worlds have ended.
+
+## What came of it (26 December 2026, all eight worlds at the year 1,000)
+
+| Map | People, one land | People, four lands | First uses after the year 600 (the book), one land | four lands | Four lands, new pairs of use and build | of these by hand |
+|---|---|---|---|---|---|---|
+| 1841 | 132,704 | 114,761 | 77 | **121** | 92 | 2 |
+| 1842 | 159,423 | 10,932 | **146** | 29 | 18 | 1 |
+| 1843 | 171,504 | 66,541 | **179** | 79 | 63 | 5 |
+| 1844 | 191,013 | 75,849 | **110** | 57 | 37 | 3 |
+
+By hand means: something these people had not had in any form, not a known thing of other stuff, larger, or with one more piece on it. That is a judgement, and mine alone.
+
+- **The goal is not reached.** Five or more were needed in two of the four worlds with four lands. Only 1843 has them.
+- **Lands are not the reason either.** The worlds with four lands have more first uses on one map, three were needed. On one land live more people, and they meet more often.
+- **Hardly anybody crosses the sea:** fewer than 1% of the homes have anything that carries them over.
+
+So by the rule: lands do not end the standstill. A guess of the user about contact had held earlier for regions behind walls (`results/contact`); with the sea between them the crossings are too rare for it to matter.
+
+**What was new in 1843** and had not been there before the year 600: two stone discs turning on each other for grinding (620), a pole with a basket hanging from a cord (640), a blade of slag from burnt iron stone, set in a handle (670), a closed room of red earth for fires (800), and a basket on a stone disc that turns on a stick (820): something like a wheelbarrow. At least ten homes used each of them. The page of a world does not say how long.

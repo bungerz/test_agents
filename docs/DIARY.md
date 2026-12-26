@@ -221,3 +221,13 @@ While round 5 ran, the user asked for a review of the whole program. The last on
 ## Maps used so far
 
 1 to 999 are for practice. Fresh ones, each used once: 1000 to 1007, 1020, 1021, 1101 to 1108, 1111 to 1118, 1201 to 1260, 1301 to 1304 (round 1), 1311 to 1338, 1341 to 1348 (used twice, once for each version), 1351 to 1354 (round 2), 1361 to 1376, 1401 to 1420, 1421 to 1430 and 1441 to 1446 (kept for the mind exam), 1431 to 1434 (round 3), 1501 to 1532 (curiosity and marks), 1541 to 1560, 1561 to 1576 (exams before round 4), 1581 to 1584 (round 4), 1601 to 1648 (marks again), 1701 to 1716 (contact), 1801 to 1824 (swapping), 1841 to 1844 (round 5), 1861 to 1896 (exams before round 5). 1901 to 1908 (new abilities, failed), 1911 to 1918 (larger heads). **Take the next ones from 1921 on.**
+
+## 26 December 2026: round 5 ended, four attempts failed, and the engine runs in a web page
+
+Round 5 (maps 1841 to 1844, each with one land and with four) reached the year 1,000 everywhere. Lands do not end the standstill: 5 new kinds of things after the year 600 were needed in two worlds, one has them. The worlds with one land have more first uses on three of four maps (`results/round-05`).
+
+Failed by rules written down beforehand: the package of repairs (`results/package`), step 1 (`results/step1`), step 1b (`results/step1b`). Found on the way: a full land forgets, two families out of three have plenty and need nobody, nearly as much rots as is eaten, and hardly anybody could strike a bargain of work for food (`results/surplus`).
+
+With the user's yes, people now get one more wish to try: to count for something with others (`results/regard`). It is switched off in the world until its test has ended.
+
+The engine can be built for the browser (`view/`). `docs/public/world` is a page in which a small world really lives, and where one can carry a skill from one family to another and see the same world with and without that visit. It is the start of a possible game.
