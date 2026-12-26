@@ -146,3 +146,19 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **The signs I missed:** my last five changes were all of one kind (one more ability of a single home). And the idea to place people in any state of civilisation had been the user's three times that day before I did it.
 
 **What I do now:** `results/stages`. Eight worlds placed by hand, and our own time as a list. Nothing in nature or minds changes until the table is full. Then only a cause that breaks at least three of them gets repaired.
+
+### 26 December 2026: what if people are not the thing that grows?
+
+**Who saw it first:** the user, in several steps on one evening. "Why do we have to test again and again and keep answering small answers." "Aren't we supposed to make a system that itself learns?" "Not tweaking rules was the first rule written in the project." And, after I had planned a cleverer mind for everybody: "I really want to challenge the very idea of how we do it."
+
+**What I took as given, and all of it looks wrong:**
+
+1. *A civilisation grows inside people's heads.* The user had said the opposite days before: same mind, different world. What grew on Earth is the web of ways of doing things. Nobody invented the market, and nobody in it has to understand it.
+2. *People begin alone and learn to work together.* I made separate families and waited for them to need each other. People who gather live in camps that share.
+3. *People have fixed needs and things meet them.* Then everybody soon has enough, and it stops. In truth every way needs hands, material and trust, and so makes room for the next.
+
+**Guesses about why larger places fall, refuted one by one that day:** ten miracles, each alone and then all together (`results/stages`).
+
+**The cheapest check, before building anything:** three small calculations (`results/ways`). My own new idea failed in the first of them: ways that are copied piece by piece are stuck in the same trap as the world. Only a camp in which people care for each other came out of it. And no calculation got past strangers.
+
+**The sign I missed:** all my repairs for days were one more rule for how a family decides. I had asked every time *which* rule is wrong, and never whether I should be writing any.

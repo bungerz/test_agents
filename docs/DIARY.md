@@ -231,3 +231,9 @@ Failed by rules written down beforehand: the package of repairs (`results/packag
 With the user's yes, people now get one more wish to try: to count for something with others (`results/regard`). It is switched off in the world until its test has ended.
 
 The engine can be built for the browser (`view/`). `docs/public/world` is a page in which a small world really lives, and where one can carry a skill from one family to another and see the same world with and without that visit. It is the start of a possible game.
+
+## 26 December 2026, evening: the second world is closed, a laboratory for a third begins
+
+- **The placed worlds** (`results/stages`): camps and villages live on, every larger place that could be computed falls back into a village, also when people are given everything at once. The city has no answer.
+- **The first rule was broken**, by me and bit by bit: over a thousand fixed numbers decided how people live. The user saw it. The second world is not repaired any further.
+- **Another idea, agreed with the user:** not people grow but their ways of doing things, and the start is a camp that shares. First only a laboratory (`ways/`) with two questions, whose pass marks are written down before the engine is finished: `results/ways/README.md`.

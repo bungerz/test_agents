@@ -43,3 +43,35 @@ Camp and village live on. Everything larger falls back into villages within a li
 ## What decides what happens next
 
 Only a cause that breaks **at least three** of these worlds gets repaired, once and in a general way. Then all of them run again. It stays only if it helps in most of them and harms none. Worlds 5 and 7 are held back: I note whether they break, but do not look into why, so that they can be an honest check at the end.
+
+## What came out (closed unfinished on 26 December 2026)
+
+Closed with the user's yes, because the answer was clear and a new way was agreed on (`results/ways`). **Not finished:** the city has no answer at all (2,000 families were too slow to compute beyond the first year or so), and the second way (with the wish to count for something and crafts in the hands) was only run for camp, village, books and machines.
+
+Undisturbed, as the world is, year 100. People then, of those at the start:
+
+| World | Map 161 | Map 163 | Map 165 | Map 168 | Lives on? |
+|---|---|---|---|---|---|
+| Camp | 63 of 60 | 146 of 60 | 85 of 60 | 174 of 60 | **yes**, 4 of 4 |
+| Village | 347 of 225 | 353 of 237 | 254 of 229 | 244 of 225, too little from fields | **yes**, 3 of 4 |
+| Town of crafts | 351 of 1,524 | 377 of 1,560 | 240 of 1,582 | 256 of 1,522 | no, 0 of 4 |
+| City | – | – | – | – | **no answer** |
+| Two cities | 619 of 3,075 | 760 of 3,096 | 557 of 3,136 | 455 of 3,032 | no, 0 of 4 |
+| Empire | 5,119 of 3,878 | 4,259 of 3,280 | 4,723 of 3,898 | 2,828 of 2,754 | no, 0 of 4: the valleys live, the centre falls |
+| Books | 91 of 766 | 124 of 778 | 167 of 772 | 221 of 752 | no: marks never brought back twice as much as the same world without them |
+| Machines | 147 of 374 | 300 of 394 | 250 of 383 | 216 of 382 | no, 0 of 4 |
+
+- **After the blow in the year 30** camps and villages live on as before, and everything larger falls just as it does without one. The blow is not what breaks them.
+- **With the second way** (camp, village, books, machines) nothing changes: the same two live on.
+- **Something new** grew only in the camps (3 to 9 new kinds of things). No larger world found any.
+- What I expected before the first run is what came.
+
+### What breaks the larger places
+
+Looked for in a copy that is thrown away, on maps 163 and 168, by *giving* people one miracle at a time. **None of these is the cause by itself:** knowing exactly who has what; judging a place by how people live there; credit; tools that last ten times as long; digging five times as fast; soil that never tires; food that never rots; nobody able to leave; free seed; sowing as much as one needs.
+
+**All miracles together do not save the town either.** Families then hold food for 5 to 14 years, and still fewer than 2% live from a craft, hardly any food is swapped, makers take up farming, and the town shrinks from 400 families to about 230 in ten years.
+
+So it is not a lack of anything. **Every family lives entirely for itself, and a neighbour is only one more mouth.** And how people live is mostly decided by rules I wrote, so they cannot learn to live otherwise.
+
+Two faults of mine on the way, not repaired, because this part is closed: the grinding of a whole year's grain is charged to the harvest season (about 80% of the hours of the harvest); and the rule that shrinks a field when it pays less per hour than other food made starving families on map 168 sow less and less (317, 156, 95, 24 hectares). About 0.4 of a year's need in grain rots every year, which looks too much and has not been checked against measurements.
