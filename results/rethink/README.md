@@ -28,3 +28,14 @@ The critic's own test, on practice maps 163, 161, 165 and 168: a world of the ye
 - **Otherwise the gain is not what binds**, and wants or promises come first.
 
 This only shows whether people *can* live from making. It says nothing about whether the world climbs.
+
+**First run: cannot be judged, by my own mistake.** I had switched off the printout that holds the net figure. What was printed counts all food got for things, without taking off what was paid for things, so it is not what the rule asks for:
+
+| Homes that get at least a quarter of their food for things, before taking off what they paid | 163 | 161 | 165 | 168 |
+|---|---|---|---|---|
+| As it is | 0.5% | 0.2% | 0.04% | 0.1% |
+| Buyers searched for longer | 43% | 58% | 12% | 25% |
+| The same, making 5 times as dear | 55% | 24% | 29% | 35% (year 540) |
+| The same, practice up to 10 times as fast | 55% | 36% | 16% | 32% |
+
+Everybody swaps far more once they ask on. Whether anybody *lives* from it needs the net figure, so the deciding arm is run again with it.
