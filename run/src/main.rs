@@ -90,10 +90,14 @@ fn main() {
 }
 
 /// Lets a world live. Every 100 years it is saved, with its report beside it, so nothing is lost if the machine stops.
+/// Versions with the very same rules, checked to the last byte (`results/round-05/speed.md`): their worlds may live on here.
+/// To be emptied as soon as nature or people change.
+const SAME: [&str; 1] = ["d3ec3c6"];
+
 fn grow(old: Option<World>, dir: &str) {
     let seed = arg("seed", 1.0) as u64;
     let mut w = old.unwrap_or_else(|| { let mut w = World::new(seed, arg("size", 48.0) as usize, arg("bands", 20.0) as usize, Opts { lands: arg("lands", 1.0) as u8, ..Opts::default() }); w.book.version = env!("WORLD_VERSION").into(); w });
-    if w.book.version != env!("WORLD_VERSION") { println!("This world was grown by version {}, this program is version {}: histories of two versions must not be mixed. Stopped.", w.book.version, env!("WORLD_VERSION")); return; }
+    if w.book.version != env!("WORLD_VERSION") && !SAME.contains(&w.book.version.as_str()) { println!("This world was grown by version {}, this program is version {}: histories of two versions must not be mixed. Stopped.", w.book.version, env!("WORLD_VERSION")); return; }
     std::fs::create_dir_all(dir).unwrap();
     let file = format!("{dir}/world-{}", w.s.seed);
     let end = w.s.now / 4 + arg("years", 1000.0) as i32;
