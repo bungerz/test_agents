@@ -7,6 +7,7 @@ mod born;
 mod exam;
 mod twins;
 mod report;
+mod stages;
 use people::mind::Way;
 use std::time::Instant;
 
@@ -20,6 +21,7 @@ grow    --seed 1 --years 1000 [--size 48] [--bands 20] [--dir worlds] [--load FI
 report  --load FILE                                                                  writes the report of a saved world
 twins   --load FILE --cut WHAT [--cut WHAT ...] [--pairs 12] [--years 24]             takes something away and compares
 born    --seed N --from YEAR --places 3 --homes 5 --years 60 --lives 2 --ore 1     only a test: some homes see how copper is made (--ore 1: and ore is put there). Do their grandchildren still do it?
+stages  --kind 0..7 --map 163 --load FILE [--years 100] [--blow 30] [--books 0] [--secs 600]     only a test: people placed by hand in one of eight states of civilisation. Does it live on?
 exam    all | gatherers | mind | scenes | large | planted                            the checks with a known answer
 WHAT is one of: nothing, works, work:NAME, uses, use:NAME, act:NAME, fields, herds, things, swaps, marks, groups, blame, large:HOMES, words, harm:0.1, say:PART-OF-A-SENTENCE";
 
@@ -54,10 +56,11 @@ fn main() {
             for (n, x) in ok { println!("== {n}: {}", if x { "passed" } else { "NOT passed" }); }
             return;
         }
-        Some("look") => {}
+        Some("look") | Some("stages") => {}
         _ => { println!("{HELP}"); return; }
     }
     let opts = Opts { tries: arg("tries", 2.0) as f32, mixed_up: arg("mixed", 0.0) as u64, words: arg("words", 1.0) > 0.0, ideas: arg("ideas", 1.0) > 0.0, lands: arg("lands", 1.0) as u8, please: arg("please", 0.0) > 0.0, whole: arg("whole", 0.0) > 0.0, seek: arg("seek", 0.0) > 0.0, hands: arg("hands", 0.0) > 0.0, regard: arg("regard", 0.0) > 0.0, ..Opts::default() };
+    if a.get(1).map(|x| x.as_str()) == Some("stages") { return stages::run(arg("kind", 0.0) as usize, &text("--load").expect("--load FILE"), arg("map", 163.0) as u64, opts, arg("years", 100.0) as i32, arg("blow", 0.0) as i32, arg("books", 1.0) > 0.0, arg("every", 10.0) as i32, arg("secs", 600.0) as f32); }
     if arg("short", 0.0) > 0.0 { return short(&a, opts); }
     let mut w = if let Some(f) = text("--load") { let mut w = World::load(&f).unwrap(); w.s.opts = opts; w } else { World::new(arg("seed", 1.0) as u64, arg("size", 48.0) as usize, arg("bands", 20.0) as usize, opts) };
     let every = arg("every", 50.0) as i32;
