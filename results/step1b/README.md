@@ -47,3 +47,7 @@ The first point fails on two maps, which is enough. The other two maps are still
 | 4. Kinds of useful things in use | 88 | 102 | 41 | 60 |
 
 So the first point fails on three of four maps, the second on two. The fourth, which I had expected to fail, holds on three.
+
+The third point, things that twenty homes together can make: map 165 75.6 as it is and 71.4 with hands, map 168 58.7 and 67.0. So a village knows more on 3 of 4 maps, by +1.2, +1.9, -4.2, +8.3 (163, 161, 165, 168).
+
+**The verdict:** wrong, by the first point (three maps) and the second (two maps). It stays switched off. Worth keeping in mind: it is the only one of the changes that kept both the kinds of things and what a village knows from shrinking.
