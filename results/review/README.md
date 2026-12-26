@@ -45,4 +45,24 @@
 
 ## Asked again
 
-Do large groups, all agreements, and gifts and swaps of things help? One practice world (map 162, year 350) is being asked again with the repaired program. The answer will stand here.
+Practice worlds of 350 years, lived on for 24 years with and without, 12 pairs each, with the repaired `twins`:
+
+| Taken away | Map 162 (5,375 people): people | toil and loss | Map 164 (about 4,950): people | toil and loss |
+|---|---|---|---|---|
+| nothing | +0.5% | -0.2% | -0.3% | +0.2% |
+| all groups and agreements | **+3.8%** | -1.8% | **+2.2%** | **-2.2%** |
+| groups above 20 homes | **+3.3%** | **-2.2%** | +1.9% | -1.0% |
+| gifts and swaps of things | -1.0% | +1.3% | not asked | |
+| holding a deed against a whole people | not asked | | +0.9% | -0.6% |
+
+**In these young worlds people are a little better off without large groups.** Their most common agreement is to take from those who are not of them: "When somebody brings in a lot, all of us take twice as much from those not of us."
+
+**My guess that robbing keeps worlds from climbing is not supported.** The same eight maps, 350 years from the beginning (a copy of the program, only to find out; forbidding it would be giving people a rule):
+
+| Year 350 | As it is | Nobody ever loses anything to robbers | No agreements at all |
+|---|---|---|---|
+| People | 3,635 | 3,568 (t -0.1) | 4,193 (t 1.3) |
+| Usual home | 18.7 | 18.7 (t 0.0) | 20.5 (t 1.0) |
+| Kinds of things in use | 243 | 285 (t 1.5) | 257 (t 0.6) |
+
+Not looked at: old, crowded worlds.

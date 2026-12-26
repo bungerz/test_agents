@@ -33,3 +33,16 @@ Who saw it first, and what came of it. If the first list grows and the second do
 **What came of it, an hour later:** two faults of mine. People never checked a belief about a thing that is good for nothing, so nearly all homes of map 1842 took sandstone for warm clothing. And in nature a hide was loose stuff, not one piece. With a whole skin 22% wear clothes instead of 5% on eight practice maps. Details: `results/summits/README.md`.
 
 **Next, as written before that:** find out why homes that could dress do not, and why on map 1843 nobody has found clothes in 700 years. Then think about the 24 uses.
+
+### 26 December 2026: why does everything stop at the same height?
+
+**Sign:** new abilities brought people up faster, and then they stood still where the others did.
+
+- **Guess: heads are full.** Right. 160 things for a whole family, in every home of three large worlds. The limit was a number of mine. A test on fresh maps is running ([results/minds](../results/minds/README.md)).
+- **Guess: being able to look everything up helps.** Hardly, while heads are full.
+- **Guess: people forget what they do not use, so no limit is needed.** Wrong here, it did harm in every form I tried.
+- **Guess: whoever brings in a lot is robbed, so it does not pay to climb.** Not so in young worlds ([results/review](../results/review/README.md)).
+
+### 26 December 2026: is memory the limit? (seen by the user)
+
+The user asked whether ordinary people could be lived through as one, to save memory. I had taken for granted that people fill the memory, and had said a million would need 25 GB. Measured: in a saved world of 66,541 people the families take 227 of 973 MB. About 580 MB are 14 million attempts that failed and that nature need not remember. **The sign I missed:** I was about to write "it needs a bigger computer", and wrote it.
