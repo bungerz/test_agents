@@ -44,11 +44,11 @@ fn teach(w: &mut World, camp: Option<usize>, ways: &[&Way]) {
     for c in 0..w.camps.len() { if camp.map_or(true, |x| x == c) { for i in w.camps[c].clone() { for x in ways { w.learn_way(i, (*x).clone()); } } } }
 }
 fn give_all(w: &mut World, k: Kind, n: f32, some: impl Fn(usize, usize) -> bool) {
-    for c in 0..w.camps.len() { for (j, i) in w.camps[c].clone().into_iter().enumerate() { if some(c, j) { let (law, p) = (&w.law, &mut w.p); p[i as usize].put(law, k, n, [1.0, 0.0, 0.0, 0.0]); } } }
+    for c in 0..w.camps.len() { for (j, i) in w.camps[c].clone().into_iter().enumerate() { if some(c, j) { let (law, p) = (&w.law, &mut w.p); p[i as usize].put(law, k, n, [1.0, 0.0, 0.0, 0.0, 0.0]); } } }
 }
 fn worth_all(w: &mut World, k: Kind, x: f32) { for p in &mut w.p { let y = p.worth_mut(k); y.w = x; y.used = 2.0; } }
 fn head(w: &World) -> f64 { w.alive().max(1) as f64 }
-fn ate(w: &World, f: impl Fn(u32, Kind, &[f32; 4]) -> f32) -> f64 { w.seen.ate.iter().map(|(i, k, n, from)| (n * f(*i, *k, from)) as f64).sum() }
+fn ate(w: &World, f: impl Fn(u32, Kind, &[f32; ways::person::FROM]) -> f32) -> f64 { w.seen.ate.iter().map(|(i, k, n, from)| (n * f(*i, *k, from)) as f64).sum() }
 
 pub fn scene(which: usize, seed: u64, without: bool) -> Scene {
     let s = 1000 + which as u64;

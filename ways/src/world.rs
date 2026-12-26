@@ -15,7 +15,7 @@ pub struct Lies { pub k: Kind, pub n: f32, pub by: u32, pub ripe: i32 }
 
 /// For comparisons only: what people can do in this world.
 #[derive(Clone, Copy)]
-pub struct Can { pub widen: bool, pub join: bool, pub change: bool }
+pub struct Can { pub widen: bool, pub join: bool, pub change: bool, pub take: bool }
 
 #[derive(Default, Clone)]
 pub struct Seen {
@@ -71,7 +71,7 @@ impl World {
     pub fn new(law: Law, seed: u64) -> World {
         let s = law.rate.len();
         World { land: law.rate.iter().map(|r| vec![1.0; r.len()]).collect(), law, ways: Ways::default(), p: vec![], camps: vec![vec![]; s], lies: vec![vec![]; s], good_year: vec![1.0; s], now: 0, l: Luck(crate::luck::mix(seed, 1, 2)),
-            can: Can { widen: true, join: true, change: true }, seen: Seen::default(), follow: None, same: vec![], book: vec![] }
+            can: Can { widen: true, join: true, change: true, take: true }, seen: Seen::default(), follow: None, same: vec![], book: vec![] }
     }
     pub fn add(&mut self, camp: usize, mother: u32) -> u32 {
         let id = self.p.len() as u32;
@@ -568,7 +568,7 @@ impl World {
         let i = cast[a];
         let n = s.n as f32;
         let c = self.p[i as usize].camp;
-        let own = [1.0, 0.0, 0.0, 0.0];
+        let own = [1.0, 0.0, 0.0, 0.0, 0.0];
         let hands: Vec<u32> = (0..w.who.len()).filter(|q| s.by >> q & 1 == 1).map(|q| cast[q]).collect();
         let to = cast[s.to as usize];
         match s.deed {
@@ -624,7 +624,7 @@ impl World {
                 if self.p[i as usize].has(k) + 1e-3 < if self.law.thing(k).eaten { n } else { 0.3 } { return false; }
                 let g = self.p[to as usize].trade(&self.law, k, n, false, self.now);
                 self.p[i as usize].hours -= 0.03;
-                self.hand(i, to, k, n);
+                self.hand(i, to, k, n, false);
                 good[s.to as usize] += g;
             }
             Deed::Take => {
@@ -636,7 +636,7 @@ impl World {
                 let m = n.min(self.p[to as usize].has(k));
                 self.seen.took.push((i, to, k, m));
                 let g = self.p[to as usize].trade(&self.law, k, n, true, self.now);
-                self.hand(to, i, k, n);
+                self.hand(to, i, k, n, true);
                 good[s.to as usize] -= g;
                 self.angry(to, i);
             }
@@ -691,9 +691,9 @@ impl World {
         true
     }
     fn wear(&mut self, i: u32, k: Kind, hours: f32) { let q = 1.0 - self.law.thing(k).keep; self.p[i as usize].drop(&self.law, k, (0.1 * q * hours).min(0.2)); }
-    fn hand(&mut self, i: u32, to: u32, k: Kind, n: f32) {
+    fn hand(&mut self, i: u32, to: u32, k: Kind, n: f32, taken: bool) {
         let (m, _) = self.p[i as usize].drop(&self.law, k, n);
-        let o = if self.p[i as usize].camp == self.p[to as usize].camp { 1 } else if self.kin(i, to) { 2 } else { 3 };
+        let o = if taken { 4 } else if self.p[i as usize].camp == self.p[to as usize].camp { 1 } else if self.kin(i, to) { 2 } else { 3 };
         let mut from = [0.0; FROM];
         from[o] = 1.0;
         if m > 0.0 { self.p[to as usize].put(&self.law, k, m, from); }
@@ -775,6 +775,7 @@ impl World {
         };
         if !self.can.widen && !w.steps.iter().any(|s| s.deed == Deed::Go) { for q in w.who.iter_mut().skip(1) { if q.near == Near::Anyone { q.near = Near::Camp; } } }
         w.plain();
+        if !self.can.take && w.steps.iter().any(|s| s.deed == Deed::Take) { return; }
         if !w.fine() || w == a { return; }
         let id = self.ways.id(w.clone());
         self.known_end(id);

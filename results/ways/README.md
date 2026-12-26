@@ -55,6 +55,18 @@ Twenty invented worlds. Their laws (which things there are, what comes of what, 
 
 **Compared with** the same twenty worlds (a) where the "who" cannot be widened, (b) where ways cannot be joined, (c) where everybody starts alone, without a camp that shares. If those do as well, the idea explains nothing, whatever the numbers say.
 
+### How the marks are read
+
+Written on 26 December 2026 after looking at practice worlds 1 to 4, and before any of the twenty fresh worlds was lived. The marks above are unchanged; they did not say *when* to measure.
+
+- Fresh worlds are 101 to 120. The engine stands still from now on.
+- Marks 1 and 2 are the average over the last third (years 270 to 400). A world in which fewer than 20 people are left does not pass them.
+- Mark 3 is counted for each world: new ways that need what others leave, last third against middle third. It has to hold in at least 10 of 20 worlds, and at least one such way has to appear in each of the two thirds.
+- What was taken by force is counted by itself and is **not** something that came from strangers.
+- To save time, the comparisons (a), (b), (c) are lived for 100 years and compared with the first 100 years of the same worlds. Ten times as many people: worlds 101 to 104, 100 years.
+- One more comparison was not agreed beforehand and decides nothing: worlds in which nobody can come up with taking things by force. In practice world 2 robbery spread and left 93 of 703 people; without it 686 lived. I want to know if that is general.
+- Question 1 is run twice on fresh luck (21 to 25): with inventing switched off, which asks whether the form can carry an arrangement, and with inventing on, which asks whether it also survives people who keep changing it.
+
 ## When it ends
 
 If either question still fails after three really different approaches, that is the result, and nothing is built on it.

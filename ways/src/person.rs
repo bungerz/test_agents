@@ -4,8 +4,8 @@ use crate::law::{Law, NO_NEED};
 use crate::mind::Idea;
 use crate::way::*;
 
-/// Whose hands something came from: their own, somebody of the camp, a relative elsewhere, a stranger.
-pub const FROM: usize = 4;
+/// Whose hands something came from: their own, somebody of the camp, a relative elsewhere, a stranger; or taken against somebody's will.
+pub const FROM: usize = 5;
 #[derive(Clone, Copy, Debug)]
 pub struct Held { pub k: Kind, pub n: f32, pub from: [f32; FROM] }
 
