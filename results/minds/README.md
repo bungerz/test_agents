@@ -48,3 +48,5 @@ With a full head even a library of everything helps little.
 - Expected: usual home up by 4 or more. If the lead at year 600 is smaller than at year 300, I say so, also when it passes.
 
 To repeat it: apply `measure.patch` to version 58d7c69 or later and set `SEE=1 IDEAS=40 ROOM=600`.
+
+**State on 26 December, 08:50 UTC: not decided.** Fifteen of the sixteen lives are done. The computer ended the last one (1912, with the change) at year 550, at 9.7 GB, for want of memory. By the rule it is lived again from the beginning, with the program that needs less memory. Checked on maps 1911 and 1914 up to year 300: that program gives the same histories to the last digit. Life 1918 crashed twice on a program error (families that leave after a crossing) and was lived again with only that error repaired; that repair can change histories, also where nothing crashed.

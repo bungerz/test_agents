@@ -46,3 +46,15 @@ Who saw it first, and what came of it. If the first list grows and the second do
 ### 26 December 2026: is memory the limit? (seen by the user)
 
 The user asked whether ordinary people could be lived through as one, to save memory. I had taken for granted that people fill the memory, and had said a million would need 25 GB. Measured: in a saved world of 66,541 people the families take 227 of 973 MB. About 580 MB are 14 million attempts that failed and that nature need not remember. **The sign I missed:** I was about to write "it needs a bigger computer", and wrote it.
+
+### 26 December 2026: can metal hold at all? (the user's idea: put people into a later stage)
+
+I had always waited for people to find things, and never asked whether they could keep them. A few homes were shown copper once, and the craft was gone after three generations. Details: [results/born](../results/born/README.md).
+
+- **Guess: a new tool is judged with the hours of the old one.** True, but repairing it does not save the craft.
+- **Guess: the reckoning breaks down when something is missing.** True, a wrong sum of mine; not enough by itself either.
+- **Guess: they think only six steps deep.** Wrong.
+- **What following one family showed:** charcoal is forgotten, because the program took it for something that lies about. Being tested.
+- **Still in the way, whatever comes of that:** ore cannot be carried from one place to the next.
+
+**The sign I missed:** metals never came to stay in five rounds, and I looked for the reason in how people find things only.
