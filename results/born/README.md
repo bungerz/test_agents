@@ -64,3 +64,38 @@ Eight practice maps from the beginning (161 to 168), year 350, against the world
 - **Expected:** with all three, copper is still in use in year 320 on at least two of the four maps.
 - If not, something else is in the way, most likely that heads are full (160 of 160 things), and I say so.
 - Practice maps decide nothing. If it looks good there, fresh maps from 1921 on decide, with a rule written down first.
+
+### Result: the expectation was wrong
+
+Copper is in use in year 320 on **none** of the maps. (Map 165 has no place with all three things in the version with all repairs, so only three maps count there.) In the year 260:
+
+| | Map 162: know how | use it | Map 163 | uses | Map 165 | uses | Map 166 | uses |
+|---|---|---|---|---|---|---|---|---|
+| Charcoal alone | 16 | 0 | 28 | 0 | 102 | 4 | 104 | 0 |
+| All three repairs | 74 | 1 | 13 | 0 | | | 100 | 2 |
+
+Practice maps, year 350, all three against none: usual home 18.7 -> 19.8 (t 1.2), people 3,635 -> 3,299 (t -1.5), kcal an hour 1,306 -> 1,586 (t 2.3). Nothing that chance could not do.
+
+## Asking every home that knows copper why it does not use it
+
+Three repairs of the same kind in a row are a sign to step back (`CLAUDE.md`), so no fourth. Instead every home that knows something of metal was looked at (all three repairs, years 230 to 280):
+
+| | Map 162 | Map 166 |
+|---|---|---|
+| Homes that know something of metal | 45 to 86 | 59 to 133 |
+| No ore where they live | 31 to 66% | 50 to 68% |
+| Know how it is made, but not what it is good for | 17 to 52% | 3 to 32% |
+| Ore is there, but a step is missing | 11 to 21% | 14 to 17% |
+| Not worth the work for one home | none | 0 to 5% |
+| **Worth it, and yet they do not** | **none** | **none** |
+| Use it | 0 to 7% | 1 to 20% |
+
+**Whoever can and gains by it, does it.** What is missing is ore. And the gain is small: the best metal tool saves a middle home 9 to 17 of its 400 to 900 hours of work a season (year 220), 1 to 4%. A home that does everything for itself has little use for metal.
+
+## Next test, written down before it was looked at: ore that can be fetched
+
+26 December 2026, 09:20 UTC. In nature legs and backs are missing: people can use only what lies in their own 10 x 10 km. In the test copy they can fetch stone, clay and ore from up to 35 km away, over land: there and back at 4 km an hour, 8 kg in bare hands, more in a basket. They fetch only what they know a use for. Ore lies only where nature put it. With all three repairs. (What is taken far away is not yet missing there; that has to be added before it could go in.)
+
+- Places where copper is possible: 0 of 32 without it, 29 of 45 with it (maps 162, 163, 165 and 166, year 220).
+- **Expected:** copper is in use in year 320 on at least half of the maps where homes were shown it.
+- The eight practice maps from the beginning show what it does to ordinary life.
