@@ -7,3 +7,4 @@ edition.workspace = true
 nature = { path = "../nature" }
 people = { path = "../people" }
 rayon = "1"
+mimalloc = { version = "0.1", default-features = false }

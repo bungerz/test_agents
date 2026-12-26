@@ -1,3 +1,7 @@
+/// Gives out memory faster than the usual way.
+#[global_allocator]
+static MEMORY: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 use people::world::{Opts, World};
 mod exam;
 mod twins;

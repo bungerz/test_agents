@@ -46,6 +46,21 @@ impl Luck {
     pub fn chance(&mut self, p: f32) -> bool {
         self.unit() < p
     }
+    /// `chance` asked `n` times in a row, many at a time: which of them came true is added to `out`, counted from `from`.
+    pub fn chances(&mut self, p: f32, n: usize, from: usize, out: &mut Vec<usize>) {
+        const MANY: usize = 16;
+        let mut k = 0;
+        while k < n {
+            let mut hit = [false; MANY];
+            for (j, x) in hit.iter_mut().enumerate() {
+                *x = ((stir(self.0.wrapping_add((j as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15))) >> 40) as u32 as f32 / (1u64 << 24) as f32) < p;
+            }
+            let m = MANY.min(n - k);
+            if hit.contains(&true) { for (j, x) in hit[..m].iter().enumerate() { if *x { out.push(from + k + j); } } }
+            self.0 = self.0.wrapping_add((m as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15));
+            k += m;
+        }
+    }
     /// The same for things that hardly ever happen: `chance` cannot tell apart anything below one in ten million.
     pub fn rare(&mut self, p: f64) -> bool {
         ((self.next() >> 11) as f64 / (1u64 << 53) as f64) < p
@@ -108,3 +123,19 @@ impl std::hash::Hasher for Quick {
 }
 pub type Fast = std::hash::BuildHasherDefault<Quick>;
 pub type FastMap<K, V> = std::collections::HashMap<K, V, Fast>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn many_at_a_time_is_the_same_as_one_by_one() {
+        for n in [0, 1, 15, 16, 17, 100, 333] { for p in [0.0, 0.03, 0.5, 1.0] {
+            let (mut a, mut b) = (Luck::new(7, 3, n as u64, 1), Luck::new(7, 3, n as u64, 1));
+            let one: Vec<usize> = (0..n).filter(|_| a.chance(p)).map(|i| i + 5).collect();
+            let mut many = vec![];
+            b.chances(p, n, 5, &mut many);
+            assert_eq!(one, many);
+            assert_eq!(a.peek(), b.peek());
+        } }
+    }
+}

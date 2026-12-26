@@ -101,7 +101,8 @@ pub fn refresh(s: &Shared, p: &Place, h: &mut Home) {
     }
     // The best clothes go round first.
     let mut lack = h.who.len() as f32;
-    let mut w: Vec<(f32, f32)> = h.items.iter().filter(|i| h.know.iter().any(|k| k.way == Way::Use(WEAR as u8, i.d))).map(|i| { let t = s.nature.t.get(i.d); (yields(&s.nature.m, t.shape, &t.can, &t.speed, WEAR), i.n) }).collect();
+    let clothes: Vec<DesignId> = h.know.iter().filter_map(|k| match k.way { Way::Use(u, d) if u == WEAR as u8 => Some(d), _ => None }).collect();
+    let mut w: Vec<(f32, f32)> = h.items.iter().filter(|i| clothes.contains(&i.d)).map(|i| { let t = s.nature.t.get(i.d); (yields(&s.nature.m, t.shape, &t.can, &t.speed, WEAR), i.n) }).collect();
     w.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
     h.worn = 0.0;
     for (y, c) in w { let c = c.min(lack); h.worn += y * c / h.who.len().max(1) as f32; lack -= c; }
@@ -292,11 +293,15 @@ pub fn trouble(s: &Shared, h: &Home, u: usize, y: f32) -> f32 {
 }
 impl Home {
     /// Hours of trouble one more thing of this kind would spare them in a season, if it is as good as they are told.
-    pub fn easier(&self, s: &Shared, u: usize, d: DesignId, y: f32) -> f32 {
+    pub fn easier(&self, s: &Shared, u: usize, d: DesignId, y: f32) -> f32 { self.easier2(s, u, d, y, &mut None) }
+    /// `on`: how many of them there are to clothe and how many clothes they have, once it is worked out.
+    pub fn easier2(&self, s: &Shared, u: usize, d: DesignId, y: f32, on: &mut Option<(f32, f32)>) -> f32 {
         let (now, then) = if u == WEAR {
             // It goes to whoever has nothing on, or takes the place of something thinner.
-            let heads = enough(self, s.now, WEAR).max(1.0);
-            let have: f32 = self.items.iter().filter(|i| self.know.iter().any(|k| k.way == Way::Use(WEAR as u8, i.d))).map(|i| i.n).sum();
+            let (heads, have) = *on.get_or_insert_with(|| {
+                let clothes: Vec<DesignId> = self.know.iter().filter_map(|k| match k.way { Way::Use(u, d) if u == WEAR as u8 => Some(d), _ => None }).collect();
+                (enough(self, s.now, WEAR).max(1.0), self.items.iter().filter(|i| clothes.contains(&i.d)).map(|i| i.n).sum())
+            });
             (self.worn, self.worn + if have < heads { y } else { (y - self.worn).max(0.0) } / heads)
         } else {
             if self.has(d) { return 0.0; }
@@ -327,13 +332,15 @@ pub fn make_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32) {
     // For each use: is there something they know that would be better by more than it costs?
     for _ in 0..3 {
         let mut best: Option<(f32, DesignId, usize, f32)> = None;
+        let plenty: [f32; USES] = std::array::from_fn(|u| enough(h, s.now, u));
         for k in &h.know {
             let Way::Use(u, d) = k.way else { continue };
             let u = u as usize;
             let y = k.v[0];
             if y <= h.speed[u] * 1.03 && u != WEAR { continue; }
+            if u < TASKS && h.work[u] * (1.0 - h.speed[u] / y) + h.wish[u] * (y / (h.speed[u] + y) - 0.45) <= 0.5 { continue; }
             let have = h.items.iter().find(|i| i.d == d).map_or(0.0, |i| i.n);
-            let most = enough(h, s.now, u);
+            let most = plenty[u];
             if have >= most || have > 0.0 && u < TASKS { continue; }
             let (gain, count) = if u < TASKS {
                 (h.work[u] * (1.0 - h.speed[u] / y) + h.wish[u] * (y / (h.speed[u] + y) - 0.45), 1.0)
