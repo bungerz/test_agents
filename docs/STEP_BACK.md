@@ -134,3 +134,15 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **The sign I missed:** I had measured food for an hour of work for days, always as an average, and never asked who goes hungry and what becomes of the rest. "Look at the people, not at the averages" is a line in my own list.
 
 **An hour later:** food that would have rotted, given to the hungry, brings 16 to 18% more people and the same hunger after 40 years. And before building "work for food" I counted who could strike such a bargain. Hardly anybody: the hungry have no time left, and two families out of three have plenty of food *and* half of their time free. They need nobody. This time the reckoning came before the building. What is missing is not a way to trade work but anything that is worth having once one is fed (`results/surplus`).
+
+### 26 December 2026: one setting only
+
+**Who saw it first:** the user. "I want to take recoil and stop trying all those small things. For me we should be able to make it so it could advance in any civilization state and then with the different bugs we could understand what make the sim bad OVERALL not only on one setting you see."
+
+**What I took as given:** that a civilisation has to be watched growing from the beginning, because only that counts. So nearly every test began with gatherers, or with the full land of the year 700. A fault that only shows in a town never showed, because there never was a town.
+
+**What the user had said before, and I took too far:** "Why choose how many friends and faces they save etc. The game should learn the most by itself." I answered with minds that breed like DNA. Their point was simpler: not everything set in stone, not everything without rules. And: "same mind, different world". A person of today could not build a mill without reading how, and gets more done than anybody ever did, because of the world around them. **So the question is less what a head can do, and more what the world around a head can hold, keep and pass on.**
+
+**The signs I missed:** my last five changes were all of one kind (one more ability of a single home). And the idea to place people in any state of civilisation had been the user's three times that day before I did it.
+
+**What I do now:** `results/stages`. Eight worlds placed by hand, and our own time as a list. Nothing in nature or minds changes until the table is full. Then only a cause that breaks at least three of them gets repaired.

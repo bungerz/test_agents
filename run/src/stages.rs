@@ -239,12 +239,12 @@ fn heap() -> [Say; 3] {
 }
 
 /// What the test looks at, by stage: the places that matter, what was known at the start.
-pub struct Start { pub places: Vec<usize>, pub homes: Vec<usize>, pub people: usize, pub group: u64, pub only: Vec<Vec<DesignId>>, pub lost: BTreeSet<DesignId>, pub machines: Vec<DesignId>, best: [f32; USES], kinds: BTreeSet<(usize, u32)>, says: BTreeSet<About> }
+pub struct Start { pub places: Vec<usize>, pub homes: Vec<usize>, pub people: usize, pub group: u64, pub only: Vec<Vec<DesignId>>, pub lost: BTreeSet<DesignId>, pub machines: Vec<DesignId>, goods: Vec<(DesignId, usize)>, best: [f32; USES], kinds: BTreeSet<(usize, u32)>, says: BTreeSet<About> }
 
 /// `books`: with the marks (or, for comparison, without).
 pub fn build(kind: usize, file: &str, map: u64, opts: Opts, books: bool) -> (World, Start) {
     let mut g = ground(file, map, opts);
-    let mut t = Start { places: vec![], homes: vec![], people: 0, group: 0, only: vec![], lost: Default::default(), machines: vec![], best: [0.0; USES], kinds: Default::default(), says: Default::default() };
+    let mut t = Start { places: vec![], homes: vec![], people: 0, group: 0, only: vec![], lost: Default::default(), machines: vec![], goods: vec![], best: [0.0; USES], kinds: Default::default(), says: Default::default() };
     // Whatever anybody in the grown world had agreed on is not new.
     let known: BTreeSet<About> = g.w.s.groups.values().flat_map(|x| x.says.iter().map(|y| about(&y.say))).collect();
     match kind {
@@ -267,6 +267,7 @@ pub fn build(kind: usize, file: &str, map: u64, opts: Opts, books: bool) -> (Wor
             g.clear(&[i], 2);
             for k in 0..400 { let j = g.family(i); if k % 4 != 0 { g.farmer(i, j, 1.4); } }
             let c = g.crafts(i, 12);
+            t.goods = c.iter().map(|x| (x.1, x.0)).collect();
             g.town(i, &c, &|j| if j % 4 == 0 { Some(j / 4) } else { None });
             t.places = vec![i];
         }
@@ -615,6 +616,15 @@ impl Diary {
 }
 /// Single families, so that nobody has to guess from averages.
 fn why(w: &World, t: &Start, y: i32) {
+    // What of each craft lies with those who know how it is made, and how many of the others have one.
+    for (d, u) in t.goods.iter().take(6) {
+        let (mut stock, mut makers, mut have, mut others) = (0.0f32, 0, 0, 0);
+        for h in &w.sq[t.places[0]].homes {
+            let n = h.items.iter().find(|x| x.d == *d).map_or(0.0, |x| x.n);
+            if h.know.iter().any(|k| k.gives == *d) { makers += 1; stock += n; } else { others += 1; have += (n >= 0.5) as usize; }
+        }
+        println!("  [{y}] {:<14} {}: {makers} makers have {stock:.0}, {have} of {others} others have one; lasts {:.0} months, {:.1} kg, life {:.0} h", nature::senses::USE_NAMES[*u], w.s.nature.name(*d), w.s.nature.t.months(*d), w.s.nature.t.get(*d).can.kg, w.s.nature.t.get(*d).can.life);
+    }
     let i = t.places[0];
     let q = &w.sq[i];
     let now = w.s.now;
