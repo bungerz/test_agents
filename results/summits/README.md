@@ -68,3 +68,25 @@ Half of their time is free, and yet many have no clothes ([STEP_BACK.md](../../d
 - **It goes in** if steps or kcal an hour are higher with t above 2.4, and people are not fewer with t below -2.4 (8 maps, 5% two-sided).
 - **Otherwise it does not**, and I say so.
 - Expected from practice: steps up by about 2 to 3, kcal an hour by about a third, people about the same.
+
+## 7. The result: it does not go in
+
+Ended 26 December 2026, 01:55 UTC. All sixteen lives finished; none is left out.
+
+| Year 600, maps 1901 to 1908 | Without | With | t |
+|---|---|---|---|
+| Steps | 26.1 | 26.5 | 0.7 |
+| kcal an hour | 1,210 | 1,237 | 0.6 |
+| People (middle, multiplied) | 23,266 | 21,226 | -0.7 |
+| Homes with a hand mill | 0 | 5,385 | 8.4 |
+| Homes using a thing of others | 0 | 354 | 3.8 |
+| Carts | 0 | 52 | 1.9 |
+| Ploughs | 69 | 16 | -1.5 |
+| False beliefs | 4.8% | 0.7% | -4.3 |
+| Homes with clothes | 57% | 60% | 0.4 |
+
+**By the rule of part 6 it failed.** Neither steps nor kcal an hour is higher by more than luck. The gain on five practice maps (part 4) did not come back on new ones.
+
+- What was built does happen: hand mills, things used by others, hardly any false beliefs. It just does not lift the world.
+- The whole skin made people dress earlier. By the year 600 they are dressed without it as well.
+- Looked at afterwards, so only a hint: in the year 300 the new version was ahead (steps +2.4, t 2.7), in the year 500 no longer (0.0). It looks like climbing faster to the same ceiling. What the ceiling is, is the next question.
