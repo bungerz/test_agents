@@ -49,4 +49,21 @@ With a full head even a library of everything helps little.
 
 To repeat it: apply `measure.patch` to version 58d7c69 or later and set `SEE=1 IDEAS=40 ROOM=600`.
 
-**State on 26 December, 08:26 UTC: not decided.** Fifteen of the sixteen lives are done. The computer ended the last one (1912, with the change) at year 550, at 9.7 GB, for want of memory. By the rule it is lived again from the beginning, with the program that needs less memory. Checked on maps 1911 and 1914 up to year 300: that program gives the same histories to the last digit. Life 1918 crashed twice on a program error (families that leave after a crossing) and was lived again with only that error repaired; that repair can change histories, also where nothing crashed. The new life 1912 is the same as the old one to the last digit in every reading up to year 500.
+### Result, 26 December, 11:20 UTC: passed
+
+Maps 1911 to 1918, all eight, each with and without. t compares the two lives on each map.
+
+| | Year 300: as it is | larger heads | Year 600: as it is | larger heads |
+|---|---|---|---|---|
+| People | 1,498 | 2,303 (t 7.0) | 21,329 | **45,394 (t 4.6)** |
+| Usual home | 15.3 | 19.1 (t 5.4) | 26.1 | **29.8 (t 3.1)** |
+| Best of each place | 20.9 | 26.3 (t 4.4) | 40.6 | 48.9 (t 5.6) |
+| Best of all | 43.5 | 47.3 (t 2.3) | 65.5 | 73.3 (t 4.0) |
+| Kinds in use | 160 | 192 (t 2.2) | 493 | **1,143 (t 6.5)** |
+| kcal an hour | 1,189 | 1,481 (t 4.4) | 1,154 | 1,260 (t 1.6) |
+| Things known | 96 | 547 | 104 | 546 |
+| Time to compute | 17 s | 69 s | 772 s | 2,701 s |
+
+**By the rule it goes in**, when round 5 has ended. Two things did not come as expected: the usual home gained 3.7 and not 4 or more, and the lead does not grow (3.9 in year 300, 3.7 in year 600). What does grow is the number of kinds and of people. The heads are full again at 600 things: a larger room, not an open one.
+
+How the last lives were lived: 1912 was killed twice near year 550 for want of memory. The reason was a fault, not the size of the world (`docs/STEP_BACK.md`, "for the third time"). Its last 50 years were lived from the save of year 550 with that fault repaired, which changes no history. Until year 550 the three lives of it are the same to the last digit. Life 1918 crashed twice on another program error (families that leave after a crossing) and was lived again with only that repaired; that repair can change histories, also where nothing crashed.
