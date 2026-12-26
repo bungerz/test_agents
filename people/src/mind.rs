@@ -132,10 +132,12 @@ pub struct Known {
     pub last: i32,
     /// for a field: what else they do to that ground
     pub how: u8,
+    /// for making: hours of their own hands in just this
+    pub hours: f32,
 }
 impl Known {
     pub fn new(way: Way, v: f32, now: i32) -> Self {
-        Known { way, gives: nature::things::NONE, v: [v; 4], n: 0, from: 0, since: now, good: 0.0, last: now, how: 0 }
+        Known { way, gives: nature::things::NONE, v: [v; 4], n: 0, from: 0, since: now, good: 0.0, last: now, how: 0, hours: 0.0 }
     }
 }
 

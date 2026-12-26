@@ -177,18 +177,28 @@ impl Home {
     pub fn full(&self) -> usize {
         self.know.len() + self.ideas.len() + self.social.size() + self.links.len() / 4
     }
-    /// What has not been of any use for longest goes first.
-    pub fn forget(&mut self, now: i32) {
+    /// What a thing is good for one sees when one has it: that takes no room in the head.
+    fn seen(&self) -> usize {
+        self.know.iter().filter(|k| matches!(k.way, crate::mind::Way::Use(_, d) if self.has(d))).count()
+    }
+    /// What has not been of any use for longest goes first. `hands`: see `Opts`.
+    pub fn forget(&mut self, now: i32, hands: bool) {
         // What turned out to make no difference is not kept in mind.
         if self.ideas.len() > 20 { self.ideas.retain(|i| i.sign == 0 || i.w.abs() > 0.12 || i.n < 6); }
-        while self.full() > crate::mind::HEAD {
-            let worth = |k: &Known| (k.good + 0.02) / (1.0 + (now - k.last) as f32 * 0.15) + if now - k.since < 12 { 0.3 } else { 0.0 };
+        let mut free = if hands { self.seen() } else { 0 };
+        while self.full() > crate::mind::HEAD + free {
+            let worth = |k: &Known| {
+                let of_a_thing = hands && matches!(k.way, crate::mind::Way::Use(..));
+                if of_a_thing && matches!(k.way, crate::mind::Way::Use(_, d) if self.has(d)) { return 99.0; }
+                (k.good + 0.02) / (1.0 + (now - k.last) as f32 * 0.15) + if now - k.since < 12 && !of_a_thing { 0.3 } else { 0.0 }
+            };
             let a = self.know.iter().enumerate().map(|(i, k)| (i, worth(k))).min_by(|a, b| a.1.partial_cmp(&b.1).unwrap());
             let useful = |i: &Idea| i.w.abs().min(2.0) * 0.3 * (i.n as f32 / 5.0).min(1.0) / (1.0 + (now - i.last) as f32 * 0.06) + if now - i.last < 6 { 0.05 } else { 0.0 };
             let b = self.ideas.iter().enumerate().map(|(i, k)| (i, useful(k))).min_by(|a, b| a.1.partial_cmp(&b.1).unwrap());
             match (a, b) {
                 (Some(a), Some(b)) if b.1 < a.1 => { self.ideas.swap_remove(b.0); }
                 (Some(a), _) => {
+                    if a.1 >= 99.0 { free = free.saturating_sub(1); }
                     self.know.swap_remove(a.0);
                     self.stale = true;
                 }

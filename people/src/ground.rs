@@ -243,7 +243,7 @@ pub fn weigh(s: &Shared, sq: &mut Square, h: &mut Home, j: usize, l: &mut Luck) 
     p.seed = 0.0;
     p.got = 0.0;
     h.plots[j] = p;
-    h.forget(s.now);
+    h.forget(s.now, s.opts.hands);
 }
 
 /// Seeds that lay about come up. Whoever sees that, and remembers what lay there, may think that one comes from the other.
@@ -273,7 +273,7 @@ pub fn notice(s: &Shared, sq: &mut Square, h: &mut Home, l: &mut Luck) {
                 x -= w(&d);
                 if x <= 0.0 {
                     // They can be wrong. Then they lay out the seeds of something else, and see.
-                    if h.knows(&Way::Field(d.plant)).is_none() { h.know.push(Known::new(Way::Field(d.plant), h.margin, s.now)); h.forget(s.now); }
+                    if h.knows(&Way::Field(d.plant)).is_none() { h.know.push(Known::new(Way::Field(d.plant), h.margin, s.now)); h.forget(s.now, s.opts.hands); }
                     break;
                 }
             }

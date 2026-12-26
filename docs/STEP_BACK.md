@@ -106,4 +106,4 @@ What I took as given: that more people know more; that kinds of things in use me
 
 **What it means:** two ceilings, both made by me. All homes keep the same things in mind, so a thousand homes know hardly more than twenty. And there are 25 uses; once the best thing for each has spread, there is nothing left to be different for.
 
-**Being checked now:** whether the homes of a village begin to know different things once the work is divided.
+**Checked:** do the homes of a village begin to know different things once the work is divided? No, they know even less (84 for 92, 72 for 83). A craft costs nothing to learn here, and hearing about things of others pushes crafts out of the head. Next: `results/step1b`.

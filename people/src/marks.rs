@@ -156,7 +156,7 @@ pub fn season(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, l: &mut
             new += h.knows(&Way::Make(t)).is_some() as u32;
         } }
     }
-    if new > 0 { useful(h); h.forget(s.now); }
+    if new > 0 { useful(h); h.forget(s.now, s.opts.hands); }
     sq.log.read += new;
     h.marking *= 0.985;
     if *left < 15.0 || h.know.is_empty() || !l.chance(0.02 * h.curious(s.now) + 0.5 * h.marking) { return; }
@@ -191,7 +191,7 @@ pub fn season(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, l: &mut
     if h.rows.len() >= 24 { h.rows.remove(0); }
     h.rows.push(Row { on, marks, by: h.id, when: s.now });
     sq.log.marked += 1;
-    h.forget(s.now);
+    h.forget(s.now, s.opts.hands);
 }
 /// It brought something to mind that they did not know, or had forgotten.
 fn useful(h: &mut Home) { h.marking += 0.3 * (1.0 - h.marking); }

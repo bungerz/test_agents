@@ -253,6 +253,8 @@ pub struct Social {
     pub earned: f32,
     /// kcal they gave for things, the same way
     pub paid: f32,
+    /// The same two over about ten years.
+    pub long: [f32; 2],
     /// what they could get from others lately: for how many hours, how sure they are of it, and since when they have been waiting
     pub gets: Vec<Gets>,
     /// what somebody gave for such a thing lately, in hours
@@ -1366,6 +1368,8 @@ impl<'a> Table<'a> {
                 let v = take_food(&mut self.homes[b], n);
                 put_food(&mut self.homes[a], now, &v);
                 self.homes[a].social.earned += 0.25 * n;
+                self.homes[a].social.long[0] += 0.025 * n;
+                self.homes[b].social.long[1] += 0.025 * n;
                 self.homes[b].social.paid += 0.25 * n;
                 self.got(b, d, meal(&self.homes[b], now, n).max(0.0));
                 self.passed(d, back, a, b);
@@ -1417,8 +1421,8 @@ impl<'a> Table<'a> {
         // It is as worn as it was, also beside others of its kind.
         match o.items.iter_mut().find(|x| x.d == d) { Some(x) => { x.left = (x.left * x.n + left) / (x.n + 1.0); x.n += 1.0; } None => o.items.push(Item { d, n: 1.0, left }) }
         o.stale = true;
-        for k in &h.know { if matches!(k.way, Way::Use(_, x) if x == d) && o.knows(&k.way).is_none() { o.know.push(Known { from: h.id, since: now, last: now, n: 0, ..*k }); } }
-        o.forget(now);
+        for k in &h.know { if matches!(k.way, Way::Use(_, x) if x == d) && o.knows(&k.way).is_none() { o.know.push(Known { from: h.id, since: now, last: now, n: 0, hours: 0.0, ..*k }); } }
+        o.forget(now, self.s.opts.hands);
     }
     /// A thing they have to spare and how many hours it would save the others and cost themselves; and one they only know how to make.
     fn thing_for(&self, h: &Home, o: &Home) -> (Option<(DesignId, f32, f32)>, Option<(DesignId, f32)>) {

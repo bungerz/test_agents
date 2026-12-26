@@ -71,11 +71,13 @@ pub struct Opts {
     pub whole: bool,
     /// they ask more than one for a thing, and remember what they can get instead of making it
     pub seek: bool,
+    /// a craft is in the hands: learned by doing just that, and what lies before one's eyes need not be kept in mind
+    pub hands: bool,
     pub cut: Cut,
 }
 impl Default for Opts {
     fn default() -> Self {
-        Opts { ideas: true, words: true, tries: 2.0, thoughts: 12, wonder: 0.0, marks: true, notice: 0.05, awake: false, social: true, mixed_up: 0, says: true, obey: false, blame: true, lands: 1, please: false, whole: false, seek: false, cut: Cut::default() }
+        Opts { ideas: true, words: true, tries: 2.0, thoughts: 12, wonder: 0.0, marks: true, notice: 0.05, awake: false, social: true, mixed_up: 0, says: true, obey: false, blame: true, lands: 1, please: false, whole: false, hands: false, seek: false, cut: Cut::default() }
     }
 }
 
@@ -560,7 +562,7 @@ impl World {
             for p in &hm.who { if p.father == m.id && p.age(now) < 13.0 && !hm.who.iter().any(|q| q.id == p.mother) { h.who.push(*p); out.push((a, b, p.id)); } }
             // They know what they saw at home, both of them.
             for o in [hw, hm] {
-                for k in &o.know { if h.knows(&k.way).is_none() && (k.gives == NONE || !h.know.iter().any(|x| x.gives == k.gives)) && l.chance(0.93) { h.know.push(*k); } }
+                for k in &o.know { if h.knows(&k.way).is_none() && (k.gives == NONE || !h.know.iter().any(|x| x.gives == k.gives)) && l.chance(0.93) { h.know.push(Known { hours: k.hours * 0.6, ..*k }); } }
                 for d in &o.ideas { if !h.ideas.iter().any(|e| e.of == d.of && e.sign == d.sign) && l.chance(0.93) { h.ideas.push(*d); } }
                 for t in 0..h.skill.len() { h.skill[t] = h.skill[t].max(o.skill[t] * 0.6); h.work[t] = h.work[t].max(o.work[t] * 0.5); }
                 for q in 0..4 { h.aim[q] = h.aim[q].max(o.aim[q]); }
@@ -571,7 +573,7 @@ impl World {
                 for t in &o.social.ties { if h.social.ties.len() < 12 && !h.social.ties.iter().any(|x| x.home == t.home) { h.social.ties.push(together::Tie { owe: t.owe * 0.5, ..*t }); } }
                 for e in &o.social.seen { if h.social.seen.len() < 16 && l.chance(0.5) { h.social.seen.push(*e); } }
             }
-            h.forget(now);
+            h.forget(now, self.s.opts.hands);
             // Each takes along a part of the food and one of whatever there are several of.
             for (sq, o) in [(i, j), (a, b)] {
                 let o = &mut self.sq[sq].homes[o];
@@ -808,7 +810,7 @@ fn learn_from(s: &Shared, sq: &Square, h: &mut Home, o: &Home, l: &mut Luck) -> 
         // Whoever lives better is worth copying in this too.
         if well(o) > well(h) { h.marking += 0.2 * (o.marking - h.marking); }
         h.social.learn_from(&o.social, l);
-        h.forget(now);
+        h.forget(now, s.opts.hands);
     }
     read
 }
@@ -818,7 +820,7 @@ fn copy(s: &Shared, h: &mut Home, o: &Home, k: Known, most: usize, l: &mut Luck)
     let mut done = 0;
     while let Some(k) = todo.pop() {
         if done >= most || h.knows(&k.way).is_some() || k.gives != NONE && h.know.iter().any(|x| x.gives == k.gives) { continue; }
-        let mut c = Known { from: o.id, since: s.now, n: 0, last: s.now, good: k.good * 0.5, ..k };
+        let mut c = Known { from: o.id, since: s.now, n: 0, last: s.now, good: k.good * 0.5, hours: 0.0, ..k };
         if let Way::Make(mut t) = c.way {
             if l.chance(0.03) {
                 // Not seen well, or remembered wrongly.

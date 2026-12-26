@@ -63,3 +63,7 @@ A clue: with "dividing" alone the number of different looking things that at lea
 **Guess 1 is right:** everybody ends up with the same good thing, and more homes have one at all. **Guess 2 is wrong:** no use is lost. **Guess 3 is partly right:** asking alone leaves the number of kinds as it was, whole fires and long practice bring it down. One map, one run each.
 
 So the third point of my rule measured variety, and people became better equipped and more alike at the same time. The verdict stays: the world did not become richer in kinds, and that was what I had asked for.
+
+## Does a village know more once the work is divided? No.
+
+Things that twenty homes of one place can make, all together, year 760: 92 as it is and 84 with dividing on map 163, 83 and 72 on map 161. What each home knows about the use of things rises from about 55 to about 90 entries and takes the room. How it goes on: `results/step1b`.

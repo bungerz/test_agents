@@ -335,6 +335,8 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
     h.social.time = left.max(0.0);
     h.social.earned *= 0.75;
     h.social.paid *= 0.75;
+    for x in &mut h.social.long { *x *= 0.975; }
+    for k in &mut h.know { k.hours *= 0.985; }
     if s.opts.please { get_used_to(s, h); }
     // Cold: what they wear, the roof, the fire.
     let roof = (h.speed[nature::senses::ROOF] / (4.0 * h.who.len().max(1) as f32)).min(1.0);

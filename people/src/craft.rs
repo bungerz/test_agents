@@ -207,7 +207,7 @@ pub fn cost2(s: &Shared, sq: &Square, h: &Home, d: DesignId, many: f32, deep: u8
         // Nobody makes a thing out of itself.
         if take.is_none() { seen.push((d, NEVER)); }
         let gives: f32 = s.nature.outcome(o).made.iter().filter(|m| m.0 == d).map(|m| m.1).sum();
-        let c = try_cost2(s, sq, h, &t, s.nature.outcome(o), many / gives.max(0.01), deep - 1, take.is_some().then_some(&mut mine), seen);
+        let c = try_cost2(s, sq, h, &t, k.hours, s.nature.outcome(o), many / gives.max(0.01), deep - 1, take.is_some().then_some(&mut mine), seen);
         if take.is_none() { if let Some(i) = seen.iter().rposition(|x| x.0 == d) { seen.swap_remove(i); } }
         let out: f32 = s.nature.outcome(o).made.iter().filter(|m| m.0 == d).map(|m| m.1).sum();
         if out > 0.0 && c / out < best {
@@ -222,17 +222,17 @@ pub fn cost2(s: &Shared, sq: &Square, h: &Home, d: DesignId, many: f32, deep: u8
     best
 }
 pub fn try_cost(s: &Shared, sq: &Square, h: &Home, t: &Try, o: &Outcome, deep: u8, take: Option<&mut Vec<(DesignId, f32)>>) -> f32 {
-    try_cost2(s, sq, h, t, o, 1.0, deep, take, &mut vec![])
+    try_cost2(s, sq, h, t, h.knows(&Way::Make(*t)).map_or(0.0, |i| h.know[i].hours), o, 1.0, deep, take, &mut vec![])
 }
 /// `many`: how often it is done in one go.
-fn try_cost2(s: &Shared, sq: &Square, h: &Home, t: &Try, o: &Outcome, many: f32, deep: u8, mut take: Option<&mut Vec<(DesignId, f32)>>, seen: &mut Seen) -> f32 {
+fn try_cost2(s: &Shared, sq: &Square, h: &Home, t: &Try, own: f32, o: &Outcome, many: f32, deep: u8, mut take: Option<&mut Vec<(DesignId, f32)>>, seen: &mut Seen) -> f32 {
     let whole = s.opts.whole;
-    let mut hours = o.hours / skill(s, h, t.act);
+    let mut hours = o.hours / skill(s, h, t.act, own);
     // A fire has to be looked after, however little is in it, and an oven has to get hot even if it is nearly empty.
     let mut fire = 1.0;
     if whole && t.act == Act::Heat && o.batch > 1.0 {
         let fires = (many / o.batch).ceil().max(1.0) * o.batch / many.max(0.01);
-        hours = (0.05 + (o.hours - 0.05).max(0.0) * fires) / skill(s, h, t.act);
+        hours = (0.05 + (o.hours - 0.05).max(0.0) * fires) / skill(s, h, t.act, own);
         if t.with != NONE { fire = 0.6 + 0.4 * fires; }
     }
     let mut one = |d: DesignId, n: f32, take: &mut Option<&mut Vec<(DesignId, f32)>>| {
@@ -286,8 +286,12 @@ pub fn practised(hours: f32) -> f32 {
 /// Practice never quite ends: ten times as much of it makes hands twice as fast, as was measured for many kinds of handwork (an exponent of about 0.3).
 /// A home that makes a little of everything has about as much as before (some 1,000 hours: 1.6 times), whoever begins is slow.
 pub fn mastery(hours: f32) -> f32 { 0.4 * (1.0 + hours / 10.0).powf(0.3) }
-fn skill(s: &Shared, h: &Home, a: Act) -> f32 {
+/// How much of the practice in other things of the same kind of work helps with this one.
+pub const ALIKE: f32 = 0.1;
+/// `own`: hours they have spent on just this.
+fn skill(s: &Shared, h: &Home, a: Act, own: f32) -> f32 {
     let x = h.skill[work_of(a)];
+    if s.opts.hands { return mastery(own + ALIKE * x); }
     if s.opts.whole { mastery(x) } else { practised(x) }
 }
 /// Which kind of work an act mostly is.
@@ -516,7 +520,8 @@ pub fn make_for(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32) {
     if h.stale { refresh(s, &sq.place, h); }
 }
 /// Remember which kinds of work went into making this, so that better tools for them are worth something.
-fn note_work(s: &Shared, h: &mut Home, d: DesignId, n: f32) {
+fn note_work(s: &Shared, h: &mut Home, d: DesignId, n: f32) { note_work2(s, h, d, n, 0) }
+fn note_work2(s: &Shared, h: &mut Home, d: DesignId, n: f32, deep: u8) {
     for i in 0..h.know.len() {
         if h.know[i].gives == d {
             if let Way::Make(t) = h.know[i].way {
@@ -527,6 +532,11 @@ fn note_work(s: &Shared, h: &mut Home, d: DesignId, n: f32) {
                     let hours = s.nature.outcome(o).hours * n;
                     h.work[w] += 0.3 * hours;
                     h.skill[w] += hours;
+                    if s.opts.hands {
+                        h.know[i].hours += hours;
+                        // What went into it was made by the same hands.
+                        if deep < 6 { for &(y, m) in &s.nature.outcome(o).uses { if y != d && !s.nature.t.is_bulk(y) { note_work2(s, h, y, n * m, deep + 1); } } }
+                    }
                 }
             }
         }
@@ -804,7 +814,7 @@ pub fn see(s: &Shared, sq: &mut Square, h: &mut Home, t: &Try, u: usize, left: &
         h.stale = true;
     }
     if s.opts.ideas { learn(&mut h.ideas, about_act(t.act), before(s, t), last_time(&mut h.lately, about_act(t.act), before(s, t)), joy, s.now, s.opts.words, l); }
-    h.forget(s.now);
+    h.forget(s.now, s.opts.hands);
 }
 
 /// Stones fall and split, a hearth stands on whatever ground there is, rain soaks what lies outside. Nature does things too,
@@ -851,7 +861,7 @@ pub fn try_food(s: &Shared, sq: &Square, h: &mut Home, l: &mut Luck) {
     if kcal - t * v > h.kcal[f] - h.prep[f] * v {
         h.know.push(Known::new(Way::Prep(f as u8, bits), kcal, s.now));
         h.stale = true;
-        h.forget(s.now);
+        h.forget(s.now, s.opts.hands);
     }
 }
 
@@ -1009,5 +1019,40 @@ mod tests {
     fn practice_goes_on() {
         assert!(mastery(0.0) < 0.5 && (mastery(1000.0) - practised(1000.0)).abs() < 0.2);
         assert!(mastery(30_000.0) > 2.5 * mastery(1000.0));
+    }
+    /// Whoever has made one thing for years is quick at just that, hardly at another, and showing it does not pass on the hands.
+    #[test]
+    fn a_craft_is_in_the_hands() {
+        let mut w = world();
+        w.s.opts.hands = true;
+        let mut h = w.homes().next().unwrap().clone();
+        let n = &mut w.s.nature;
+        let clay = n.bulk("clay");
+        let bowl = Try { form: Form::Vessel, size: 4, ..Try::new(Act::Press, clay) };
+        let mut k = Known::new(Way::Make(bowl), 1.0, 0);
+        k.gives = n.attempt(&bowl).unwrap().made[0].0;
+        h.know.push(k);
+        note_work(&w.s, &mut h, k.gives, 4000.0);
+        let own = h.know[h.knows(&Way::Make(bowl)).unwrap()].hours;
+        assert!(own > 50.0, "{own}");
+        let (this, other) = (skill(&w.s, &h, bowl.act, own), skill(&w.s, &h, bowl.act, 0.0));
+        assert!(this > 1.5 * other && other > mastery(0.0), "{this} {other}");
+    }
+    /// What a thing in their house is good for takes no room; what they heard about things of others does, and goes first.
+    #[test]
+    fn what_lies_before_their_eyes_need_not_be_kept_in_mind() {
+        let w = world();
+        let mut h = w.homes().next().unwrap().clone();
+        h.know.clear(); h.ideas.clear(); h.social = Default::default(); h.links.clear(); h.items.clear();
+        for d in 0..30 { h.know.push(Known::new(Way::Use(1, d), 5.0, 100)); if d < 20 { h.items.push(Item { d, n: 1.0, left: 1.0 }); } }
+        let head = crate::mind::HEAD as u32;
+        for d in 0..head { let mut k = Known::new(Way::Make(Try { size: (d % 15) as u8, ..Try::new(Act::Cut, 1000 + d) }), 5.0, 100); k.gives = 1000 + d; h.know.push(k); }
+        let mut o = h.clone();
+        o.forget(101, false);
+        h.forget(101, true);
+        let makes = |h: &Home| h.know.iter().filter(|k| matches!(k.way, Way::Make(_))).count();
+        let had = |h: &Home| h.know.iter().filter(|k| matches!(k.way, Way::Use(_, d) if d < 20)).count();
+        assert_eq!((makes(&h), had(&h), h.know.len()), (head as usize, 20, head as usize + 20));
+        assert_eq!(o.know.len(), head as usize);
     }
 }

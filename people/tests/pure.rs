@@ -65,7 +65,7 @@ fn saving_changes_nothing() {
 /// The same holds with wants that do not end, whole fires and asking around: one core or four, saved or not.
 #[test]
 fn wanting_making_and_asking_keep_history_the_same() {
-    let opts = || people::world::Opts { please: true, whole: true, seek: true, ..Default::default() };
+    let opts = || people::world::Opts { please: true, whole: true, seek: true, hands: true, ..Default::default() };
     let live = |cores: usize, saved: bool| rayon::ThreadPoolBuilder::new().num_threads(cores).build().unwrap().install(|| {
         let mut w = people::world::World::new(3, 16, 8, opts());
         for _ in 0..50 * 4 { w.season(); }

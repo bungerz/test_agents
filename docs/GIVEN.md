@@ -65,6 +65,12 @@ What is not given: which mark stands for what (each home begins with whatever it
 - **They ask on** after somebody says no (`--seek`), half an hour each time, up to twenty times.
 - **They remember what they got from others**, for how many hours, and how sure that is. If it was less than making it takes, they wait a season and ask. Who waits in vain counts on it less.
 
+### A craft is in the hands (step 1b, `--hands`, switched off until it has passed its test)
+
+- **Practice belongs to one way of making**, not to a kind of work: whoever has made a hundred bowls is quick at bowls. A tenth of the practice in similar work helps (an estimate; on Earth little carries over from one craft to another).
+- **Seeing how it is done is not being able to do it well.** What one is shown starts with no practice at all: two and a half times slower than an ordinary hand. A thing made of several parts needs practice in each. Children who grew up with a craft take along 60% of it, as before.
+- **What a thing is good for one sees when one has it.** That no longer takes room in the head. What they only heard about others' things does, and is forgotten first.
+
 ## Between people
 
 - **What they can see of a home, or know about it, and can use as a word in a sentence**: hungry, with plenty, strong, weak, with many people, old, new here, whom many owe something, who took before, who hit before, who gave before, who broke their word, with many things, with fields, with animals, of us, not of us. In their own dealings also: kin, stronger than me, I owe something, I am angry with. "Whom many owe something" comes close to a sign for an important person. That one can see it is my choice; that such people exist, and what follows from it, is not given.
