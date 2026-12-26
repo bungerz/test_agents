@@ -84,20 +84,18 @@ impl Ground {
         h.food[f] = 1.25 * 4.0 * together::need(h, now) / h.kcal[f].max(500.0);
         j
     }
-    /// They know the best way they can cook this, with what they have.
+    /// They know every way of preparing this that works, so that a broken grindstone does not spoil a full store.
     fn cooks(&mut self, i: usize, j: usize, p: usize) {
         let (s, q) = (&self.w.s, &mut self.w.sq[i]);
         let f = s.seed_food[p];
         let h = &mut q.homes[j];
         craft::refresh(s, &q.place, h);
-        let v = h.margin.max(300.0) * 0.7;
-        let best = (1..8u8).filter_map(|b| craft::prepared(s, &q.place, h, f, b).map(|x| (b, x.0 - x.1 * v))).max_by(|a, b| a.1.total_cmp(&b.1));
-        if let Some((b, _)) = best {
-            h.know.retain(|k| !matches!(k.way, Way::Prep(x, _) if x as usize == f));
+        h.know.retain(|k| !matches!(k.way, Way::Prep(x, _) if x as usize == f));
+        for b in 1..8u8 { if craft::prepared(s, &q.place, h, f, b).map_or(false, |x| x.0 > s.raw[f]) {
             let mut k = Known::new(Way::Prep(f as u8, b), 0.0, s.now);
             k.good = 1.0; k.n = 5;
             h.know.push(k);
-        }
+        } }
         craft::refresh(s, &q.place, h);
     }
     /// They farm: they know the plant that grows best here, how to keep the ground, and have a field that feeds so many homes.
@@ -180,23 +178,53 @@ impl Ground {
             h.know.push(Known { good: 1.5, n: 20, from: 0, since: now - 40, last: now, hours, ..*k });
         }
     }
-    fn forgets_making(&mut self, i: usize, j: usize) { self.w.sq[i].homes[j].know.retain(|k| !matches!(k.way, Way::Make(_))); }
-    /// Everybody has one of each thing (clothes for everybody), knows what it is good for, and how to make only what `own` says.
-    fn town(&mut self, i: usize, crafts: &[(usize, DesignId, Vec<Known>)], who: &dyn Fn(usize) -> Option<usize>) {
-        for j in 0..self.w.sq[i].homes.len() {
-            self.forgets_making(i, j);
+    /// How many of this a home here uses up in a year: by lying about, and by work.
+    fn uses_up(&self, u: usize, d: DesignId) -> f32 {
+        let t = &self.w.s.nature.t;
+        // Hours a season in this kind of work, as in the grown world.
+        let hours = if u < TASKS { 4.0 * self.pool.iter().map(|h| h.work[u]).sum::<f32>() / self.pool.len().max(1) as f32 } else { 0.0 };
+        (12.0 / t.months(d).max(1.0) + hours / t.get(d).can.life.max(1.0)) * if u == nature::senses::WEAR { 4.0 } else { 1.0 }
+    }
+    /// Hours to make one, every step of it, as those who do it in the grown world say.
+    fn takes(&self, steps: &[Known]) -> f32 {
+        steps.iter().map(|x| {
+            let v: Vec<f32> = self.pool.iter().flat_map(|h| h.know.iter()).filter(|k| k.gives == x.gives && matches!(k.way, Way::Make(_)) && k.v[0] < 1e4).map(|k| k.v[0]).collect();
+            if v.is_empty() { 10.0 } else { v.iter().sum::<f32>() / v.len() as f32 }
+        }).sum()
+    }
+    /// Of all these crafts those that help most, as many as so many makers can supply so many homes with (2,500 hours a year for a home of makers).
+    fn can_supply(&self, crafts: Vec<(usize, DesignId, Vec<Known>)>, homes: usize, makers: usize) -> Vec<(usize, DesignId, Vec<Known>)> {
+        let mut left = 2500.0 * makers as f32 / homes as f32;
+        crafts.into_iter().filter(|c| { let x = self.uses_up(c.0, c.1) * self.takes(&c.2); if x <= left { left -= x; true } else { false } }).collect()
+    }
+    /// Everybody has one of each thing (clothes for everybody) and knows what it is good for. How to make these best things only the makers know;
+    /// simpler ones everybody can make. There are as many makers of each thing as it takes hours to make what the place uses up in a year.
+    fn town(&mut self, i: usize, crafts: &[(usize, DesignId, Vec<Known>)], maker: &dyn Fn(usize) -> bool) {
+        let n = self.w.sq[i].homes.len();
+        let makers: Vec<usize> = (0..n).filter(|&j| maker(j)).collect();
+        let need: Vec<(f32, f32)> = crafts.iter().map(|(u, d, steps)| { let k = self.uses_up(*u, *d); (k, k * self.takes(steps)) }).collect();
+        let all: f32 = need.iter().map(|x| x.1).sum::<f32>().max(1e-3);
+        if std::env::var("WHY").is_ok() { for ((u, d, _), x) in crafts.iter().zip(&need) { println!("  {:<18} {}: a home uses up {:.1} a year, {:.1} hours for all of them", nature::senses::USE_NAMES[*u], self.w.s.nature.name(*d), x.0, x.1); } println!("  {} makers, each {:.0} hours a year", makers.len(), all * n as f32 / makers.len().max(1) as f32); }
+        for j in 0..n {
+            self.w.sq[i].homes[j].know.retain(|k| !matches!(k.way, Way::Make(_)) || !crafts.iter().any(|c| c.1 == k.gives));
             for (u, d, _) in crafts {
                 let n = if *u == nature::senses::WEAR { self.w.sq[i].homes[j].who.len() as f32 } else { 1.0 };
                 self.gives(i, j, *u, *d, n);
             }
-            if let Some(c) = who(j) {
-                let (_, d, steps) = &crafts[c % crafts.len()];
-                self.knows(i, j, steps, 2000.0);
-                // They have about a year's need of the whole place ready.
-                let made_by = (0..self.w.sq[i].homes.len()).filter(|&j| who(j).map_or(false, |x| x % crafts.len() == c % crafts.len())).count();
-                let n = self.w.sq[i].homes.len() as f32 / made_by.max(1) as f32;
-                self.w.sq[i].homes[j].add_item(*d, n.min(30.0));
-            }
+        }
+        // Whoever is next goes to the craft that is furthest from having enough hands. Each craft gets at least one.
+        let mut hands = vec![0.0f32; crafts.len()];
+        let mut of: Vec<usize> = vec![];
+        for k in 0..makers.len() {
+            let c = if k < crafts.len() { k } else { (0..crafts.len()).max_by(|&a, &b| (need[a].1 / hands[a]).total_cmp(&(need[b].1 / hands[b]))).unwrap() };
+            hands[c] += 1.0;
+            of.push(c);
+        }
+        for (j, c) in makers.into_iter().zip(of) {
+            let (_, d, steps) = &crafts[c];
+            self.knows(i, j, steps, 2000.0);
+            // Half a year's need of the whole place lies ready.
+            self.w.sq[i].homes[j].add_item(*d, (0.5 * need[c].0 * n as f32 / hands[c]).max(1.0).round());
         }
         self.acquainted(i);
     }
@@ -266,18 +294,18 @@ pub fn build(kind: usize, file: &str, map: u64, opts: Opts, books: bool) -> (Wor
             let i = g.place(1);
             g.clear(&[i], 2);
             for k in 0..400 { let j = g.family(i); if k % 4 != 0 { g.farmer(i, j, 1.4); } }
-            let c = g.crafts(i, 12);
+            let c = g.can_supply(g.crafts(i, 25), 400, 100);
             t.goods = c.iter().map(|x| (x.1, x.0)).collect();
-            g.town(i, &c, &|j| if j % 4 == 0 { Some(j / 4) } else { None });
+            g.town(i, &c, &|j| j % 4 == 0);
             t.places = vec![i];
         }
         3 => {
             let i = g.place(1);
             let around = g.around(i, 1);
             g.clear(&[vec![i], around.clone()].concat(), 1);
-            let c = g.crafts(i, 12);
+            let c = g.can_supply(g.crafts(i, 25), 2000, 800);
             for k in 0..2000 { let j = g.family(i); if k % 5 < 3 { g.farmer(i, j, 1.8); } }
-            g.town(i, &c, &|j| if j % 5 >= 3 { Some(j / 5 * 2 + j % 5 - 3) } else { None });
+            g.town(i, &c, &|j| j % 5 >= 3);
             for &a in &around { for _ in 0..100 { let j = g.family(a); g.farmer(a, j, 1.4); } g.acquainted(a); }
             t.places = [vec![i], around].concat();
             t.group = g.agreed(&t.places.clone(), &heap());
@@ -286,16 +314,20 @@ pub fn build(kind: usize, file: &str, map: u64, opts: Opts, books: bool) -> (Wor
             let i = g.place(1);
             let b = g.around(i, 1)[0];
             g.clear(&[i, b], 2);
-            let (ca, cb) = (g.crafts(i, 12), g.crafts(b, 12));
+            let (ca, cb) = (g.crafts(i, 25), g.crafts(b, 25));
             // Every second craft is known in the one city only, the others in the other one only.
-            let all: Vec<_> = ca.iter().filter(|x| cb.iter().any(|y| y.1 == x.1)).cloned().collect();
+            let all = g.can_supply(ca.iter().filter(|x| cb.iter().any(|y| y.1 == x.1)).cloned().collect(), 800, 200);
             let part = |k: usize| all.iter().enumerate().filter(|x| x.0 % 2 == k).map(|x| x.1.clone()).collect::<Vec<_>>();
             for (k, a) in [i, b].into_iter().enumerate() {
                 for n in 0..400 { let j = g.family(a); if n % 4 != 0 { g.farmer(a, j, 1.4); } }
+                // Everybody has everything; each city can make only its own half. What it makes of that is enough for both.
                 let own = part(k);
-                g.town(a, &all, &|_| None);
-                for j in (0..400).step_by(4) { if own.is_empty() { break; } let (_, d, steps) = &own[j / 4 % own.len()]; g.knows(a, j, steps, 2000.0); g.w.sq[a].homes[j].add_item(*d, (4.0 * own.len() as f32 * 2.0).min(30.0)); }
                 t.only.push(own.iter().map(|x| x.1).collect());
+                for j in 0..400 {
+                    g.w.sq[a].homes[j].know.retain(|x| !matches!(x.way, Way::Make(_)) || !all.iter().any(|c| c.1 == x.gives));
+                    for (u, d, _) in &all { let n = if *u == nature::senses::WEAR { g.w.sq[a].homes[j].who.len() as f32 } else { 1.0 }; g.gives(a, j, *u, *d, n); }
+                }
+                g.town(a, &own, &|j| j % 4 == 0);
                 g.w.sq[a].works[people::works::PATH] = 20.0 * people::works::size(&g.w.s, &g.w.sq[a], a, people::works::PATH);
             }
             t.places = vec![i, b];
@@ -304,9 +336,9 @@ pub fn build(kind: usize, file: &str, map: u64, opts: Opts, books: bool) -> (Wor
             let i = g.place(3);
             let around: Vec<usize> = g.around(i, 3).into_iter().take(20).collect();
             g.clear(&[vec![i], around.clone()].concat(), 1);
-            let c = g.crafts(i, 12);
+            let c = g.can_supply(g.crafts(i, 25), 1000, 200);
             for _ in 0..200 { g.family(i); }
-            g.town(i, &c, &|j| Some(j));
+            g.town(i, &c, &|_| true);
             for &a in &around { for _ in 0..40 { let j = g.family(a); g.farmer(a, j, 1.4); } g.acquainted(a); }
             t.places = [vec![i], around].concat();
             t.group = g.agreed(&t.places.clone(), &heap());
@@ -350,8 +382,8 @@ pub fn build(kind: usize, file: &str, map: u64, opts: Opts, books: bool) -> (Wor
             let i = v.iter().copied().take(20).find(|&i| machine(&mut g, i, true).is_some()).unwrap_or(v[0]);
             g.clear(&[i], 2);
             for k in 0..100 { let j = g.family(i); if k % 10 < 3 { g.farmer(i, j, 4.0); } }
-            let c = g.crafts(i, 10);
-            g.town(i, &c, &|j| if j % 10 >= 3 { Some(j) } else { None });
+            let c = g.can_supply(g.crafts(i, 25), 100, 50);
+            g.town(i, &c, &|j| j % 10 >= 3);
             let ox = g.w.s.kinds.beasts.iter().position(|b| b.pull >= 1.0).unwrap();
             let now = g.w.s.now;
             let mill = machine(&mut g, i, true);
@@ -648,7 +680,6 @@ mod tests {
         let file = std::env::temp_dir().join(format!("stages-{}.bin", std::process::id()));
         w.save(file.to_str().unwrap()).unwrap();
         let get = |k: usize| build(k, file.to_str().unwrap(), 161, Opts::default(), true);
-        let made = |w: &World, i: usize| w.sq[i].homes.iter().filter(|h| h.know.iter().any(|k| matches!(k.way, Way::Make(_)))).count();
         let fields = |w: &World, i: usize| w.sq[i].homes.iter().filter(|h| !h.plots.is_empty()).count();
         // A year's food for everybody, whatever the stage.
         let fed = |w: &World, t: &Start| for &i in &t.places { for h in &w.sq[i].homes { assert!(h.store() >= 3.5 * together::need(h, w.s.now), "{} of {}", h.store(), 4.0 * together::need(h, w.s.now)); } };
@@ -660,7 +691,12 @@ mod tests {
         let (w, t) = get(2);
         fed(&w, &t);
         assert_eq!((t.homes[0], fields(&w, t.places[0])), (400, 300));
-        assert!(made(&w, t.places[0]) <= 100 && made(&w, t.places[0]) > 0);
+        // How the best things are made only the makers know, and all makers together have work for all of them.
+        let maker = |h: &Home, d: DesignId| h.know.iter().any(|k| k.gives == d && matches!(k.way, Way::Make(_)));
+        assert!(!t.goods.is_empty());
+        let here = &w.sq[t.places[0]].homes;
+        for (d, _) in &t.goods { let n = here.iter().filter(|h| maker(h, *d)).count(); assert!(n > 0 && n <= 100, "{n} makers"); }
+        assert!(here.iter().filter(|h| t.goods.iter().any(|g| maker(h, g.0))).count() <= 100);
         let (w, t) = get(3);
         assert_eq!((t.homes[0], fields(&w, t.places[0])), (2000, 1200));
         assert!(w.sq[t.places[0]].homes.iter().all(|h| h.social.of.contains(&t.group)));
