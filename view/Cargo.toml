@@ -1,0 +1,17 @@
+[package]
+name = "view"
+version = "0.1.0"
+edition = "2021"
+# Outside the workspace: only this one is built for the browser.
+[workspace]
+[lib]
+crate-type = ["cdylib"]
+[dependencies]
+nature = { path = "../nature" }
+people = { path = "../people" }
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["nature", "people", "run"]
-exclude = ["first-world"]
+exclude = ["first-world", "view"]
 
 [workspace.package]
 version = "0.2.0"

@@ -73,11 +73,15 @@ pub struct Opts {
     pub seek: bool,
     /// a craft is in the hands: learned by doing just that, and what lies before one's eyes need not be kept in mind
     pub hands: bool,
+    /// they wish to count for something with the others (while this is only being tested it is not saved, so that worlds saved
+    /// before can be read; it has to be said anew when one goes on)
+    #[serde(skip)]
+    pub regard: bool,
     pub cut: Cut,
 }
 impl Default for Opts {
     fn default() -> Self {
-        Opts { ideas: true, words: true, tries: 2.0, thoughts: 12, wonder: 0.0, marks: true, notice: 0.05, awake: false, social: true, mixed_up: 0, says: true, obey: false, blame: true, lands: 1, please: false, whole: false, hands: false, seek: false, cut: Cut::default() }
+        Opts { ideas: true, words: true, tries: 2.0, thoughts: 12, wonder: 0.0, marks: true, notice: 0.05, awake: false, social: true, mixed_up: 0, says: true, obey: false, blame: true, lands: 1, please: false, whole: false, hands: false, regard: false, seek: false, cut: Cut::default() }
     }
 }
 
@@ -322,7 +326,7 @@ impl World {
             for t in std::mem::take(&mut self.sq[i].asked) { self.s.nature.plain(&t); }
         }
         if self.s.opts.social { self.meet(); self.cross(); self.news(); }
-        let mut tt = std::time::Instant::now();
+        let mut tt = live::Clock::now();
         self.pair();
         live::tick(10, &mut tt);
         self.go();
@@ -633,7 +637,8 @@ fn square(s: &Shared, sq: &mut Square, i: usize) -> (f32, f32, Option<Home>) {
     ground::grow(s, sq, i);
     if sq.homes.is_empty() { return (0.0, 1.0, None); }
     if s.now - sq.place.made > 40 { let c = std::mem::take(&mut sq.place.common); sq.place = place(s, sq, i); sq.place.common = c; }
-    if s.opts.please && s.now % 4 == 0 { sq.place.common = crate::craft::common(s, &sq.homes); }
+    if s.opts.regard { crate::together::regards(&mut sq.homes); }
+    if (s.opts.please || s.opts.regard) && s.now % 4 == 0 { sq.place.common = crate::craft::common(s, &sq.homes); }
     let mut l = Luck::new(s.luck, s.now as u32, i as u64, 8);
     let crowd = s.people[i].0;
     // Nobody is always first.
@@ -646,7 +651,7 @@ fn square(s: &Shared, sq: &mut Square, i: usize) -> (f32, f32, Option<Home>) {
         if s.opts.awake { h.stale = true; }
         sq.homes[j] = h;
     }
-    let mut tt = std::time::Instant::now();
+    let mut tt = live::Clock::now();
     // Children left alone go to whoever eats best here.
     for j in 0..n {
         if !sq.homes[j].who.is_empty() && !sq.homes[j].who.iter().any(|p| p.age(s.now) >= 13.0) {
@@ -807,6 +812,11 @@ fn learn_from(s: &Shared, sq: &Square, h: &mut Home, o: &Home, l: &mut Luck) -> 
             if !h.ideas.iter().any(|e| e.of == d.of && e.sign == d.sign) { h.ideas.push(Idea { w: d.w * l.between(0.6, 1.1), n: 1, ..d }); }
         }
         read = crate::marks::see(s, sq, h, o, l);
+        if s.opts.regard && o.sq == h.sq {
+            // They look up to whoever has what they would be glad of themselves.
+            let good = crate::craft::glad(s, h, o);
+            if good > 0.0 { h.social.feel(o.id, o.social.face, (0.1 * good).min(5.0), now); }
+        }
         // Whoever lives better is worth copying in this too.
         if well(o) > well(h) { h.marking += 0.2 * (o.marking - h.marking); }
         h.social.learn_from(&o.social, l);
@@ -814,6 +824,33 @@ fn learn_from(s: &Shared, sq: &Square, h: &mut Home, o: &Home, l: &mut Luck) -> 
     }
     read
 }
+impl World {
+    /// Only for whoever plays, never in a world that counts: a stranger who can do no more than anybody here can. They saw at one
+    /// home how something is done and show it at another, a piece of it in their hand if that home can spare one.
+    /// Whether anything comes of it is up to those who live there. False: there is nothing new in it for them.
+    pub fn carry(&mut self, from: Id, way: usize, to: Id) -> bool {
+        let find = |w: &World, id: Id| w.sq.iter().enumerate().find_map(|(i, q)| q.homes.iter().position(|h| h.id == id).map(|j| (i, j)));
+        let (Some((i, j)), Some((x, y))) = (find(self, from), find(self, to)) else { return false };
+        let World { s, sq, .. } = self;
+        let Some(k) = sq[i].homes[j].know.get(way).copied() else { return false };
+        if from == to || sq[x].homes[y].knows(&k.way).is_some() { return false; }
+        let o = sq[i].homes[j].clone();
+        let mut l = Luck::new(s.luck, s.now as u32, to, 78);
+        let h = &mut sq[x].homes[y];
+        copy(s, h, &o, k, 8, &mut l);
+        let d = if let Way::Use(_, d) = k.way { d } else { k.gives };
+        if d != NONE && !h.has(d) {
+            if let Some(it) = sq[i].homes[j].items.iter_mut().find(|it| it.d == d && it.n >= 2.0) {
+                it.n -= 1.0;
+                let left = it.left;
+                sq[x].homes[y].items.push(Item { d, n: 1.0, left });
+            }
+        }
+        sq[x].homes[y].stale = true;
+        true
+    }
+}
+
 /// Shows how it is done, with what is needed for it.
 fn copy(s: &Shared, h: &mut Home, o: &Home, k: Known, most: usize, l: &mut Luck) {
     let mut todo = vec![k];
@@ -852,6 +889,22 @@ mod tests {
     use super::*;
     use crate::together::{Act, Said, Say, What, Who};
 
+    /// A stranger can show at one home what they saw at another, once; and a world that goes on from a copy is the same world.
+    #[test]
+    fn a_stranger_carries_what_somebody_knows() {
+        let mut w = World::new(163, 8, 6, Default::default());
+        for _ in 0..80 { w.season(); }
+        let homes: Vec<Id> = w.homes().map(|h| h.id).collect();
+        let (from, way, k) = w.homes().find_map(|h| h.know.iter().position(|k| matches!(k.way, Way::Make(_)) && w.homes().any(|o| o.knows(&k.way).is_none())).map(|i| (h.id, i, h.know[i].way))).unwrap();
+        let to = *homes.iter().find(|&&t| t != from && w.homes().find(|h| h.id == t).unwrap().knows(&k).is_none()).unwrap();
+        let mut copy = World::from_bytes(&w.bytes());
+        for _ in 0..12 { w.season(); copy.season(); }
+        let all = |w: &World| w.homes().map(|h| format!("{h:?}")).collect::<Vec<_>>();
+        assert_eq!(all(&w), all(&copy));
+        let mut w = World::from_bytes(&{ let mut w = World::new(163, 8, 6, Default::default()); for _ in 0..80 { w.season(); } w.bytes() });
+        assert!(w.carry(from, way, to) && !w.carry(from, way, to));
+        assert!(w.homes().find(|h| h.id == to).unwrap().know.iter().any(|x| x.way == k && x.from == from));
+    }
     /// Two shores in sight of each other, with homes on both that have something that floats, though badly.
     fn shores() -> (World, usize, usize) {
         let mut w = World::new(181, 32, 0, Opts { lands: 4, ..Default::default() });

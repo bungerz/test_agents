@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Without you</title>
+<meta name="claude:search" content="A living world that runs inside the page: families on a relief map who start with nothing and invent, trade and agree on their own. The visitor is a stranger who can carry one skill from one family to another, and then sees the same world with and without that visit, side by side. Below it is a plain report on where the project stands and how it could become a game. Swiss atlas look, green relief, lake blue, red huts. Civilization simulation, god game without powers.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,500;0,600;0,700;1,500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1f27);--ink:light-dark(#14252b,#e7efee);--soft:light-dark(#4a6068,#a9bcc0);--lake:light-dark(#17506e,#0b3347);--red:light-dark(#d3301c,#ff6a4d);--line:light-dark(#c4d2d0,#2c454f);--moss:light-dark(#dcebcf,#1b3a2c);--panel:light-dark(#ffffff,#132a34);--other:light-dark(#6a3fa0,#c3a2f5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Barlow,"Segoe UI",Helvetica,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:700;line-height:1.08;margin:0 0 .45em;text-wrap:balance}h1{font-size:clamp(30px,4vw,44px)}h2{font-size:clamp(27px,3.4vw,38px);max-width:24em}h3{font-size:20px}
+p{margin:0 0 .9em;max-width:66ch}a{color:inherit}small,.s{font-size:15px;color:var(--soft)}
+.band{padding:clamp(34px,5vw,68px) max(5vw,16px)}.band>*{max-width:1200px;margin-inline:auto}
+.lake{background:var(--lake);color:#f0f6f7;--soft:#bcd3dc;--line:#4a7c94;--red:#ffb09f}.moss{background:var(--moss)}
+button,input{font:600 16px Barlow,sans-serif;color:inherit}
+button{min-height:44px;padding:0 14px;border:1.5px solid var(--line);border-radius:6px;background:var(--panel);cursor:pointer}button:hover{border-color:currentColor}
+button.go{background:var(--red);border-color:var(--red);color:light-dark(#fff,#1b0d09)}button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.game{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto minmax(0,1fr);height:min(100svh,980px);min-height:640px;border-bottom:1px solid var(--line)}
+.top{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
+.top h1{font-size:26px;margin:0}.top p{margin:0;flex:1 1 300px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.map{position:relative;overflow:hidden;background:#8fb9c9;touch-action:none}.map canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.on{position:absolute;background:color-mix(in srgb,var(--panel) 92%,transparent);border-radius:6px}
+#year{left:12px;top:12px;padding:8px 14px;font-weight:600}#year b{display:block;font-size:32px;line-height:1}
+#zoom{right:12px;top:12px;display:grid;background:none;gap:6px}#zoom button{width:44px;padding:0;font-size:22px}
+#hint{left:12px;right:12px;bottom:12px;padding:10px 14px;max-width:620px}
+aside{overflow:auto;padding:14px 16px 24px;border-left:1px solid var(--line);background:var(--panel)}
+aside h3{margin-top:18px}aside h3:first-child{margin-top:0}aside ul{list-style:none;margin:0;padding:0}aside li{padding:7px 0;border-top:1px solid var(--line);font-size:15.5px;line-height:1.35}
+.pick{display:block;width:100%;text-align:start;padding:9px 10px;margin-bottom:6px;line-height:1.25;font-weight:600}.pick span{display:block;font-weight:400;font-size:14px;color:var(--soft)}
+.two{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr 1fr;gap:4px 10px;font-size:15px;align-items:baseline}.two b{font-size:22px}.two .y{color:var(--red)}.two .n{color:var(--other)}
+.quote{font-style:italic;font-weight:500}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:24px 40px}
+.bar{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr);gap:4px 16px;align-items:center;margin-bottom:12px}.bar i{display:block;height:28px;background:var(--red);border-radius:0 4px 4px 0;min-width:3px}.bar .v{display:flex;gap:10px;align-items:center;font-weight:700}
+ol.steps{list-style:none;margin:0 auto;padding:0;display:grid;gap:0}ol.steps li{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:4px 28px;padding:16px 0;border-top:1px solid var(--line)}ol.steps p{margin:0}
+.big{font-size:clamp(19px,2vw,22px);line-height:1.4}
+@media(max-width:820px){.game{display:block;height:auto}.map{height:62svh;min-height:380px}aside{border:0;max-height:none}.top p{flex-basis:100%}}
+@media(max-width:560px){.bar,ol.steps li{grid-template-columns:minmax(0,1fr)}#hint{font-size:15px}}
+</style></head><body>
+<main>
+<section class="game" aria-label="The living world">
+ <div class="top"><h1>Without you</h1><p class="s">A small world, alive in this page. Nobody told them anything. You are a stranger passing through.</p>
+  <div class="row"><button id="play" class="go">Pause</button><button id="speed" aria-label="Speed">Fast</button><button id="fresh">New world</button></div></div>
+ <div class="map"><canvas id="c" aria-label="Relief map with a red hut for every family. Tap one to visit it."></canvas>
+  <div class="on" id="year"><b id="yr">Year 0</b><span id="ppl">waking up</span></div>
+  <div class="on" id="zoom"><button id="in" aria-label="Closer">+</button><button id="outb" aria-label="Farther">−</button></div>
+  <div class="on" id="hint" role="status">Loading the engine.</div></div>
+ <aside id="side" aria-live="off"></aside>
+</section>
+
+<section class="band"><h2>This is the real engine, not a film</h2>
+<div class="cols"><div><p class="big">Every hut is a family with names, hunger, things and ideas. What they know, they found out, saw at a neighbour’s or were taught as children. The page decides nothing for them.</p>
+<p>They are given bodies, seasons, plants, animals, stones, and minds that notice, remember, copy with mistakes and can say “when this happens, let us do that”. Farming, boats, trade, rules and groups are not in the program as things to unlock.</p></div>
+<div><h3>What you may do</h3><p>Only what a person there could do. Go to a family, learn one thing they can do, walk to another family and show it. You can’t make anything appear, and you can’t make anybody listen.</p>
+<h3>What happens then</h3><p>At that moment the world is copied. One goes on with your visit, one as if you had never come, with the same luck. From then on you can look at both.</p></div></div></section>
+
+<section class="band moss"><h2>Where the big worlds stand after 1,000 years</h2>
+<div class="cols"><div><h3>It came by itself</h3><p>Fields and herds. Clothes of hide, huts, cooking pots of stone, tools with handles, nets. A few boats. Swaps. Agreements that are kept, and very large groups living by them. Marks that remind people of something. The largest world has 171,500 people.</p></div>
+<div><h3>It has not come</h3><p>Towns. Metal that stays in use. Anything like a state or money. Almost nobody lives from a craft: about 1 family in 1,000.</p></div>
+<div><h3>So, plainly</h3><p>It is a rich Stone Age, not a civilisation. Several repairs in a row did not change that. The last one failed today.</p></div></div></section>
+
+<section class="band"><h2>Why they stop: once fed, nothing more is worth the effort</h2>
+<p>Measured today in a full land of 14,600 people that had grown for 700 years.</p>
+<div id="bars"></div>
+<p><b>What is being tested now:</b> one more wish of human nature, to count for something with others. Nothing says how one gets it or what it is good for. What would prove it wrong was written down before the test began.</p></section>
+
+<section class="band lake"><h2>The game this could become: you are not the king, and not a god</h2>
+<div class="cols"><div><p class="big">In other games you climb a tree of inventions that a designer wrote. Here there is no tree. If they find copper, it is because green stone, clay and a hot fire do that in nature, and because somebody was curious.</p></div>
+<div><p class="big">And you can see what you were worth: the same people, the same weather, the same luck, with you and without you.</p></div></div>
+<p>This is the plan. The page above does only the start of it: carrying a skill, and the world without you.</p>
+<ol class="steps">
+<li><h3>You arrive</h3><p>As one person with a pack, among people whose words you do not know. You learn what a word means the way a child does: by watching what they do when they say it.</p></li>
+<li><h3>You carry</h3><p>A skill, seeds, a story, a grudge, a promise. You can say “when this happens, let us do that”, and they weigh it against what they remember. So far you can carry a skill.</p></li>
+<li><h3>You die</h3><p>After one life, like everybody. Then you wake a hundred years later and look for what is left of you: a tool, a rule, a tale that has changed on the way, or nothing.</p></li>
+<li><h3>You are measured</h3><p>No points. The world without you is the score. Saving one family may matter more than a boat, and your best idea may end in a war.</p></li>
+<li><h3>You share it</h3><p>A world is only a number. Everyone who starts from the same number gets the same people, so friends can ask: what did you do with Dibei’s village?</p></li>
+</ol></section>
+
+<section class="band"><h2>What is new in it, and what is hard</h2>
+<div class="cols"><div><h3>Close relatives</h3><p><a href="https://store.epicgames.com/p/vota-village-of-the-ages-690954">Village of the Ages</a> also has no tech tree: villagers have bright ideas and the player decides about them. <a href="https://store.steampowered.com/app/4352180/Folk_Emerging_Demo/">Folk Emerging</a> plays in the same age, with a tree. I found no game that shows you the same world without you, but I only searched briefly.</p></div>
+<div><h3>Hard</h3><p>A small change grows into large ones by chance too, so one pair of worlds proves little about people and years. What this page can show for certain is who learned your skill, and from whom. A fair score needs many pairs.</p></div>
+<div><h3>The order I would build it in</h3><p>First what you see here. Then their words and speaking in sentences. Then one life and waking up later. The engine keeps growing meanwhile, and every step it takes makes the game deeper without new game rules.</p></div></div>
+<p class="s">The map above is 120 by 120 km with some 160 people at the start. It is the same program as the large worlds, but a large computer rounds numbers a little differently, so the same number gives another history there.</p></section>
+</main>
+<script src="engine.js"></script><script src="engine-worker.js"></script><script src="world.js"></script>
+</body></html>

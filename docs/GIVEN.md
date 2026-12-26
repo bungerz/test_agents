@@ -127,3 +127,11 @@ If one of these words is used in a report or a talk, it is ours, for something t
 - Tests: no word of people's rules in the code; one core and four give the same history; a saved world goes on as if nothing had happened.
 
 What passed and what did not is in [DIARY.md](DIARY.md).
+
+## To count for something (`--regard`, being tested, switched off)
+
+It feels good to count for something with the others here, and it hurts not to. How much one counts is what the others feel for them; it is measured against what an ordinary home here is worth to the others, so there is no amount that is enough. They learn from the others' faces what a deed brings them, they look up to whoever has what they would be glad of themselves, and before they make or get a thing they ask themselves what others would think of it. **What is given is the wish. Not given:** how one gets there, what it is good for, any honour, rank or leader. The rule that would prove it wrong: `results/regard/README.md`.
+
+## The stranger (only in the page, never in a world that counts)
+
+Whoever plays can show at one home what they saw at another (`World::carry`). No world of a round or a test has a stranger.

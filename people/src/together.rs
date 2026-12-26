@@ -310,7 +310,7 @@ impl Social {
     pub fn owe(&self, home: Id) -> f32 {
         self.ties.iter().find(|t| t.home == home).map_or(0.0, |t| t.owe)
     }
-    fn feel(&mut self, home: Id, face: Id, hours: f32, now: i32) {
+    pub fn feel(&mut self, home: Id, face: Id, hours: f32, now: i32) {
         if let Some(t) = self.ties.iter_mut().find(|t| t.home == home) {
             t.owe = (t.owe + hours).clamp(-3000.0, 3000.0);
             t.last = now;
@@ -392,6 +392,17 @@ fn adults(h: &Home, now: i32) -> f32 {
 
 pub fn face(h: &Home, now: i32) -> Id {
     h.who.iter().max_by(|a, b| { let f = |p: &Person| nature::body::strength(p.age(now)) * (0.5 + p.bold); f(a).partial_cmp(&f(b)).unwrap() }).map_or(0, |p| p.id)
+}
+/// What the others here feel for each home, and for an ordinary one.
+pub fn regards(homes: &mut [Home]) {
+    let n = homes.len();
+    if n < 2 { for h in homes { h.up = [0.0, -1.0]; } return; }
+    let mut at: Vec<(Id, usize)> = homes.iter().enumerate().map(|(i, h)| (h.id, i)).collect();
+    at.sort_unstable();
+    let mut up = vec![0.0f32; n];
+    for h in homes.iter() { for t in &h.social.ties { if let Ok(k) = at.binary_search_by_key(&t.home, |x| x.0) { up[at[k].1] += t.owe; } } }
+    let all: f32 = up.iter().map(|x| x.max(0.0)).sum();
+    for (h, x) in homes.iter_mut().zip(up) { h.up = [x, (all - x.max(0.0)) / (n - 1) as f32]; }
 }
 fn look(s: &Shared, homes: &mut [Home]) {
     let now = s.now;
@@ -701,6 +712,8 @@ pub struct Table<'a> {
     /// how strong each home is (see `force`)
     strong: Vec<f32>,
     looked: [u8; COMMON],
+    /// which looks how many homes here have (only where people wish to count for something)
+    common: Vec<(DesignId, f32)>,
     eat: [f32; 3],
     /// groups here that have agreed on something about others
     of_others: Vec<u32>,
@@ -796,7 +809,8 @@ impl<'a> Table<'a> {
         let about = members.iter().map(|m| m.2.map_or(0, |g| g.says.iter().fold(0u16, |b, x| b | 1 << x.say.when as u32))).collect();
         let time = homes.iter().map(|h| h.social.time).collect();
         let strong = homes.iter().map(|h| force(h, s.now)).collect();
-        Table { s, homes, heaps, news, tally, l, members, time, strong, of, bits, looked, eat, of_others, at, about, worth: vec![vec![]; n], left: Default::default(), put: [0.0; works::WORKS], works: [0.0; works::WORKS], far: Brought::default(), split: usize::MAX, bank: [0.0; 2], robbed: [0.0; 2] }
+        let common = if s.opts.regard { crate::craft::common(s, homes) } else { vec![] };
+        Table { common, s, homes, heaps, news, tally, l, members, time, strong, of, bits, looked, eat, of_others, at, about, worth: vec![vec![]; n], left: Default::default(), put: [0.0; works::WORKS], works: [0.0; works::WORKS], far: Brought::default(), split: usize::MAX, bank: [0.0; 2], robbed: [0.0; 2] }
     }
     /// People of two squares meet: `n` homes from one, the rest from the other.
     /// `often`: how easily they come to each other.
@@ -1131,6 +1145,13 @@ impl<'a> Table<'a> {
         let now = self.s.now;
         let (a, fa, b, fb) = (self.homes[i].id, self.homes[i].social.face, self.homes[t].id, self.homes[t].social.face);
         self.homes[t].social.feel(a, fa, hours, now);
+        if self.s.opts.regard {
+            // They see it in the other's face, and learn what such a deed brings them with people.
+            let h = &mut self.homes[i];
+            let worth = crate::craft::counts(h, now, hours) * WEARS_OFF;
+            for d in &mut h.social.did { if d.to == b && d.when == now { d.back += worth; } }
+            h.up[0] += hours;
+        }
         // Whoever belongs to other people is seen as one of them: some of it goes to all of them.
         let theirs = self.homes[i].social.of.iter().copied().find(|g| !self.of[t].contains(g)).filter(|_| self.s.opts.blame);
         if let Some(g) = theirs { self.homes[t].social.feel(g, 0, hours * 0.4, now); }
@@ -1442,6 +1463,7 @@ impl<'a> Table<'a> {
             if t.get(d).can.kg > lift { continue; }
             let lasts = (t.months(d) / 3.0).min(if u < TASKS { t.get(d).can.life / o.work[u].max(1.0) } else { 40.0 }).clamp(0.3, 16.0);
             let used = if u == PLEASE { o.easier2(self.s, u, d, y, &mut on) * lasts.min(WEARS_OFF) } else if u >= TASKS { o.easier2(self.s, u, d, y, &mut on) * lasts } else if idle || o.has(d) { 0.0 } else { o.work[u] * (1.0 - o.speed[u] / y) * lasts };
+            let used = if self.s.opts.regard && used > 0.0 { used + crate::craft::shown(self.s, &self.common, o, d, used / lasts) * lasts.min(WEARS_OFF) } else { used };
             // Whoever once swapped it for much takes it to pass it on.
             let known = |x: &Home| x.social.passes.iter().find(|x| x.0 == d).map_or(0.0, |x| x.1);
             let good = used.max(0.5 * known(o));

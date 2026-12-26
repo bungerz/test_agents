@@ -15,7 +15,19 @@ const SOURCES: usize = 48;
 /// In place of a position in what they know: nothing they know belongs to it (their own field).
 const NO_KNOW: u16 = u16::MAX;
 pub static CLOCK: [std::sync::atomic::AtomicU64; 12] = [const { std::sync::atomic::AtomicU64::new(0) }; 12];
-pub fn tick(i: usize, t: &mut std::time::Instant) { CLOCK[i].fetch_add(t.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed); *t = std::time::Instant::now(); }
+/// A clock to see where the time goes. A web page has none: there it stands still.
+#[derive(Clone, Copy)]
+pub struct Clock(#[cfg(not(target_arch = "wasm32"))] std::time::Instant);
+impl Clock {
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn now() -> Self { Clock(std::time::Instant::now()) }
+    #[cfg(target_arch = "wasm32")]
+    pub fn now() -> Self { Clock() }
+}
+#[cfg(target_arch = "wasm32")]
+pub fn tick(_: usize, _: &mut Clock) {}
+#[cfg(not(target_arch = "wasm32"))]
+pub fn tick(i: usize, t: &mut Clock) { CLOCK[i].fetch_add(t.0.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed); *t = Clock::now(); }
 
 /// Births, illness and death in one season. Returns how many were born and how many died.
 fn bodies(s: &Shared, h: &mut Home, l: &mut Luck, crowd: f32) -> (u32, u32) {
@@ -111,7 +123,7 @@ pub fn promise(s: &Shared, sq: &Square, h: &Home) -> f32 {
 
 pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
     let mut l = Luck::new(s.luck, s.now as u32, h.id, 1);
-    let mut tt = std::time::Instant::now();
+    let mut tt = Clock::now();
     let (b, d) = bodies(s, h, &mut l, crowd);
     sq.log.born += b;
     sq.log.died += d;

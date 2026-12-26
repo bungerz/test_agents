@@ -57,7 +57,7 @@ fn main() {
         Some("look") => {}
         _ => { println!("{HELP}"); return; }
     }
-    let opts = Opts { tries: arg("tries", 2.0) as f32, mixed_up: arg("mixed", 0.0) as u64, words: arg("words", 1.0) > 0.0, ideas: arg("ideas", 1.0) > 0.0, lands: arg("lands", 1.0) as u8, please: arg("please", 0.0) > 0.0, whole: arg("whole", 0.0) > 0.0, seek: arg("seek", 0.0) > 0.0, hands: arg("hands", 0.0) > 0.0, ..Opts::default() };
+    let opts = Opts { tries: arg("tries", 2.0) as f32, mixed_up: arg("mixed", 0.0) as u64, words: arg("words", 1.0) > 0.0, ideas: arg("ideas", 1.0) > 0.0, lands: arg("lands", 1.0) as u8, please: arg("please", 0.0) > 0.0, whole: arg("whole", 0.0) > 0.0, seek: arg("seek", 0.0) > 0.0, hands: arg("hands", 0.0) > 0.0, regard: arg("regard", 0.0) > 0.0, ..Opts::default() };
     if arg("short", 0.0) > 0.0 { return short(&a, opts); }
     let mut w = if let Some(f) = text("--load") { let mut w = World::load(&f).unwrap(); w.s.opts = opts; w } else { World::new(arg("seed", 1.0) as u64, arg("size", 48.0) as usize, arg("bands", 20.0) as usize, opts) };
     let every = arg("every", 50.0) as i32;
@@ -119,6 +119,18 @@ fn short(a: &[String], opts: Opts) {
             let usual = w.homes().map(|h| (0..USES).filter(|u| *u != FUEL && *u != PLEASE).map(|u| (h.speed[u] / without(u)).max(1.0).ln()).sum::<f32>()).sum::<f32>() / n;
             println!("T {} people {} fed {:.3} kcalh {:.0} hours {:.0} own {:.1} others {:.1} swaps {:.2} half {:.2} gross {:.2} quarter {:.2} ten {:.2} usual {:.2} kinds {} looks {} charm {:.2} metal {} secs {:.0}", w.s.now / 4, w.people(), w.homes().map(|h| h.fed).sum::<f32>() / n, l.kcal / l.food_hours.max(1.0), 4.0 * l.used / l.lives.max(1.0),
                 l.own / homes, l.others / homes, l.deals.swaps as f32 / homes, net(0.5), gross, net(0.25), ten(0.5), usual, c.values().filter(|x| **x >= 10).count(), looks.values().filter(|x| **x >= 10).count(), w.homes().map(|h| h.speed[PLEASE]).sum::<f32>() / n, metal, t.elapsed().as_secs_f32());
+            if arg("regard", -1.0) >= 0.0 {
+                // What counting for something changes: gifts, what rots, time nobody uses, how unevenly people are looked up to.
+                let can: f32 = w.homes().map(|h| h.hands(w.s.now) * nature::body::HOURS * 3.0).sum::<f32>();
+                let mut up: Vec<f32> = vec![];
+                for q in w.sq.iter().filter(|q| q.homes.len() >= 10) { let mut v = q.homes.clone(); people::together::regards(&mut v); up.extend(v.iter().map(|h| h.up[0].max(0.0))); }
+                up.sort_by(|a, b| b.total_cmp(a));
+                let sum = up.iter().sum::<f32>().max(1e-9);
+                let mut fed: Vec<f32> = w.homes().map(|h| h.fed).collect(); fed.sort_by(f32::total_cmp);
+                println!("R {} gifts {:.3} things {:.3} given {:.3} rots {:.2} idle {:.2} worst20th {:.2} regard {:.0} top10th {:.0} robbed {:.3} hit {:.4} toil {:.1}", w.s.now / 4, l.deals.gave as f32 / homes, l.deals.things as f32 / homes,
+                    l.deals.given / homes / 198_000.0 / (w.homes().map(|h| h.mouths(w.s.now)).sum::<f32>() / n), w.homes().map(|h| h.spoilt / need(h)).sum::<f32>() / n, 1.0 - w.homes().map(|h| h.used).sum::<f32>() / can.max(1.0),
+                    fed.get(fed.len() / 20).copied().unwrap_or(0.0), sum / up.len().max(1) as f32, 100.0 * up[..up.len() / 10].iter().sum::<f32>() / sum, l.deals.took as f32 / homes, l.deals.hit as f32 / homes, l.deals.toil / homes);
+            }
             if arg("minds", 0.0) > 0.0 {
                 // What stands in the heads, and whether the homes of one place know different things.
                 use people::mind::Way;

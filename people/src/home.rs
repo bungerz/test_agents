@@ -137,6 +137,10 @@ pub struct Home {
     pub now_fed: f32,
     pub margin: f32,
     pub social: crate::together::Social,
+    /// What the others here feel for them, taken together, and what they feel for an ordinary home here. Worked out anew every
+    /// season from what is in the others' minds, so it is not saved.
+    #[serde(skip)]
+    pub up: [f32; 2],
 }
 
 impl Home {

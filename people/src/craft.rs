@@ -344,6 +344,35 @@ pub fn charm(s: &Shared, p: &Place, h: &Home, d: DesignId) -> f32 {
     let rare = 1.0 - p.common.binary_search_by_key(&look, |x| x.0).map_or(0.0, |i| p.common[i].1);
     yields(&s.nature.m, t.shape, &t.can, &t.speed, PLEASE) * new * rare
 }
+/// How much more they would count for with the others here, in hours a season, if the others felt so much more for them. It is
+/// measured against what an ordinary home here is worth to the others: where all are looked up to, nobody is. As large a wish as
+/// the one for pretty things. Whoever lives alone has nobody to count for.
+pub fn counts(h: &Home, now: i32, more: f32) -> f32 {
+    let [up, others] = h.up;
+    if others < 0.0 { return 0.0; }
+    let f = |x: f32| x / (x.abs() + others + 20.0);
+    DULL * h.mouths(now) * (f(up + more) - f(up))
+}
+/// What the others would think of them for having this. They ask themselves: would I be glad of it (hours a season), and who here has
+/// none? About every other season somebody comes by, and what people feel fades over some 25 seasons.
+pub fn shown(s: &Shared, common: &[(DesignId, f32)], h: &Home, d: DesignId, good: f32) -> f32 {
+    if !s.opts.regard || good <= 0.0 { return 0.0; }
+    let look = s.nature.t.look(d);
+    let rare = 1.0 - common.binary_search_by_key(&look, |x| x.0).map_or(0.0, |i| common[i].1);
+    counts(h, s.now, (0.1 * good).min(5.0) * 0.43 * 25.0 * rare)
+}
+/// The thing in the other's home they would be most glad of, in hours a season.
+pub fn glad(s: &Shared, h: &Home, o: &Home) -> f32 {
+    let (mut best, mut on) = (0.0f32, None);
+    for k in &o.know {
+        let Way::Use(u, d) = k.way else { continue };
+        let u = u as usize;
+        if u > COOK && u != PLEASE || !o.has(d) || h.has(d) { continue; }
+        let y = k.v[0];
+        best = best.max(if u < TASKS { h.work[u] * (1.0 - h.speed[u] / y.max(h.speed[u]).max(0.01)) } else { h.easier2(s, u, d, y, &mut on) });
+    }
+    best
+}
 /// What is seen every day is no longer seen. What was gone for years is nearly new again.
 pub fn get_used_to(s: &Shared, h: &mut Home) {
     let have: Vec<DesignId> = h.items.iter().map(|i| s.nature.t.look(i.d)).collect();
@@ -449,6 +478,7 @@ pub fn make_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32) {
             } else {
                 (h.wish[u] * 0.2, 1.0)
             };
+            let gain = gain + if s.opts.regard && have < 0.5 { shown(s, &sq.place.common, h, d, gain) } else { 0.0 };
             if gain <= 0.5 { continue; }
             let c = about(s, sq, h, d) * count;
             let t = s.nature.t.get(d);
@@ -1054,5 +1084,24 @@ mod tests {
         let had = |h: &Home| h.know.iter().filter(|k| matches!(k.way, Way::Use(_, d) if d < 20)).count();
         assert_eq!((makes(&h), had(&h), h.know.len()), (head as usize, 20, head as usize + 20));
         assert_eq!(o.know.len(), head as usize);
+    }
+    /// To count for something is measured against the others, alone it means nothing, and what everybody has impresses nobody.
+    #[test]
+    fn whoever_lives_alone_has_nobody_to_count_for() {
+        let mut w = world();
+        w.s.opts.regard = true;
+        let mut h = w.homes().next().unwrap().clone();
+        h.up = [0.0, -1.0];
+        assert_eq!(counts(&h, 0, 100.0), 0.0);
+        h.up = [50.0, 50.0];
+        let (one, two) = (counts(&h, 0, 50.0), counts(&h, 0, 100.0));
+        assert!(one > 0.0 && two > one && two < 2.0 * one && counts(&h, 0, -50.0) < 0.0);
+        h.up = [50.0, 500.0];
+        assert!(counts(&h, 0, 50.0) < one);
+        let d = w.s.nature.bulk("clay");
+        let look = w.s.nature.t.look(d);
+        assert!(shown(&w.s, &[], &h, d, 20.0) > 0.0 && shown(&w.s, &[(look, 1.0)], &h, d, 20.0) == 0.0);
+        w.s.opts.regard = false;
+        assert_eq!(shown(&w.s, &[], &h, d, 20.0), 0.0);
     }
 }
