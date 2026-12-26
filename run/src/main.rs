@@ -3,6 +3,7 @@
 static MEMORY: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 use people::world::{Opts, World};
+mod born;
 mod exam;
 mod twins;
 mod report;
@@ -18,6 +19,7 @@ const HELP: &str = "\
 grow    --seed 1 --years 1000 [--size 48] [--bands 20] [--dir worlds] [--load FILE]   lets a world live; saves and reports every 100 years
 report  --load FILE                                                                  writes the report of a saved world
 twins   --load FILE --cut WHAT [--cut WHAT ...] [--pairs 12] [--years 24]             takes something away and compares
+born    --seed N --from YEAR --places 3 --homes 5 --years 60 --lives 2 --ore 1     only a test: some homes see how copper is made (--ore 1: and ore is put there). Do their grandchildren still do it?
 exam    all | gatherers | mind | scenes | large | planted                            the checks with a known answer
 WHAT is one of: nothing, works, work:NAME, uses, use:NAME, act:NAME, fields, herds, things, swaps, marks, groups, blame, large:HOMES, words, harm:0.1, say:PART-OF-A-SENTENCE";
 
@@ -28,6 +30,7 @@ fn main() {
     match a.get(1).map(|x| x.as_str()) {
         Some("grow") => return grow(if text("--load").is_some() { Some(load()) } else { None }, &text("--dir").unwrap_or("worlds".into())),
         Some("report") => { print!("{}", report::write(&load())); return; }
+        Some("born") => { let w = if text("--load").is_some() { load() } else { let mut w = World::new(arg("seed", 1.0) as u64, arg("size", 32.0) as usize, arg("bands", 16.0) as usize, Default::default()); while w.s.now < arg("from", 300.0) as i32 * 4 { w.season(); } w }; born::run(&w, arg("places", 3.0) as usize, arg("homes", 5.0) as usize, arg("years", 60.0) as i32, arg("lives", 2.0) as u64, arg("ore", 0.0) > 0.0); return; }
         Some("twins") => {
             let w = load();
             if w.book.version != env!("WORLD_VERSION") { println!("Careful: this world was grown by version {}, this program is version {}.", w.book.version, env!("WORLD_VERSION")); }
