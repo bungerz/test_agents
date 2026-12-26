@@ -1,6 +1,6 @@
-# The first review of the whole code
+# A review of the whole code
 
-26 December 2026. After each round somebody looked for faults in the results. The program itself had never been read from end to end by a second pair of eyes. Now all of `nature`, `people` and `run` was (about 10,300 lines). 14 faults were found and repaired, and one more while checking them. No rule for people was added.
+26 December 2026. A separate reader went through the whole program once, before round 1. Much was added since, and only single parts were looked at again. Now all of `nature`, `people` and `run` was read (about 10,300 lines). 14 faults were found and repaired, and one more while checking them. No rule for people was added.
 
 **Round 5 is not touched.** It runs with the version from before. Its worlds can not be continued with the new one.
 

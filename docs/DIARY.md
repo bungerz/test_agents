@@ -214,9 +214,9 @@ The user agreed to build several lands and to find out what keeps people from wo
 - The book now notes every look of a thing that at least ten homes use for something for the first time anywhere. Before, a new thing on one land would have been missed.
 - [What round 5 asks](../results/round-05/README.md).
 
-## The first review of the whole code
+## A review of the whole code
 
-While round 5 ran, the user asked for a review of the whole program, which had never been done. It found 14 real faults, nine in the world and five in the tools for looking at it. All are repaired, each new version tested, and round 5 goes on untouched with its old version. The largest: things made from hides nobody had, and food and work for a group that vanished when people of two places were together. One of the faults ended a world of round 5. [Everything about it](../results/review/README.md).
+While round 5 ran, the user asked for a review of the whole program. The last one was before round 1. It found 14 real faults, nine in the world and five in the tools for looking at it. All are repaired, each new version tested, and round 5 goes on untouched with its old version. The largest: things made from hides nobody had, and food and work for a group that vanished when people of two places were together. One of the faults ended a world of round 5. [Everything about it](../results/review/README.md).
 
 ## Maps used so far
 
