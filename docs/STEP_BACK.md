@@ -54,7 +54,12 @@ I had always waited for people to find things, and never asked whether they coul
 - **Guess: a new tool is judged with the hours of the old one.** True, but repairing it does not save the craft.
 - **Guess: the reckoning breaks down when something is missing.** True, a wrong sum of mine; not enough by itself either.
 - **Guess: they think only six steps deep.** Wrong.
-- **What following one family showed:** charcoal is forgotten, because the program took it for something that lies about. Being tested.
-- **Still in the way, whatever comes of that:** ore cannot be carried from one place to the next.
+- **What following one family showed:** charcoal is forgotten, because the program took it for something that lies about. Repaired in the test copy: that alone did not save copper.
+- **Asking every home that knows metal why it has none:** for a third to two thirds there is no ore where they live. Nobody who had everything decided against it.
+- **Guess: ore that can be fetched saves copper.** Wrong on five of seven maps. But ordinary life gained more than from all repairs together.
+- **Guess: they lack one step, and nobody thinks of asking for it.** Asking did not save copper either (one map of four), yet it is the largest gain in ordinary life so far.
+- **Still open:** the best metal tool saves a home that does everything itself only 1 to 4% of its working hours. Metal may need people who make tools for many.
+
+What I took as given all along: that the way to better lives leads through metal. Both large gains came from things that help with *every* material.
 
 **The sign I missed:** metals never came to stay in five rounds, and I looked for the reason in how people find things only.
