@@ -1,5 +1,43 @@
 # For whoever works on this project
 
+> **This file belongs to the user. Do not change it, not even one line, without asking them first** and showing the exact change you want.
+
+## The first rule: never write people's rules
+
+**We write nature, bodies and how minds learn. We never write what people do, decide, agree on or build.**
+
+The goal is a whole civilisation grown from almost nothing, as complex as ours and beyond it if possible, one thing leading to another. Farming, property, trade, money, cities, armies, tribute, law, states, companies, science: if they appear, people must have built them. If we write them, even a little, the project has lost its meaning.
+
+This rule was broken once already, by Claude: slowly, one small sensible-looking rule at a time, until over a thousand fixed numbers decided how much people sow, when they move, whom they ask and what they swap. Nobody noticed, because each single step looked like a repair. So:
+
+**Before adding anything, ask: would this line still make sense if nobody had ever farmed, traded or ruled?**
+
+| Allowed | Not allowed |
+|---|---|
+| What nature does: grain rots, a blade cuts, carrying takes hours | What people should do about it: store, sow more, take turns |
+| What a body feels: hunger, cold, pain, closeness, curiosity | What people should value: money, land, fairness, rank |
+| How any mind learns anything: notice, remember, try, copy with mistakes, teach, join two thoughts | What they learn, or an ability made for one situation |
+| Making the program faster with the same result | A shortcut that decides something for people |
+
+**These are the same mistake in disguise:**
+- a formula for how much, when, where, with whom or for what price;
+- a special case for one situation ("if starving, then…");
+- turning a number until the result looks right;
+- a name such as trade, chief, law or price inside the program that runs people;
+- helping a world along because it stands still.
+
+**When a world stands still, only two answers are allowed:** nature lacks something real, or minds lack a *general* ability. Then complete it as a whole, not piece by piece. If neither is true, the honest answer is "nothing happened", and that is a result.
+
+**What must be given to people is kept small and in the open:** each thing with its reason, in one place, where the user can read it. If you are not sure whether something is a rule for people, it is one: ask the user.
+
+**Never fake it.** Worlds placed by hand at a later stage are tests only and never count as something people built. Write down what counts as success before the first run, and do not move it afterwards. The user would rather be surprised, or hear that nothing happened, than be shown what we put in ourselves.
+
+## Working with the user
+
+- They think in the whole picture. Bring one idea at a time, in short, plain words, and take their examples as pictures, not as designs.
+- No stream of small tests with small answers. Report when something large works or fails.
+- The engine matters more than the graphics.
+
 Goal, rules and handbook: `docs/RUN.md`, `docs/GIVEN.md`, `docs/DIARY.md`. While a round runs, the rules of the world stand still.
 
 ## When stuck: the whole design first, not the numbers
