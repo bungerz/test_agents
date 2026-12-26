@@ -1,0 +1,291 @@
+diff -ru a/people/src/craft.rs b/people/src/craft.rs
+--- a/people/src/craft.rs	2026-12-26 06:37:30.881685486 +0000
++++ b/people/src/craft.rs	2026-12-26 11:58:19.528420626 +0000
+@@ -32,6 +32,8 @@
+     pub rain: f32,
+     pub water: bool,
+     pub made: i32,
++    /// the best that anybody here knows how to make, for each use
++    pub serve: Vec<f32>,
+ }
+ pub const GAME: [&str; 5] = ["hide", "bone", "sinew", "horn", "fat"];
+ pub const NEVER: f32 = 1e9;
+@@ -68,7 +70,7 @@
+     let (water, wind) = land.flows(i);
+     let power = Power { water, wind, beasts: 0.0, fire: 0.05 };
+     let cold = std::array::from_fn(|q| (0..3).map(|m| ((19.0 - land.warmth(i, q * 3 + m)) / 11.0).clamp(0.0, 4.0)).sum::<f32>() / 3.0);
+-    Place { raws, power, code: power.code(), cold, rain: q.rain, water: q.river > 0.4 || q.coast, made: s.now }
++    Place { raws, power, code: power.code(), cold, rain: q.rain, water: q.river > 0.4 || q.coast, made: s.now, serve: vec![] }
+ }
+ 
+ /// What this thing gives in this use, here.
+@@ -99,6 +101,7 @@
+             }
+         }
+     }
++    if !p.serve.is_empty() { for u in 0..USES { if p.serve[u] > h.speed[u] && u != WEAR { h.speed[u] = p.serve[u]; } } }
+     // The best clothes go round first.
+     let mut lack = h.who.len() as f32;
+     let clothes: Vec<DesignId> = h.know.iter().filter_map(|k| match k.way { Way::Use(u, d) if u == WEAR as u8 && !taken(s, h, u, d) => Some(d), _ => None }).collect();
+@@ -106,6 +109,7 @@
+     w.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+     h.worn = 0.0;
+     for (y, c) in w { let c = c.min(lack); h.worn += y * c / h.who.len().max(1) as f32; lack -= c; }
++    if !p.serve.is_empty() { h.worn = h.worn.max(p.serve[WEAR]); }
+     // Food as it is, or in the best way they know. An hour is worth about what an hour of looking for food brings.
+     let v = h.margin.max(300.0) * 0.7;
+     for f in 0..s.foods.len() {
+@@ -213,6 +217,7 @@
+ }
+ fn try_cost2(s: &Shared, sq: &Square, h: &Home, t: &Try, o: &Outcome, deep: u8, mut take: Option<&mut Vec<(DesignId, f32)>>, seen: &mut Seen) -> f32 {
+     let mut hours = o.hours / skill(h, t.act);
++    if *crate::crit::FIRE > 0.0 && o.batch > 1.0 { hours += (1.5 - 1.5 / o.batch) * *crate::crit::FIRE; }
+     let mut one = |d: DesignId, n: f32, take: &mut Option<&mut Vec<(DesignId, f32)>>| {
+         let mut v = vec![];
+         let c = cost2(s, sq, h, d, deep, take.is_some().then_some(&mut v), seen);
+@@ -251,7 +256,7 @@
+ }
+ /// Practised hands are up to twice as fast.
+ pub fn practised(hours: f32) -> f32 {
+-    1.0 + 1.0 * (1.0 - (-hours / 1500.0).exp())
++    1.0 + *crate::crit::PRAC * (1.0 - (-hours / 1500.0).exp())
+ }
+ fn skill(h: &Home, a: Act) -> f32 {
+     practised(h.skill[work_of(a)])
+@@ -365,7 +370,7 @@
+                 (h.wish[u] * 0.2, 1.0)
+             };
+             if gain <= 0.5 { continue; }
+-            let c = about(s, sq, h, d) * count;
++            let c = about(s, sq, h, d) * count * *crate::crit::CRAFT;
+             let t = s.nature.t.get(d);
+             let lasts = (s.nature.t.months(d) / 3.0).min(if u < TASKS { t.can.life / h.work[u].max(1.0) } else { 40.0 }).clamp(0.3, 16.0);
+             let worth = gain * lasts - c;
+@@ -376,8 +381,9 @@
+         let Some((worth, d, u, count)) = best else { break };
+         let one = {
+             let one = cost(s, sq, h, d, 6, None);
+-            let thought = about(s, sq, h, d) * count;
++            let thought = about(s, sq, h, d) * count * *crate::crit::CRAFT;
+             remember_cost(h, d, one);
++            let one = if one >= NEVER { one } else { one * *crate::crit::CRAFT };
+             // It takes more than they thought: not now.
+             if one >= NEVER || one * count > thought + worth || one * count > *left { continue; }
+             one
+@@ -392,6 +398,7 @@
+         use_up(sq, h, &take, count);
+         *left -= c;
+         h.used += c;
++        crate::crit::add(crate::crit::BY_USE + u, c);
+         note_work(s, h, d, count);
+         h.add_item(d, count);
+         good(s, h, d, u);
+Only in b/people/src: crit.rs
+diff -ru a/people/src/lib.rs b/people/src/lib.rs
+--- a/people/src/lib.rs	2026-12-25 18:50:05.305344218 +0000
++++ b/people/src/lib.rs	2026-12-26 11:58:19.521927804 +0000
+@@ -12,3 +12,5 @@
+ pub mod together;
+ pub mod works;
+ pub mod world;
++
++pub mod crit;
+diff -ru a/people/src/live.rs b/people/src/live.rs
+--- a/people/src/live.rs	2026-12-26 06:48:27.092946156 +0000
++++ b/people/src/live.rs	2026-12-26 12:19:56.149447760 +0000
+@@ -66,7 +66,7 @@
+ 
+ /// kg an hour that this source gives them here now, before carrying and preparing.
+ fn rate(s: &Shared, sq: &Square, h: &Home, f: From, sp: &[f32; TASKS], hands: f32) -> f32 {
+-    (1.0 - s.opts.cut.harm) * match f {
++    *crate::crit::FOOD * (1.0 - s.opts.cut.harm) * match f {
+         From::Part(j) => sq.life.picking(&s.kinds, 0, j, sp),
+         From::Beast(j) => sq.life.hunting(&s.kinds, 0, j, sp, hands.max(0.5)) * (1.0 + 2.0 * sq.done[works::FENCE]),
+         From::Plot(j) => {
+@@ -128,13 +128,14 @@
+     h.used = 0.0;
+     let q = s.q as usize;
+     ground::notice(s, sq, h, &mut l);
+-    ground::herd(s, sq, h, &mut left, &mut l);
+-    ground::tend(s, sq, h, &mut left, &mut work, &mut l);
++    { use crate::crit::*; add(TOTAL, total); add(SEASONS, 1.0); }
++    let a = left; ground::herd(s, sq, h, &mut left, &mut l); crate::crit::add(crate::crit::HERD, a - left);
++    let a = left; ground::tend(s, sq, h, &mut left, &mut work, &mut l); crate::crit::add(crate::crit::FIELD, a - left);
+     h.brought = 0;
+     tick(0, &mut tt);
+     // Food.
+     let mut sp = [0.0; TASKS];
+-    for t in 0..TASKS { sp[t] = h.speed[t] * practised(h.skill[t]).powf(0.5); }
++    for t in 0..TASKS { sp[t] = h.speed[t] * (1.0 + (1.0 - (-h.skill[t] / 1500.0).exp())).powf(0.5); }
+     let need = h.mouths(s.now) * 198_000.0 * (1.0 + 0.04 * sq.place.cold[q]);
+     let mut have = h.store();
+     let want = need * (1.0 + h.aim[q]);
+@@ -258,6 +259,7 @@
+         if h.prep[food] > 0.0 { work[Task::Grind as usize] += kg * h.prep[food] * 0.6; }
+         work[Task::Haul as usize] += kg * haul * 0.5;
+         h.social.thanks[works::PATH] += kg * haul * 0.5 * (1.0 / path - 1.0);
++        { use crate::crit::*; add(FOOD_H, time); add(HAUL, kg * haul * 0.5); add(PREP, kg * h.prep[food] * meat); add(CUT, kg * cut); if at == NO_KNOW { add(PLOT, time); } }
+         left -= time;
+         h.used += time;
+         spent_food += time;
+@@ -290,11 +292,15 @@
+     let wood = 56.0 * h.mouths(s.now).max(0.5).powf(0.6) * (0.5 + sq.place.cold[q]) * 3.0 * (1.1 - 0.5 * (h.speed[nature::senses::ROOF] / (4.0 * h.who.len().max(1) as f32)).min(1.0));
+     let chop = sp[Task::Chop as usize].max(1.0);
+     let time = (wood / chop + wood * path / sp[Task::Haul as usize].max(16.0)).min(left * 0.8);
++    let before_wood = left;
+     let warm = if sq.life.wood_full[0] > 0.0 { let part = time / (wood / chop + wood * path / sp[Task::Haul as usize].max(16.0)); sq.life.wood[0] = (sq.life.wood[0] - wood * part).max(0.0); left -= time; h.used += time; h.social.thanks[works::PATH] += wood * part / sp[Task::Haul as usize].max(16.0) * (1.0 - path); work[Task::Chop as usize] += wood * part / chop; work[Task::Haul as usize] += wood * part / sp[Task::Haul as usize].max(16.0); part } else { 0.3 };
+     // With what time is left: things, tries, visits.
+     h.spoilt = h.spoilt.min(1e8);
+-    make_things(s, sq, h, &mut left);
+-    make_for(s, sq, h, &mut left);
++    crate::crit::add(crate::crit::WOOD, before_wood - left);
++    let a = left; make_things(s, sq, h, &mut left); crate::crit::add(crate::crit::OWN, a - left);
++    { let b = left; make_for(s, sq, h, &mut left); crate::crit::add(crate::crit::FOR, b - left); }
++    { use crate::crit::note; note(h.id, 2, a - left); note(h.id, 3, 1.0); note(h.id, 4, need); }
++    let before_try = left;
+     tick(3, &mut tt);
+     if h.now_fed > 0.8 {
+         if l.chance(0.15) { come_across(s, sq, h, &mut left, &mut l); }
+@@ -302,6 +308,7 @@
+         if l.chance(0.3 * h.curious(s.now)) { try_food(s, sq, h, &mut l); }
+         crate::marks::season(s, sq, h, &mut left, &mut l);
+     }
++    crate::crit::add(crate::crit::TRY, before_try - left);
+     tick(4, &mut tt);
+     // How they prepare what they ate: that did good too.
+     let mut ate = 0u32;
+@@ -333,6 +340,7 @@
+     sq.log.lives += h.who.len() as f32;
+     sq.log.used += h.used;
+     h.social.time = left.max(0.0);
++    crate::crit::add(crate::crit::FREE, left);
+     h.social.earned *= 0.75;
+     // Cold: what they wear, the roof, the fire.
+     let roof = (h.speed[nature::senses::ROOF] / (4.0 * h.who.len().max(1) as f32)).min(1.0);
+diff -ru a/people/src/together.rs b/people/src/together.rs
+--- a/people/src/together.rs	2026-12-26 10:37:26.808460969 +0000
++++ b/people/src/together.rs	2026-12-26 12:19:56.148427477 +0000
+@@ -1200,9 +1200,10 @@
+         let h = &self.homes[i];
+         if !self.s.opts.cut.swaps && !self.s.opts.cut.things && h.social.time > 4.0 && others.len() > others.contains(&i) as usize && self.l.chance(0.5) {
+             // As long as it pays they go on to somebody else.
++            let mut no = 0.0;
+             while self.homes[i].social.time > 4.0 {
+                 let t = others.start + self.l.below(others.len());
+-                if t == i || !self.swap(i, t) { break; }
++                if t == i || !self.swap(i, t) { no += 1.0; if t != i && *crate::crit::ASKT > 0.0 { self.spend(i, *crate::crit::ASKT); self.spend(t, *crate::crit::ASKT); } if no > *crate::crit::ASKS { break; } }
+             }
+         }
+         let h = &self.homes[i];
+@@ -1313,7 +1314,9 @@
+     /// "I give you this if you give me that." It is done if both would rather have it so.
+     fn swap(&mut self, i: usize, t: usize) -> bool {
+         let now = self.s.now;
+-        if self.apart(i, t) || self.homes[t].who.is_empty() || self.homes[t].social.time < 2.0 || self.owes(i, t) < -30.0 || self.owes(t, i) < -30.0 { return false; }
++        use crate::crit::*;
++        add(S_ASK, 1.0);
++        if self.apart(i, t) || self.homes[t].who.is_empty() || self.homes[t].social.time < 2.0 || self.owes(i, t) < -30.0 || self.owes(t, i) < -30.0 { add(S_APART, 1.0); return false; }
+         let ((mine, want), (theirs, their_want)) = (self.thing_for(&self.homes[i], &self.homes[t]), self.thing_for(&self.homes[t], &self.homes[i]));
+         // Next time they could bring what these people lack.
+         for (a, w) in [(i, want), (t, their_want)] { if let Some((d, good)) = w { self.homes[a].social.asked_for(d, good * 0.5); } }
+@@ -1325,14 +1328,18 @@
+                 self.passed(d, cost.max(good2), i, t);
+                 self.passed(e, cost2.max(good), i, t);
+                 self.after_swap(i, t, good2 - cost, good - cost2);
++                add(S_THING, 1.0);
+                 return true;
+             }
+         }
+         // A thing for food: whoever has the thing asks for something between what it cost them and what it is worth to the other.
++        if mine.is_none() && theirs.is_none() { add(S_NOTHING, 1.0); return false; }
++        let mut poor = false;
+         for (a, b, x) in [(i, t, mine), (t, i, theirs)] {
+             let Some((d, good, cost)) = x else { continue };
+             let (h, o) = (&self.homes[a], &self.homes[b]);
+             let spare = (o.store() - need(o, now) * 0.3).max(0.0);
++            if spare < 1000.0 { poor = true; }
+             let mut best: Option<(f32, f32, f32, f32)> = None;
+             for ask in [0.3, 0.6, 1.0, 1.7] {
+                 let n = (ask * (good + cost) * 0.5 * h.margin.max(200.0)).min(spare).min(h.hands(now) * 25.0 * 2000.0);
+@@ -1347,9 +1354,13 @@
+                 self.homes[a].social.earned += 0.25 * n;
+                 self.passed(d, back, a, b);
+                 self.after_swap(a, b, ga, gb);
++                { let (x, y) = (self.homes[a].id, self.homes[b].id); note(x, 0, n); note(y, 1, n); note(x, 5, 1.0); note(y, 6, 1.0); }
++                add(S_FOOD, 1.0); add(S_KCAL, n); add(S_HOURS, good);
++                { let o = &self.homes[b]; if (0..TASKS).any(|u| o.know.iter().any(|k| k.way == Way::Use(u as u8, d) && o.work[u] > 2.0 && k.v[0] >= o.speed[u] * 0.99)) || o.know.iter().any(|k| matches!(k.way, Way::Use(u, x) if x == d && u as usize >= TASKS)) { add(S_USED, 1.0); } else { add(S_PASS, 1.0); } }
+                 return true;
+             }
+         }
++        add(if poor { S_NOFOOD } else { S_NOPAY }, 1.0);
+         false
+     }
+     /// Both keep in mind what was given for it.
+@@ -1407,14 +1418,15 @@
+             let lasts = (t.months(d) / 3.0).min(if u < TASKS { t.get(d).can.life / o.work[u].max(1.0) } else { 40.0 }).clamp(0.3, 16.0);
+             let used = if u >= TASKS { o.easier2(self.s, u, d, y, &mut on) * lasts } else if idle || o.has(d) { 0.0 } else { o.work[u] * (1.0 - o.speed[u] / y) * lasts };
+             // Whoever once swapped it for much takes it to pass it on.
+-            let known = |x: &Home| x.social.passes.iter().find(|x| x.0 == d).map_or(0.0, |x| x.1);
++            let known = |x: &Home| if *crate::crit::NOPASS > 0.0 { 0.0 } else { x.social.passes.iter().find(|x| x.0 == d).map_or(0.0, |x| x.1) };
+             let good = used.max(0.5 * known(o));
+             if good < 3.0 { continue; }
+             // Nobody gives more for it than making one themselves would cost.
+             let own = o.know.iter().find(|x| x.gives == d).map_or(f32::MAX, |x| 1.2 * x.v[0] + 1.0);
+-            let good = good.min(own);
++            let worn = if *crate::crit::WORN > 0.0 { h.items.iter().find(|x| x.d == d).map_or(1.0, |x| x.left.clamp(0.0, 1.0)) } else { 1.0 };
++            let good = good.min(own) * worn;
+             if good < 3.0 { continue; }
+-            let again = h.know.iter().find(|x| x.gives == d).map_or(1e4, |x| x.v[0]);
++            let again = worn * h.know.iter().find(|x| x.gives == d).map_or(1e4, |x| x.v[0]);
+             let n = h.items.iter().find(|x| x.d == d).map_or(0.0, |x| x.n);
+             if n >= 1.0 {
+                 let used = h.best.iter().enumerate().filter(|(v, x)| **x == d && (*v >= TASKS || h.work[*v] > 1.0)).map(|(v, _)| crate::craft::enough(h, self.s.now, v)).fold(0.0, f32::max);
+diff -ru a/people/src/works.rs b/people/src/works.rs
+--- a/people/src/works.rs	2026-12-25 15:00:44.494476934 +0000
++++ b/people/src/works.rs	2026-12-26 12:25:09.984489697 +0000
+@@ -43,6 +43,7 @@
+ /// At the start of a season: what stands, and how good it is.
+ pub fn stand(s: &Shared, sq: &mut Square, i: usize) {
+     for k in 0..WORKS {
++        if *crate::crit::WORKS as u32 >> k & 1 == 1 && size(s, sq, i, k) < 1e8 { sq.works[k] = sq.works[k].max(5.0 * size(s, sq, i, k)); }
+         sq.works[k] *= if s.opts.cut.works >> k & 1 == 1 { 0.0 } else { 1.0 - FALLS[k] };
+         if sq.works[k] < 1.0 { sq.works[k] = 0.0; sq.done[k] = 0.0; continue; }
+         let x = sq.works[k] / size(s, sq, i, k);
+diff -ru a/people/src/world.rs b/people/src/world.rs
+--- a/people/src/world.rs	2026-12-26 06:05:07.740426587 +0000
++++ b/people/src/world.rs	2026-12-26 11:59:19.856448138 +0000
+@@ -621,7 +621,8 @@
+     works::stand(s, sq, i);
+     ground::grow(s, sq, i);
+     if sq.homes.is_empty() { return (0.0, 1.0, None); }
+-    if s.now - sq.place.made > 40 { sq.place = place(s, sq, i); }
++    if s.now - sq.place.made > 40 { let old = std::mem::take(&mut sq.place.serve); sq.place = place(s, sq, i); sq.place.serve = old; }
++    if *crate::crit::SERVE > 0.0 && s.now % 4 == 0 { serve(s, sq); }
+     let mut l = Luck::new(s.luck, s.now as u32, i as u64, 8);
+     let crowd = s.people[i].0;
+     // Nobody is always first.
+@@ -711,6 +712,24 @@
+     (people, fed, Some(show))
+ }
+ 
++/// What the best that anybody here knows how to make would do for everybody.
++fn serve(s: &Shared, sq: &mut Square) {
++    use crate::craft::*;
++    let mut best = vec![0.0f32; USES];
++    let mut seen: std::collections::HashSet<(u8, DesignId)> = Default::default();
++    for h in &sq.homes {
++        for k in &h.know {
++            let Way::Use(u, d) = k.way else { continue };
++            if !h.know.iter().any(|x| x.gives == d) || !seen.insert((u, d)) { continue; }
++            let y = yields_here(s, &sq.place, h, d, u as usize);
++            if y > best[u as usize] && cost(s, sq, h, d, 6, None) < NEVER { best[u as usize] = y; }
++        }
++    }
++    let old = std::mem::take(&mut sq.place.serve);
++    for (u, b) in best.iter_mut().enumerate() { if let Some(o) = old.get(u) { *b = b.max(*o); } }
++    sq.place.serve = best;
++    for h in &mut sq.homes { h.stale = true; }
++}
+ /// Those who know this square and the ones around it compare: how much grows there, and how many live there already?
+ fn look_around(s: &Shared, sq: &Square, h: &Home, i: usize, fields: f32, l: &mut Luck) -> Option<u32> {
+     let feeds = |j: usize| {

@@ -80,3 +80,16 @@ A report from another AI said that families with coats sew too many. The repair 
 - **My own mistake on the way:** skins came off larger than the animal, so hardly any came off. And after three maps I believed in a gain that eight maps did not confirm.
 
 **The sign I missed:** I had looked at averages of tools for days, never at what a person has on.
+
+### 26 December 2026: "we kept tinkering for days, what about the overall project"
+
+The user's hint, not my own. I then named four walls and wanted to rebuild the world around groups that own and give out work. Two independent minds were asked before anything was built (`results/rethink`).
+
+- **Guess: groups must be able to own and give out work.** Refuted: a toolmaking family needs no group, and it would have been a company written into the code.
+- **Guess: nothing big can be built, so nobody needs the others.** Not supported: with all five great works standing everywhere, a full land has 1% more people (one map).
+- **What both found without knowing of each other:** people soon have enough. Making all they need takes 60 of 1,600 hours, half of their time is idle, and nothing new is worth that time.
+- **What the critic found about my way of testing:** practice runs of 350 years mostly measure how quickly empty land fills. A thing can look very good there and be worth nothing in a full land. Tests must also start from a full land.
+
+What I took as given all along: that people always want more. In this world they do not.
+
+**The sign I missed:** three changes of the same kind, many times over. And I had counted idle hours for days without asking what they mean.

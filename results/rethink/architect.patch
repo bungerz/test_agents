@@ -1,0 +1,522 @@
+diff -ruN a/nature/src/senses.rs b/nature/src/senses.rs
+--- a/nature/src/senses.rs	2026-12-26 12:31:19.000000000 +0000
++++ b/nature/src/senses.rs	2026-12-26 12:47:24.975348405 +0000
+@@ -72,7 +72,10 @@
+ 
+ /// Everything a thing can be used for: the kinds of work, and wearing it, sleeping in it, keeping things in it, cooking in it,
+ /// burning things in it, and burning it.
+-pub const USES: usize = TASKS + 6;
++pub const USES: usize = TASKS + 7;
++pub const SHOW: usize = TASKS + 6;
++pub static OPEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++pub fn open() -> bool { OPEN.load(std::sync::atomic::Ordering::Relaxed) }
+ pub const WEAR: usize = TASKS;
+ pub const ROOF: usize = TASKS + 1;
+ pub const KEEP: usize = TASKS + 2;
+@@ -81,14 +84,14 @@
+ pub const FUEL: usize = TASKS + 5;
+ pub const USE_NAMES: [&str; USES] = [
+     "cutting soft stuff", "chopping wood", "carving", "pecking stone", "digging", "breaking rock", "grinding", "pounding", "spinning", "weaving", "carrying", "carrying over water",
+-    "hunting near", "hunting from afar", "catching small ones", "blowing air", "lifting water", "turning clay", "wearing", "sleeping in", "keeping things in", "cooking in", "burning things in", "burning",
++    "hunting near", "hunting from afar", "catching small ones", "blowing air", "lifting water", "turning clay", "wearing", "sleeping in", "keeping things in", "cooking in", "burning things in", "burning", "looking at",
+ ];
+ /// What one gets without any thing for it, and the smallest amount one would notice.
+ pub fn without(u: usize) -> f32 {
+     if u < TASKS {
+         HANDS[u].max([0.02, 1.0, 0.02, 0.02, 0.02, 3.0, 0.2, 0.02, 5.0, 0.01, 4.0, 20.0, 0.02, 0.02, 0.02, 0.005, 0.02, 0.05][u])
+     } else {
+-        [0.08, 1.0, 5.0, 0.5, 900.0, 600.0][u - TASKS]
++        [0.08, 1.0, 5.0, 0.5, 900.0, 600.0, 0.25][u - TASKS]
+     }
+ }
+ /// What comes of using it that way (the unit differs from use to use). `speed`: how fast work goes with it here.
+@@ -106,6 +109,7 @@
+             let flow = 0.1 + 0.02 * c.closed + c.puff / (0.5 * c.room.max(0.005).powf(2.0 / 3.0));
+             Matter::fire_heat(&m.get(m.id("hard wood")).p, flow.min(0.6), 0.85 * c.closed).min(c.heat_ok.max(700.0) + 100.0)
+         } else { 0.0 },
++        SHOW => if open() && c.kg < 3.0 && !matches!(shape, Shape::Piece { form: Form::Bulk, .. }) { c.shine } else { 0.0 },
+         _ => match shape { Shape::Piece { stuff, form: Form::Bulk, .. } => { let p = &m.get(stuff).p; if p.burn > 5.0 { Matter::fire_heat(p, 0.1, 0.0) } else { 0.0 } } _ => 0.0 },
+     }
+ }
+diff -ruN a/people/src/craft.rs b/people/src/craft.rs
+--- a/people/src/craft.rs	2026-12-26 12:31:19.000000000 +0000
++++ b/people/src/craft.rs	2026-12-26 12:47:24.975730784 +0000
+@@ -205,6 +205,8 @@
+             }
+         }
+     }
++    if let Some(a) = crate::trial::offer(sq, h, d) { if a + 0.5 < best { best = a + 0.5; if let Some(t) = take.as_mut() { t.clear(); t.push((d, -1.0)); } } }
++    else if best >= NEVER && crate::trial::live() { crate::trial::lack(d); }
+     if take.is_none() { seen.push((d, best)); }
+     best
+ }
+@@ -241,7 +243,8 @@
+     if s.nature.t.is_bulk(d) {
+         if let Some((_, r)) = sq.place.raws.iter().find(|r| r.0 == d) { return raw_hours(s, sq, h, r); }
+     }
+-    h.know.iter().find(|k| k.gives == d).map_or(NEVER, |k| k.v[0])
++    let own = h.know.iter().find(|k| k.gives == d).map_or(NEVER, |k| k.v[0]);
++    crate::trial::offer(sq, h, d).map_or(own, |a| own.min(a + 0.5))
+ }
+ /// They remember what it took, or that it could not be done here.
+ fn remember_cost(h: &mut Home, d: DesignId, c: f32) {
+@@ -264,14 +267,17 @@
+     }) as usize
+ }
+ /// How many of `n` they can make with the hides, bones and sinews that are left.
+-fn enough_for(sq: &Square, h: &Home, take: &[(DesignId, f32)], n: f32) -> f32 {
++pub fn enough_for(sq: &Square, h: &Home, take: &[(DesignId, f32)], n: f32) -> f32 {
+     let mut need = [0.0f32; GAME.len()];
+     for &(d, kg) in take { if let Some(&(_, Raw::Game(g))) = sq.place.raws.iter().find(|r| r.0 == d) { need[g as usize] += kg; } }
++    let mut n = n;
++    for &(d, k) in take { if k < 0.0 { let want: f32 = take.iter().filter(|x| x.0 == d && x.1 < 0.0).map(|x| -x.1).sum(); let lie = crate::trial::lying(sq, h, d); if lie < want * n { n = (lie / want).floor(); } } }
+     need.iter().zip(&h.game).filter(|x| *x.0 > 0.0).map(|(need, have)| (have / need).floor()).fold(n, f32::min)
+ }
+ /// The raw matter that was used up is gone from the land.
+ pub fn use_up(sq: &mut Square, h: &mut Home, take: &[(DesignId, f32)], n: f32) {
+     for &(d, kg) in take {
++        if kg < 0.0 { h.refund += crate::trial::buy(sq, h, d, -kg * n); continue; }
+         if let Some(&(_, r)) = sq.place.raws.iter().find(|r| r.0 == d) {
+             let kg = kg * n;
+             match r {
+@@ -293,7 +299,8 @@
+ 
+ /// How much trouble it is, in hours a season, to be without anything for this use. These are troubles of the body.
+ /// `y`: how much they would have.
+-pub fn trouble(s: &Shared, h: &Home, u: usize, y: f32) -> f32 {
++pub fn trouble(s: &Shared, h: &Home, u: usize, y: f32) -> f32 { trouble0(s, h, u, y) + crate::trial::joy(s, h, u, y) }
++fn trouble0(s: &Shared, h: &Home, u: usize, y: f32) -> f32 {
+     let m = h.mouths(s.now).max(0.5);
+     let [year, worst, rain] = h.sky;
+     match u {
+@@ -326,7 +333,7 @@
+ }
+ /// How many of these they have use for at once.
+ pub fn enough(h: &Home, now: i32, u: usize) -> f32 {
+-    if u == WEAR { h.who.iter().filter(|p| p.age(now) > 1.0).count() as f32 } else { 1.0 }
++    if u == WEAR || u == SHOW { h.who.iter().filter(|p| p.age(now) > 1.0).count() as f32 } else { 1.0 }
+ }
+ 
+ /// Things wear out. What broke and was worth its trouble is made again; so is anything better they know of.
+@@ -345,20 +352,24 @@
+     if h.stale { refresh(s, &sq.place, h); }
+     // For each use: is there something they know that would be better by more than it costs?
+     let mut short: Vec<DesignId> = vec![];
+-    for _ in 0..3 {
++    let mut asks: Vec<(DesignId, f32, f32)> = vec![];
++    for round in 0..3 {
+         let mut best: Option<(f32, DesignId, usize, f32)> = None;
+         let plenty: [f32; USES] = std::array::from_fn(|u| enough(h, s.now, u));
+         for k in &h.know {
+             let Way::Use(u, d) = k.way else { continue };
+             let u = u as usize;
+             let y = k.v[0];
+-            if y <= h.speed[u] * 1.03 && u != WEAR || short.contains(&d) { continue; }
++            if y <= h.speed[u] * 1.03 && u != WEAR && u != SHOW || short.contains(&d) { continue; }
+             if u < TASKS && h.work[u] * (1.0 - h.speed[u] / y) + h.wish[u] * (y / (h.speed[u] + y) - 0.45) <= 0.5 { continue; }
+             let have = h.items.iter().find(|i| i.d == d).map_or(0.0, |i| i.n);
+             let most = plenty[u];
+             if have >= most || have > 0.0 && u < TASKS { continue; }
+             let (gain, count) = if u < TASKS {
+                 (h.work[u] * (1.0 - h.speed[u] / y) + h.wish[u] * (y / (h.speed[u] + y) - 0.45), 1.0)
++            } else if u == SHOW {
++                let all: f32 = h.items.iter().map(|i| if h.know.iter().any(|k| k.way == Way::Use(SHOW as u8, i.d)) { s.nature.t.get(i.d).can.shine * i.n } else { 0.0 }).sum();
++                (trouble(s, h, u, all / most) - trouble(s, h, u, (all + y) / most), 1.0)
+             } else if u <= COOK {
+                 (trouble(s, h, u, h.speed[u] * if u == WEAR { have / most } else { 1.0 }) - trouble(s, h, u, y), (most - have).max(1.0))
+             } else {
+@@ -369,6 +380,8 @@
+             let t = s.nature.t.get(d);
+             let lasts = (s.nature.t.months(d) / 3.0).min(if u < TASKS { t.can.life / h.work[u].max(1.0) } else { 40.0 }).clamp(0.3, 16.0);
+             let worth = gain * lasts - c;
++            // Somebody else might have it, or do it for less.
++            if round == 0 && crate::trial::live() && gain * lasts > 3.0 && (worth <= 0.0 || c > 20.0) { asks.push((d, gain * lasts / count, count)); }
+             if worth > 0.0 && c < *left && best.map_or(true, |b| worth > b.0) {
+                 best = Some((worth, d, u, count));
+             }
+@@ -377,6 +390,7 @@
+         let one = {
+             let one = cost(s, sq, h, d, 6, None);
+             let thought = about(s, sq, h, d) * count;
++            if crate::trial::live() { for x in crate::trial::lacks() { crate::trial::ask(sq, x, 0.3 * worth, count); } }
+             remember_cost(h, d, one);
+             // It takes more than they thought: not now.
+             if one >= NEVER || one * count > thought + worth || one * count > *left { continue; }
+@@ -390,13 +404,15 @@
+         if count < 1.0 { short.push(d); continue; }
+         let c = one * count;
+         use_up(sq, h, &take, count);
++        let c = (c - h.refund).max(0.0); h.refund = 0.0;
+         *left -= c;
+         h.used += c;
+-        note_work(s, h, d, count);
++        if !take.iter().any(|x| x.0 == d && x.1 < 0.0) { note_work(s, h, d, count); }
+         h.add_item(d, count);
+         good(s, h, d, u);
+         refresh(s, &sq.place, h);
+     }
++    for (d, w, n) in asks { crate::trial::ask(sq, d, w, n); }
+ }
+ /// Others would be glad of things they know how to make. With time left they make some, first what saves the others most
+ /// for each hour it takes. What nobody took last time still lies there: that many fewer.
+@@ -417,15 +433,16 @@
+         let n = enough_for(sq, h, &take, n);
+         if n < 1.0 { continue; }
+         use_up(sq, h, &take, n);
+-        *left -= c * n;
+-        h.used += c * n;
++        let own = (c * n - h.refund).max(0.0); h.refund = 0.0;
++        *left -= own;
++        h.used += own;
+         note_work(s, h, d, n);
+         h.add_item(d, n);
+     }
+     if h.stale { refresh(s, &sq.place, h); }
+ }
+ /// Remember which kinds of work went into making this, so that better tools for them are worth something.
+-fn note_work(s: &Shared, h: &mut Home, d: DesignId, n: f32) {
++pub fn note_work(s: &Shared, h: &mut Home, d: DesignId, n: f32) {
+     for i in 0..h.know.len() {
+         if h.know[i].gives == d {
+             if let Way::Make(t) = h.know[i].way {
+@@ -490,7 +507,7 @@
+         // What troubles them most, or anything at all.
+         let mut w = [0.0f32; USES];
+         for u in 0..USES {
+-            w[u] = 1.0 + h.wish[u] * 0.5 + if u < TASKS { h.work[u] } else if u <= COOK { trouble(s, h, u, h.speed[u]) } else { 0.0 };
++            w[u] = 1.0 + h.wish[u] * 0.5 + if u < TASKS { h.work[u] } else if u <= COOK || u == SHOW { trouble(s, h, u, h.speed[u]).min(60.0) } else { 0.0 };
+         }
+         let total: f32 = w.iter().sum();
+         let mut x = l.unit() * total;
+@@ -663,8 +680,9 @@
+         try_cost(s, sq, h, t, o, 5, Some(&mut take));
+         if enough_for(sq, h, &take, 1.0) < 1.0 { return; }
+         use_up(sq, h, &take, 1.0);
+-        *left -= c + 2.0;
+-        h.used += c + 2.0;
++        let c2 = (c - h.refund).max(0.0); h.refund = 0.0;
++        *left -= c2 + 2.0;
++        h.used += c2 + 2.0;
+         h.stuck = None;
+     }
+     let mut joy: f32 = 0.0;
+diff -ruN a/people/src/home.rs b/people/src/home.rs
+--- a/people/src/home.rs	2026-12-26 12:31:19.000000000 +0000
++++ b/people/src/home.rs	2026-12-26 12:47:24.975909507 +0000
+@@ -135,6 +135,8 @@
+     pub now_fed: f32,
+     pub margin: f32,
+     pub social: crate::together::Social,
++    /// TRIAL: lives (partly) from making; how much it asks beyond its trouble; bad seasons; what it owes for things; hours made for the shelf and hours' worth sold, lately; what others here have
++    pub maker: bool, pub mk: f32, pub bad: u8, pub debt: Vec<(Id, f32)>, pub made_h: f32, pub sold_h: f32, pub main: DesignId, pub seen: [f32; 7], pub refund: f32, pub lately_for: f32,
+ }
+ 
+ impl Home {
+diff -ruN a/people/src/lib.rs b/people/src/lib.rs
+--- a/people/src/lib.rs	2026-12-26 12:31:19.000000000 +0000
++++ b/people/src/lib.rs	2026-12-26 12:47:24.975855449 +0000
+@@ -12,3 +12,5 @@
+ pub mod together;
+ pub mod works;
+ pub mod world;
++
++pub mod trial;
+diff -ruN a/people/src/live.rs b/people/src/live.rs
+--- a/people/src/live.rs	2026-12-26 12:31:19.000000000 +0000
++++ b/people/src/live.rs	2026-12-26 12:47:24.975921758 +0000
+@@ -14,6 +14,9 @@
+ const SOURCES: usize = 48;
+ /// In place of a position in what they know: nothing they know belongs to it (their own field).
+ const NO_KNOW: u16 = u16::MAX;
++/// MEASURING ONLY: hours by purpose, in thousandths
++pub static HOURS_FOR: [std::sync::atomic::AtomicU64; 12] = [const { std::sync::atomic::AtomicU64::new(0) }; 12];
++pub fn hf(i: usize, x: f32) { HOURS_FOR[i].fetch_add((x.max(0.0) * 1000.0) as u64, std::sync::atomic::Ordering::Relaxed); }
+ pub static CLOCK: [std::sync::atomic::AtomicU64; 12] = [const { std::sync::atomic::AtomicU64::new(0) }; 12];
+ pub fn tick(i: usize, t: &mut std::time::Instant) { CLOCK[i].fetch_add(t.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed); *t = std::time::Instant::now(); }
+ 
+@@ -127,17 +130,22 @@
+     let mut work = [0.0f32; TASKS];
+     h.used = 0.0;
+     let q = s.q as usize;
++    hf(0, total); let mut lm = left;
++    crate::trial::collect(s, sq, h);
+     ground::notice(s, sq, h, &mut l);
+     ground::herd(s, sq, h, &mut left, &mut l);
+     ground::tend(s, sq, h, &mut left, &mut work, &mut l);
+     h.brought = 0;
++    hf(1, lm - left); lm = left;
+     tick(0, &mut tt);
++    crate::trial::work(s, sq, h, &mut left, &mut l);
++    hf(5, lm - left); lm = left;
+     // Food.
+     let mut sp = [0.0; TASKS];
+     for t in 0..TASKS { sp[t] = h.speed[t] * practised(h.skill[t]).powf(0.5); }
+     let need = h.mouths(s.now) * 198_000.0 * (1.0 + 0.04 * sq.place.cold[q]);
+     let mut have = h.store();
+-    let want = need * (1.0 + h.aim[q]);
++    let want = need * (1.0 + h.aim[q]) + crate::trial::owed(h);
+     let mut list: [(f32, From, u16); SOURCES] = [(0.0, From::Part(0), 0); SOURCES];
+     let mut n = 0;
+     for (j, k) in h.know.iter().enumerate() {
+@@ -284,6 +292,8 @@
+     sq.log.kcal += sum_kcal;
+     h.social.got = sum_kcal;
+     tick(1, &mut tt);
++    hf(2, lm - left); lm = left;
++    crate::trial::pay(sq, h, need);
+     eat(s, sq, h, need, q);
+     tick(2, &mut tt);
+     // Wood for the fire: to cook on, and to keep warm.
+@@ -293,8 +303,11 @@
+     let warm = if sq.life.wood_full[0] > 0.0 { let part = time / (wood / chop + wood * path / sp[Task::Haul as usize].max(16.0)); sq.life.wood[0] = (sq.life.wood[0] - wood * part).max(0.0); left -= time; h.used += time; h.social.thanks[works::PATH] += wood * part / sp[Task::Haul as usize].max(16.0) * (1.0 - path); work[Task::Chop as usize] += wood * part / chop; work[Task::Haul as usize] += wood * part / sp[Task::Haul as usize].max(16.0); part } else { 0.3 };
+     // With what time is left: things, tries, visits.
+     h.spoilt = h.spoilt.min(1e8);
++    hf(3, lm - left); lm = left;
+     make_things(s, sq, h, &mut left);
++    hf(4, lm - left); lm = left;
+     make_for(s, sq, h, &mut left);
++    hf(5, lm - left); lm = left;
+     tick(3, &mut tt);
+     if h.now_fed > 0.8 {
+         if l.chance(0.15) { come_across(s, sq, h, &mut left, &mut l); }
+@@ -302,6 +315,7 @@
+         if l.chance(0.3 * h.curious(s.now)) { try_food(s, sq, h, &mut l); }
+         crate::marks::season(s, sq, h, &mut left, &mut l);
+     }
++    hf(6, lm - left); hf(7, left);
+     tick(4, &mut tt);
+     // How they prepare what they ate: that did good too.
+     let mut ate = 0u32;
+diff -ruN a/people/src/together.rs b/people/src/together.rs
+--- a/people/src/together.rs	2026-12-26 12:31:19.000000000 +0000
++++ b/people/src/together.rs	2026-12-26 12:47:24.975776364 +0000
+@@ -722,7 +722,7 @@
+     }
+ }
+ /// Takes that much food out of one home's stores.
+-fn take_food(h: &mut Home, kcal: f32) -> Vec<(usize, f32)> {
++pub fn take_food(h: &mut Home, kcal: f32) -> Vec<(usize, f32)> {
+     let store = h.store();
+     if store <= 0.0 { return vec![]; }
+     let part = (kcal / store).min(1.0);
+@@ -733,7 +733,7 @@
+     v
+ }
+ /// Hungry people eat at once. Returns the kcal.
+-fn put_food(h: &mut Home, now: i32, v: &[(usize, f32)]) -> f32 {
++pub fn put_food(h: &mut Home, now: i32, v: &[(usize, f32)]) -> f32 {
+     let need = need(h, now).max(1.0);
+     let mut lack = (1.0 - h.now_fed).max(0.0) * need;
+     let before = lack;
+@@ -1398,7 +1398,7 @@
+             let Way::Use(u, d) = k.way else { continue };
+             let u = u as usize;
+             let y = k.v[0];
+-            if u > COOK { continue; }
++            if u > COOK && !(u == nature::senses::SHOW && nature::senses::open()) { continue; }
+             // They have no use for it, and never swapped it: no need to look closer.
+             let idle = u < TASKS && (o.work[u] < 2.0 || y < o.speed[u] * 1.15);
+             if idle && o.social.passes.is_empty() { continue; }
+diff -ruN a/people/src/trial.rs b/people/src/trial.rs
+--- a/people/src/trial.rs	1970-01-01 00:00:00.000000000 +0000
++++ b/people/src/trial.rs	2026-12-26 12:47:24.975985920 +0000
+@@ -0,0 +1,131 @@
++//! TRIAL ONLY. Two locks opened by hand, to see whether they are the ones: open wants (nature::senses::open), and living from making.
++use crate::craft::*;
++use crate::home::*;
++use crate::mind::*;
++use crate::world::{Shared, Square};
++use nature::luck::Luck;
++use nature::senses::*;
++use nature::things::*;
++use std::cell::RefCell;
++pub static LIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++pub fn live() -> bool { LIVE.load(std::sync::atomic::Ordering::Relaxed) }
++pub static LOVE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(40);
++thread_local! { static SELF: std::cell::Cell<DesignId> = const { std::cell::Cell::new(NONE) }; }
++thread_local! { static LACK: RefCell<Vec<DesignId>> = const { RefCell::new(vec![]) }; }
++pub fn lack(d: DesignId) { LACK.with(|l| { let mut l = l.borrow_mut(); if l.len() < 8 && !l.contains(&d) { l.push(d); } }); }
++pub fn lacks() -> Vec<DesignId> { LACK.with(|l| std::mem::take(&mut *l.borrow_mut())) }
++
++/// More and finer things please too, ever less; and what one is used to and sees around counts for little. In hours a season.
++pub fn joy(s: &Shared, h: &Home, u: usize, y: f32) -> f32 {
++    if !open() || !(u >= WEAR && u <= COOK || u == SHOW) { return 0.0; }
++    let m = h.mouths(s.now).max(0.5);
++    let scale = match u { WEAR => 1.0, ROOF => 4.0 * m, KEEP => 150.0 * m, COOK => 2.0 * m, _ => 0.3 };
++    let rf = 0.3 * scale + 0.5 * h.seen[if u == SHOW { 5 } else { u - WEAR }];
++    let spare = (h.spare * h.hands(s.now) * nature::body::HOURS * 3.0).max(0.0);
++    LOVE.load(std::sync::atomic::Ordering::Relaxed) as f32 / 1000.0 * spare * (5.0 - (1.0 + y / rf).ln()).max(0.0)
++}
++/// The cheapest offer of somebody else here: hours asked.
++pub fn offer(sq: &Square, h: &Home, d: DesignId) -> Option<f32> {
++    if !live() || SELF.with(|x| x.get()) == d { return None; }
++    sq.shelf.iter().filter(|x| x.1 == d && x.0 != h.id && x.2 >= 1.0).map(|x| x.3).min_by(|a, b| a.partial_cmp(b).unwrap())
++}
++pub fn lying(sq: &Square, h: &Home, d: DesignId) -> f32 { sq.shelf.iter().filter(|x| x.1 == d && x.0 != h.id).map(|x| x.2).sum() }
++/// Takes them, on a promise of food. Returns the hours' worth promised.
++pub fn buy(sq: &mut Square, h: &mut Home, d: DesignId, n: f32) -> f32 {
++    let mut n = n; let mut all = 0.0;
++    while n > 0.001 {
++        let Some(i) = sq.shelf.iter().enumerate().filter(|(_, x)| x.1 == d && x.0 != h.id && x.2 > 0.0).min_by(|a, b| a.1 .3.partial_cmp(&b.1 .3).unwrap()).map(|x| x.0) else { break };
++        let k = n.min(sq.shelf[i].2); let pay = k * sq.shelf[i].3; let by = sq.shelf[i].0;
++        sq.shelf[i].2 -= k; n -= k; all += pay;
++        match h.debt.iter_mut().find(|x| x.0 == by) { Some(x) => x.1 += pay * h.margin.max(200.0), None => h.debt.push((by, pay * h.margin.max(200.0))) }
++        match sq.talk.iter_mut().find(|x| x.0 == d) { Some(x) => { x.1 += pay; x.2 += k; } None => sq.talk.push((d, pay, k)) }
++    }
++    if let Some(x) = sq.board.iter_mut().find(|x| x.0 == d) { x.2 = (x.2 - 1.0).max(0.0); }
++    all
++}
++pub fn ask(sq: &mut Square, d: DesignId, worth: f32, n: f32) {
++    if !live() || worth < 3.0 { return; }
++    match sq.board.iter_mut().find(|x| x.0 == d) { Some(x) => { x.1 = (x.1 * x.2 + worth * n) / (x.2 + n); x.2 += n; } None => if sq.board.len() < 400 { sq.board.push((d, worth, n)); } }
++}
++/// Once a season for the whole place.
++pub fn place(sq: &mut Square) {
++    if open() { let n = sq.homes.len().max(1) as f32; let mut v = [0.0f32; 7]; for h in &sq.homes { v[0] += h.worn / n; for u in 1..5 { v[u] += h.speed[WEAR + u] / n; } v[5] += h.items.iter().filter(|i| h.best[SHOW] == i.d).map(|i| i.n).sum::<f32>() * h.speed[SHOW] / h.who.len().max(1) as f32 / n; } for h in &mut sq.homes { h.seen = v; } }
++    if !live() { return; }
++    for x in &mut sq.shelf { x.2 *= 0.93; } sq.shelf.retain(|x| x.2 >= 0.3);
++    for x in &mut sq.board { x.2 *= 0.35; } sq.board.retain(|x| x.2 > 0.3);
++    for x in &mut sq.talk { x.1 *= 0.75; x.2 *= 0.75; } sq.talk.retain(|x| x.2 > 0.05);
++    let ids: Vec<Id> = sq.homes.iter().map(|h| h.id).collect();
++    sq.till.retain(|x| ids.contains(&x.0)); if !far() { sq.shelf.retain(|x| ids.contains(&x.0)); }
++}
++/// Food others brought for what they took.
++pub fn collect(s: &Shared, sq: &mut Square, h: &mut Home) {
++    if !live() { return; }
++    h.made_h *= 0.75; h.sold_h *= 0.75; h.lately_for *= 0.75;
++    let mut i = 0; while i < sq.till.len() { if sq.till[i].0 == h.id { let v = sq.till.swap_remove(i).1; let k = crate::together::put_food(h, s.now, &v); h.sold_h += k / h.margin.max(200.0); h.social.earned += 0.25 * k; } else { i += 1; } }
++}
++pub fn owed(h: &Home) -> f32 { h.debt.iter().map(|x| x.1).sum() }
++pub fn pay(sq: &mut Square, h: &mut Home, need: f32) {
++    if h.debt.is_empty() { return; }
++    let can = (h.store() - 0.9 * need).max(0.0); let all = owed(h); let part = (can / all.max(1.0)).min(1.0);
++    for (by, k) in std::mem::take(&mut h.debt) { let v = crate::together::take_food(h, k * part); if !v.is_empty() { sq.till.push((by, v)); } let rest = k * (1.0 - part) * 0.95; if rest > 500.0 { h.debt.push((by, rest)); } }
++}
++/// Before it looks for food: a home that lives from making makes what is asked for here.
++pub fn work(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, l: &mut Luck) {
++    if !live() { return; }
++    let id = h.id;
++    let mut list: Vec<(f32, DesignId, f32, f32, f32)> = vec![];
++    if h.maker || l.chance(0.05) {
++        let known: Vec<DesignId> = h.know.iter().filter(|k| matches!(k.way, Way::Make(_)) && k.gives != NONE).map(|k| k.gives).collect();
++        let raws: Vec<DesignId> = if far() { sq.place.raws.iter().filter(|r| !matches!(r.1, Raw::Game(_))).map(|r| r.0).filter(|d| sq.far.iter().any(|x| x.0 == *d)).collect() } else { vec![] };
++        for d in known.into_iter().chain(raws) {
++            let mut b = sq.board.iter().find(|x| x.0 == d).copied().unwrap_or((d, 0.0, 0.0)); if let Some(f) = sq.far.iter().find(|x| x.0 == d) { b = (d, if b.2 > 0.3 { b.1.max(f.1) } else { f.1 }, b.2 + f.2); } let t = sq.talk.iter().find(|x| x.0 == d).copied().unwrap_or((d, 0.0, 0.0));
++            if b.2 + t.2 < 0.4 { continue; }
++            // What it lays out it has to make itself, not buy and lay out again.
++            SELF.with(|x| x.set(d)); let c = cost(s, sq, h, d, 6, None); SELF.with(|x| x.set(NONE)); if c >= NEVER || c <= 0.0 { continue; }
++            let paid = if t.2 > 0.05 { t.1 / t.2 } else { 0.0 };
++            let price = (c * h.mk.max(1.05)).min(if b.2 > 0.3 { (0.9 * b.1).max(paid) } else { paid * 1.05 });
++            if price < c * 1.02 { continue; }
++            let lie: f32 = sq.shelf.iter().filter(|x| x.1 == d).map(|x| x.2).sum();
++            let n = (b.2 + 0.4 * t.2).ceil() - lie; if n < 0.5 { continue; }
++            list.push((price / c, d, c, price, n));
++        }
++        list.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap().then(a.1.cmp(&b.1)));
++    }
++    if !h.maker {
++        let gain: f32 = list.iter().map(|x| (x.3 - x.2) * x.4).sum(); let hours: f32 = list.iter().map(|x| x.2 * x.4).sum();
++        if hours > 15.0 && gain > 3.0 { h.maker = true; h.mk = 1.3; h.bad = 0; h.made_h = 0.0; h.sold_h = 0.0; } else { return; }
++    }
++    let mut budget = 0.65 * *left; let mut best = 0.0;
++    for (_, d, c, price, n) in list {
++        let n = n.min((budget / c).floor()).min(30.0); if n < 1.0 { continue; }
++        let mut take = vec![]; SELF.with(|x| x.set(d)); cost(s, sq, h, d, 6, Some(&mut take)); SELF.with(|x| x.set(NONE)); let n = enough_for(sq, h, &take, n); if n < 1.0 { continue; }
++        use_up(sq, h, &take, n); let own = (c * n - h.refund).max(0.0); h.refund = 0.0;
++        *left -= own; h.used += own; budget -= c * n; h.made_h += c * n; h.lately_for += own; note_work(s, h, d, n);
++        if c * n > best { best = c * n; h.main = d; }
++        sq.shelf.push((id, d, n, price));
++    }
++    if s.q == 0 { if h.sold_h < 0.75 * h.made_h || h.made_h < 5.0 { h.bad += 1; h.mk = (h.mk * 0.93).max(1.08); } else { h.bad = 0; h.mk = (h.mk * 1.03).min(3.0); } if h.bad > 3 { h.maker = false; } }
++}
++
++pub static FAR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++pub fn far() -> bool { FAR.load(std::sync::atomic::Ordering::Relaxed) }
++pub fn carry(kg: f32) -> f32 { 1.0 + 0.24 * kg }
++/// What is asked for next door is known here; what lies unsold here is carried there, if it is worth the walk.
++pub fn peddle(w: &mut crate::world::World) {
++    if !live() || !far() { return; }
++    let n = w.sq.len(); let s = &w.s;
++    let near: Vec<Vec<usize>> = (0..n).map(|i| if w.sq[i].homes.is_empty() { vec![] } else { s.land.near(i).filter(|&j| !w.sq[j].homes.is_empty()).collect() }).collect();
++    let kg = |d: DesignId| if s.nature.t.is_bulk(d) { 1.0 } else { s.nature.t.get(d).can.kg };
++    // Goods first
++    for i in 0..n { let mut k = 0; while k < w.sq[i].shelf.len() { let (by, d, m, price) = w.sq[i].shelf[k]; let c = price + carry(kg(d));
++        let here = w.sq[i].board.iter().find(|x| x.0 == d).map_or(0.0, |x| x.2);
++        if m - here >= 1.0 { if let Some(&j) = near[i].iter().filter(|&&j| w.sq[j].board.iter().any(|x| x.0 == d && x.1 > c * 1.02 && x.2 >= 0.4) && !w.sq[j].shelf.iter().any(|x| x.1 == d && x.2 >= 1.0)).max_by_key(|&&j| (w.sq[j].board.iter().find(|x| x.0 == d).unwrap().1 * 10.0) as i64) {
++            let go = (w.sq[j].board.iter().find(|x| x.0 == d).unwrap().2.ceil()).min(m - here).floor().max(1.0); w.sq[i].shelf[k].2 -= go; w.sq[j].shelf.push((by, d, go, c)); } }
++        k += 1; } }
++    let mut news: Vec<Vec<(DesignId, f32, f32)>> = vec![vec![]; n];
++    for i in 0..n { for &(d, v, m) in &w.sq[i].board { let v = v * 0.95 - carry(kg(d)); if v < 3.0 || m < 0.4 { continue; } for &j in &near[i] { let k = (m / near[i].len() as f32).max(0.5); match news[j].iter_mut().find(|x| x.0 == d) { Some(x) => { x.1 = x.1.max(v); x.2 += k; } None => if news[j].len() < 300 { news[j].push((d, v, k)); } } } } }
++    for (q, v) in w.sq.iter_mut().zip(news) { q.far = v; }
++    // Food for those who live elsewhere finds its way
++    let home: std::collections::HashMap<Id, usize> = w.sq.iter().enumerate().flat_map(|(i, q)| q.homes.iter().map(move |h| (h.id, i))).collect();
++    for i in 0..n { let v = std::mem::take(&mut w.sq[i].till); for x in v { if let Some(&j) = home.get(&x.0) { w.sq[j].till.push(x); } } }
++}
+diff -ruN a/people/src/world.rs b/people/src/world.rs
+--- a/people/src/world.rs	2026-12-26 12:31:19.000000000 +0000
++++ b/people/src/world.rs	2026-12-26 12:47:24.975941011 +0000
+@@ -180,6 +180,8 @@
+     pub leaving: Vec<(Id, u32)>,
+     /// food that lies in the common heaps of groups here
+     pub heaps: Vec<(Gid, together::Pile)>,
++    /// TRIAL: things makers lay out (by, what, how many, hours asked); food for makers; what people here would like (hours it is worth, how many); what was sold (hours paid, how many)
++    pub shelf: Vec<(Id, DesignId, f32, f32)>, pub till: Vec<(Id, Vec<(usize, f32)>)>, pub board: Vec<(DesignId, f32, f32)>, pub talk: Vec<(DesignId, f32, f32)>, pub far: Vec<(DesignId, f32, f32)>,
+     pub news: Vec<News>,
+     pub log: Log,
+ }
+@@ -311,6 +313,7 @@
+             for t in std::mem::take(&mut self.sq[i].asked) { self.s.nature.plain(&t); }
+         }
+         if self.s.opts.social { self.meet(); self.cross(); self.news(); }
++        crate::trial::peddle(self);
+         let mut tt = std::time::Instant::now();
+         self.pair();
+         live::tick(10, &mut tt);
+@@ -623,6 +626,7 @@
+     if sq.homes.is_empty() { return (0.0, 1.0, None); }
+     if s.now - sq.place.made > 40 { sq.place = place(s, sq, i); }
+     let mut l = Luck::new(s.luck, s.now as u32, i as u64, 8);
++    crate::trial::place(sq);
+     let crowd = s.people[i].0;
+     // Nobody is always first.
+     let n = sq.homes.len();
+diff -ruN a/run/src/main.rs b/run/src/main.rs
+--- a/run/src/main.rs	2026-12-26 12:31:19.000000000 +0000
++++ b/run/src/main.rs	2026-12-26 12:47:24.976112147 +0000
+@@ -58,11 +58,35 @@
+         _ => { println!("{HELP}"); return; }
+     }
+     let opts = Opts { tries: arg("tries", 2.0) as f32, mixed_up: arg("mixed", 0.0) as u64, words: arg("words", 1.0) > 0.0, ideas: arg("ideas", 1.0) > 0.0, lands: arg("lands", 1.0) as u8, ..Opts::default() };
++    nature::senses::OPEN.store(arg("W", 0.0) > 0.0, std::sync::atomic::Ordering::Relaxed); people::trial::LIVE.store(arg("L", 0.0) > 0.0, std::sync::atomic::Ordering::Relaxed); people::trial::FAR.store(arg("far", 0.0) > 0.0, std::sync::atomic::Ordering::Relaxed); people::trial::LOVE.store(arg("love", 40.0) as u32, std::sync::atomic::Ordering::Relaxed);
+     let mut w = if let Some(f) = text("--load") { let mut w = World::load(&f).unwrap(); w.s.opts = opts; w } else { World::new(arg("seed", 1.0) as u64, arg("size", 48.0) as usize, arg("bands", 20.0) as usize, opts) };
+     let every = arg("every", 50.0) as i32;
+     let t = Instant::now();
+     for y in 0..arg("years", 200.0) as i32 {
+-        if y % every == 0 { look(&w, y, t.elapsed().as_secs_f32()); w.log = Default::default(); }
++        if y % every == 0 { look(&w, y, t.elapsed().as_secs_f32()); w.log = Default::default();
++            let v: Vec<f64> = people::live::HOURS_FOR.iter().map(|x| x.swap(0, std::sync::atomic::Ordering::Relaxed) as f64 / 1000.0).collect();
++            if v[0] > 0.0 { println!("   HOURS share: field+herd {:.3} food {:.3} wood {:.3} own things {:.4} for others {:.4} tries+marks {:.3} left {:.3}", v[1]/v[0], v[2]/v[0], v[3]/v[0], v[4]/v[0], v[5]/v[0], v[6]/v[0], v[7]/v[0]); }
++            let n = w.homes().count().max(1) as f32; let sqs = w.sq.iter().filter(|s| !s.homes.is_empty()).count().max(1) as f32; let hands: f32 = w.homes().map(|h| h.hands(w.s.now)).sum::<f32>() / n; println!("   hands per home {hands:.2}; hours of all making per home and year {:.0}, per hand {:.0}, per lived-in square {:.0}", (v[4] + v[5]) as f32 / v[0].max(1.0) as f32 * hands * 270.0 * 12.0, (v[4] + v[5]) as f32 / v[0].max(1.0) as f32 * 270.0 * 12.0, (v[4] + v[5]) as f32 / v[0].max(1.0) as f32 * hands * 270.0 * 12.0 * n / sqs);
++            let sat = |u: usize, k: f32| w.homes().filter(|h| h.speed[u] / nature::senses::without(u) > k).count() as f32 / n;
++            { let mk: Vec<_> = w.homes().filter(|h| h.maker).collect(); let liv = w.homes().filter(|h| h.lately_for > 0.5 * 4.0 * h.used.max(1.0)).count(); let eat = w.homes().filter(|h| h.social.earned > 0.5 * h.mouths(w.s.now).max(0.3) * 198_000.0).count(); let tr: std::collections::HashSet<_> = mk.iter().filter(|h| h.lately_for > 60.0).map(|h| h.main).collect();
++              let inputs = tr.iter().filter(|d| !w.homes().any(|h| h.best.contains(d))).count();
++              let kinds: std::collections::HashSet<_> = w.homes().flat_map(|h| h.items.iter().map(|i| w.s.nature.t.look(i.d))).collect();
++              let mut cnt: std::collections::HashMap<_, u32> = Default::default(); for h in w.homes() { for i in &h.items { *cnt.entry(w.s.nature.t.look(i.d)).or_default() += 1; } } let _ = kinds;
++              let metal = w.homes().filter(|h| h.items.iter().any(|i| born::metal(&w.s.nature, i.d))).count();
++              let shiny = w.homes().filter(|h| h.speed[nature::senses::SHOW] > 0.3).count();
++              println!("   makers {:.1}% of homes; half their food from others for things {:.1}%; trades {} (of these inputs {}); kinds had by 5+ homes {}; homes with metal {}, with something shiny {}", 100.0 * mk.len() as f32 / n, 100.0 * eat as f32 / n, tr.len(), inputs, cnt.values().filter(|c| **c >= 5).count(), metal, shiny); let _ = liv; }
++            { let (mut all, mut can, mut pays, mut nobody, mut dear) = (0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32); let mut top: std::collections::HashMap<String, (f32, f32)> = Default::default();
++              for q in w.sq.iter().filter(|q| !q.homes.is_empty()) { for &(d, worth, n) in &q.board { let v = worth * n; all += v; let mut best = f32::MAX; let mut kn = false; for h in q.homes.iter() { if h.know.iter().any(|k| k.gives == d) { kn = true; best = best.min(people::craft::cost(&w.s, q, h, d, 6, None)); } }
++                 if !kn { nobody += v; let e = top.entry(w.s.nature.t.name(&w.s.nature.m, d)).or_default(); e.0 += v; e.1 += n; } else if best < worth * 0.95 { pays += v; can += v; } else { dear += v; can += v; } } }
++              let homes = n; let made: f32 = w.homes().map(|h| h.made_h).sum(); let sold: f32 = w.homes().map(|h| h.sold_h).sum(); let debt: f32 = w.homes().map(|h| people::trial::owed(h) / h.margin.max(200.0)).sum(); let _ = can;
++              if all > 0.0 { println!("   asked for: {:.0} h a home; nobody here knows how {:.0}%, too dear {:.0}%, could be done {:.0}% | made for shelf {:.1} h, sold {:.1} h, owed {:.1} h a home", all / homes, 100.0 * nobody / all, 100.0 * dear / all, 100.0 * pays / all, made / homes, sold / homes, debt / homes);
++                let mut t: Vec<_> = top.into_iter().collect(); t.sort_by(|a, b| b.1 .0.partial_cmp(&a.1 .0).unwrap()); if arg("asks", 0.0) > 0.0 { for (n, v) in t.iter().take(8) { println!("      nobody knows: {n}: worth {:.0} h x {:.1}", v.0 / v.1.max(0.01), v.1); } } }
++              let mut c: std::collections::HashMap<String, u32> = Default::default(); if arg("asks", 0.0) > 0.0 { for h in w.homes() { for i in &h.items { let nm = w.s.nature.t.name(&w.s.nature.m, i.d); if nm.contains("copper") || nm.contains("gold") || nm.contains("bronze") || nm.contains("iron") { *c.entry(nm).or_default() += 1; } } } let mut c: Vec<_> = c.into_iter().collect(); c.sort_by_key(|x| std::cmp::Reverse(x.1)); println!("      metal-ish: {:?}", &c[..c.len().min(8)]); } }
++            { let steps = w.homes().map(|h| (0..nature::senses::SHOW).map(|u| (h.speed[u] / nature::senses::without(u)).max(1.0).ln()).sum::<f32>()).sum::<f32>() / n; let worked = (v[0] - v[7]).max(1.0); let half = w.homes().filter(|h| h.social.earned > 0.5 * h.mouths(w.s.now).max(0.3) * 198_000.0).count() as f32 / n; let quarter = w.homes().filter(|h| h.social.earned > 0.25 * h.mouths(w.s.now).max(0.3) * 198_000.0).count() as f32 / n;
++              let m = w.homes().filter(|h| h.items.iter().any(|i| born::metal(&w.s.nature, i.d))).count(); let mut cnt: std::collections::HashMap<_, u32> = Default::default(); for h in w.homes() { for i in &h.items { *cnt.entry(w.s.nature.t.look(i.d)).or_default() += 1; } } let tr: std::collections::HashSet<_> = w.homes().filter(|h| h.maker && h.lately_for > 60.0).map(|h| h.main).collect();
++              println!("ROW seed {} W{} L{} far{} year {y} people {} homes {} persq {:.1} own% {:.2} others% {:.2} half {:.3} quarter {:.3} trades {} kinds5 {} kinds2 {} steps {:.2} shiny {:.3} metalhomes {} spare {:.3} kcalh {:.0}", arg("seed", 1.0), arg("W", 0.0), arg("L", 0.0), arg("far", 0.0), w.homes().map(|h| h.who.len()).sum::<usize>(), n, n / sqs, 100.0 * v[4] / worked, 100.0 * v[5] / worked, half, quarter, tr.len(), cnt.values().filter(|c| **c >= 5).count(), cnt.values().filter(|c| **c >= 2).count(), steps, w.homes().filter(|h| h.speed[nature::senses::SHOW] > 0.3).count() as f32 / n, m, v[7] / v[0], w.homes().map(|h| h.margin).sum::<f32>() / n); }
++            println!("   per square: homes mean {:.1} max {}  | homes with pot {:.2} roof {:.2} | wear mean {:.2}", n / w.sq.iter().filter(|s| !s.homes.is_empty()).count().max(1) as f32, w.sq.iter().map(|s| s.homes.len()).max().unwrap_or(0), sat(nature::senses::COOK, 1.0), sat(nature::senses::ROOF, 2.0), w.homes().map(|h| h.worn).sum::<f32>() / n);
++        }
+         for q in 0..4 {
+             w.season();
+             if y < arg("debug", 0.0) as i32 {
