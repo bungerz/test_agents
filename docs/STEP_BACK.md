@@ -63,3 +63,20 @@ I had always waited for people to find things, and never asked whether they coul
 What I took as given all along: that the way to better lives leads through metal. Both large gains came from things that help with *every* material.
 
 **The sign I missed:** metals never came to stay in five rounds, and I looked for the reason in how people find things only.
+
+### 26 December 2026: "it needs a bigger computer", for the third time
+
+Twice a life on map 1912 filled all 16 GB near year 550 and was killed; I had written that the world was simply too large. The second time I looked: seven minutes earlier it had used 2.8 GB. People do not multiply like that. A counter in the program showed who asked for the memory: when a group agreed to keep away from somebody, every family noted for every one of these people that they leave the group, again and again, many million times. Saying it once gives the same history to the last digit.
+
+**The sign I missed:** "it needs a bigger computer" stands in my own list of signs. I wrote it all the same, because the first time I had really found millions of remembered attempts, and took that for the whole answer.
+
+### 26 December 2026: nobody wears anything
+
+A report from another AI said that families with coats sew too many. The repair changed nothing, on seven of eight maps not a single digit. Asked why, the world answered: up to year 200 nobody has a coat at all. In round 5 the first one comes in year 510.
+
+- **How much would warmth bring?** If cold did no harm, there would be twice as many people in year 200 (774 to 1,569; t 5.6). So it is worth it.
+- **Guess: a coat is hard to find.** True: of 19,800 single things one can do with a hide one gives a coat, because a hide was a kilo of loose stuff and not a skin.
+- **Guess: they lack hides.** True: a hide only came along when they hunted for food. Nobody could go hunting *because* they were cold.
+- **My own mistake on the way:** skins came off larger than the animal, so hardly any came off. And after three maps I believed in a gain that eight maps did not confirm.
+
+**The sign I missed:** I had looked at averages of tools for days, never at what a person has on.

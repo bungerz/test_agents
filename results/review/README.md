@@ -74,9 +74,9 @@ Another AI read the code of version ddf0e78 and sent the user a report. Every cl
 | What it found | True? | What follows |
 |---|---|---|
 | A machine driven by water or wind never makes work on a thing faster (`Try.place` is always 0) | Yes | Nobody has built such a machine so far, so nothing has changed by it yet. A ceiling for later |
-| A home with good coats counts as naked when it thinks about another kind of coat, and makes a full set of it | Yes | Wasted work. Repaired in the test copy, being measured |
-| Whoever learns from the marks of others how something is made does not count that as useful | Yes, for the marks of others; with their own it counts | May be one reason why marks do not spread. Being measured |
-| People who look for reasons take every tool with a handle for softer than anything | Yes | May be one reason why reasons do harm. Being measured |
+| A home with good coats counts as naked when it thinks about another kind of coat, and makes a full set of it | Yes | Repaired in the test copy. It changes nothing on seven of eight practice maps, because hardly anybody ever wears anything: see `docs/STEP_BACK.md` |
+| Whoever learns from the marks of others how something is made does not count that as useful | Yes, for the marks of others; with their own it counts | Repaired in the test copy. No clear effect on tools or people by year 350 (eight practice maps); whether marks spread more was not measured |
+| People who look for reasons take every tool with a handle for softer than anything | Yes | Repaired in the test copy. No clear effect by year 350 (usual home 28.5 and 29.1, t 0.6) |
 | Whoever crosses the sea loses the boat on landing | Yes | Repaired in the test copy |
 | A steam engine burns nothing | Half: its fuel costs hours of work, but no wood is missing afterwards | No engine so far |
 | Hides and bones come with hunting, fat as a material never does | Yes | To repair |

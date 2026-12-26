@@ -695,6 +695,8 @@ pub struct Table<'a> {
     /// what each home thinks an agreement is worth to it: thought through once a season, not each time
     worth: Vec<Vec<(Gid, Say, f32, f32)>>,
     /// hours put into the works of this place this season, and what these are worth with the tools they have
+    /// who already said that they leave which group: in a large place the same would be said millions of times
+    left: std::collections::HashSet<(Id, Gid), Plain>,
     pub put: [f32; works::WORKS],
     pub works: [f32; works::WORKS],
     /// the same for the second place, and the heaps there, when people of two places meet
@@ -779,7 +781,7 @@ impl<'a> Table<'a> {
         let about = members.iter().map(|m| m.2.map_or(0, |g| g.says.iter().fold(0u16, |b, x| b | 1 << x.say.when as u32))).collect();
         let time = homes.iter().map(|h| h.social.time).collect();
         let strong = homes.iter().map(|h| force(h, s.now)).collect();
-        Table { s, homes, heaps, news, tally, l, members, time, strong, of, bits, looked, eat, of_others, at, about, worth: vec![vec![]; n], put: [0.0; works::WORKS], works: [0.0; works::WORKS], far: Brought::default(), split: usize::MAX, bank: [0.0; 2], robbed: [0.0; 2] }
+        Table { s, homes, heaps, news, tally, l, members, time, strong, of, bits, looked, eat, of_others, at, about, worth: vec![vec![]; n], left: Default::default(), put: [0.0; works::WORKS], works: [0.0; works::WORKS], far: Brought::default(), split: usize::MAX, bank: [0.0; 2], robbed: [0.0; 2] }
     }
     /// People of two squares meet: `n` homes from one, the rest from the other.
     /// `often`: how easily they come to each other.
@@ -854,6 +856,9 @@ impl<'a> Table<'a> {
         for i in 0..n { self.think(i); }
         for i in 0..n { self.look_back(i); }
     }
+
+    /// They have parted from that group. Many may bring it up, but it is said once.
+    fn part(&mut self, id: Id, g: Gid) { if self.left.insert((id, g)) { self.news.push(News::Leave(id, g)); } }
 
     /// Something happens. Whoever agreed on what to do about it does it, or does not. Those who are about remember it.
     pub fn happens(&mut self, e: Now) {
@@ -1044,7 +1049,7 @@ impl<'a> Table<'a> {
                         if t == i { continue; }
                         let id = self.homes[t].id;
                         self.homes[i].social.shun(id, now + 4);
-                        if did < 2.0 { for a in self.homes[t].social.of.clone() { if a == g || self.s.groups.get(&a).map_or(false, |x| x.of.contains(&g)) { self.news.push(News::Leave(id, a)); } } }
+                        if did < 2.0 { for a in self.homes[t].social.of.clone() { if a == g || self.s.groups.get(&a).map_or(false, |x| x.of.contains(&g)) { self.part(id, a); } } }
                     },
                 }
                 self.tally.kept += 1;
@@ -1795,6 +1800,16 @@ mod tests {
         assert!(t.homes[0].items.is_empty() && t.homes[1].items[0].n == 2.0 && (t.homes[1].items[0].left - 0.3).abs() < 1e-5);
         t.hand_over(1, 2, d);
         assert!((t.homes[2].items[0].left - 0.3).abs() < 1e-5);
+    }
+    /// In a large place many bring up that somebody has left. Said millions of times, it once filled the whole computer.
+    #[test]
+    fn who_leaves_says_so_once() {
+        let w = crate::world::World::new(7, 8, 1, Default::default());
+        let mut homes: Vec<Home> = w.homes().take(2).cloned().collect();
+        let (mut heaps, mut news, mut tally) = (vec![], vec![], Tally::default());
+        let mut t = Table::new(&w.s, &mut homes, &mut heaps, &mut news, &mut tally, Luck::new(1, 1, 1, 1));
+        for _ in 0..1000 { t.part(1, 5); t.part(1, 6); t.part(2, 5); }
+        assert_eq!(news.len(), 3);
     }
     /// Two squares hear of the same new group. It is founded once, and what was agreed in between stays.
     #[test]
