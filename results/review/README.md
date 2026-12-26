@@ -66,3 +66,23 @@ Practice worlds of 350 years, lived on for 24 years with and without, 12 pairs e
 | Kinds of things in use | 243 | 285 (t 1.5) | 257 (t 0.6) |
 
 Not looked at: old, crowded worlds.
+
+## A second report from outside, 26 December 2026
+
+Another AI read the code of version ddf0e78 and sent the user a report. Every claim about a fault was checked in the code. **All six it calls new are really there**; for two the consequence is smaller than it says.
+
+| What it found | True? | What follows |
+|---|---|---|
+| A machine driven by water or wind never makes work on a thing faster (`Try.place` is always 0) | Yes | Nobody has built such a machine so far, so nothing has changed by it yet. A ceiling for later |
+| A home with good coats counts as naked when it thinks about another kind of coat, and makes a full set of it | Yes | Wasted work. Repaired in the test copy, being measured |
+| Whoever learns from the marks of others how something is made does not count that as useful | Yes, for the marks of others; with their own it counts | May be one reason why marks do not spread. Being measured |
+| People who look for reasons take every tool with a handle for softer than anything | Yes | May be one reason why reasons do harm. Being measured |
+| Whoever crosses the sea loses the boat on landing | Yes | Repaired in the test copy |
+| A steam engine burns nothing | Half: its fuel costs hours of work, but no wood is missing afterwards | No engine so far |
+| Hides and bones come with hunting, fat as a material never does | Yes | To repair |
+| Raw matter cannot be swapped | Yes; found here the same day (`results/born`) | Fetching is being tested, swapping not yet |
+| Mortar never sets, dangerous animals are not dangerous, wool, wax, dung and shell cannot be had anywhere | Yes | Gaps in nature, on the list |
+| Tanning goes by the names "bark" and "hide", not by what they are made of | Yes | Against my own rule for nature. To repair |
+| The test for forbidden words proves little | Yes: it finds words, not ideas. What people are given stands in `docs/GIVEN.md` | |
+
+Not taken over: that the first world should go (it stays, documented, as the user wished). Its remark that words, large groups and marks have not passed their tests is right and stands in the diary too.

@@ -132,3 +132,17 @@ Of the homes that know copper but do not use it, about half lack a step. Mostly 
 - **Expected:** metal is in use in year 320 on at least 4 of the 7 maps where homes were shown copper.
 - Eight practice maps from the beginning: the usual home not worse than with fetching alone.
 - After this no more parts are added. What looks good goes to fresh maps (from 1921 on) as one whole, against the world as it is, with a rule written down first.
+
+### Result: ordinary life climbs as never before; copper holds on one map
+
+Only four maps had places where homes could be shown copper (162, 163, 164, 166; what people do up to year 220 is another history each time). In use in year 320 on **one** of them: map 164, 118 homes use it and 361 know how, and both still grow. On 162 and 163 it was forgotten within 40 to 60 years, on 166 some still know how. **The expectation (4 of 7) was wrong.**
+
+Eight practice maps from the beginning, year 350:
+
+| | People | Usual home | Best of each place | kcal an hour | Kinds |
+|---|---|---|---|---|---|
+| As it is | 3,635 | 18.7 | 26.9 | 1,306 | 243 |
+| Three repairs and fetching | 3,356 | 23.9 | 31.8 | 1,648 | 271 |
+| **The same and asking for what one lacks** | 3,538 (t -0.1) | **28.4 (t 8.7)** | **37.0 (t 6.2)** | **1,671 (t 4.5)** | 296 (t 1.3) |
+
+t: against the world as it is. Against fetching alone, asking adds 4.5 to the usual home (t 3.2). These are practice maps, looked at many times: **they decide nothing.** There are no more people, only better equipped ones.
