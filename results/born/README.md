@@ -59,7 +59,7 @@ Eight practice maps from the beginning (161 to 168), year 350, against the world
 
 ## The test of the third repair, written down before it was looked at
 
-26 December 2026, 08:45 UTC. The same four smith worlds and the same eight practice maps, with the third repair alone and with all three.
+26 December 2026, 08:26 UTC. The same four smith worlds and the same eight practice maps, with the third repair alone and with all three.
 
 - **Expected:** with all three, copper is still in use in year 320 on at least two of the four maps.
 - If not, something else is in the way, most likely that heads are full (160 of 160 things), and I say so.
@@ -94,7 +94,7 @@ Three repairs of the same kind in a row are a sign to step back (`CLAUDE.md`), s
 
 ## Next test, written down before it was looked at: ore that can be fetched
 
-26 December 2026, 09:20 UTC. In nature legs and backs are missing: people can use only what lies in their own 10 x 10 km. In the test copy they can fetch stone, clay and ore from up to 35 km away, over land: there and back at 4 km an hour, 8 kg in bare hands, more in a basket. They fetch only what they know a use for. Ore lies only where nature put it. With all three repairs. (What is taken far away is not yet missing there; that has to be added before it could go in.)
+26 December 2026, 08:52 UTC. In nature legs and backs are missing: people can use only what lies in their own 10 x 10 km. In the test copy they can fetch stone, clay and ore from up to 35 km away, over land: there and back at 4 km an hour, 8 kg in bare hands, more in a basket. They fetch only what they know a use for. Ore lies only where nature put it. With all three repairs. (What is taken far away is not yet missing there; that has to be added before it could go in.)
 
 - Places where copper is possible: 0 of 32 without it, 29 of 45 with it (maps 162, 163, 165 and 166, year 220).
 - **Expected:** copper is in use in year 320 on at least half of the maps where homes were shown it.
