@@ -80,7 +80,7 @@ So "work for food" alone would bring hardly any deals: the ones who could pay ha
 
 ## What is missing, then
 
-Whoever has more than enough can do nothing with it in this world: not with food, not with time. Sixteen or so hours a week per grown person lie idle and half the food rots, because once people are fed, nothing more is worth an effort. Pretty things (step 1) moved this a little and then wore off.
+Whoever has more than enough can do nothing with it in this world: not with food, not with time. About 23 hours a week for each pair of working hands lie idle (763 a year for each person, children counted) and nearly as much food rots as is eaten, because once people are fed, nothing more is worth an effort. Pretty things (step 1) moved this a little and then wore off.
 
 What does whoever has plenty want from others, in all peoples we know of? To count for something with them. This has no end, because it is measured against the others. And it is the one thing the poorest can give: their regard, their company, their help. With it, giving food away brings something, and so do rare things to wear, large works that carry one's name, and people who follow.
 
