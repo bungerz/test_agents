@@ -65,11 +65,17 @@ pub struct Opts {
     pub blame: bool,
     /// how many lands with a nature of their own, with sea between them
     pub lands: u8,
+    /// things please the eye while they are new and rare
+    pub please: bool,
+    /// a fire costs a whole fire, a tool has to be there, practice goes on for years
+    pub whole: bool,
+    /// they ask more than one for a thing, and remember what they can get instead of making it
+    pub seek: bool,
     pub cut: Cut,
 }
 impl Default for Opts {
     fn default() -> Self {
-        Opts { ideas: true, words: true, tries: 2.0, thoughts: 12, wonder: 0.0, marks: true, notice: 0.05, awake: false, social: true, mixed_up: 0, says: true, obey: false, blame: true, lands: 1, cut: Cut::default() }
+        Opts { ideas: true, words: true, tries: 2.0, thoughts: 12, wonder: 0.0, marks: true, notice: 0.05, awake: false, social: true, mixed_up: 0, says: true, obey: false, blame: true, lands: 1, please: false, whole: false, seek: false, cut: Cut::default() }
     }
 }
 
@@ -143,13 +149,16 @@ pub struct Log {
     /// trips over the water, and how many drowned
     pub crossed: u32,
     pub drowned: u32,
+    /// hours spent on making things for themselves, and for others
+    pub own: f32,
+    pub others: f32,
     pub deals: Tally,
 }
 
 impl Log {
     pub fn add(&mut self, o: &Log) {
         self.born += o.born; self.died += o.died; self.food_hours += o.food_hours; self.kcal += o.kcal; self.field += o.field; self.fed += o.fed; self.moved += o.moved;
-        self.lives += o.lives; self.used += o.used; self.tried += o.tried; self.worked += o.worked; self.better += o.better; self.marked += o.marked; self.read += o.read; self.crossed += o.crossed; self.drowned += o.drowned; self.deals.add(&o.deals);
+        self.lives += o.lives; self.used += o.used; self.tried += o.tried; self.worked += o.worked; self.better += o.better; self.marked += o.marked; self.read += o.read; self.crossed += o.crossed; self.drowned += o.drowned; self.own += o.own; self.others += o.others; self.deals.add(&o.deals);
     }
 }
 
@@ -621,7 +630,8 @@ fn square(s: &Shared, sq: &mut Square, i: usize) -> (f32, f32, Option<Home>) {
     works::stand(s, sq, i);
     ground::grow(s, sq, i);
     if sq.homes.is_empty() { return (0.0, 1.0, None); }
-    if s.now - sq.place.made > 40 { sq.place = place(s, sq, i); }
+    if s.now - sq.place.made > 40 { let c = std::mem::take(&mut sq.place.common); sq.place = place(s, sq, i); sq.place.common = c; }
+    if s.opts.please && s.now % 4 == 0 { sq.place.common = crate::craft::common(s, &sq.homes); }
     let mut l = Luck::new(s.luck, s.now as u32, i as u64, 8);
     let crowd = s.people[i].0;
     // Nobody is always first.

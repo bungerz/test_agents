@@ -32,6 +32,8 @@ pub struct Place {
     pub rain: f32,
     pub water: bool,
     pub made: i32,
+    /// looks of things that homes here have, and which share of the homes has them
+    pub common: Vec<(DesignId, f32)>,
 }
 pub const GAME: [&str; 5] = ["hide", "bone", "sinew", "horn", "fat"];
 pub const NEVER: f32 = 1e9;
@@ -68,7 +70,7 @@ pub fn place(s: &Shared, sq: &Square, i: usize) -> Place {
     let (water, wind) = land.flows(i);
     let power = Power { water, wind, beasts: 0.0, fire: 0.05 };
     let cold = std::array::from_fn(|q| (0..3).map(|m| ((19.0 - land.warmth(i, q * 3 + m)) / 11.0).clamp(0.0, 4.0)).sum::<f32>() / 3.0);
-    Place { raws, power, code: power.code(), cold, rain: q.rain, water: q.river > 0.4 || q.coast, made: s.now }
+    Place { raws, power, code: power.code(), cold, rain: q.rain, water: q.river > 0.4 || q.coast, made: s.now, common: vec![] }
 }
 
 /// What this thing gives in this use, here.
@@ -106,6 +108,12 @@ pub fn refresh(s: &Shared, p: &Place, h: &mut Home) {
     w.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
     h.worn = 0.0;
     for (y, c) in w { let c = c.min(lack); h.worn += y * c / h.who.len().max(1) as f32; lack -= c; }
+    if s.opts.please && s.opts.cut.uses >> PLEASE & 1 == 0 {
+        // All that is pleasant to look at, taken together.
+        let mut sum = 0.0;
+        for it in &h.items { sum += charm(s, p, h, it.d); }
+        h.speed[PLEASE] = sum;
+    }
     // Food as it is, or in the best way they know. An hour is worth about what an hour of looking for food brings.
     let v = h.margin.max(300.0) * 0.7;
     for f in 0..s.foods.len() {
@@ -173,11 +181,15 @@ pub fn raw_hours(s: &Shared, sq: &Square, h: &Home, r: &Raw) -> f32 {
 
 /// Hours it takes them here to come by one of these (1 kg if it is loose matter), everything counted, if they know how.
 pub fn cost(s: &Shared, sq: &Square, h: &Home, d: DesignId, deep: u8, take: Option<&mut Vec<(DesignId, f32)>>) -> f32 {
-    cost2(s, sq, h, d, deep, take, &mut vec![])
+    cost2(s, sq, h, d, 1.0, deep, take, &mut vec![])
+}
+/// The same for one of `many` that are made in one go.
+pub fn cost_of_many(s: &Shared, sq: &Square, h: &Home, d: DesignId, many: f32, take: Option<&mut Vec<(DesignId, f32)>>) -> f32 {
+    cost2(s, sq, h, d, many.max(1.0), 6, take, &mut vec![])
 }
 /// `seen`: what was worked out already, so that a tool that goes into ten things is not thought through ten times.
 pub type Seen = Vec<(DesignId, f32)>;
-pub fn cost2(s: &Shared, sq: &Square, h: &Home, d: DesignId, deep: u8, mut take: Option<&mut Vec<(DesignId, f32)>>, seen: &mut Seen) -> f32 {
+pub fn cost2(s: &Shared, sq: &Square, h: &Home, d: DesignId, many: f32, deep: u8, mut take: Option<&mut Vec<(DesignId, f32)>>, seen: &mut Seen) -> f32 {
     if take.is_none() {
         if let Some(x) = seen.iter().find(|x| x.0 == d) { return x.1; }
     }
@@ -194,7 +206,8 @@ pub fn cost2(s: &Shared, sq: &Square, h: &Home, d: DesignId, deep: u8, mut take:
         let mut mine = vec![];
         // Nobody makes a thing out of itself.
         if take.is_none() { seen.push((d, NEVER)); }
-        let c = try_cost2(s, sq, h, &t, s.nature.outcome(o), deep - 1, take.is_some().then_some(&mut mine), seen);
+        let gives: f32 = s.nature.outcome(o).made.iter().filter(|m| m.0 == d).map(|m| m.1).sum();
+        let c = try_cost2(s, sq, h, &t, s.nature.outcome(o), many / gives.max(0.01), deep - 1, take.is_some().then_some(&mut mine), seen);
         if take.is_none() { if let Some(i) = seen.iter().rposition(|x| x.0 == d) { seen.swap_remove(i); } }
         let out: f32 = s.nature.outcome(o).made.iter().filter(|m| m.0 == d).map(|m| m.1).sum();
         if out > 0.0 && c / out < best {
@@ -209,28 +222,45 @@ pub fn cost2(s: &Shared, sq: &Square, h: &Home, d: DesignId, deep: u8, mut take:
     best
 }
 pub fn try_cost(s: &Shared, sq: &Square, h: &Home, t: &Try, o: &Outcome, deep: u8, take: Option<&mut Vec<(DesignId, f32)>>) -> f32 {
-    try_cost2(s, sq, h, t, o, deep, take, &mut vec![])
+    try_cost2(s, sq, h, t, o, 1.0, deep, take, &mut vec![])
 }
-fn try_cost2(s: &Shared, sq: &Square, h: &Home, t: &Try, o: &Outcome, deep: u8, mut take: Option<&mut Vec<(DesignId, f32)>>, seen: &mut Seen) -> f32 {
-    let mut hours = o.hours / skill(h, t.act);
+/// `many`: how often it is done in one go.
+fn try_cost2(s: &Shared, sq: &Square, h: &Home, t: &Try, o: &Outcome, many: f32, deep: u8, mut take: Option<&mut Vec<(DesignId, f32)>>, seen: &mut Seen) -> f32 {
+    let whole = s.opts.whole;
+    let mut hours = o.hours / skill(s, h, t.act);
+    // A fire has to be looked after, however little is in it, and an oven has to get hot even if it is nearly empty.
+    let mut fire = 1.0;
+    if whole && t.act == Act::Heat && o.batch > 1.0 {
+        let fires = (many / o.batch).ceil().max(1.0) * o.batch / many.max(0.01);
+        hours = (0.05 + (o.hours - 0.05).max(0.0) * fires) / skill(s, h, t.act);
+        if t.with != NONE { fire = 0.6 + 0.4 * fires; }
+    }
     let mut one = |d: DesignId, n: f32, take: &mut Option<&mut Vec<(DesignId, f32)>>| {
         let mut v = vec![];
-        let c = cost2(s, sq, h, d, deep, take.is_some().then_some(&mut v), seen);
+        let c = cost2(s, sq, h, d, (n * many).max(0.01), deep, take.is_some().then_some(&mut v), seen);
         if let Some(x) = take.as_mut() { x.extend(v.iter().map(|y| (y.0, y.1 * n))); }
         c * n
     };
     for &(d, n) in &o.uses {
-        hours += one(d, n, &mut take);
+        hours += one(d, if d == t.fuel { n * fire } else { n }, &mut take);
         if hours >= NEVER { return NEVER; }
     }
     for &(d, w) in &o.wears {
         if d == NONE { continue; }
+        if whole && !h.has(d) {
+            // The tool has to be there, all of it. It stays with them.
+            let n = (w / s.nature.t.get(d).can.life.max(1.0)).max(1.0 / many.max(0.01));
+            hours += one(d, n, &mut take);
+            if hours >= NEVER { return NEVER; }
+            if let Some(x) = take.as_mut() { x.push((d, -n)); }
+            continue;
+        }
         // They have to have the tool. What is worn off has to be made again.
         let worn = (w / s.nature.t.get(d).can.life.max(1.0)).min(1.0);
         hours += if h.has(d) { if worn > 0.02 { (one(d, worn, &mut None)).min(worn * 20.0) } else { 0.0 } } else { one(d, worn.max(0.2), &mut None) };
         if hours >= NEVER { return NEVER; }
     }
-    if t.act == Act::Heat && t.with != NONE && !h.has(t.with) {
+    if !whole && t.act == Act::Heat && t.with != NONE && !h.has(t.with) {
         hours += one(t.with, 0.1, &mut None);
     }
     hours
@@ -253,8 +283,12 @@ fn remember_cost(h: &mut Home, d: DesignId, c: f32) {
 pub fn practised(hours: f32) -> f32 {
     1.0 + 1.0 * (1.0 - (-hours / 1500.0).exp())
 }
-fn skill(h: &Home, a: Act) -> f32 {
-    practised(h.skill[work_of(a)])
+/// Practice never quite ends: ten times as much of it makes hands twice as fast, as was measured for many kinds of handwork (an exponent of about 0.3).
+/// A home that makes a little of everything has about as much as before (some 1,000 hours: 1.6 times), whoever begins is slow.
+pub fn mastery(hours: f32) -> f32 { 0.4 * (1.0 + hours / 10.0).powf(0.3) }
+fn skill(s: &Shared, h: &Home, a: Act) -> f32 {
+    let x = h.skill[work_of(a)];
+    if s.opts.whole { mastery(x) } else { practised(x) }
 }
 /// Which kind of work an act mostly is.
 fn work_of(a: Act) -> usize {
@@ -266,12 +300,14 @@ fn work_of(a: Act) -> usize {
 /// How many of `n` they can make with the hides, bones and sinews that are left.
 fn enough_for(sq: &Square, h: &Home, take: &[(DesignId, f32)], n: f32) -> f32 {
     let mut need = [0.0f32; GAME.len()];
-    for &(d, kg) in take { if let Some(&(_, Raw::Game(g))) = sq.place.raws.iter().find(|r| r.0 == d) { need[g as usize] += kg; } }
+    for &(d, kg) in take { if kg > 0.0 { if let Some(&(_, Raw::Game(g))) = sq.place.raws.iter().find(|r| r.0 == d) { need[g as usize] += kg; } } }
     need.iter().zip(&h.game).filter(|x| *x.0 > 0.0).map(|(need, have)| (have / need).floor()).fold(n, f32::min)
 }
 /// The raw matter that was used up is gone from the land.
 pub fn use_up(sq: &mut Square, h: &mut Home, take: &[(DesignId, f32)], n: f32) {
     for &(d, kg) in take {
+        // A tool that had to be made for it is theirs now.
+        if kg < 0.0 { if !h.has(d) { h.add_item(d, 1.0); } continue; }
         if let Some(&(_, r)) = sq.place.raws.iter().find(|r| r.0 == d) {
             let kg = kg * n;
             match r {
@@ -291,6 +327,36 @@ pub fn use_up(sq: &mut Square, h: &mut Home, take: &[(DesignId, f32)], n: f32) {
     }
 }
 
+/// What somebody would do in a season for the first pretty thing, in hours: set once so that people spend about as much of their
+/// work on making things as in small societies of today (19%, Bhui and others 2019), and not changed afterwards.
+pub const DULL: f32 = 40.0;
+/// After about so many seasons a pretty thing is just there.
+pub const WEARS_OFF: f32 = 8.0;
+/// How much this thing pleases them now: what shines draws the eye, new things more than old ones, and what others do not have.
+pub fn charm(s: &Shared, p: &Place, h: &Home, d: DesignId) -> f32 {
+    let t = s.nature.t.get(d);
+    let look = s.nature.t.look(d);
+    let new = 1.0 - h.used_to.iter().find(|x| x.0 == look).map_or(0.0, |x| x.1);
+    let rare = 1.0 - p.common.binary_search_by_key(&look, |x| x.0).map_or(0.0, |i| p.common[i].1);
+    yields(&s.nature.m, t.shape, &t.can, &t.speed, PLEASE) * new * rare
+}
+/// What is seen every day is no longer seen. What was gone for years is nearly new again.
+pub fn get_used_to(s: &Shared, h: &mut Home) {
+    let have: Vec<DesignId> = h.items.iter().map(|i| s.nature.t.look(i.d)).collect();
+    for x in &mut h.used_to { if have.contains(&x.0) { x.1 += (1.0 - x.1) / WEARS_OFF; } else { x.1 *= 0.95; } }
+    h.used_to.retain(|x| x.1 > 0.05);
+    for l in have { if !h.used_to.iter().any(|x| x.0 == l) { h.used_to.push((l, 1.0 / WEARS_OFF)); } }
+    h.stale = true;
+}
+/// Which looks how many of the homes here have. One's own does not count: a home alone has nothing in common with anybody.
+pub fn common(s: &Shared, homes: &[Home]) -> Vec<(DesignId, f32)> {
+    let mut v: Vec<DesignId> = vec![];
+    for h in homes { let mut x: Vec<DesignId> = h.items.iter().map(|i| s.nature.t.look(i.d)).collect(); x.sort_unstable(); x.dedup(); v.extend(x); }
+    v.sort_unstable();
+    let n = (homes.len() as f32 - 1.0).max(1.0);
+    v.chunk_by(|a, b| a == b).map(|x| (x[0], ((x.len() as f32 - 1.0) / n).min(1.0))).collect()
+}
+
 /// How much trouble it is, in hours a season, to be without anything for this use. These are troubles of the body.
 /// `y`: how much they would have.
 pub fn trouble(s: &Shared, h: &Home, u: usize, y: f32) -> f32 {
@@ -302,6 +368,8 @@ pub fn trouble(s: &Shared, h: &Home, u: usize, y: f32) -> f32 {
         // What spoils has to be found again.
         KEEP => (h.spoilt / h.margin.max(300.0)).min(200.0) * (1.0 - (y / (150.0 * m)).min(1.0)),
         COOK => m * 6.0 * (1.0 - (y / (2.0 * m)).min(1.0)),
+        // Nothing pleasant about them: each further thing helps a little less, and there is no point at which it is enough.
+        PLEASE => if s.opts.please { m * DULL / (1.0 + y) } else { 0.0 },
         _ => 0.0,
     }
 }
@@ -310,6 +378,12 @@ impl Home {
     pub fn easier(&self, s: &Shared, u: usize, d: DesignId, y: f32) -> f32 { self.easier2(s, u, d, y, &mut None) }
     /// `on`: how many of them there are to clothe and how many clothes they have, once it is worked out.
     pub fn easier2(&self, s: &Shared, u: usize, d: DesignId, y: f32, on: &mut Option<(f32, f32)>) -> f32 {
+        if u == PLEASE {
+            if self.has(d) || !s.opts.please { return 0.0; }
+            // They see it in the other's hands: it is new to them unless they are used to such things.
+            let new = 1.0 - self.used_to.iter().find(|x| x.0 == s.nature.t.look(d)).map_or(0.0, |x| x.1);
+            return 0.5 * (trouble(s, self, u, self.speed[u]) - trouble(s, self, u, self.speed[u] + y * new));
+        }
         let (now, then) = if u == WEAR {
             // It goes to whoever has nothing on, or takes the place of something thinner.
             let (heads, have) = *on.get_or_insert_with(|| {
@@ -342,6 +416,8 @@ pub fn make_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32) {
         h.items.retain_mut(|i| { if i.left <= 0.0 { i.n -= 1.0; i.left = 1.0; } i.n >= 0.5 });
         h.stale = true;
     }
+    // Who waited for a season in vain counts on it less.
+    for g in &mut h.social.gets { if g.waits > 0 && g.waits < s.now { g.sure *= 0.5; g.waits = 0; } }
     if h.stale { refresh(s, &sq.place, h); }
     // For each use: is there something they know that would be better by more than it costs?
     let mut short: Vec<DesignId> = vec![];
@@ -352,7 +428,8 @@ pub fn make_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32) {
             let Way::Use(u, d) = k.way else { continue };
             let u = u as usize;
             let y = k.v[0];
-            if y <= h.speed[u] * 1.03 && u != WEAR || short.contains(&d) { continue; }
+            if u == PLEASE && !s.opts.please { continue; }
+            if y <= h.speed[u] * 1.03 && u != WEAR && u != PLEASE || short.contains(&d) { continue; }
             if u < TASKS && h.work[u] * (1.0 - h.speed[u] / y) + h.wish[u] * (y / (h.speed[u] + y) - 0.45) <= 0.5 { continue; }
             let have = h.items.iter().find(|i| i.d == d).map_or(0.0, |i| i.n);
             let most = plenty[u];
@@ -361,13 +438,17 @@ pub fn make_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32) {
                 (h.work[u] * (1.0 - h.speed[u] / y) + h.wish[u] * (y / (h.speed[u] + y) - 0.45), 1.0)
             } else if u <= COOK {
                 (trouble(s, h, u, h.speed[u] * if u == WEAR { have / most } else { 1.0 }) - trouble(s, h, u, y), (most - have).max(1.0))
+            } else if u == PLEASE {
+                // It wears off: over the years about half of what it is at first.
+                let c = charm(s, &sq.place, h, d);
+                (0.5 * (trouble(s, h, u, h.speed[u]) - trouble(s, h, u, h.speed[u] + c)), 1.0)
             } else {
                 (h.wish[u] * 0.2, 1.0)
             };
             if gain <= 0.5 { continue; }
             let c = about(s, sq, h, d) * count;
             let t = s.nature.t.get(d);
-            let lasts = (s.nature.t.months(d) / 3.0).min(if u < TASKS { t.can.life / h.work[u].max(1.0) } else { 40.0 }).clamp(0.3, 16.0);
+            let lasts = (s.nature.t.months(d) / 3.0).min(if u < TASKS { t.can.life / h.work[u].max(1.0) } else if u == PLEASE { WEARS_OFF } else { 40.0 }).clamp(0.3, 16.0);
             let worth = gain * lasts - c;
             if worth > 0.0 && c < *left && best.map_or(true, |b| worth > b.0) {
                 best = Some((worth, d, u, count));
@@ -375,16 +456,20 @@ pub fn make_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32) {
         }
         let Some((worth, d, u, count)) = best else { break };
         let one = {
-            let one = cost(s, sq, h, d, 6, None);
+            let one = cost_of_many(s, sq, h, d, count, None);
             let thought = about(s, sq, h, d) * count;
             remember_cost(h, d, one);
             // It takes more than they thought: not now.
             if one >= NEVER || one * count > thought + worth || one * count > *left { continue; }
             one
         };
+        // Somebody else may let them have it for less: then they wait and ask.
+        if let Some(g) = h.social.gets.iter_mut().find(|g| g.d == d) {
+            if g.hours < 0.9 * one * count && g.sure > 0.35 { if g.waits == 0 { g.waits = s.now; } short.push(d); continue; }
+        }
 
         let mut take = vec![];
-        cost(s, sq, h, d, 6, Some(&mut take));
+        cost_of_many(s, sq, h, d, count, Some(&mut take));
         // There is not enough of what the hunt left them: fewer, or not now.
         let count = enough_for(sq, h, &take, count);
         if count < 1.0 { short.push(d); continue; }
@@ -392,6 +477,7 @@ pub fn make_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32) {
         use_up(sq, h, &take, count);
         *left -= c;
         h.used += c;
+        sq.log.own += c;
         note_work(s, h, d, count);
         h.add_item(d, count);
         good(s, h, d, u);
@@ -403,22 +489,27 @@ pub fn make_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32) {
 pub fn make_for(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32) {
     let mut wanted: Vec<(f32, DesignId, f32, u8)> = std::mem::take(&mut h.social.wanted).into_iter().map(|(d, good, n)| (good / about(s, sq, h, d).max(0.1), d, good, n)).collect();
     wanted.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap().then(a.1.cmp(&b.1)));
+    // Whoever got much of their food for things lately gives more of their time to it.
+    let part = if s.opts.seek { 0.5 + 0.5 * (h.social.earned / (h.mouths(s.now).max(0.3) * 198_000.0)).min(1.0) } else { 0.5 };
     for (_, d, good, n) in wanted {
-        if about(s, sq, h, d) > (*left * 0.5).min(good) { continue; }
-        let c = cost(s, sq, h, d, 6, None);
+        if about(s, sq, h, d) > (*left * part).min(good) { continue; }
+        let c = cost_of_many(s, sq, h, d, n as f32, None);
         remember_cost(h, d, c);
         if c > good { continue; }
         let own = if h.best[WEAR] == d { enough(h, s.now, WEAR) } else if h.best.contains(&d) { 1.0 } else { 0.0 };
         let lie = (h.items.iter().find(|x| x.d == d).map_or(0.0, |x| x.n) - own).max(0.0);
-        let n = (n as f32 - lie).min((*left * 0.5 / c.max(0.1)).floor());
+        let n = (n as f32 - lie).min((*left * part / c.max(0.1)).floor());
         if n < 1.0 { continue; }
+        let c = if s.opts.whole { cost_of_many(s, sq, h, d, n, None) } else { c };
+        if c > good || c * n > *left { continue; }
         let mut take = vec![];
-        cost(s, sq, h, d, 6, Some(&mut take));
+        cost_of_many(s, sq, h, d, n, Some(&mut take));
         let n = enough_for(sq, h, &take, n);
         if n < 1.0 { continue; }
         use_up(sq, h, &take, n);
         *left -= c * n;
         h.used += c * n;
+        sq.log.others += c * n;
         note_work(s, h, d, n);
         h.add_item(d, n);
     }
@@ -490,8 +581,9 @@ pub fn try_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32, l: 
         // What troubles them most, or anything at all.
         let mut w = [0.0f32; USES];
         for u in 0..USES {
-            w[u] = 1.0 + h.wish[u] * 0.5 + if u < TASKS { h.work[u] } else if u <= COOK { trouble(s, h, u, h.speed[u]) } else { 0.0 };
+            w[u] = 1.0 + h.wish[u] * 0.5 + if u < TASKS { h.work[u] } else if u <= COOK || u == PLEASE { trouble(s, h, u, h.speed[u]) } else { 0.0 };
         }
+        if !s.opts.please { w[PLEASE] = 0.0; }
         let total: f32 = w.iter().sum();
         let mut x = l.unit() * total;
         let mut u = 0;
@@ -680,8 +772,8 @@ pub fn see(s: &Shared, sq: &mut Square, h: &mut Home, t: &Try, u: usize, left: &
         if !h.know.iter().any(|k| k.gives != NONE && s.nature.t.look(k.gives) == look) && !h.items.iter().any(|i| s.nature.t.look(i.d) == look) && look == d { joy = joy.max(0.5); }
         let _ = u;
         for u in 0..USES {
-            if u != FUEL && loose { continue; }
-            let y = yields_here(s, &sq.place, h, d, u);
+            if u != FUEL && loose || u == PLEASE && !s.opts.please { continue; }
+            let y = if u == PLEASE { charm(s, &sq.place, h, d) } else { yields_here(s, &sq.place, h, d, u) };
             let seen = (y / without(u)).max(1.0).ln().min(6.0);
             // Where nothing comes of it, and nobody thought it would, there is nothing to learn.
             if seen < 0.05 && (!s.opts.ideas || guess(&h.ideas, u as u8, sign) < 0.4) { continue; }
@@ -690,9 +782,9 @@ pub fn see(s: &Shared, sq: &mut Square, h: &mut Home, t: &Try, u: usize, left: &
                 learn(&mut h.ideas, u as u8, sign, like.map_or(0, |x| s.nature.t.bits[x.0 as usize]), seen, s.now, s.opts.words, l);
             }
             // Better than all they know, or cheaper.
-            let better = y > without(u) * 1.05 && like.map_or(true, |x| y > x.1 * 1.03 || y > x.1 * 0.7 && c < 0.7 * about(s, sq, h, x.0));
+            let better = u == PLEASE && y > 0.35 || y > without(u) * 1.05 && u != PLEASE && like.map_or(true, |x| y > x.1 * 1.03 || y > x.1 * 0.7 && c < 0.7 * about(s, sq, h, x.0));
             if better && h.knows(&Way::Use(u as u8, d)).is_none() {
-                h.know.push(Known::new(Way::Use(u as u8, d), y, s.now));
+                h.know.push(Known::new(Way::Use(u as u8, d), if u == PLEASE { yields_here(s, &sq.place, h, d, u) } else { y }, s.now));
                 useful = true;
                 joy = 1.5;
                 if !found && y > like.map_or(without(u), |x| x.1) * 1.03 { sq.log.better += 1; }
@@ -835,5 +927,87 @@ mod tests {
         let mut all: Vec<u64> = FORMS.iter().map(|&f| look(lump, f)).collect();
         all.sort(); all.dedup();
         assert_eq!(all.len(), FORMS.len());
+    }
+    /// A thing pleases less the longer they have it and the more of the others have one, and what shines pleases most.
+    #[test]
+    fn what_is_old_or_common_no_longer_pleases() {
+        let mut w = world();
+        w.s.opts.please = true;
+        let n = &mut w.s.nature;
+        let (gold, wood) = (n.m.id("native copper"), n.m.id("hard wood"));
+        let (bead, stick) = (n.piece(gold, Form::Lump, 2, 0, 0, 0), n.piece(wood, Form::Rod, 2, 0, 0, 0));
+        let sq = w.sq.iter().find(|q| !q.homes.is_empty()).unwrap();
+        let (mut p, mut h) = (sq.place.clone(), sq.homes[0].clone());
+        p.common.clear();
+        assert!(charm(&w.s, &p, &h, bead) > 2.0 * charm(&w.s, &p, &h, stick));
+        let first = charm(&w.s, &p, &h, bead);
+        h.add_item(bead, 1.0);
+        for _ in 0..16 { get_used_to(&w.s, &mut h); }
+        let later = charm(&w.s, &p, &h, bead);
+        assert!(later < 0.3 * first);
+        h.items.clear();
+        for _ in 0..60 { get_used_to(&w.s, &mut h); }
+        assert!(charm(&w.s, &p, &h, bead) > 0.9 * first);
+        // Nine homes, and the others all have one.
+        let mut homes = vec![h.clone(); 9];
+        for x in &mut homes { x.add_item(bead, 1.0); }
+        p.common = common(&w.s, &homes);
+        assert_eq!(charm(&w.s, &p, &h, bead), 0.0);
+        p.common = common(&w.s, &homes[..1]);
+        assert!(charm(&w.s, &p, &h, bead) > 0.9 * first);
+    }
+    /// There is no amount of pretty things that is enough, but each further one is worth less.
+    #[test]
+    fn wanting_does_not_end() {
+        let mut w = world();
+        w.s.opts.please = true;
+        let h = w.homes().next().unwrap();
+        let t: Vec<f32> = [0.0, 1.0, 2.0, 50.0, 51.0].iter().map(|y| trouble(&w.s, h, PLEASE, *y)).collect();
+        assert!(t[0] - t[1] > t[1] - t[2] && t[3] > t[4] && t[4] > 0.0);
+        w.s.opts.please = false;
+        assert_eq!(trouble(&w.s, w.homes().next().unwrap(), PLEASE, 0.0), 0.0);
+    }
+    /// One bowl alone pays for the whole fire; of many each pays its part. And a tool that had to be made for it stays with them.
+    #[test]
+    fn a_fire_costs_a_whole_fire_and_a_tool_stays() {
+        let mut w = world();
+        let n = &mut w.s.nature;
+        let (clay, wood, flint) = (n.bulk("clay"), n.bulk("hard wood"), n.bulk("flint"));
+        let shape = Try { form: Form::Vessel, size: 4, ..Try::new(Act::Press, clay) };
+        let bowl = n.attempt(&shape).unwrap().made[0].0;
+        let burn = Try { fuel: wood, ..Try::new(Act::Heat, bowl) };
+        let pot = n.attempt(&burn).unwrap().made[0].0;
+        let flake_try = Try { form: Form::Flake, size: 2, ..Try::new(Act::Strike, flint) };
+        let k = w.sq.iter().position(|q| !q.homes.is_empty()).unwrap();
+        for (d, r) in [(clay, Raw::Stone { pick: 0.05, loose: true, at: 0 }), (wood, Raw::Wood), (flint, Raw::Stone { pick: 0.05, loose: false, at: 0 })] { if !w.sq[k].place.raws.iter().any(|x| x.0 == d) { w.sq[k].place.raws.push((d, r)); } }
+        let mut h = w.sq[k].homes[0].clone();
+        for (t, d) in [(shape, bowl), (burn, pot)] { let mut x = Known::new(Way::Make(t), 5.0, 0); x.gives = d; h.know.push(x); }
+        let hours = |w: &World, n: f32| cost_of_many(&w.s, &w.sq[k], &h, pot, n, None);
+        let (a, b) = (hours(&w, 1.0), hours(&w, 30.0));
+        assert_eq!(a, b);
+        w.s.opts.whole = true;
+        let (one, many) = (hours(&w, 1.0), hours(&w, 30.0));
+        // An hour and a half by the fire, at a beginner's pace: for one, or shared by 30.
+        let fire = 1.5 / mastery(0.0);
+        assert!(one < NEVER && (one - many - fire * (1.0 - 1.0 / 30.0)).abs() < 0.01, "{one} {many}");
+        // A tool that is not there.
+        let stone = w.s.nature.m.id("granite");
+        let pebble = w.s.nature.piece(stone, Form::Lump, 4, 0, 0, 0);
+        let t = Try { with: pebble, ..flake_try };
+        let flake = w.s.nature.attempt(&t).unwrap().made[0].0;
+        let mut x = Known::new(Way::Make(t), 1.0, 0); x.gives = flake; h.know.push(x);
+        assert_eq!(cost_of_many(&w.s, &w.sq[k], &h, flake, 1.0, None), NEVER);
+        h.add_item(pebble, 1.0);
+        assert!(cost_of_many(&w.s, &w.sq[k], &h, flake, 1.0, None) < NEVER);
+        h.items.clear();
+        let mut sq = std::mem::take(&mut w.sq[k]);
+        use_up(&mut sq, &mut h, &[(pebble, -1.0)], 3.0);
+        assert!(h.has(pebble) && h.items[0].n == 1.0);
+    }
+    /// Whoever does one thing for years is far faster than a home that does a little of everything, and a beginner is slow.
+    #[test]
+    fn practice_goes_on() {
+        assert!(mastery(0.0) < 0.5 && (mastery(1000.0) - practised(1000.0)).abs() < 0.2);
+        assert!(mastery(30_000.0) > 2.5 * mastery(1000.0));
     }
 }

@@ -124,6 +124,8 @@ pub struct Home {
     pub spoilt: f32,
     /// layers of clothing each of them wears
     pub worn: f32,
+    /// looks of things they are used to, and how much (0: new to them, 1: they no longer see it)
+    pub used_to: Vec<(DesignId, f32)>,
     /// how cold it is where they live, over the year and at its worst, and how wet
     pub sky: [f32; 3],
     /// what they were trying when something stood in the way, and what they set out to do next

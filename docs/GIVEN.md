@@ -9,7 +9,7 @@ Worked out from numbers measured on Earth, not from a list of what can be found.
 - **Land**: squares of 10 x 10 km with height, warmth, rain, rivers, woods, soil and stones. Four seasons a year. Weather differs from year to year.
 - **Stuff**: what stone, wood, hide, bone, clay, ores and so on are made of, and what follows from that: how hard, heavy, tough, bendy, how it burns, melts, bakes.
 - **15 things hands can do to stuff**: strike, rub, cut, press, hammer, pour, twist, cross, join, lay, enclose, heat, soak and so on. Nature answers what comes of it. Only nature can say no.
-- **24 uses** of things (cutting, digging, carrying, wearing, cooking in …) and how well a thing with these properties does each of them.
+- **25 uses** of things (looking at them is the 25th, switched off until step 1 has passed; cutting, digging, carrying, wearing, cooking in …) and how well a thing with these properties does each of them.
 - **A plain stick is good for something**: it digs, half as well as a pointed one (that half is an estimate of mine, not a measurement). In round 1 it was good for nothing, so nobody kept one in mind, and nearly nobody found out what a stick does with a blade or a cord on it. That it can hold a blade or bend for a cord is not told to anyone.
 - **What can be seen and felt of a thing**: 49 signs, such as hard, heavy, bends, bowl-shaped. "Holds water" was added after round 1, because a tight bowl and a leaking basket looked the same to people.
 - **Plants and animals** of Earth, how they grow, what they feed, how they change when people keep sowing the same seeds.
@@ -54,6 +54,16 @@ What is given:
 - Whoever knows all marks of a row but one, and knows only one thing that fits, takes the last mark for what is missing.
 
 What is not given: which mark stands for what (each home begins with whatever its hand does), that others use the same marks, that a row tells how well something works or what comes of it (whoever makes sense of it has to try it), and that anybody keeps, collects or carries marked things on purpose.
+
+### Wanting, and dividing work (step 1, built on 26 December, switched off until it has passed its test)
+
+- **Things please the eye** (`--please`). How much: a little for anything, more the more it shines. Shine is a property of the stuff and stood in nature's tables long before this. It pleases less the longer they have it (half of it is gone after about two years), and not at all if all the others here have the same. No thing is named, and there is no amount that is enough. **What is given here is a liking, and that is my hand**: small children like shiny things, and people everywhere get used to what they have, but the numbers are estimates.
+- **How much they would do for it** (`DULL`, 40 hours a season for each mouth, for the very first pretty thing): set once, from how much of their work people in small societies spend on making things (19%), and never to be changed to get a result.
+- **A fire is a whole fire** (`--whole`): looking after it takes as long for one pot as for forty, and an oven has to get hot even when it is nearly empty.
+- **A tool has to be there** before one can work with it. It used to cost a fifth of itself, and nobody had it afterwards.
+- **Practice goes on for years**: ten times as much makes hands twice as fast. Before, it ended at twice as fast as a beginner.
+- **They ask on** after somebody says no (`--seek`), half an hour each time, up to twenty times.
+- **They remember what they got from others**, for how many hours, and how sure that is. If it was less than making it takes, they wait a season and ask. Who waits in vain counts on it less.
 
 ## Between people
 

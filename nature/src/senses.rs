@@ -71,24 +71,25 @@ fn parts(m: &Matter, shape: Shape, shape_of: &dyn Fn(DesignId) -> Shape, deep: u
 }
 
 /// Everything a thing can be used for: the kinds of work, and wearing it, sleeping in it, keeping things in it, cooking in it,
-/// burning things in it, and burning it.
-pub const USES: usize = TASKS + 6;
+/// burning things in it, looking at it, and burning it.
+pub const USES: usize = TASKS + 7;
 pub const WEAR: usize = TASKS;
 pub const ROOF: usize = TASKS + 1;
 pub const KEEP: usize = TASKS + 2;
 pub const COOK: usize = TASKS + 3;
 pub const OVEN: usize = TASKS + 4;
-pub const FUEL: usize = TASKS + 5;
+pub const PLEASE: usize = TASKS + 5;
+pub const FUEL: usize = TASKS + 6;
 pub const USE_NAMES: [&str; USES] = [
     "cutting soft stuff", "chopping wood", "carving", "pecking stone", "digging", "breaking rock", "grinding", "pounding", "spinning", "weaving", "carrying", "carrying over water",
-    "hunting near", "hunting from afar", "catching small ones", "blowing air", "lifting water", "turning clay", "wearing", "sleeping in", "keeping things in", "cooking in", "burning things in", "burning",
+    "hunting near", "hunting from afar", "catching small ones", "blowing air", "lifting water", "turning clay", "wearing", "sleeping in", "keeping things in", "cooking in", "burning things in", "looking at", "burning",
 ];
 /// What one gets without any thing for it, and the smallest amount one would notice.
 pub fn without(u: usize) -> f32 {
     if u < TASKS {
         HANDS[u].max([0.02, 1.0, 0.02, 0.02, 0.02, 3.0, 0.2, 0.02, 5.0, 0.01, 4.0, 20.0, 0.02, 0.02, 0.02, 0.005, 0.02, 0.05][u])
     } else {
-        [0.08, 1.0, 5.0, 0.5, 900.0, 600.0][u - TASKS]
+        [0.08, 1.0, 5.0, 0.5, 900.0, 0.2, 600.0][u - TASKS]
     }
 }
 /// What comes of using it that way (the unit differs from use to use). `speed`: how fast work goes with it here.
@@ -106,6 +107,8 @@ pub fn yields(m: &Matter, shape: Shape, c: &Can, speed: &[f32; TASKS], u: usize)
             let flow = 0.1 + 0.02 * c.closed + c.puff / (0.5 * c.room.max(0.005).powf(2.0 / 3.0));
             Matter::fire_heat(&m.get(m.id("hard wood")).p, flow.min(0.6), 0.85 * c.closed).min(c.heat_ok.max(700.0) + 100.0)
         } else { 0.0 },
+        // Anything can be looked at, and what shines draws the eye. How new it is to them, and how rare, is another matter.
+        PLEASE => 0.2 + 0.8 * c.shine.clamp(0.0, 1.0),
         _ => match shape { Shape::Piece { stuff, form: Form::Bulk, .. } => { let p = &m.get(stuff).p; if p.burn > 5.0 { Matter::fire_heat(p, 0.1, 0.0) } else { 0.0 } } _ => 0.0 },
     }
 }

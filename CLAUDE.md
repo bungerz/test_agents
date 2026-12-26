@@ -2,6 +2,19 @@
 
 Goal, rules and handbook: `docs/RUN.md`, `docs/GIVEN.md`, `docs/DIARY.md`. While a round runs, the rules of the world stand still.
 
+## When stuck: the whole design first, not the numbers
+
+The user's own rule (26 December 2026): when we get stuck, reach for this kind of thing, not for tinkering with numbers. Numbers have their part, but they come after.
+
+This is what was meant:
+
+1. **Ask what the people in the world lack to go on at all**, not which number is too low. That time the answer was: they soon have enough, so nobody needs anybody.
+2. **Let independent minds think the whole thing through**, one designing afresh without being told what I believe, one trying to refute my plan. Give them a short time, and measurements only where they decide something. (Agents only when the user has asked for them; otherwise suggest it.)
+3. **Look for a general ability that is missing in nature or in minds**, and see what could grow out of it. Never write the outcome itself.
+4. **Say beforehand what would prove it wrong**, and test that first.
+
+`results/rethink` shows how it went.
+
 ## Step back
 
 The best turns in this project came from outside, from questions such as "is tuning numbers really the path?" or "is all this computing needed?". Each time I was busy with a part and took the frame around it as given. So step back **without being asked**, when one of these is true:

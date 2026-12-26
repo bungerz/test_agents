@@ -5,7 +5,7 @@ use crate::mind::*;
 use crate::together::{Act, Gid, Say, What, Who};
 use crate::works;
 use crate::world::World;
-use nature::senses::{without, USES};
+use nature::senses::{without, PLEASE, USES};
 use nature::things::{DesignId, NONE, TASKS};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -119,7 +119,7 @@ impl World {
         });
         // What at least ten homes take for something, by how it looks.
         let mut c: BTreeMap<(u8, DesignId), (u32, u8)> = Default::default();
-        for h in &homes { for u in 0..USES - 1 { if h.best[u] != NONE && h.speed[u] > without(u) * 1.05 && (u >= TASKS || h.work[u] > 1.0) { let e = c.entry((u as u8, self.s.nature.t.look(h.best[u]))).or_insert((0, self.s.land.part[h.sq as usize])); e.0 += 1; } } }
+        for h in &homes { for u in 0..USES - 1 { if u != PLEASE && h.best[u] != NONE && h.speed[u] > without(u) * 1.05 && (u >= TASKS || h.work[u] > 1.0) { let e = c.entry((u as u8, self.s.nature.t.look(h.best[u]))).or_insert((0, self.s.land.part[h.sq as usize])); e.0 += 1; } } }
         c.retain(|_, x| x.0 >= 10);
         if let Some(p) = book.pages.last_mut() { p.kinds = c.len() as u32; }
         for ((of, d), (_, land)) in c { if book.first.insert((of, d)) { book.events.push((year, Event::First { of, d, land })); } }

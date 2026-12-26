@@ -57,7 +57,8 @@ fn main() {
         Some("look") => {}
         _ => { println!("{HELP}"); return; }
     }
-    let opts = Opts { tries: arg("tries", 2.0) as f32, mixed_up: arg("mixed", 0.0) as u64, words: arg("words", 1.0) > 0.0, ideas: arg("ideas", 1.0) > 0.0, lands: arg("lands", 1.0) as u8, ..Opts::default() };
+    let opts = Opts { tries: arg("tries", 2.0) as f32, mixed_up: arg("mixed", 0.0) as u64, words: arg("words", 1.0) > 0.0, ideas: arg("ideas", 1.0) > 0.0, lands: arg("lands", 1.0) as u8, please: arg("please", 0.0) > 0.0, whole: arg("whole", 0.0) > 0.0, seek: arg("seek", 0.0) > 0.0, ..Opts::default() };
+    if arg("short", 0.0) > 0.0 { return short(&a, opts); }
     let mut w = if let Some(f) = text("--load") { let mut w = World::load(&f).unwrap(); w.s.opts = opts; w } else { World::new(arg("seed", 1.0) as u64, arg("size", 48.0) as usize, arg("bands", 20.0) as usize, opts) };
     let every = arg("every", 50.0) as i32;
     let t = Instant::now();
@@ -90,6 +91,39 @@ fn main() {
     if arg("clock", 0.0) > 0.0 { println!("{:?}", ["bodies", "ground", "food", "eat", "make", "try", "end", "orphans", "visit", "move", "show"].len()); println!("ms: {:?}", people::live::CLOCK.iter().map(|x| x.load(std::sync::atomic::Ordering::Relaxed) / 1_000_000).collect::<Vec<_>>()); }
     if let Some(f) = text("--save") { w.save(&f).unwrap(); }
     for h in w.homes().take(arg("heads", 0.0) as usize) { head(&w, h); }
+}
+
+/// One line every --every years: how people live, and who lives from making things. --load FILE goes on from there with other rules.
+fn short(a: &[String], opts: Opts) {
+    use nature::senses::{without, FUEL, PLEASE, USES};
+    let text = |n: &str| a.iter().position(|x| x == n).and_then(|i| a.get(i + 1)).cloned();
+    let mut w = if let Some(f) = text("--load") { let mut w = World::load(&f).unwrap(); w.s.opts = opts; w } else { World::new(arg("seed", 1.0) as u64, arg("size", 32.0) as usize, arg("bands", 16.0) as usize, opts) };
+    let (t, every) = (Instant::now(), arg("every", 50.0) as i32);
+    for y in 0..=arg("years", 200.0) as i32 {
+        if y % every == 0 {
+            let l = &w.log;
+            let n = w.homes().count().max(1) as f32;
+            let homes = n * (l.lives / (w.people().max(1) as f32)).max(1.0);
+            let need = |h: &people::home::Home| h.mouths(w.s.now).max(0.3) * 198_000.0;
+            let net = |x: f32| 100.0 * w.homes().filter(|h| (h.social.earned - h.social.paid) / need(h) >= x).count() as f32 / n;
+            let gross = 100.0 * w.homes().filter(|h| h.social.earned / need(h) >= 0.5).count() as f32 / n;
+            let mut c: std::collections::BTreeMap<(usize, u32), u32> = Default::default();
+            let (mut looks, mut metal): (std::collections::BTreeMap<u32, u32>, u32) = Default::default();
+            for h in w.homes() {
+                for u in 0..USES { if u != FUEL && u != PLEASE && h.best[u] != u32::MAX && h.speed[u] > without(u) * 1.05 && (u >= 18 || h.work[u] > 1.0) { *c.entry((u, w.s.nature.t.look(h.best[u]))).or_default() += 1; } }
+                let mut v: Vec<u32> = h.items.iter().map(|i| w.s.nature.t.look(i.d)).collect(); v.sort_unstable(); v.dedup();
+                for x in v { *looks.entry(x).or_default() += 1; }
+                metal += h.items.iter().any(|i| born::metal(&w.s.nature, i.d)) as u32;
+            }
+            let usual = w.homes().map(|h| (0..USES).filter(|u| *u != FUEL && *u != PLEASE).map(|u| (h.speed[u] / without(u)).max(1.0).ln()).sum::<f32>()).sum::<f32>() / n;
+            println!("T {} people {} fed {:.3} kcalh {:.0} hours {:.0} own {:.1} others {:.1} swaps {:.2} half {:.2} gross {:.2} quarter {:.2} usual {:.2} kinds {} looks {} charm {:.2} metal {} secs {:.0}", w.s.now / 4, w.people(), w.homes().map(|h| h.fed).sum::<f32>() / n, l.kcal / l.food_hours.max(1.0), 4.0 * l.used / l.lives.max(1.0),
+                l.own / homes, l.others / homes, l.deals.swaps as f32 / homes, net(0.5), gross, net(0.25), usual, c.values().filter(|x| **x >= 10).count(), looks.values().filter(|x| **x >= 10).count(), w.homes().map(|h| h.speed[PLEASE]).sum::<f32>() / n, metal, t.elapsed().as_secs_f32());
+            w.log = Default::default();
+        }
+        if y == arg("years", 200.0) as i32 || w.people() == 0 { break; }
+        for _ in 0..4 { w.season(); }
+    }
+    if let Some(f) = text("--save") { w.save(&f).unwrap(); }
 }
 
 /// Lets a world live. Every 100 years it is saved, with its report beside it, so nothing is lost if the machine stops.
@@ -135,7 +169,7 @@ fn head(w: &World, h: &people::home::Home) {
             _ => {}
         }
     }
-    let mut v: Vec<&people::mind::Idea> = h.ideas.iter().filter(|i| i.of < 24).collect();
+    let mut v: Vec<&people::mind::Idea> = h.ideas.iter().filter(|i| (i.of as usize) < nature::senses::USES).collect();
     v.sort_by(|a, b| b.w.abs().partial_cmp(&a.w.abs()).unwrap());
     for i in v.iter().take(12) { println!("    for {}: {} {:+.2} (seen {}, depth {})", nature::senses::USE_NAMES[i.of as usize], nature::things::bits(i.sign as u32).chain(nature::things::bits((i.sign >> 32) as u32).map(|x| x + 32)).map(nature::senses::name).collect::<Vec<_>>().join("+"), i.w, i.n, i.deep); }
 }

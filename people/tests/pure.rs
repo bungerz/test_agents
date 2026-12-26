@@ -62,6 +62,21 @@ fn saving_changes_nothing() {
     assert!(print(&w) == print(&v));
 }
 
+/// The same holds with wants that do not end, whole fires and asking around: one core or four, saved or not.
+#[test]
+fn wanting_making_and_asking_keep_history_the_same() {
+    let opts = || people::world::Opts { please: true, whole: true, seek: true, ..Default::default() };
+    let live = |cores: usize, saved: bool| rayon::ThreadPoolBuilder::new().num_threads(cores).build().unwrap().install(|| {
+        let mut w = people::world::World::new(3, 16, 8, opts());
+        for _ in 0..50 * 4 { w.season(); }
+        if saved { w = people::world::World::from_bytes(&w.bytes()); }
+        for _ in 0..30 * 4 { w.season(); }
+        (w.homes().map(|h| h.social.earned).sum::<f32>(), print(&w))
+    });
+    let a = live(1, false);
+    assert!(a == live(4, false) && a == live(4, true));
+}
+
 /// What nature gives and what people do never makes food out of nothing: no numbers that are not numbers, nothing below zero.
 #[test]
 fn numbers_stay_numbers() {

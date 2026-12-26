@@ -11,7 +11,8 @@
 use crate::home::*;
 use crate::mind::*;
 use crate::works;
-use nature::senses::COOK;
+use crate::craft::WEARS_OFF;
+use nature::senses::{COOK, PLEASE};
 use nature::things::{DesignId, TASKS};
 use crate::world::Shared;
 use nature::luck::Luck;
@@ -215,6 +216,14 @@ pub struct Did {
     pub back: f32,
 }
 
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Gets {
+    pub d: DesignId,
+    pub hours: f32,
+    pub sure: f32,
+    pub waits: i32,
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Social {
     pub looks: u32,
@@ -242,6 +251,10 @@ pub struct Social {
     pub wanted: Vec<(DesignId, f32, u8)>,
     /// kcal they got for things they gave away, a season, lately
     pub earned: f32,
+    /// kcal they gave for things, the same way
+    pub paid: f32,
+    /// what they could get from others lately: for how many hours, how sure they are of it, and since when they have been waiting
+    pub gets: Vec<Gets>,
     /// what somebody gave for such a thing lately, in hours
     pub passes: Vec<(DesignId, f32)>,
     /// Does it hold people back to know what follows? 0: they have no idea (one half). They learn it from themselves, and
@@ -1200,9 +1213,15 @@ impl<'a> Table<'a> {
         let h = &self.homes[i];
         if !self.s.opts.cut.swaps && !self.s.opts.cut.things && h.social.time > 4.0 && others.len() > others.contains(&i) as usize && self.l.chance(0.5) {
             // As long as it pays they go on to somebody else.
+            let mut no = 0;
             while self.homes[i].social.time > 4.0 {
                 let t = others.start + self.l.below(others.len());
-                if t == i || !self.swap(i, t) { break; }
+                if t == i || !self.swap(i, t) {
+                    // One no is not the end of it: they ask on, half an hour each time.
+                    no += 1;
+                    if !self.s.opts.seek || no > 20 { break; }
+                    if t != i { self.spend(i, 0.5); }
+                }
             }
         }
         let h = &self.homes[i];
@@ -1324,6 +1343,8 @@ impl<'a> Table<'a> {
                 self.hand_over(t, i, e);
                 self.passed(d, cost.max(good2), i, t);
                 self.passed(e, cost2.max(good), i, t);
+                self.got(t, d, cost2);
+                self.got(i, e, cost);
                 self.after_swap(i, t, good2 - cost, good - cost2);
                 return true;
             }
@@ -1345,12 +1366,23 @@ impl<'a> Table<'a> {
                 let v = take_food(&mut self.homes[b], n);
                 put_food(&mut self.homes[a], now, &v);
                 self.homes[a].social.earned += 0.25 * n;
+                self.homes[b].social.paid += 0.25 * n;
+                self.got(b, d, meal(&self.homes[b], now, n).max(0.0));
                 self.passed(d, back, a, b);
                 self.after_swap(a, b, ga, gb);
                 return true;
             }
         }
         false
+    }
+    /// They came by this through somebody else, for so many hours of their own: next time they count on it a little more.
+    fn got(&mut self, j: usize, d: DesignId, hours: f32) {
+        if !self.s.opts.seek { return; }
+        let v = &mut self.homes[j].social.gets;
+        match v.iter_mut().find(|x| x.d == d) {
+            Some(x) => { x.hours += 0.5 * (hours - x.hours); x.sure += 0.4 * (1.0 - x.sure); x.waits = 0; }
+            None => { if v.len() >= 8 { v.remove(0); } v.push(Gets { d, hours, sure: 0.4, waits: 0 }); }
+        }
     }
     /// Both keep in mind what was given for it.
     fn passed(&mut self, d: DesignId, hours: f32, i: usize, t: usize) {
@@ -1398,14 +1430,14 @@ impl<'a> Table<'a> {
             let Way::Use(u, d) = k.way else { continue };
             let u = u as usize;
             let y = k.v[0];
-            if u > COOK { continue; }
+            if u > COOK && u != PLEASE { continue; }
             // They have no use for it, and never swapped it: no need to look closer.
             let idle = u < TASKS && (o.work[u] < 2.0 || y < o.speed[u] * 1.15);
             if idle && o.social.passes.is_empty() { continue; }
             // Too heavy to be brought over.
             if t.get(d).can.kg > lift { continue; }
             let lasts = (t.months(d) / 3.0).min(if u < TASKS { t.get(d).can.life / o.work[u].max(1.0) } else { 40.0 }).clamp(0.3, 16.0);
-            let used = if u >= TASKS { o.easier2(self.s, u, d, y, &mut on) * lasts } else if idle || o.has(d) { 0.0 } else { o.work[u] * (1.0 - o.speed[u] / y) * lasts };
+            let used = if u == PLEASE { o.easier2(self.s, u, d, y, &mut on) * lasts.min(WEARS_OFF) } else if u >= TASKS { o.easier2(self.s, u, d, y, &mut on) * lasts } else if idle || o.has(d) { 0.0 } else { o.work[u] * (1.0 - o.speed[u] / y) * lasts };
             // Whoever once swapped it for much takes it to pass it on.
             let known = |x: &Home| x.social.passes.iter().find(|x| x.0 == d).map_or(0.0, |x| x.1);
             let good = used.max(0.5 * known(o));

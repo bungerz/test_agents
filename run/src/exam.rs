@@ -54,7 +54,7 @@ pub fn large(from: u64, count: u64) -> bool {
 /// How much better than with bare hands people do each kind of work, all kinds together (steps of e).
 pub fn grip(w: &World) -> f32 {
     let n = w.homes().count().max(1) as f32;
-    w.homes().map(|h| (0..USES - 1).map(|u| (h.speed[u] / without(u)).max(1.0).ln()).sum::<f32>()).sum::<f32>() / n
+    w.homes().map(|h| (0..USES - 1).filter(|u| *u != nature::senses::PLEASE).map(|u| (h.speed[u] / without(u)).max(1.0).ln()).sum::<f32>()).sum::<f32>() / n
 }
 fn mean(v: &[f32]) -> f32 { v.iter().sum::<f32>() / v.len().max(1) as f32 }
 
