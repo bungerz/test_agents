@@ -1,0 +1,7 @@
+[package]
+name = "ways"
+version.workspace = true
+edition.workspace = true
+
+# On purpose without `nature` or `people`: nothing about fields, food or families can hide in here.
+[dependencies]
