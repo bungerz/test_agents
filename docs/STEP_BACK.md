@@ -123,3 +123,12 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 - **Guess 3: it is the reach.** A thing finds buyers only within one square of 10 km with some fifty homes, and that is too few for one craft.
 
 **The cheapest check, running now:** everybody is *given* the speed of an ox plough (2.5 in place of about 0.25), of a water mill (20 kg an hour), of both, twice the harvest, or all of it, in a copy that is thrown away afterwards. Map 163, 60 years from the full land. **If with plough and mill together neither the people nor the kcal an hour are up by 20% in the year 760, guess 1 is wrong**, and I do not build anything for it.
+
+**What came out** (`results/surplus`):
+
+- **Guess 1, food takes too many hours:** not refuted by my own line, but not the wall. With plough and mill an hour brings 54% more food, and not one more family lives from a craft.
+- **Guess 2, more food only means more people:** right, about 20% more.
+- **What I had not guessed at all:** families let nearly as much food rot as they eat, and 40% of their time is free. What stops the people from becoming more is hunger, in one family out of twenty, next door to plenty. The hungry have nothing to swap but their work, and work cannot be swapped here.
+- **Guess 3, the reach:** not looked at yet.
+
+**The sign I missed:** I had measured food for an hour of work for days, always as an average, and never asked who goes hungry and what becomes of the rest. "Look at the people, not at the averages" is a line in my own list.
