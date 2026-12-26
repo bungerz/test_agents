@@ -118,6 +118,14 @@ fn short(a: &[String], opts: Opts) {
             let usual = w.homes().map(|h| (0..USES).filter(|u| *u != FUEL && *u != PLEASE).map(|u| (h.speed[u] / without(u)).max(1.0).ln()).sum::<f32>()).sum::<f32>() / n;
             println!("T {} people {} fed {:.3} kcalh {:.0} hours {:.0} own {:.1} others {:.1} swaps {:.2} half {:.2} gross {:.2} quarter {:.2} usual {:.2} kinds {} looks {} charm {:.2} metal {} secs {:.0}", w.s.now / 4, w.people(), w.homes().map(|h| h.fed).sum::<f32>() / n, l.kcal / l.food_hours.max(1.0), 4.0 * l.used / l.lives.max(1.0),
                 l.own / homes, l.others / homes, l.deals.swaps as f32 / homes, net(0.5), gross, net(0.25), usual, c.values().filter(|x| **x >= 10).count(), looks.values().filter(|x| **x >= 10).count(), w.homes().map(|h| h.speed[PLEASE]).sum::<f32>() / n, metal, t.elapsed().as_secs_f32());
+            if arg("uses", 0.0) > 0.0 {
+                // For each use: homes with something for it, how many kinds that at least ten homes have, in how many of those homes the commonest is.
+                for u in 0..USES {
+                    let v: Vec<u32> = c.iter().filter(|x| x.0.0 == u).map(|x| *x.1).collect();
+                    let sum: u32 = v.iter().sum();
+                    if sum > 0 { println!("USE {} {} homes {:.1} kinds {} top {:.1}", w.s.now / 4, nature::senses::USE_NAMES[u].replace(' ', "_"), 100.0 * sum as f32 / n, v.iter().filter(|x| **x >= 10).count(), 100.0 * *v.iter().max().unwrap() as f32 / sum as f32); }
+                }
+            }
             w.log = Default::default();
         }
         if y == arg("years", 200.0) as i32 || w.people() == 0 { break; }

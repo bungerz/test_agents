@@ -30,3 +30,24 @@ If it fails, the numbers are not turned until it fits. Then I ask what else keep
 ## Added on 26 December, 14:50 UTC, with one of four maps complete
 
 The rule above stays as it is, but its first point is easier than I had thought: "lately" is about the last year, so a family with one good year counts. The critic's test took the last ten years. **If step 1 passes, the same must be shown over ten years before I say that families live from a craft.**
+
+## After two of four maps (26 December, 15:16 UTC): by the rule, step 1 is wrong
+
+Year 800, 100 years after the worlds part:
+
+| | Map | As it is | Both |
+|---|---|---|---|
+| Homes that get at least half of their food, net, for things (needs 5%) | 163 | 0.06% | 6.6% |
+| | 161 | 0.02% | 10.7% |
+| People (at most 5% fewer) | 163 | 15,731 | 17,975 |
+| | 161 | 16,274 | 16,404 |
+| **Kinds of useful things in use (needs more)** | 163 | **112** | **91** |
+| | 161 | **119** | **87** |
+
+The third point fails on two maps, which is enough; the maps still running cannot change that. The switches stay off. The rule is not changed afterwards.
+
+A clue: with "dividing" alone the number of different looking things that at least ten homes *own* is the same as in the world as it is (101 and 102 on map 163). What gets fewer are the kinds that are *the best somebody has* for some work. Three guesses, to be told apart by looking at each use:
+
+1. Once people ask around, everybody ends up with the same good thing (fewer kinds in every use, and the commonest one in more homes).
+2. Homes that live from a craft stop doing some kinds of work, and the tools for those die out (whole uses disappear).
+3. Things get dearer with whole fires, so what is only a little better is no longer made (only things from the fire disappear).
