@@ -64,6 +64,7 @@ Half of their time is free, and yet many have no clothes ([STEP_BACK.md](../../d
 
 26 December 2026, 01:00 UTC. All of it together (hand mill, deeper things, large undertakings, use of others' things, trying what one believes, whole skins) against the world of round 5. **Maps 1901 to 1908**, 32 squares wide, 16 bands, 600 years, each map once with and once without. No map is left out unless both lives are missing, and I look only when all have ended.
 
+- "Without" is the world of round 5 to the last digit (checked on two maps over 200 years). In the practice runs of part 4 it was not quite: it already had the repair of the impossible prices, so that repair is not part of the gain shown there.
 - **It goes in** if steps or kcal an hour are higher with t above 2.4, and people are not fewer with t below -2.4 (8 maps, 5% two-sided).
 - **Otherwise it does not**, and I say so.
 - Expected from practice: steps up by about 2 to 3, kcal an hour by about a third, people about the same.
