@@ -132,3 +132,5 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 - **Guess 3, the reach:** not looked at yet.
 
 **The sign I missed:** I had measured food for an hour of work for days, always as an average, and never asked who goes hungry and what becomes of the rest. "Look at the people, not at the averages" is a line in my own list.
+
+**An hour later:** food that would have rotted, given to the hungry, brings 16 to 18% more people and the same hunger after 40 years. And before building "work for food" I counted who could strike such a bargain. Hardly anybody: the hungry have no time left, and two families out of three have plenty of food *and* half of their time free. They need nobody. This time the reckoning came before the building. What is missing is not a way to trade work but anything that is worth having once one is fed (`results/surplus`).

@@ -37,3 +37,13 @@ These maps have been looked at often. If it passes, it is tested again on fresh 
 | 4. Kinds of useful things in use | 112 | 114 | 119 | 106 |
 
 The first point fails on two maps, which is enough. The other two maps are still lived to the end. What I had expected was wrong too: the first point was to be the easy one. Whoever is quick at one thing only finds too few who want just that thing.
+
+## The other two maps (26 December, 17:58 UTC)
+
+| Year 800 | 165: as it is | hands | 168: as it is | hands |
+|---|---|---|---|---|
+| 1. Half of their food, net, for things, over ten years | 0.00% | 0.3% | 0.00% | 6.2% |
+| 2. People | 16,192 | 17,107 | 12,408 | 11,688 (-5.8%) |
+| 4. Kinds of useful things in use | 88 | 102 | 41 | 60 |
+
+So the first point fails on three of four maps, the second on two. The fourth, which I had expected to fail, holds on three.
