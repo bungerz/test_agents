@@ -30,3 +30,14 @@ Also told, whatever it is, but it does not decide: food for an hour of work, kin
 **What I expect:** passes. The usual home leads clearly in year 300, less in year 600. Metal in use on one or two of the eight maps, not on more. People: more, but not surely.
 
 If it does not pass, only the plain mistakes (AGAIN, LASTS, MADE, COAT, HARD, READ, BOAT) are repaired in the world, because they are mistakes whatever they bring; the rest stays out.
+
+## Before the start: the package on eight practice maps (161 to 168)
+
+These maps were looked at many times while building it, so they decide nothing.
+
+| Year 350 | People | Usual home | Best of each place | kcal an hour | Kinds | Things known |
+|---|---|---|---|---|---|---|
+| As it is | 3,635 | 18.7 | 26.9 | 1,306 | 243 | 103 |
+| The package | 4,590 (t 1.3) | **31.2 (t 9.9)** | 41.4 (t 7.4) | 1,630 (t 2.4) | 324 (t 2.9) | 121 (t 7.6) |
+
+Homes with metal: none, on any of the eight.
