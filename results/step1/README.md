@@ -51,3 +51,15 @@ A clue: with "dividing" alone the number of different looking things that at lea
 1. Once people ask around, everybody ends up with the same good thing (fewer kinds in every use, and the commonest one in more homes).
 2. Homes that live from a craft stop doing some kinds of work, and the tools for those die out (whole uses disappear).
 3. Things get dearer with whole fires, so what is only a little better is no longer made (only things from the fire disappear).
+
+## Why fewer kinds: each use looked at (map 163, year 740)
+
+| | Uses with something for them | Homes that have something for a use, all uses added up | Share of the commonest thing | Kinds |
+|---|---|---|---|---|
+| As it is | 17 | 659% | 50% | 99 |
+| They ask on | 17 | 808% | 62% | 98 |
+| Dividing | 18 | 850% | 69% | 85 |
+
+**Guess 1 is right:** everybody ends up with the same good thing, and more homes have one at all. **Guess 2 is wrong:** no use is lost. **Guess 3 is partly right:** asking alone leaves the number of kinds as it was, whole fires and long practice bring it down. One map, one run each.
+
+So the third point of my rule measured variety, and people became better equipped and more alike at the same time. The verdict stays: the world did not become richer in kinds, and that was what I had asked for.

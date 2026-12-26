@@ -118,6 +118,20 @@ fn short(a: &[String], opts: Opts) {
             let usual = w.homes().map(|h| (0..USES).filter(|u| *u != FUEL && *u != PLEASE).map(|u| (h.speed[u] / without(u)).max(1.0).ln()).sum::<f32>()).sum::<f32>() / n;
             println!("T {} people {} fed {:.3} kcalh {:.0} hours {:.0} own {:.1} others {:.1} swaps {:.2} half {:.2} gross {:.2} quarter {:.2} usual {:.2} kinds {} looks {} charm {:.2} metal {} secs {:.0}", w.s.now / 4, w.people(), w.homes().map(|h| h.fed).sum::<f32>() / n, l.kcal / l.food_hours.max(1.0), 4.0 * l.used / l.lives.max(1.0),
                 l.own / homes, l.others / homes, l.deals.swaps as f32 / homes, net(0.5), gross, net(0.25), usual, c.values().filter(|x| **x >= 10).count(), looks.values().filter(|x| **x >= 10).count(), w.homes().map(|h| h.speed[PLEASE]).sum::<f32>() / n, metal, t.elapsed().as_secs_f32());
+            if arg("minds", 0.0) > 0.0 {
+                // What stands in the heads, and whether the homes of one place know different things.
+                use people::mind::Way;
+                let m = |f: &dyn Fn(&people::home::Home) -> usize| w.homes().map(|h| f(h)).sum::<usize>() as f32 / n;
+                let way = |h: &people::home::Home, k: usize| h.know.iter().filter(|x| match x.way { Way::Use(..) => 0, Way::Make(_) => 1, _ => 2 } == k).count();
+                let makes = |h: &people::home::Home| h.know.iter().filter(|x| matches!(x.way, Way::Make(_))).map(|x| x.gives).collect::<std::collections::HashSet<u32>>();
+                let (mut one, mut all, mut k) = (0.0, 0.0, 0.0f32);
+                for sq in w.sq.iter().filter(|q| q.homes.len() >= 20) {
+                    let v: Vec<_> = sq.homes[..20].iter().map(|h| makes(h)).collect();
+                    one += v.iter().map(|x| x.len()).sum::<usize>() as f32 / 20.0; k += 1.0;
+                    all += v.iter().flatten().collect::<std::collections::HashSet<_>>().len() as f32;
+                }
+                println!("MINDS {} full {:.0} uses {:.1} makes {:.1} food {:.1} ideas {:.1} people {:.1} links {:.1} | places {k} makes of one home {:.1} of twenty homes together {:.1}", w.s.now / 4, m(&|h| h.full()), m(&|h| way(h, 0)), m(&|h| way(h, 1)), m(&|h| way(h, 2)), m(&|h| h.ideas.len()), m(&|h| h.social.size()), m(&|h| h.links.len() / 4), one / k.max(1.0), all / k.max(1.0));
+            }
             if arg("uses", 0.0) > 0.0 {
                 // For each use: homes with something for it, how many kinds that at least ten homes have, in how many of those homes the commonest is.
                 for u in 0..USES {

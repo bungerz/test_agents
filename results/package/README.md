@@ -54,3 +54,20 @@ Larger heads (`results/minds`) passed on their own fresh maps. Here both are joi
 | Both | 5,966 (t 2.7) | **34.5 (t 6.3)** | 46.1 (t 6.1) | **2,624 (t 7.0)** | 388 (t 4.6) |
 
 They do not get in each other's way. Homes with metal, both together: 111, 4 and 3 on three maps, none on five. Year 350 is early: on the first fresh maps of the package the lead of the usual home shrinks after about year 400, while the land fills. What that means is judged when all eight are done.
+
+## Result, 26 December, 15:30 UTC: not passed
+
+Maps 1921 to 1928, all eight, each with and without. t compares the two lives on each map.
+
+| | Year 300: as it is | package | Year 400: as it is | package | Year 600: as it is | package |
+|---|---|---|---|---|---|---|
+| People | 2,577 | 3,247 (t 1.8) | 6,827 | 10,722 (t 3.2) | 37,279 | 55,912 (t 3.1) |
+| **Usual home** | 15.8 | 26.1 (t 19.5) | 20.1 | 30.3 (t 14.2) | 26.4 | **25.2 (t -0.6)** |
+| Best of each place | 22.9 | 34.8 (t 14.4) | 30.2 | 42.4 (t 12.2) | 42.7 | 45.3 (t 1.1) |
+| kcal an hour | 1,198 | 1,695 (t 3.1) | 1,230 | 1,364 (t 2.5) | 1,045 | 853 (t -4.5) |
+| Kinds in use | 215 | 326 (t 5.7) | 315 | 414 (t 2.5) | 467 | 522 (t 0.6) |
+| Things known | 101 | 119 (t 5.6) | 100 | 124 (t 5.3) | 98 | 98 (t 0.0) |
+
+There are more people on seven of eight maps, but the usual home is no better equipped in year 600. **By the rule it does not go in**; only the plain mistakes are repaired. I had expected it to pass, and was wrong.
+
+What it does show: the package brings people to the same height about 200 years earlier, and then more people live there, a little poorer. On practice maps I had stopped in year 350, when it looked best. And both kinds of world arrive at the same number of things known, 98, although the package had 124 on the way. **Something takes knowledge away while the land fills.** See `docs/STEP_BACK.md`.

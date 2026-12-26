@@ -93,3 +93,17 @@ The user's hint, not my own. I then named four walls and wanted to rebuild the w
 What I took as given all along: that people always want more. In this world they do not.
 
 **The sign I missed:** three changes of the same kind, many times over. And I had counted idle hours for days without asking what they mean.
+
+### 26 December 2026: a full land forgets
+
+**Signs:** a large test had ended without passing, and with very different abilities both kinds of world arrived at the same number of things known (98) and the same tools.
+
+What I took as given: that more people know more; that kinds of things in use measure how rich a world is; that a head loses only what it does not need.
+
+- **Guess: something pushes knowledge out of the heads when the land fills.** Right, on the one map followed from the start (163). Between the years 300 and 700 a home goes from 37 things it can make to 25, and from 39 guesses that nobody has proven to 49. The head holds 160 things all the time.
+- **Guess: a village makes up for it, because its homes know different things.** Wrong. Twenty homes of one place together know how to make 113 things in the year 400 and 81 in the year 700. Everybody knows nearly the same.
+- **Guess: with work divided there are fewer kinds of things because crafts die out.** Wrong. No use is lost. 29% more homes have something for each use, and it is more often the same thing (the commonest one has 69% instead of 50%). They all get the best one.
+
+**What it means:** two ceilings, both made by me. All homes keep the same things in mind, so a thousand homes know hardly more than twenty. And there are 25 uses; once the best thing for each has spread, there is nothing left to be different for.
+
+**Being checked now:** whether the homes of a village begin to know different things once the work is divided.
