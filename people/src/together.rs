@@ -697,6 +697,8 @@ pub struct Table<'a> {
     /// hours put into the works of this place this season, and what these are worth with the tools they have
     pub put: [f32; works::WORKS],
     pub works: [f32; works::WORKS],
+    /// the same for the second place, and the heaps there, when people of two places meet
+    pub far: Brought,
     /// when people of two places meet: how many homes come from the first, how good the bank is round each, how often each was robbed
     split: usize,
     pub bank: [f32; 2],
@@ -706,6 +708,17 @@ pub struct Table<'a> {
 /// Food that lies in a common heap: which, how many kg, and what a kg gives as those who put it there prepare it.
 pub type Pile = Vec<(usize, f32, f32)>;
 pub fn kcal(p: &Pile) -> f32 { p.iter().map(|x| x.1 * x.2).sum() }
+/// What people of one place put into heaps and works while they were with people of another place.
+#[derive(Clone, Default)]
+pub struct Brought { pub heaps: Vec<(Gid, Pile)>, pub put: [f32; works::WORKS], pub works: [f32; works::WORKS] }
+/// Puts food into the heap of this group.
+pub fn heap_up(heaps: &mut Vec<(Gid, Pile)>, g: Gid, v: impl IntoIterator<Item = (usize, f32, f32)>) {
+    let p = heaps.iter().position(|x| x.0 == g).unwrap_or_else(|| { heaps.push((g, vec![])); heaps.len() - 1 });
+    let pile = &mut heaps[p].1;
+    for (f, kg, k) in v {
+        match pile.iter_mut().find(|x| x.0 == f) { Some(x) => { x.2 = (x.1 * x.2 + kg * k) / (x.1 + kg).max(1e-6); x.1 += kg; } None => pile.push((f, kg, k)) }
+    }
+}
 /// Takes that much food out of one home's stores.
 fn take_food(h: &mut Home, kcal: f32) -> Vec<(usize, f32)> {
     let store = h.store();
@@ -766,7 +779,7 @@ impl<'a> Table<'a> {
         let about = members.iter().map(|m| m.2.map_or(0, |g| g.says.iter().fold(0u16, |b, x| b | 1 << x.say.when as u32))).collect();
         let time = homes.iter().map(|h| h.social.time).collect();
         let strong = homes.iter().map(|h| force(h, s.now)).collect();
-        Table { s, homes, heaps, news, tally, l, members, time, strong, of, bits, looked, eat, of_others, at, about, worth: vec![vec![]; n], put: [0.0; works::WORKS], works: [0.0; works::WORKS], split: usize::MAX, bank: [0.0; 2], robbed: [0.0; 2] }
+        Table { s, homes, heaps, news, tally, l, members, time, strong, of, bits, looked, eat, of_others, at, about, worth: vec![vec![]; n], put: [0.0; works::WORKS], works: [0.0; works::WORKS], far: Brought::default(), split: usize::MAX, bank: [0.0; 2], robbed: [0.0; 2] }
     }
     /// People of two squares meet: `n` homes from one, the rest from the other.
     /// `often`: how easily they come to each other.
@@ -914,14 +927,15 @@ impl<'a> Table<'a> {
         let m = MUCH[say.much as usize] * e.n;
         let us = self.us(g).len() as f32;
         if say.who == Who::Heap {
-            let Some(p) = self.heaps.iter().position(|x| x.0 == g) else { return };
             if say.act != Act::Give { return; }
             let before = self.tally.given;
             for &t in &toward {
-                let lies = kcal(&self.heaps[p].1);
-                if lies <= 1.0 { break; }
-                let part = (m / toward.len() as f32 / lies).min(1.0);
-                let v: Vec<(usize, f32)> = self.heaps[p].1.iter_mut().map(|x| { let kg = x.1 * part; x.1 -= kg; (x.0, kg) }).collect();
+                // Where two places meet each has its heap, and people take from their own first.
+                let (near, far) = (self.heaps.iter_mut().find(|x| x.0 == g), self.far.heaps.iter_mut().find(|x| x.0 == g));
+                let (first, then) = if t < self.split { (near, far) } else { (far, near) };
+                let Some(p) = [first, then].into_iter().flatten().map(|x| &mut x.1).find(|p| kcal(p) > 1.0) else { break };
+                let part = (m / toward.len() as f32 / kcal(p)).min(1.0);
+                let v: Vec<(usize, f32)> = p.iter_mut().map(|x| { let kg = x.1 * part; x.1 -= kg; (x.0, kg) }).collect();
                 self.tally.given += put_food(&mut self.homes[t], now, &v);
             }
             // An empty heap gives nothing, and nobody is to blame.
@@ -1006,12 +1020,8 @@ impl<'a> Table<'a> {
                     Act::Give => {
                         if say.toward == Who::Heap {
                             let v = take_food(&mut self.homes[i], m / k);
-                            if !self.heaps.iter().any(|x| x.0 == g) { self.heaps.push((g, vec![])); }
-                            let pile = &mut self.heaps.iter_mut().find(|x| x.0 == g).unwrap().1;
-                            for (f, kg) in v {
-                                let k = self.homes[i].kcal[f];
-                                match pile.iter_mut().find(|x| x.0 == f) { Some(x) => { x.2 = (x.1 * x.2 + kg * k) / (x.1 + kg).max(1e-6); x.1 += kg; } None => pile.push((f, kg, k)) }
-                            }
+                            let heaps = if i < self.split { &mut *self.heaps } else { &mut self.far.heaps };
+                            heap_up(heaps, g, v.into_iter().map(|(f, kg)| (f, kg, self.homes[i].kcal[f])));
                         } else {
                             for &t in &toward { if t != i { self.give(i, t, m / k / toward.len() as f32); } }
                         }
@@ -1025,7 +1035,10 @@ impl<'a> Table<'a> {
                         if !bound { raid.0 += good; raid.1 += bad; raid.2 += n; if raid.3 == NOBODY { raid.3 = i; } }
                     },
                     Act::Hit => band.push(i),
-                    Act::Toil => works::toil(&mut self.put, &mut self.works, &mut self.homes[i], say.kind(), time),
+                    Act::Toil => {
+                        let (put, works) = if i < self.split { (&mut self.put, &mut self.works) } else { (&mut self.far.put, &mut self.far.works) };
+                        works::toil(put, works, &mut self.homes[i], say.kind(), time);
+                    }
                     // From now on they have nothing to do with them, for a year. From people of their own they part.
                     Act::Away => for &t in &toward {
                         if t == i { continue; }
@@ -1180,7 +1193,7 @@ impl<'a> Table<'a> {
             } else { j += 1; }
         }
         let h = &self.homes[i];
-        if !self.s.opts.cut.swaps && h.social.time > 4.0 && others.len() > others.contains(&i) as usize && self.l.chance(0.5) {
+        if !self.s.opts.cut.swaps && !self.s.opts.cut.things && h.social.time > 4.0 && others.len() > others.contains(&i) as usize && self.l.chance(0.5) {
             // As long as it pays they go on to somebody else.
             while self.homes[i].social.time > 4.0 {
                 let t = others.start + self.l.below(others.len());
@@ -1364,8 +1377,9 @@ impl<'a> Table<'a> {
         // The marks on it go with it.
         if !h.items.iter().any(|x| x.d == d) { let (go, stay) = std::mem::take(&mut h.rows).into_iter().partition(|r| r.on == d); h.rows = stay; o.rows.extend::<Vec<_>>(go); }
         h.stale = true;
-        o.add_item(d, 1.0);
-        if let Some(x) = o.items.iter_mut().find(|x| x.d == d) { if x.n <= 1.0 { x.left = left; } }
+        // It is as worn as it was, also beside others of its kind.
+        match o.items.iter_mut().find(|x| x.d == d) { Some(x) => { x.left = (x.left * x.n + left) / (x.n + 1.0); x.n += 1.0; } None => o.items.push(Item { d, n: 1.0, left }) }
+        o.stale = true;
         for k in &h.know { if matches!(k.way, Way::Use(_, x) if x == d) && o.knows(&k.way).is_none() { o.know.push(Known { from: h.id, since: now, last: now, n: 0, ..*k }); } }
         o.forget(now);
     }
@@ -1497,6 +1511,11 @@ impl<'a> Table<'a> {
         let owe = h.social.owe(self.homes[i].id);
         replay(h, v, us, self.s.now) + 0.05 * owe > 0.5
     }
+    /// A home may found one group among its neighbours and another with people from elsewhere in the same season: these are two.
+    fn new_group(&self, i: usize, n: u64) -> Gid {
+        let id = self.s.id(self.homes[i].id, n);
+        if self.split == usize::MAX { id } else { nature::luck::stir(id ^ self.l.peek()) | 1 }
+    }
     fn propose(&mut self, i: usize, v: &[Say]) {
         let now = self.s.now;
         let n = self.homes.len();
@@ -1527,13 +1546,13 @@ impl<'a> Table<'a> {
             self.tally.agreed += 1;
             if group.homes as usize > us.len() {
                 // Only the people here agreed: a smaller group within the larger one.
-                let id = self.s.id(self.homes[i].id, 78);
+                let id = self.new_group(i, 78);
                 self.news.push(News::Found(Group { id, says: new.iter().map(said).collect(), of: vec![g], since: now, ..Default::default() }, with.iter().map(|&j| self.homes[j].id).collect()));
             } else if with.len() == us.len() && group.says.len() < 12 {
                 for x in &new { self.news.push(News::Add(g, said(x))); }
             } else if with.len() < us.len() {
                 // They part ways.
-                let id = self.s.id(self.homes[i].id, 79);
+                let id = self.new_group(i, 79);
                 let mut says = group.says.clone();
                 for x in &mut says { x.from = g; }
                 says.extend(new.iter().map(said));
@@ -1548,7 +1567,7 @@ impl<'a> Table<'a> {
         // Fewer said yes than they thought: is it still worth it?
         let us = yes.len() as f32 + 1.0;
         if replay(&self.homes[i], v, us, now) < 1.0 { return; }
-        let id = self.s.id(self.homes[i].id, 77);
+        let id = self.new_group(i, 77);
         let mut members = vec![self.homes[i].id];
         let mut joined: Vec<Gid> = vec![];
         for &j in yes.iter().chain([&i]) {
@@ -1627,7 +1646,7 @@ pub fn tell(groups: &mut std::collections::BTreeMap<Gid, Group>, news: Vec<News>
             News::Found(g, m) => { for x in m { join.push((x, g.id)); } groups.entry(g.id).or_insert(g); }
             News::Add(g, x) => if let Some(g) = groups.get_mut(&g) { if !g.says.iter().any(|y| y.say == x.say) && g.says.len() < 12 { g.says.push(x); } },
             News::Join(h, g) => join.push((h, g)),
-            News::JoinGroup(a, b) => { if (most == 0 || groups.get(&a).map_or(0, |g| g.homes) + groups.get(&b).map_or(0, |g| g.homes) <= most) && a != b && !above(groups, b, a) { if let Some(g) = groups.get_mut(&a) { if !g.of.contains(&b) && g.of.len() < 3 { g.of.push(b); } } } }
+            News::JoinGroup(a, b) => { if a != b && !above(groups, b, a) && groups.get(&a).map_or(false, |g| !g.of.contains(&b) && g.of.len() < 3) { let n = groups[&a].homes; if most == 0 || room(groups, b, n, most) { groups.get_mut(&a).unwrap().of.push(b); } } }
             News::Leave(h, g) => leave.push((h, g)),
             News::Drop(g, x) => if let Some(g) = groups.get_mut(&g) { g.says.retain(|y| y.say != x); },
             News::Kept(g, say, yes, no) => if let Some(g) = groups.get_mut(&g) { if let Some(x) = g.says.iter_mut().find(|x| x.say == say) { x.used += 1; x.kept += 0.15 * (yes / (yes + no) - x.kept); } },
@@ -1637,6 +1656,16 @@ pub fn tell(groups: &mut std::collections::BTreeMap<Gid, Group>, news: Vec<News>
     for g in touched { if let Some(g) = groups.get_mut(&g) { g.says.retain(|x| x.kept > 0.12); } }
     debug_assert!(groups.values().all(|g| g.says.iter().all(|x| x.kept > 0.12)));
     (join, leave)
+}
+/// Is there room for `n` more homes in this group and in all it belongs to, if none may have more than `most`? If so they are
+/// counted at once, since others may join in the same season (see `count`, which counts anew).
+pub fn room(groups: &mut std::collections::BTreeMap<Gid, Group>, g: Gid, n: u32, most: u32) -> bool {
+    let mut up = vec![g];
+    let mut i = 0;
+    while i < up.len() { if let Some(g) = groups.get(&up[i]) { for x in &g.of { if !up.contains(x) { up.push(*x); } } } i += 1; }
+    if up.iter().any(|g| groups.get(g).map_or(false, |g| g.homes + n > most)) { return false; }
+    for g in up { if let Some(g) = groups.get_mut(&g) { g.homes += n; } }
+    true
 }
 /// Does group `a` belong to group `b`, directly or through others?
 fn above(groups: &std::collections::BTreeMap<Gid, Group>, a: Gid, b: Gid) -> bool {
@@ -1749,6 +1778,23 @@ mod tests {
         for _ in 0..3 { s.asked_for(d, 10.0); }
         s.asked_for(d + 1, 40.0);
         assert_eq!(s.wanted, vec![(d, 10.0, 3), (d + 1, 40.0, 1)]);
+    }
+    /// A worn thing is as worn after it changed hands, also for those who have one like it.
+    #[test]
+    fn nothing_is_mended_by_giving_it_away() {
+        let mut w = crate::world::World::new(7, 8, 1, Default::default());
+        let n = &mut w.s.nature;
+        let id = n.m.id("flint");
+        let d = n.piece(id, Form::Flake, 3, 8, 0, 0);
+        let mut homes: Vec<Home> = w.homes().take(3).cloned().collect();
+        for (h, left) in homes.iter_mut().zip([0.2, 0.4]) { h.items = vec![Item { d, n: 1.0, left }]; }
+        homes[2].items.clear();
+        let (mut heaps, mut news, mut tally) = (vec![], vec![], Tally::default());
+        let mut t = Table::new(&w.s, &mut homes, &mut heaps, &mut news, &mut tally, Luck::new(1, 1, 1, 1));
+        t.hand_over(0, 1, d);
+        assert!(t.homes[0].items.is_empty() && t.homes[1].items[0].n == 2.0 && (t.homes[1].items[0].left - 0.3).abs() < 1e-5);
+        t.hand_over(1, 2, d);
+        assert!((t.homes[2].items[0].left - 0.3).abs() < 1e-5);
     }
     /// Two squares hear of the same new group. It is founded once, and what was agreed in between stays.
     #[test]

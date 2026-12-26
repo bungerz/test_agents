@@ -115,11 +115,14 @@ pub struct Nature {
     #[serde(skip)]
     asked: Vec<Try>,
     pub refused: std::collections::BTreeMap<Why, u64>,
+    /// by design: one bit for each act that ever gave it. Worked out again after loading.
+    #[serde(skip)]
+    by: Vec<u32>,
 }
 
 impl Nature {
     pub fn new() -> Self {
-        let mut n = Nature { m: Matter::new(), t: Things::new(), cache: Default::default(), outcomes: vec![], plainer: Default::default(), asked: vec![], refused: Default::default() };
+        let mut n = Nature { m: Matter::new(), t: Things::new(), cache: Default::default(), outcomes: vec![], plainer: Default::default(), asked: vec![], refused: Default::default(), by: vec![] };
         for i in 0..n.m.stuffs.len() {
             n.t.bulk(&n.m, i as StuffId);
         }
@@ -128,7 +131,18 @@ impl Nature {
     /// After loading: files things by shape again.
     pub fn wake(&mut self) {
         self.t.reindex(&self.m);
+        self.by.clear();
+        let all: Vec<(Act, u32)> = self.cache.iter().filter_map(|(t, r)| r.ok().map(|o| (t.act, o))).collect();
+        for (a, o) in all { self.note(a, o); }
     }
+    fn note(&mut self, a: Act, o: u32) {
+        for &(d, _) in &self.outcomes[o as usize].made {
+            if self.by.len() <= d as usize { self.by.resize(d as usize + 1, 0); }
+            self.by[d as usize] |= 1 << a as u32;
+        }
+    }
+    /// One bit for each act by which anybody ever got this.
+    pub fn acts_for(&self, d: DesignId) -> u32 { self.by.get(d as usize).copied().unwrap_or(0) }
     pub fn bulk(&mut self, name: &str) -> DesignId {
         let s = self.m.id(name);
         self.t.bulk(&self.m, s)
@@ -143,7 +157,7 @@ impl Nature {
     }
     /// On an Earth where it is mixed up which stuff has which properties.
     pub fn mixed_up(seed: u64) -> Self {
-        let mut n = Nature { m: Matter::new(), t: Things::new(), cache: Default::default(), outcomes: vec![], plainer: Default::default(), asked: vec![], refused: Default::default() };
+        let mut n = Nature { m: Matter::new(), t: Things::new(), cache: Default::default(), outcomes: vec![], plainer: Default::default(), asked: vec![], refused: Default::default(), by: vec![] };
         n.m.mix_up(seed);
         for i in 0..n.m.stuffs.len() {
             n.t.bulk(&n.m, i as StuffId);
@@ -168,6 +182,7 @@ impl Nature {
                     self.outcomes.len() as u32 - 1
                 });
                 self.cache.insert(*t, r);
+                if let Ok(o) = r { self.note(t.act, o); }
                 self.asked.push(*t);
                 r
             }
@@ -184,12 +199,16 @@ impl Nature {
         let mut t = *t;
         let Ok(o) = self.look(&t) else { return t };
         let (d, hours) = (self.outcomes[o as usize].made[0].0, self.outcomes[o as usize].hours);
+        let first_made = self.outcomes[o as usize].made.clone();
         for part in 0..3 {
             let mut x = t;
             match part { 0 => x.with = NONE, 1 => x.also = NONE, _ => x.fuel = NONE }
             if x == t { continue; }
             if let Ok(o) = self.look(&x) {
-                if self.outcomes[o as usize].made[0].0 == d && self.outcomes[o as usize].hours <= hours * 1.02 { t = x; }
+                let o = &self.outcomes[o as usize];
+                // A furnace or a fuel that gives more of anything did play a part. (What was put in as well leaves something of its own.)
+                let less = part != 1 && first_made.iter().any(|m| m.1 >= 0.05 && o.made.iter().filter(|x| x.0 == m.0).map(|x| x.1).sum::<f32>() < 0.98 * m.1);
+                if o.made[0].0 == d && o.hours <= hours * 1.02 && !less { t = x; }
             }
         }
         if t != first { self.plainer.insert(first, t); }
@@ -230,6 +249,7 @@ impl Nature {
         }
         self.outcomes.truncate(mark.2);
         self.t.undo(&self.m, mark.0);
+        self.by.truncate(mark.0);
         self.m.undo(mark.1);
     }
 
@@ -501,7 +521,9 @@ impl Nature {
                 }
                 let kg = size_kg(size);
                 let made = self.piece(id, form, size, if form == Form::Flake { 4 } else { 0 }, 0, 1);
-                one(&mut o, made, kg * 1.05, 0.3 + 0.05 * kg);
+                // Loose metal is counted in kg, things of metal one by one.
+                let used = if self.t.is_bulk(t.on) { kg * 1.05 } else { kg * 1.05 / self.t.get(t.on).can.kg };
+                one(&mut o, made, used, 0.3 + 0.05 * kg);
                 o.wears.push((t.also, 1.5));
                 o.uses.push((t.fuel, self.fuel_for(t.with, t.fuel, kg, heat)));
                 o.heat = heat;
@@ -1004,6 +1026,10 @@ mod tests {
         let (print, _) = go(&mut n, Try { also: head, ..Try::new(Act::Press, clay) });
         let (mould, _) = go(&mut n, Try { fuel: wood, ..Try::new(Act::Heat, print) });
         let (cast, _) = go(&mut n, Try { also: mould, fuel: coal, with: kiln, ..Try::new(Act::Pour, copper) });
+        // A thing of metal gives no more to pour than it weighs.
+        let small = { let id = n.t.stuff_of(copper).unwrap(); n.piece(id, Lump, 1, 0, 0, 0) };
+        let again = n.attempt_once(&Try { also: mould, fuel: coal, with: kiln, ..Try::new(Act::Pour, small) }).unwrap();
+        assert!(again.uses[0].1 * n.t.get(small).can.kg >= n.t.get(again.made[0].0).can.kg);
         let sand = b(&mut n, "sandstone");
         let rubber = n.t.add(&n.m, Shape::Piece { stuff: n.t.stuff_of(sand).unwrap(), form: Block, size: 4, sharp: 0, worked: 0, fine: 0 });
         let (blade, _) = go(&mut n, Try { with: rubber, ..Try::new(Act::Rub, cast) });
@@ -1022,6 +1048,25 @@ mod tests {
         let (hot, _) = go(&mut n, Try { with: anvil_hammer, also: bellows, fuel: coal, form: Flake, size: 3, ..Try::new(Act::Hammer, iron) });
         println!("{} chops {:.0} kg an hour, the stone axe {:.0}", n.name(hot), 0.0, n.t.get(axe).speed[Task::Chop as usize]);
         let _ = granite;
+    }
+
+    /// More tin comes out of a blown furnace than out of an open fire: it is no stone that somebody happened to hold.
+    #[test]
+    fn what_gives_more_played_a_part() {
+        let mut n = Nature::new();
+        let (ore, coal, clay) = (n.bulk("heavy black tin stone"), n.bulk("charcoal"), n.bulk("clay"));
+        let small = n.t.add(&n.m, Shape::Shell { skin: clay, frame: NONE, size: 1 });
+        let (sheet, tube) = (piece(&mut n, "hide", Sheet, 4, 0), piece(&mut n, "bone", Tube, 2, 0));
+        let bellows = n.t.add(&n.m, Shape::Joined { a: sheet, b: tube, joint: Joint::Tied });
+        let furnace = n.t.add(&n.m, Shape::Joined { a: small, b: bellows, joint: Joint::Socket });
+        let t = Try { fuel: coal, with: furnace, ..Try::new(Act::Heat, ore) };
+        let open = Try { with: NONE, ..t };
+        let (a, b) = (n.attempt(&t).unwrap(), n.attempt(&open).unwrap());
+        assert!(a.made[0].0 == b.made[0].0 && a.made[0].1 > 1.2 * b.made[0].1);
+        assert_eq!(n.plain(&t).with, furnace);
+        // A stone in the hand while weaving still plays none.
+        let (reed, pebble) = (n.bulk("reed"), piece(&mut n, "granite", Lump, 4, 0));
+        assert_eq!(n.plain(&Try { with: pebble, form: Cloth, size: 4, ..Try::new(Act::Cross, reed) }).with, NONE);
     }
 
     #[test]

@@ -92,7 +92,7 @@ fn main() {
 /// Lets a world live. Every 100 years it is saved, with its report beside it, so nothing is lost if the machine stops.
 /// Versions with the very same rules, checked to the last byte (`results/round-05/speed.md`): their worlds may live on here.
 /// To be emptied as soon as nature or people change.
-const SAME: [&str; 1] = ["d3ec3c6"];
+const SAME: [&str; 0] = [];
 
 fn grow(old: Option<World>, dir: &str) {
     let seed = arg("seed", 1.0) as u64;
@@ -106,7 +106,7 @@ fn grow(old: Option<World>, dir: &str) {
         for _ in 0..4 { w.season(); }
         let y = w.s.now / 4;
         if y % 50 == 0 { if let Some(p) = w.book.pages.last() { println!("year {y:5}: {:7} people, {:4.0} kcal an hour, {:2.0}% from fields, largest group {:6}, works {:?}   ({:.0} s)", p.people, p.kcal_hour, 100.0 * p.field, p.largest, p.works, t.elapsed().as_secs_f32()); } }
-        if y % 100 == 0 || y == end {
+        if y % 100 == 0 || y == end || w.people() == 0 {
             // First beside it, then in its place: a half-written file never replaces a good one.
             w.save(&format!("{file}.new")).unwrap();
             std::fs::rename(format!("{file}.new"), format!("{file}.bin")).unwrap();

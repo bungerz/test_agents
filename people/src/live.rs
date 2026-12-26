@@ -12,6 +12,8 @@ use nature::luck::Luck;
 use nature::things::*;
 
 const SOURCES: usize = 48;
+/// In place of a position in what they know: nothing they know belongs to it (their own field).
+const NO_KNOW: u16 = u16::MAX;
 pub static CLOCK: [std::sync::atomic::AtomicU64; 12] = [const { std::sync::atomic::AtomicU64::new(0) }; 12];
 pub fn tick(i: usize, t: &mut std::time::Instant) { CLOCK[i].fetch_add(t.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed); *t = std::time::Instant::now(); }
 
@@ -113,7 +115,8 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
     let (b, d) = bodies(s, h, &mut l, crowd);
     sq.log.born += b;
     sq.log.died += d;
-    h.social.lost = d.min(200) as u8;
+    // Those who died in a fight or on the water since they last met the others count too.
+    h.social.lost = h.social.lost.saturating_add(d.min(200) as u8);
     if !h.who.iter().any(|p| p.age(s.now) >= 13.0) { return; }
     let cold = &sq.place.cold;
     h.sky = [cold.iter().sum::<f32>() / 4.0, cold.iter().fold(0.0f32, |a, b| a.max(*b)), sq.place.rain];
@@ -135,12 +138,12 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
     let need = h.mouths(s.now) * 198_000.0 * (1.0 + 0.04 * sq.place.cold[q]);
     let mut have = h.store();
     let want = need * (1.0 + h.aim[q]);
-    let mut list: [(f32, From, u8); SOURCES] = [(0.0, From::Part(0), 0); SOURCES];
+    let mut list: [(f32, From, u16); SOURCES] = [(0.0, From::Part(0), 0); SOURCES];
     let mut n = 0;
     for (j, k) in h.know.iter().enumerate() {
         if let Way::Get(src) = k.way {
             if n < SOURCES {
-                list[n] = (k.v[q], match src { Src::Part(p) => From::Part(p as usize), Src::Beast(b) => From::Beast(b as usize) }, j as u8);
+                list[n] = (k.v[q], match src { Src::Part(p) => From::Part(p as usize), Src::Beast(b) => From::Beast(b as usize) }, j as u16);
                 n += 1;
             }
         }
@@ -148,7 +151,7 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
     let mut reaped = [(0.0f32, 0.0f32); 8];
     for j in 0..h.plots.len().min(8) {
         let g = &sq.patches[h.plots[j].at as usize];
-        if g.ripe > 1.0 && n < SOURCES { list[n] = (9e9, From::Plot(j), 255); n += 1; }
+        if g.ripe > 1.0 && n < SOURCES { list[n] = (9e9, From::Plot(j), NO_KNOW); n += 1; }
     }
     // Now and then somebody tastes what they never ate, or goes after what they never hunted.
     if l.chance(0.08 * h.curious(s.now) + if h.fed < 0.9 { 0.1 } else { 0.0 }) && n < SOURCES {
@@ -157,7 +160,7 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
         let food = match src { Src::Part(p) => s.kinds.food(s.kinds.parts[p as usize].stuff).cooked > 0.0, _ => true };
         if food && h.knows(&Way::Get(src)).is_none() && h.full() < HEAD {
             h.know.push(Known::new(Way::Get(src), 100.0, s.now));
-            list[n] = (100.0, match src { Src::Part(p) => From::Part(p as usize), Src::Beast(b) => From::Beast(b as usize) }, h.know.len() as u8 - 1);
+            list[n] = (100.0, match src { Src::Part(p) => From::Part(p as usize), Src::Beast(b) => From::Beast(b as usize) }, h.know.len() as u16 - 1);
             list.swap(0, n);
             n += 1;
         }
@@ -168,13 +171,13 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
     let mut sum_kcal = 0.0;
     for _ in 0..20 {
         // A field is ripe now and not later: it is brought in also when the store is full, and spares them other trips.
-        let ripe = (0..n).any(|x| list[x].2 == 255 && list[x].0 > 1e9);
+        let ripe = (0..n).any(|x| list[x].2 == NO_KNOW && list[x].0 > 1e9);
         if n == 0 || have >= want && !ripe || left <= 5.0 { break; }
         if have >= need && !ripe && spent_food > total * 0.75 { break; }
         let mut a = 0;
         for x in 0..n {
             // They walk the land and see what stands and moves there. What it is worth to eat they learned.
-            if list[x].2 != 255 { list[x].0 = sees(s, sq, h, list[x].1, &sp, hands, haul); }
+            if list[x].2 != NO_KNOW { list[x].0 = sees(s, sq, h, list[x].1, &sp, hands, haul); }
             if list[x].0 > list[a].0 { a = x; }
         }
         let (_, f, at) = list[a];
@@ -197,7 +200,7 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
         time = time.min(lacking / real.max(1.0)).min(stock * hours);
         if let From::Plot(_) = f { time = (stock * hours).min(left); }
         if real < 30.0 || time <= 0.05 {
-            if at != 255 { let k = &mut h.know[at as usize]; k.v[q] += 0.5 * (real.min(k.v[q]) - k.v[q]); k.last = s.now; }
+            if at != NO_KNOW { let k = &mut h.know[at as usize]; k.v[q] += 0.5 * (real.min(k.v[q]) - k.v[q]); k.last = s.now; }
             n -= 1;
             list[a] = list[n];
             continue;
@@ -261,7 +264,7 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
         sum_kcal += kg * kcal;
         sq.log.food_hours += time;
         have = h.store();
-        if at != 255 {
+        if at != NO_KNOW {
             let k = &mut h.know[at as usize];
             k.v[q] += 0.4 * (real - k.v[q]);
             k.n = k.n.saturating_add(1);
@@ -269,7 +272,7 @@ pub fn season(s: &Shared, sq: &mut Square, i: usize, h: &mut Home, crowd: f32) {
             k.good = (k.good * 0.9 + 0.1 * (time / 50.0).min(2.0)).min(1.5);
             h.margin += 0.1 * (real - h.margin);
         }
-        list[a].0 = if at == 255 { if sq.patches[match f { From::Plot(j) => h.plots[j].at, _ => 0 } as usize].ripe > 1.0 { 9e9 } else { 0.0 } } else { real };
+        list[a].0 = if at == NO_KNOW { if sq.patches[match f { From::Plot(j) => h.plots[j].at, _ => 0 } as usize].ripe > 1.0 { 9e9 } else { 0.0 } } else { real };
         if list[a].0 < 30.0 { n -= 1; list[a] = list[n]; }
     }
     for j in (0..h.plots.len().min(8)).rev() {

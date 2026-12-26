@@ -220,3 +220,17 @@ fn only_what_floats_crosses_the_sea() {
     assert!(one.1 == four.1);
     assert_eq!(grow(4, false).0, 0);
 }
+/// Taking things away takes the swaps away too, and no group grows above what was set.
+#[test]
+fn what_is_taken_away_is_gone() {
+    use people::world::Cut;
+    let live = |cut: Cut| {
+        let mut w = people::world::World::new(6, 16, 12, people::world::Opts { cut, ..Default::default() });
+        let mut largest = 0;
+        for _ in 0..100 * 4 { w.season(); largest = largest.max(w.s.groups.values().map(|g| g.homes).max().unwrap_or(0)); }
+        (w.log.deals.swaps + w.log.deals.things, largest)
+    };
+    let (plain, few) = (live(Cut::default()), live(Cut { things: true, most: 6, ..Default::default() }));
+    assert!(plain.0 > 0 && plain.1 > 6, "{plain:?}");
+    assert!(few.0 == 0 && few.1 > 1 && few.1 <= 6, "{few:?}");
+}

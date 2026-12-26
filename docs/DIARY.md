@@ -41,6 +41,8 @@ The [first world](../first-world/README.md) reached far, but in two places the p
 
   So at that point tools and works carried these people, and **groups did not**. Large ones brought nothing.
 
+*Corrected on 26 December 2026: groups above 20 homes were not taken away completely, so that line does not count. See [the review of the code](../results/review/README.md).*
+
 ## A test that caught me
 
 - One test looks for words of people's rules in the program. It found "price" in what I had just written.
@@ -76,6 +78,8 @@ The world of map 5, year 600, now with swaps and with people who see strangers a
 
 So once more: **living in large groups brought these people nothing, it even harmed them a little.** The check of step 4 (1,000 people live 30% better together) is **not passed**.
 
+*Corrected on 26 December 2026: large groups and swaps of things were not taken away completely, so these two lines do not count. See [the review of the code](../results/review/README.md).*
+
 ## The separate reader
 
 A second Claude, which had not written any of this, tried to prove it wrong. It read the whole code and measured. It found fifteen things. The ones that mattered most:
@@ -91,6 +95,8 @@ A second Claude, which had not written any of this, tried to prove it wrong. It 
 8. Smaller ones: killings were not counted among the deaths; when works were taken away, people went on building them for nothing; the common heap turned fish into lentils; mothers who found a new partner left small children behind; what a home owned vanished with its last one. *All repaired.*
 
 What it tried to break and could not: sharing under scattered bad luck, that taking stops at all, that "nothing taken away" gives no difference (13 of 13), that no food or thing comes from nowhere.
+
+*Corrected on 26 December 2026: this was wrong for things. Clothes and tools were made from hides and bones nobody had. See [the review of the code](../results/review/README.md).*
 
 It also said that the check "bad luck for all at once" cannot fail, because food given is worth nothing when all are hungry. That is right: it shows that people do the sum correctly, and no more than that.
 
@@ -110,6 +116,8 @@ After the repairs, practice map 5 in year 400, 7,635 people, 8 pairs of 24 years
 | fields | +0.1% | -0.5% | no difference |
 | groups above 20 homes | +0.1% | +0.2% | no difference |
 | all groups and agreements | 0.0% | +0.1% | no difference |
+
+*Corrected on 26 December 2026: groups above 20 homes were not taken away completely, so that line does not count. See [the review of the code](../results/review/README.md).*
 
 Differences of 2% would have been seen. So groups no longer harm these people, but they do not help them either. **The check of step 4 stays "not passed".** What people build together helps, but they would build enough of it on their own.
 
@@ -206,6 +214,10 @@ The user agreed to build several lands and to find out what keeps people from wo
 - The book now notes every look of a thing that at least ten homes use for something for the first time anywhere. Before, a new thing on one land would have been missed.
 - [What round 5 asks](../results/round-05/README.md).
 
+## The first review of the whole code
+
+While round 5 ran, the user asked for a review of the whole program, which had never been done. It found 14 real faults, nine in the world and five in the tools for looking at it. All are repaired, each new version tested, and round 5 goes on untouched with its old version. The largest: things made from hides nobody had, and food and work for a group that vanished when people of two places were together. One of the faults ended a world of round 5. [Everything about it](../results/review/README.md).
+
 ## Maps used so far
 
-1 to 999 are for practice. Fresh ones, each used once: 1000 to 1007, 1020, 1021, 1101 to 1108, 1111 to 1118, 1201 to 1260, 1301 to 1304 (round 1), 1311 to 1338, 1341 to 1348 (used twice, once for each version), 1351 to 1354 (round 2), 1361 to 1376, 1401 to 1420, 1421 to 1430 and 1441 to 1446 (kept for the mind exam), 1431 to 1434 (round 3), 1501 to 1532 (curiosity and marks), 1541 to 1560, 1561 to 1576 (exams before round 4), 1581 to 1584 (round 4), 1601 to 1648 (marks again), 1701 to 1716 (contact), 1801 to 1824 (swapping), 1841 to 1844 (round 5), 1861 to 1896 (exams before round 5). **Take the next ones from 1901 on.**
+1 to 999 are for practice. Fresh ones, each used once: 1000 to 1007, 1020, 1021, 1101 to 1108, 1111 to 1118, 1201 to 1260, 1301 to 1304 (round 1), 1311 to 1338, 1341 to 1348 (used twice, once for each version), 1351 to 1354 (round 2), 1361 to 1376, 1401 to 1420, 1421 to 1430 and 1441 to 1446 (kept for the mind exam), 1431 to 1434 (round 3), 1501 to 1532 (curiosity and marks), 1541 to 1560, 1561 to 1576 (exams before round 4), 1581 to 1584 (round 4), 1601 to 1648 (marks again), 1701 to 1716 (contact), 1801 to 1824 (swapping), 1841 to 1844 (round 5), 1861 to 1896 (exams before round 5). 1901 to 1908 (new abilities, failed), 1911 to 1918 (larger heads). **Take the next ones from 1921 on.**

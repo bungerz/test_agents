@@ -92,7 +92,7 @@ pub fn refresh(s: &Shared, p: &Place, h: &mut Home) {
     }
     for i in 0..h.know.len() {
         if let Way::Use(u, d) = h.know[i].way {
-            if s.opts.cut.uses >> u & 1 == 1 || s.opts.cut.acts > 0 && made_by(h, d, s.opts.cut.acts) { continue; }
+            if taken(s, h, u, d) { continue; }
             if h.has(d) {
                 let y = yields_here(s, p, h, d, u as usize);
                 if y > h.speed[u as usize] { h.speed[u as usize] = y; h.best[u as usize] = d; }
@@ -101,7 +101,7 @@ pub fn refresh(s: &Shared, p: &Place, h: &mut Home) {
     }
     // The best clothes go round first.
     let mut lack = h.who.len() as f32;
-    let clothes: Vec<DesignId> = h.know.iter().filter_map(|k| match k.way { Way::Use(u, d) if u == WEAR as u8 => Some(d), _ => None }).collect();
+    let clothes: Vec<DesignId> = h.know.iter().filter_map(|k| match k.way { Way::Use(u, d) if u == WEAR as u8 && !taken(s, h, u, d) => Some(d), _ => None }).collect();
     let mut w: Vec<(f32, f32)> = h.items.iter().filter(|i| clothes.contains(&i.d)).map(|i| { let t = s.nature.t.get(i.d); (yields(&s.nature.m, t.shape, &t.can, &t.speed, WEAR), i.n) }).collect();
     w.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
     h.worn = 0.0;
@@ -121,7 +121,15 @@ pub fn refresh(s: &Shared, p: &Place, h: &mut Home) {
         }
     }
 }
-fn made_by(h: &Home, d: DesignId, acts: u32) -> bool { h.know.iter().any(|k| k.gives == d && matches!(k.way, Way::Make(t) if acts >> t.act as u32 & 1 == 1)) }
+/// Is this use of it taken away from everybody (see `Cut`)?
+fn taken(s: &Shared, h: &Home, u: u8, d: DesignId) -> bool { s.opts.cut.uses >> u & 1 == 1 || s.opts.cut.acts > 0 && made_by(s, h, d, s.opts.cut.acts) }
+/// Whoever does not know how it is made got it from somebody who made it in one of the ways there are.
+fn made_by(s: &Shared, h: &Home, d: DesignId, acts: u32) -> bool {
+    let mut ways = h.know.iter().filter_map(|k| match k.way { Way::Make(t) if k.gives == d => Some(1u32 << t.act as u32), _ => None }).peekable();
+    if ways.peek().is_some() { return ways.any(|a| acts & a > 0); }
+    let all = s.nature.acts_for(d);
+    all > 0 && all & !acts == 0
+}
 /// kcal from 1 kg treated so, and the hours it takes. None: cannot be done with what they have.
 pub fn prepared(s: &Shared, p: &Place, h: &Home, f: usize, bits: u8) -> Option<(f32, f32)> {
     let x = s.kinds.food(s.foods[f]);
@@ -255,6 +263,12 @@ fn work_of(a: Act) -> usize {
         Act::Twist => Task::Spin, Act::Cross => Task::Weave, Act::Join | Act::Lay | Act::Enclose => Task::Carve, _ => Task::Air,
     }) as usize
 }
+/// How many of `n` they can make with the hides, bones and sinews that are left.
+fn enough_for(sq: &Square, h: &Home, take: &[(DesignId, f32)], n: f32) -> f32 {
+    let mut need = [0.0f32; GAME.len()];
+    for &(d, kg) in take { if let Some(&(_, Raw::Game(g))) = sq.place.raws.iter().find(|r| r.0 == d) { need[g as usize] += kg; } }
+    need.iter().zip(&h.game).filter(|x| *x.0 > 0.0).map(|(need, have)| (have / need).floor()).fold(n, f32::min)
+}
 /// The raw matter that was used up is gone from the land.
 pub fn use_up(sq: &mut Square, h: &mut Home, take: &[(DesignId, f32)], n: f32) {
     for &(d, kg) in take {
@@ -330,6 +344,7 @@ pub fn make_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32) {
     }
     if h.stale { refresh(s, &sq.place, h); }
     // For each use: is there something they know that would be better by more than it costs?
+    let mut short: Vec<DesignId> = vec![];
     for _ in 0..3 {
         let mut best: Option<(f32, DesignId, usize, f32)> = None;
         let plenty: [f32; USES] = std::array::from_fn(|u| enough(h, s.now, u));
@@ -337,7 +352,7 @@ pub fn make_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32) {
             let Way::Use(u, d) = k.way else { continue };
             let u = u as usize;
             let y = k.v[0];
-            if y <= h.speed[u] * 1.03 && u != WEAR { continue; }
+            if y <= h.speed[u] * 1.03 && u != WEAR || short.contains(&d) { continue; }
             if u < TASKS && h.work[u] * (1.0 - h.speed[u] / y) + h.wish[u] * (y / (h.speed[u] + y) - 0.45) <= 0.5 { continue; }
             let have = h.items.iter().find(|i| i.d == d).map_or(0.0, |i| i.n);
             let most = plenty[u];
@@ -359,17 +374,21 @@ pub fn make_things(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32) {
             }
         }
         let Some((worth, d, u, count)) = best else { break };
-        let c = {
+        let one = {
             let one = cost(s, sq, h, d, 6, None);
             let thought = about(s, sq, h, d) * count;
             remember_cost(h, d, one);
             // It takes more than they thought: not now.
             if one >= NEVER || one * count > thought + worth || one * count > *left { continue; }
-            one * count
+            one
         };
 
         let mut take = vec![];
         cost(s, sq, h, d, 6, Some(&mut take));
+        // There is not enough of what the hunt left them: fewer, or not now.
+        let count = enough_for(sq, h, &take, count);
+        if count < 1.0 { short.push(d); continue; }
+        let c = one * count;
         use_up(sq, h, &take, count);
         *left -= c;
         h.used += c;
@@ -395,6 +414,8 @@ pub fn make_for(s: &Shared, sq: &mut Square, h: &mut Home, left: &mut f32) {
         if n < 1.0 { continue; }
         let mut take = vec![];
         cost(s, sq, h, d, 6, Some(&mut take));
+        let n = enough_for(sq, h, &take, n);
+        if n < 1.0 { continue; }
         use_up(sq, h, &take, n);
         *left -= c * n;
         h.used += c * n;
@@ -640,6 +661,7 @@ pub fn see(s: &Shared, sq: &mut Square, h: &mut Home, t: &Try, u: usize, left: &
     if !found {
         let mut take = vec![];
         try_cost(s, sq, h, t, o, 5, Some(&mut take));
+        if enough_for(sq, h, &take, 1.0) < 1.0 { return; }
         use_up(sq, h, &take, 1.0);
         *left -= c + 2.0;
         h.used += c + 2.0;
@@ -748,6 +770,46 @@ mod tests {
 
     fn world() -> World { World::new(7, 8, 1, Default::default()) }
 
+    /// From the hides, bones and sinews of one hunt they make as many things as these give, and not one more.
+    #[test]
+    fn nothing_is_made_of_hides_they_do_not_have() {
+        let w = world();
+        let sq = w.sq.iter().find(|q| !q.homes.is_empty()).unwrap();
+        let mut h = sq.homes[0].clone();
+        let hide = sq.place.raws.iter().find(|r| matches!(r.1, Raw::Game(0))).unwrap().0;
+        let wood = sq.place.raws.iter().find(|r| matches!(r.1, Raw::Wood)).unwrap().0;
+        h.game[0] = 5.0;
+        assert_eq!(enough_for(sq, &h, &[(hide, 2.0), (wood, 9.0)], 5.0), 2.0);
+        assert_eq!(enough_for(sq, &h, &[(hide, 2.0)], 1.0), 1.0);
+        assert_eq!(enough_for(sq, &h, &[(hide, 3.0), (hide, 3.0)], 1.0), 0.0);
+        assert_eq!(enough_for(sq, &h, &[(wood, 9.0)], 5.0), 5.0);
+    }
+    /// What `twins` takes away is gone: clothes keep nobody warm, and a thing is known by how it was made, also by those who only got it.
+    #[test]
+    fn what_is_taken_away_is_of_no_use() {
+        let mut w = world();
+        let n = &mut w.s.nature;
+        let (hide, stone) = (n.bulk("hide"), n.bulk("flint"));
+        let id = n.m.id("granite");
+        let pebble = n.piece(id, Form::Lump, 4, 0, 0, 0);
+        let flake = n.attempt(&Try { form: Form::Flake, size: 2, with: pebble, ..Try::new(Act::Strike, stone) }).unwrap().made[0].0;
+        let coat = n.attempt(&Try { form: Form::Sheet, size: 4, with: flake, ..Try::new(Act::Cut, hide) }).unwrap().made[0].0;
+        let sq = w.sq.iter().find(|q| !q.homes.is_empty()).unwrap();
+        let mut h = sq.homes[0].clone();
+        h.know.push(Known::new(Way::Use(WEAR as u8, coat), 1.0, 0));
+        h.know.push(Known::new(Way::Use(Task::CutSoft as u8, flake), 1.0, 0));
+        h.add_item(coat, 9.0);
+        h.add_item(flake, 1.0);
+        let place = sq.place.clone();
+        let mut look = |w: &mut World, uses: u32, acts: u32| { (w.s.opts.cut.uses, w.s.opts.cut.acts) = (uses, acts); refresh(&w.s, &place, &mut h); (h.worn > 0.0, h.best[Task::CutSoft as usize] == flake) };
+        assert_eq!(look(&mut w, 0, 0), (true, true));
+        assert_eq!(look(&mut w, 1 << WEAR, 0), (false, true));
+        assert_eq!(look(&mut w, 0, 1 << Act::Cut as u32), (false, true));
+        assert_eq!(look(&mut w, 0, 1 << Act::Strike as u32), (true, false));
+        // Also in a world that was saved.
+        let mut w = World::from_bytes(&w.bytes());
+        assert_eq!(look(&mut w, 0, 1 << Act::Strike as u32), (true, false));
+    }
     /// Hide and bark in a puddle become leather, and people can think of it and come across it.
     #[test]
     fn leather_can_be_found() {

@@ -66,7 +66,7 @@ pub fn write(w: &World) -> String {
         let mut c: std::collections::BTreeMap<DesignId, u32> = Default::default();
         for h in &homes { if h.best[u] != NONE && h.speed[u] > without(u) * 1.05 { *c.entry(h.best[u]).or_default() += 1; } }
         let all: u32 = c.values().sum();
-        if (all as f32) < homes.len() as f32 * 0.02 { never.push(USE_NAMES[u]); continue; }
+        if all == 0 || (all as f32) < homes.len() as f32 * 0.02 { never.push(USE_NAMES[u]); continue; }
         let (d, k) = c.iter().max_by_key(|x| (*x.1, std::cmp::Reverse(*x.0))).map(|x| (*x.0, *x.1)).unwrap();
         let _ = writeln!(s, "| {} | {} ({} of the homes that have something for it) | {} |", USE_NAMES[u], thing(d), pct(k as f32 / all as f32), times(p.better[u]));
     }

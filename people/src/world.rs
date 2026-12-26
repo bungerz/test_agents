@@ -6,7 +6,7 @@ use crate::ground;
 use crate::home::*;
 use crate::live;
 use crate::mind::*;
-use crate::together::{self, Gid, Group, News, Table, Tally};
+use crate::together::{self, Brought, Gid, Group, News, Table, Tally};
 use crate::works;
 use nature::acts::{Nature, Try};
 use nature::land::{Deposit, Land};
@@ -176,11 +176,20 @@ pub struct Square {
     pub spilt: Vec<i32>,
     /// what they want to try next season that nobody ever did
     pub asked: Vec<Try>,
-    pub leaving: Vec<(usize, u32)>,
+    /// which homes set out for which square
+    pub leaving: Vec<(Id, u32)>,
     /// food that lies in the common heaps of groups here
     pub heaps: Vec<(Gid, together::Pile)>,
     pub news: Vec<News>,
     pub log: Log,
+}
+
+impl Square {
+    /// What those who live here gave to a heap or worked at while they met people from elsewhere stays here.
+    fn take_in(&mut self, b: Brought) {
+        for (g, p) in b.heaps { together::heap_up(&mut self.heaps, g, p); }
+        for k in 0..works::WORKS { self.works[k] += b.works[k]; self.put[k] += b.put[k]; self.log.deals.toil += b.put[k]; }
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -340,18 +349,17 @@ impl World {
             let way = [d(i, works::BANK), d(j, works::BANK), d(i, works::PATH), d(j, works::PATH)];
             jobs.push((i, j, a, n, way));
         }
-        let done: Vec<(usize, usize, Vec<Home>, usize, Vec<News>, Tally, [f32; 2])> = jobs.into_par_iter().map(|(i, j, mut a, n, way)| {
+        let done: Vec<(usize, usize, Vec<Home>, usize, Vec<News>, Tally, [f32; 2], [Brought; 2])> = jobs.into_par_iter().map(|(i, j, mut a, n, way)| {
             let (mut news, mut tally, mut heaps) = (vec![], Tally::default(), vec![]);
             let l = Luck::new(s.luck, s.now as u32, i as u64, 22);
             let mut t = Table::new(s, &mut a, &mut heaps, &mut news, &mut tally, l);
             t.bank = [way[0], way[1]];
             t.abroad(n, 1.0 + way[2] + way[3]);
-            let robbed = t.robbed;
-            (i, j, a, n, news, tally, robbed)
+            let (robbed, put, works, far) = (t.robbed, t.put, t.works, std::mem::take(&mut t.far));
+            (i, j, a, n, news, tally, robbed, [Brought { heaps, put, works }, far])
         }).collect();
-        for (i, j, mut a, n, news, tally, robbed) in done {
-            self.sq[i].robbed += robbed[0];
-            self.sq[j].robbed += robbed[1];
+        for (i, j, mut a, n, news, tally, robbed, brought) in done {
+            for ((k, r), b) in [i, j].into_iter().zip(robbed).zip(brought) { self.sq[k].robbed += r; self.sq[k].take_in(b); }
             let b = a.split_off(n);
             self.sq[i].homes = a;
             self.sq[j].homes = b;
@@ -369,6 +377,8 @@ impl World {
         for i in 0..self.sq.len() {
             if self.s.land.across[i].is_empty() { continue; }
             let mut j = 0;
+            // Whoever lost somebody on the water turns back, and does not set out again this season.
+            let mut back = vec![];
             while j < self.sq[i].homes.len() {
                 let h = &self.sq[i].homes[j];
                 let mut l = Luck::new(self.s.luck, now as u32, h.id, 24);
@@ -384,8 +394,9 @@ impl World {
                 self.sq[i].log.died += lost;
                 self.sq[i].log.drowned += lost;
                 self.sq[i].log.crossed += 1;
-                if lost > 0 || h.who.is_empty() { if !h.who.is_empty() { self.sq[i].homes.push(h); } } else { trips.entry((i, to)).or_default().push(h); }
+                if lost > 0 { if !h.who.is_empty() { back.push(h); } } else { trips.entry((i, to)).or_default().push(h); }
             }
+            self.sq[i].homes.append(&mut back);
         }
         for ((i, j), mut a) in trips {
             let n = a.len();
@@ -396,6 +407,8 @@ impl World {
             let mut t = Table::new(&self.s, &mut a, &mut heaps, &mut news, &mut tally, Luck::new(self.s.luck, now as u32, (i * self.sq.len() + j) as u64, 25));
             t.bank = [self.sq[i].done[works::BANK], self.sq[j].done[works::BANK]];
             t.abroad(n, 3.0);
+            let (robbed, put, works, far) = (t.robbed, t.put, t.works, std::mem::take(&mut t.far));
+            for ((k, r), b) in [i, j].into_iter().zip(robbed).zip([Brought { heaps, put, works }, far]) { self.sq[k].robbed += r; self.sq[k].take_in(b); }
             // They look at how the others live, and the others look at them.
             let mut l = Luck::new(self.s.luck, now as u32, (i * self.sq.len() + j) as u64, 26);
             for x in 0..n {
@@ -426,11 +439,7 @@ impl World {
             let (join, leave) = together::tell(&mut self.s.groups, news, self.s.opts.cut.most);
             for (h, g) in leave { if let Some(h) = self.sq[i].homes.iter_mut().find(|x| x.id == h) { h.social.of.retain(|x| *x != g); } }
             let most = self.s.opts.cut.most;
-            let join: Vec<(Id, Gid)> = if most == 0 { join } else {
-                let mut n: std::collections::BTreeMap<Gid, u32> = Default::default();
-                join.into_iter().filter(|x| { let c = n.entry(x.1).or_insert_with(|| self.s.groups.get(&x.1).map_or(0, |g| g.homes)); *c += 1; *c <= most }).collect()
-            };
-            for (h, g) in join { if let Some(h) = self.sq[i].homes.iter_mut().find(|x| x.id == h) { if !h.social.of.contains(&g) && h.social.of.len() < 5 { h.social.of.push(g); } } }
+            for (h, g) in join { if let Some(h) = self.sq[i].homes.iter_mut().find(|x| x.id == h) { if !h.social.of.contains(&g) && h.social.of.len() < 5 && (most == 0 || together::room(&mut self.s.groups, g, 1, most)) { h.social.of.push(g); } } }
         }
         together::count(&mut self.s.groups, &mut self.sq, now);
     }
@@ -458,7 +467,8 @@ impl World {
     fn go(&mut self) {
         let mut on_the_way = vec![];
         for i in 0..self.sq.len() {
-            let mut v = std::mem::take(&mut self.sq[i].leaving);
+            // Some may have been over the water since they made up their minds: the homes no longer stand in the same order.
+            let mut v: Vec<(usize, u32)> = std::mem::take(&mut self.sq[i].leaving).into_iter().filter_map(|(id, to)| self.sq[i].homes.iter().position(|h| h.id == id).map(|j| (j, to))).collect();
             v.sort_by(|a, b| b.0.cmp(&a.0));
             for (j, to) in v {
                 let mut h = self.sq[i].homes.swap_remove(j);
@@ -548,7 +558,7 @@ impl World {
                 if self.s.opts.marks { crate::marks::grew_up_with(&mut h, o, &mut l); }
                 h.social.learn_from(&o.social, &mut l);
                 // They grew up among these people.
-                if o.sq as usize == at { for g in &o.social.of { if !h.social.of.contains(g) { h.social.of.push(*g); } } }
+                if o.sq as usize == at { for g in &o.social.of { if !h.social.of.contains(g) && (self.s.opts.cut.most == 0 || together::room(&mut self.s.groups, *g, 1, self.s.opts.cut.most)) { h.social.of.push(*g); } } }
                 for t in &o.social.ties { if h.social.ties.len() < 12 && !h.social.ties.iter().any(|x| x.home == t.home) { h.social.ties.push(together::Tie { owe: t.owe * 0.5, ..*t }); } }
                 for e in &o.social.seen { if h.social.seen.len() < 16 && l.chance(0.5) { h.social.seen.push(*e); } }
             }
@@ -663,33 +673,38 @@ fn square(s: &Shared, sq: &mut Square, i: usize) -> (f32, f32, Option<Home>) {
         let n = homes.len();
         for h in &mut homes { works::learn_from(s, sq, h, n, &mut l); }
         sq.homes = homes;
+    } else {
+        // With nobody about there is nobody who sees that somebody died.
+        for h in &mut sq.homes { h.social.lost = 0; }
     }
     // A heap lies as dry as an ordinary store.
     for h in &mut sq.heaps { for x in &mut h.1 { x.1 *= (-3.0 / (s.kinds.food(s.foods[x.0]).keeps * 0.7).max(0.1)).exp() * 0.95; } }
     live::tick(6, &mut tt);
     for j in 0..sq.homes.len() { visit(s, sq, i, j); }
     live::tick(7, &mut tt);
+    let mut leaving: Vec<(usize, u32)> = vec![];
     for j in 0..sq.homes.len() {
         let h = &sq.homes[j];
         let mut l = Luck::new(s.luck, s.now as u32, h.id, 2);
         // Whoever is hungry looks for a better place, and now and then somebody just looks.
         let fields: f32 = h.plots.iter().map(|p| p.ha).sum();
         if h.now_fed < 0.9 && l.chance(0.7) || h.fed < 0.95 && l.chance(0.3) || l.chance(0.02) {
-            sq.leaving.extend(look_around(s, sq, h, i, fields, &mut l).map(|to| (j, to)));
+            leaving.extend(look_around(s, sq, h, i, fields, &mut l).map(|to| (j, to)));
         }
     }
     let people: f32 = sq.homes.iter().map(|h| h.who.len() as f32).sum();
     let fed = sq.homes.iter().map(|h| h.fed * h.who.len() as f32).sum::<f32>() / people;
     // Whoever owes much to those who leave may go with them.
-    if !sq.leaving.is_empty() {
-        let go: Vec<(Id, u32)> = sq.leaving.iter().map(|&(j, to)| (sq.homes[j].id, to)).collect();
+    if !leaving.is_empty() {
+        let go: Vec<(Id, u32)> = leaving.iter().map(|&(j, to)| (sq.homes[j].id, to)).collect();
         for j in 0..sq.homes.len() {
-            if sq.leaving.iter().any(|x| x.0 == j) { continue; }
+            if leaving.iter().any(|x| x.0 == j) { continue; }
             let h = &sq.homes[j];
             let fields: f32 = h.plots.iter().map(|p| p.ha).sum();
-            if let Some(x) = go.iter().find(|x| h.social.owe(x.0) > 60.0 * (1.0 + 4.0 * fields)) { if l.chance(0.5) { sq.leaving.push((j, x.1)); } }
+            if let Some(x) = go.iter().find(|x| h.social.owe(x.0) > 60.0 * (1.0 + 4.0 * fields)) { if l.chance(0.5) { leaving.push((j, x.1)); } }
         }
     }
+    sq.leaving = leaving.into_iter().map(|(j, to)| (sq.homes[j].id, to)).collect();
     live::tick(8, &mut tt);
     let show = sq.homes[l.below(sq.homes.len())].clone();
     live::tick(9, &mut tt);
@@ -818,4 +833,77 @@ fn copy(s: &Shared, h: &mut Home, o: &Home, k: Known, most: usize, l: &mut Luck)
         if let Way::Make(_) = k.way { for x in &o.know { if matches!(x.way, Way::Use(_, d) if d == k.gives) && h.knows(&x.way).is_none() { todo.push(*x); } } }
     }
     let _ = USES;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::together::{Act, Said, Say, What, Who};
+
+    /// Two shores in sight of each other, with homes on both that have something that floats, though badly.
+    fn shores() -> (World, usize, usize) {
+        let mut w = World::new(181, 32, 0, Opts { lands: 4, ..Default::default() });
+        let i = (0..w.sq.len()).find(|&i| !w.s.land.across[i].is_empty()).unwrap();
+        let j = w.s.land.across[i][0] as usize;
+        let mut l = Luck::new(1, 2, 3, 4);
+        for _ in 0..30 { w.new_home(i, &mut l); w.new_home(j, &mut l); }
+        (w, i, j)
+    }
+    #[test]
+    fn whoever_loses_somebody_on_the_water_turns_back() {
+        let (mut w, ..) = shores();
+        let mut drowned = 0;
+        for now in 1..400 {
+            w.s.now = now;
+            for h in w.sq.iter_mut().flat_map(|q| &mut q.homes) { h.social.time = 400.0; h.speed[Task::Float as usize] = 150.0; h.social.lost = 0; }
+            let many = |w: &World| w.homes().map(|h| (h.id, h.who.len())).collect::<std::collections::BTreeMap<_, _>>();
+            let before = many(&w);
+            w.cross();
+            let log = w.sq.iter_mut().map(|q| std::mem::take(&mut q.log)).fold(Log::default(), |mut a, b| { a.add(&b); a });
+            if log.deals.killed > 0 { continue; }
+            drowned += log.drowned;
+            let after = many(&w);
+            assert!(before.iter().all(|(id, n)| after.get(id).copied().unwrap_or(0) + 1 >= *n));
+        }
+        assert!(drowned > 0);
+    }
+    /// Homes that made up their minds to move go, whatever order the homes stand in by then.
+    #[test]
+    fn whoever_set_out_arrives_and_nobody_else() {
+        let (mut w, i, _) = shores();
+        let to = w.s.land.near(i).find(|&k| w.s.land.isle[k] == w.s.land.isle[i]).unwrap();
+        let ids: Vec<Id> = w.sq[i].homes.iter().map(|h| h.id).collect();
+        let last = *ids.last().unwrap();
+        w.sq[i].leaving = vec![(ids[0], to as u32), (last, to as u32)];
+        // The first is gone for good and another stands in its place.
+        w.sq[i].homes.swap_remove(0);
+        w.go();
+        assert_eq!(w.sq[to].homes.iter().map(|h| h.id).collect::<Vec<_>>(), [last]);
+    }
+    /// What people give to the heap of their group and work at while they are with people from elsewhere stays where they live.
+    #[test]
+    fn what_was_given_among_strangers_is_not_lost() {
+        let mut w = World::new(7, 8, 0, Opts { obey: true, ..Default::default() });
+        let near = |w: &World, i: usize| (0..w.sq.len()).filter(|&j| w.s.land.sq[j].land && j != i && w.s.land.km(i, j) < 15.0).collect::<Vec<_>>();
+        let i = (0..w.sq.len()).filter(|&i| w.s.land.sq[i].land).max_by_key(|&i| near(&w, i).len()).unwrap();
+        let mut l = Luck::new(7, 0, 0, 40);
+        let all: Vec<usize> = near(&w, i).into_iter().chain([i]).collect();
+        for &k in &all { for _ in 0..5 { w.new_home(k, &mut l); } }
+        let say = |act, toward_is| Said { say: Say { when: What::Hungry, by: 0, to: 0, who: Who::All, who_is: 0, act, toward: Who::Heap, toward_is, much: 2 }, by: 0, since: 0, kept: 0.7, used: 1, from: 0, why: Default::default() };
+        w.s.groups.insert(1, Group { id: 1, says: vec![say(Act::Give, 0), say(Act::Toil, 1 << works::PATH)], homes: 5, ..Default::default() });
+        for (k, h) in w.sq[i].homes.iter_mut().enumerate() { h.social.of = vec![1]; h.social.time = 200.0; h.kcal[w.s.fat] = 8000.0; h.food[w.s.fat] = 1000.0; h.now_fed = if k == 0 { 0.5 } else { 1.0 }; }
+        for now in 1..9 { w.s.now = now; w.meet(); }
+        assert!(w.sq[i].heaps.iter().any(|x| x.0 == 1 && together::kcal(&x.1) > 1000.0), "{:?}", w.sq[i].heaps);
+        assert!(w.sq[i].works[works::PATH] > 0.0 && w.sq[i].put[works::PATH] > 0.0);
+        assert!(all.iter().filter(|&&k| k != i).all(|&k| w.sq[k].heaps.is_empty() && w.sq[k].works[works::PATH] == 0.0));
+    }
+    /// Somebody who died in a fight or on the water is missed at home when the next season begins.
+    #[test]
+    fn the_dead_are_not_forgotten() {
+        let (mut w, i, _) = shores();
+        let mut h = w.sq[i].homes.pop().unwrap();
+        h.social.lost = 1;
+        live::season(&w.s, &mut w.sq[i], i, &mut h, 10.0);
+        assert!(h.social.lost >= 1);
+    }
 }
