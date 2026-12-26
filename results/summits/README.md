@@ -38,7 +38,32 @@ Doing a job for others with hand tools is worth nothing. Big machines would be w
 
 ## 4. What came of repairing it
 
-See below; tests are still running.
+Five practice maps (161, 163, 165, 167, 168), 600 years, the same map with and without. Map 164 is left out: one of its two lives was cut off by a time limit of mine before the year 600.
 
-- A first run over 600 years on four maps had hand mills in most homes on three of them, carts, ploughs behind oxen, and one river mill. Without the changes there were none of these.
-- **A mistake of mine in that run:** what cannot be made at a place sometimes got a price of hundreds of millions of hours, and homes worked on it for ever. The people of map 163 stayed at 1,200 instead of 30,000. Repaired, and all runs since are new.
+| | Without | With | t |
+|---|---|---|---|
+| People (middle, multiplied) | 22,421 | 20,449 | -0.4 |
+| Steps (how much better their tools are, over all uses) | 26.7 | 29.2 | 3.7 |
+| kcal an hour | 1,063 | 1,476 | 6.6 |
+| Hours of work a year | 896 | 784 | -6.2 |
+| Homes with a hand mill | 0 | 5,569 | 4.7 |
+| Homes using a thing of others | 0 | 182 | 4.1 |
+
+- In the first 350 years nothing of this shows. It takes time.
+- No river mill in these five worlds.
+- **A mistake of mine on the way:** what cannot be made at a place sometimes got a price of hundreds of millions of hours, and homes worked on it for ever. Repaired before the runs above.
+
+## 5. Two more faults, found by asking what people still lack
+
+Half of their time is free, and yet many have no clothes ([STEP_BACK.md](../../docs/STEP_BACK.md)).
+
+1. **Nobody checks a belief about a thing that is good for nothing.** On map 1842, year 1,000, 64% of all beliefs about clothing are false: nearly every home takes sandstone for warm. They begin with somebody who misreads a mark, and spread by telling. People notice how good a thing is only if it is already their best. Now whoever has a thing and takes it for better tries it, and feels what comes of it. On eight practice maps, 350 years: no harm, and hardly anything to repair yet, because false beliefs come later.
+2. **A mistake in nature: a hide was loose stuff by the kilogram.** A skin comes off in one piece, as large as the animal. Now whoever kills an animal and has a blade may notice that. Eight practice maps, year 350: homes with clothes 5% to 22% (t 3.5), cold down by a fifth (t -3.7), nothing worse except that slightly fewer have a roof (15% to 12%, t -2.1).
+
+## 6. The test on fresh maps, written down before the start
+
+26 December 2026, 01:00 UTC. All of it together (hand mill, deeper things, large undertakings, use of others' things, trying what one believes, whole skins) against the world of round 5. **Maps 1901 to 1908**, 32 squares wide, 16 bands, 600 years, each map once with and once without. No map is left out unless both lives are missing, and I look only when all have ended.
+
+- **It goes in** if steps or kcal an hour are higher with t above 2.4, and people are not fewer with t below -2.4 (8 maps, 5% two-sided).
+- **Otherwise it does not**, and I say so.
+- Expected from practice: steps up by about 2 to 3, kcal an hour by about a third, people about the same.

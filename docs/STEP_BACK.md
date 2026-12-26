@@ -30,4 +30,6 @@ Who saw it first, and what came of it. If the first list grows and the second do
 
 **Guess 3: they cannot want what is not on my list.** True by design, not tested: there are 24 uses a thing can have, written by me in `nature/src/senses.rs`. A thing for a 25th purpose can never be found. This is a ceiling, and the goal is to have none.
 
-**Next:** find out why homes that could dress do not, and why on map 1843 nobody has found clothes in 700 years. Then think about the 24 uses.
+**What came of it, an hour later:** two faults of mine. People never checked a belief about a thing that is good for nothing, so nearly all homes of map 1842 took sandstone for warm clothing. And in nature a hide was loose stuff, not one piece. With a whole skin 22% wear clothes instead of 5% on eight practice maps. Details: `results/summits/README.md`.
+
+**Next, as written before that:** find out why homes that could dress do not, and why on map 1843 nobody has found clothes in 700 years. Then think about the 24 uses.
