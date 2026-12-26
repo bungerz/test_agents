@@ -26,3 +26,7 @@ Also told, but not deciding: hours of work, metal, looks of things, and whether 
 **What I expect:** the first will be the hard one. The land's people will swap much more; I give it one chance in three that 5% live from making.
 
 If it fails, the numbers are not turned until it fits. Then I ask what else keeps people from living off others' food.
+
+## Added on 26 December, 14:50 UTC, with one of four maps complete
+
+The rule above stays as it is, but its first point is easier than I had thought: "lately" is about the last year, so a family with one good year counts. The critic's test took the last ten years. **If step 1 passes, the same must be shown over ten years before I say that families live from a craft.**

@@ -39,3 +39,15 @@ This only shows whether people *can* live from making. It says nothing about whe
 | The same, practice up to 10 times as fast | 55% | 36% | 16% | 32% |
 
 Everybody swaps far more once they ask on. Whether anybody *lives* from it needs the net figure, so the deciding arm is run again with it.
+
+**Second run, with the figure that decides** (26 December, 14:47 UTC; the history is the same as in the first run). Food got for things, less food given for things, over the last ten years, with dear making and practice up to 10 times as fast:
+
+| | 163 | 161 | 165 | 168 |
+|---|---|---|---|---|
+| At least half of what they need | 3.4% | 1.6% | 0.7% | 1.7% |
+| At least a quarter | 10.5% | 7.2% | 4.1% | 7.8% |
+| Share of all making done by the busiest tenth | 26% | 22% | 20% | 21% |
+
+**By the rule, the critic was not right:** more than 5% was needed on three maps, and it is so on none. More gain from dividing work, in this form (everything five times as dear), is not enough within 60 years. Nearly everybody sells and buys about equally much (19 things sold and 19 bought a year on map 163), so it is a busy market of families who all still do everything.
+
+What the test does not say: the worlds were still growing, and dear making is not the same as whole fires and tools that have to be there. That is tested in `results/step1`.
