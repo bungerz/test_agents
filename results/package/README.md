@@ -41,3 +41,16 @@ These maps were looked at many times while building it, so they decide nothing.
 | The package | 4,590 (t 1.3) | **31.2 (t 9.9)** | 41.4 (t 7.4) | 1,630 (t 2.4) | 324 (t 2.9) | 121 (t 7.6) |
 
 Homes with metal: none, on any of the eight.
+
+## Together with larger heads, on the same practice maps
+
+Larger heads (`results/minds`) passed on their own fresh maps. Here both are joined; again these maps decide nothing.
+
+| Year 350 | People | Usual home | Best of each place | kcal an hour | Kinds |
+|---|---|---|---|---|---|
+| As it is | 3,635 | 18.7 | 26.9 | 1,306 | 243 |
+| Larger heads | 4,647 (t 2.5) | 21.3 (t 2.1) | 31.7 (t 4.4) | 1,777 (t 3.8) | 336 (t 4.9) |
+| The package | 4,590 (t 1.3) | 31.2 (t 9.9) | 41.4 (t 7.4) | 1,630 (t 2.4) | 324 (t 2.9) |
+| Both | 5,966 (t 2.7) | **34.5 (t 6.3)** | 46.1 (t 6.1) | **2,624 (t 7.0)** | 388 (t 4.6) |
+
+They do not get in each other's way. Homes with metal, both together: 111, 4 and 3 on three maps, none on five. Year 350 is early: on the first fresh maps of the package the lead of the usual home shrinks after about year 400, while the land fills. What that means is judged when all eight are done.
