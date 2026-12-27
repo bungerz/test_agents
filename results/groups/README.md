@@ -40,6 +40,10 @@ Luck 111 to 115, once, after 100 years with everybody replaced (`town/test1.txt`
 
 **Second try, agreed with the user; this rule was written and saved before it was run.** Only the counting of the council changes: its early share is taken over all occasions of the years 0 to 20 instead of 10 to 20, the late one over the years 80 to 100 as before. With fewer than 5 occasions in either, it counts as not held. Everything else stays: the engine, the town, the marks. Fresh luck 211 to 215, once. At least 4 of 5 parts, each in at least 4 of 5 runs.
 
+**Result of the second try: not passed again**, 3 of 5 parts (`town/test2.txt`; program ba1e166). School 5 of 5, neighbours 5 of 5, council 4 of 5, **company 3 of 5**, court 2 of 5. In its two misses the company was 1.4 times as good as in the twin town; 1.5 was needed.
+
+**How often does each part really hold?** Two tests with different misses say that five runs are few. So once 80 more runs (luck 301 to 380, `town/many.txt`), as information and not as a third test: neighbours 80, school 79, company 73, council 62, court 15 of 80. The council lies just under the four in five that were asked for. The court does not hold. A town like this would pass a test of five runs about two times in three.
+
 **What the council really is.** The table above says "everybody names the one they would go by". While building I found that this is already half an election, and changed it: now people only *see* to whom the others listen. So what holds here is a person whom people follow because others follow them. That is less than an election.
 
 **The court** really makes little difference. Without it people defend themselves, and by the end robbery is only about 1.4 times as frequent.
