@@ -8,7 +8,7 @@ use crate::luck::Luck;
 use crate::nature::K;
 
 /// What is noticed of a moment. First how one stands (and, in one's thoughts, how one would stand after the deed), then what belongs to the deed.
-pub const S: usize = 45;
+pub const S: usize = 47;
 pub const D: usize = S + IDEAS;
 pub const FED: usize = 1; pub const HEALTH: usize = 2; pub const PAIN: usize = 3;
 /// what one has: how much there is to eat, how much of it lasts, and what warms, heals, hurts, pleases most
@@ -16,14 +16,18 @@ pub const FOOD: usize = 4; pub const LASTS: usize = 5; pub const BEST: usize = 6
 pub const KIDS: usize = 10; pub const SUN: usize = 11; pub const CROWD: usize = 13; pub const MOOD: usize = 14; pub const WINTER: usize = 15; pub const STOCK: usize = 16; pub const AGE: usize = 17;
 /// how much to eat one gets here in one go, as far as one can tell, with the best of what one has
 pub const REACH: usize = 18;
-pub const STAND: usize = 19;
+/// how tired one is
+pub const SPENT: usize = 19;
+/// how much of the season is left to do something in
+pub const LEFT: usize = 20;
+pub const STAND: usize = 21;
 /// what is in the hand, what it is used on, and how much of that there is
-pub const A: usize = 19; pub const B: usize = 24; pub const BM: usize = 29;
+pub const A: usize = 21; pub const B: usize = 26; pub const BM: usize = 31;
 /// what one foresees to come of it, and how much of that
-pub const C: usize = 30; pub const CM: usize = 35;
+pub const C: usize = 32; pub const CM: usize = 37;
 /// whoever it is about: 8 numbers. And how many are about to do the same
-pub const ABOUT: usize = 36; pub const SAME: usize = 44;
-pub const DEEDS: usize = 8;
+pub const ABOUT: usize = 38; pub const SAME: usize = 46;
+pub const DEEDS: usize = 9;
 pub const WILD: usize = 0;
 pub const WORK: usize = 1;
 pub const GROUND: usize = 2;
@@ -154,7 +158,7 @@ impl Head {
     pub fn all(&self, x: &Seen) -> All { let mut a = [0.0; D]; a[..S].copy_from_slice(x); for &k in &self.order { a[S + k as usize] = self.ideas[k as usize].as_ref().unwrap().say(&a); } a }
     /// The same before one has foreseen anything.
     #[inline]
-    pub fn before(&self, x: &Seen) -> All { let mut y = *x; y[FOOD..KIDS].fill(0.0); y[REACH] = 0.0; y[C..=CM].fill(0.0); self.all(&y) }
+    pub fn before(&self, x: &Seen) -> All { let mut y = *x; y[FOOD..KIDS].fill(0.0); y[REACH..=LEFT].fill(0.0); y[C..=CM].fill(0.0); self.all(&y) }
     /// Only how one stands.
     #[inline]
     pub fn stand(&self, x: &[f32]) -> All { let mut y = [0.0; S]; y[..STAND].copy_from_slice(&x[..STAND]); self.all(&y) }

@@ -3,6 +3,8 @@
 // ---- feelings: how strongly, against hunger (a day without food hurts most, and that is 1) ----
 /// Hunger, cold, a wound: as strongly as they are there. Being alone: as strongly as being half hungry.
 pub const ALONE: f32 = 1.0;
+/// Being tired out: as strongly as being half hungry, too.
+pub const TIRED: f32 = 1.0;
 /// Losing a child or somebody one keeps an eye on.
 pub const GRIEF: f32 = 2.0;
 /// Something that pleases the senses, and one's children: a little, and each more a little less.
@@ -15,7 +17,7 @@ pub const FACES: f32 = 0.5;
 
 // ---- the head ----
 /// So many ideas a head holds, over what the senses tell it.
-pub const IDEAS: usize = 35;
+pub const IDEAS: usize = 33;
 /// So many moments of each kind of deed one remembers.
 pub const HELD: usize = 192;
 /// So many seasons ahead one looks.
@@ -58,5 +60,5 @@ mod tests {
     }
     /// A number that decides about people may stand only in given.rs. In world.rs numbers are nature's and the body's, and each is marked so.
     #[test]
-    fn kept_small() { assert!(include_str!("given.rs").lines().filter(|l| l.starts_with("pub const ")).count() <= 23); }
+    fn kept_small() { assert!(include_str!("given.rs").lines().filter(|l| l.starts_with("pub const ")).count() <= 24); }
 }

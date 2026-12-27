@@ -39,6 +39,31 @@ pub struct Wild { pub kind: usize, pub stock: f32, pub room: f32 }
 #[derive(Clone)]
 pub struct Place { pub wild: [Wild; GROWS], pub ground: V, pub was: V, pub winter: f32, pub lying: Vec<Thing>, pub who: Vec<u32>, pub near: Vec<usize> }
 
+/// The body's time and strength. Every deed is a task of some size; the time it takes is its size divided by the strength of the body (size 1: a strong
+/// and rested one needs a third of a season for it). Work tires, time without work restores, and better so whoever is fed, warm and healthy.
+#[derive(Clone, Copy)]
+pub struct Body { pub fed: f32, pub health: f32, pub pain: f32, pub tired: f32, pub age: f32, pub cold: f32, pub small: f32 }
+impl Body {
+    pub fn strength(&self) -> f32 {
+        // measured on people (sources in results/society/TIME.md): short hunger takes nearly nothing, half a year of starving leaves about 0.3; best at 30 to 35, good for long.
+        // Hunger makes ill as well: what is worse of the two counts, not both
+        let years = (1.0 - 0.012 * (30.0 - self.age).max(0.0) - 0.01 * (self.age - 40.0).max(0.0)).max(0.4);
+        let body = (1.0 - 0.7 * (-self.fed).clamp(0.0, 1.0)).min(0.3 + 0.7 * self.health.clamp(0.0, 1.0));
+        body * years * (1.0 - 0.3 * self.tired) / (1.0 + 0.3 * self.pain) / (1.0 + 0.1 * self.small)
+    }
+    /// how tired one is after so much time of work or of rest
+    pub fn after(&self, time: f32, work: bool) -> f32 {
+        // a third of the daylight at rest and one stays fresh enough; without any one gets to 0.8, and further when hungry, ill or cold
+        let well = (1.0 - 0.5 * (-self.fed).clamp(0.0, 1.0)).min(0.5 + 0.5 * self.health.clamp(0.0, 1.0)) / (1.0 + self.cold);
+        let back = 0.5 * well; let end = if work { 0.4 / back } else { 0.0 }; (end + (self.tired - end) * (-back * time).exp()).clamp(0.0, 1.0)
+    }
+}
+/// a movement of the hand: giving, taking, picking up, striking
+pub const SHORT: f32 = 0.05;
+/// working on a thing: the more there is of it the longer, up to what one gets through in one go
+pub fn work_on(much: f32) -> f32 { (much / 4.0).clamp(SHORT, 1.0) }
+/// to the next place, with so much on one's back
+pub fn way(load: f32) -> f32 { 0.3 + 0.5 * (load / CARRY).min(1.0) }
 #[derive(Clone)]
 pub struct Nature {
     pub seed: u64, p: [usize; LAWS], q: [usize; LAWS], over: [f32; LAWS], change: [V; LAWS],
@@ -106,6 +131,8 @@ impl Nature {
         let hard = if season % SEASONS == 3 { 0.4 } else { 1.0 };
         (2.4 * hard * (w.stock / w.room).min(1.5) * (1.0 + fit)).min(w.stock * 0.1).max(0.0)
     }
+    /// How much of the day is light enough to do something: 1 on average over the year.
+    pub fn light(&self, season: u32) -> f32 { [1.0, 1.15, 1.0, 0.85][(season % SEASONS) as usize] }
     pub fn good_ground(&self, g: &V) -> f32 { line(&self.soil, g) }
     /// How much grows on ground like this, everywhere alike: poor ground little, good ground up to four times the usual. Between them it goes
     /// steeply, so a little work on a large ground hardly shows, and much work shows a lot.

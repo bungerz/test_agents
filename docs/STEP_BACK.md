@@ -291,3 +291,18 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 - **Guess 3, the raising does little, the build does most:** right. Heads never raised get 0.53 and 0.38, raised ones 0.50 to 0.62.
 - **Given 3 is not tested, and it is the one that matters.** The question is how people organise, and in this design not one person has met another yet. Again I worked on a part and took the frame around it as given.
 
+## 27 December 2026, evening: people who live together, and "should we stop and assess?"
+
+**Who saw it first:** the user, three times. "Think about everything that could tire, or about timeliness", "without tweaking right, it's about the system", and then "should we stop and assess?". The sign I missed: my last changes were all repairs to the same head.
+
+**First step back, when all worlds died out.** Four guesses:
+- **Nature leaves no slack:** wrong. Whoever only gathers with bare hands never dies out.
+- **The hungry don't go for food:** right, only a quarter of what they did was going for food, no better than chance.
+- **Founders lack a childhood in which they are fed:** wrong, it makes it much worse. Who was never hungry doesn't know hunger comes.
+- **Leaving out what a deed adds later:** no help.
+- Found on the way: hope that learned from hope grew without end, and so did rumours (up to minus 44 million). Both repaired at the root.
+
+**Second step back, after the law of time failed.** What I had taken as given: that people do poorly because they foretell poorly.
+- **Nature is not true enough (time, tiredness):** the hole was real, but filling it made life worse, from 70 people a world to 13.
+- **They don't know enough:** wrong. With perfect knowledge of every deed they do no better, 1.36 and 1.36.
+- **They can't judge what is worth doing:** fits everything seen, not yet tested. `results/society/ASSESSMENT.md`.

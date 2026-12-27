@@ -275,3 +275,10 @@ The engine can be built for the browser (`view/`). `docs/public/world` is a page
 - **Gate 1, the newborn, 120 fresh natures, once: missed.** It foretells 0.49 of what comes where two things must come together; 0.60 was the mark. The second mark is met: on a kind of nature it had never met it gets 0.42, the best hand-built way 0.08, and it is ahead in 60 of 60.
 - **Why:** raised for minutes it is better in unknown natures than raised for hours. It becomes a specialist for the worlds it grows up in. And most of its skill is the way of thinking I built, not something learned before birth.
 - **Gate 2, nature: narrowly missed,** 36 of 50 worlds, 38 needed. There is about four times as much to gain as people in `meet/` ever found.
+
+## 27 December 2026, night: people live together, and don't get further
+
+- **New crate `society/`:** people who know nothing live on together, up to about 1,450 in 12 practice worlds. What parents hand on matters in 8 of 8 worlds.
+- **Not reached in practice:** tools stop at 1.3 times bare hands, hardly anything is done together, and it makes no difference whom one looks at. The large run on fresh worlds was not started.
+- **One law of time and strength** (`results/society/TIME.md`), its mark written down first: missed.
+- **The finding:** with perfect knowledge of every single deed people do no better. They lack judgement, not knowledge. All in `results/society/ASSESSMENT.md`.
