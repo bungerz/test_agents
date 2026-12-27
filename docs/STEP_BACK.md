@@ -162,3 +162,23 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **The cheapest check, before building anything:** three small calculations (`results/ways`). My own new idea failed in the first of them: ways that are copied piece by piece are stuck in the same trap as the world. Only a camp in which people care for each other came out of it. And no calculation got past strangers.
 
 **The sign I missed:** all my repairs for days were one more rule for how a family decides. I had asked every time *which* rule is wrong, and never whether I should be writing any.
+
+### 27 December 2026: minds that learn from the bargain, not from the life after it
+
+**Sign:** my last three changes to the laboratory were all of one kind again: one more missing principle for the mind. Each was sensible. After them 5 of 12 placed arrangements held, where 9 had held before.
+
+**What I took as given:** that a cleverer mind lives better; that what somebody gained can be counted at the moment they gain it; that a way of doing things is one fixed script.
+
+**Why do the invented worlds shrink? Three guesses, looked up in lives and not in averages:**
+
+- **Guess 1, people rob each other to death.** Partly. A practice world kept 686 people without robbery and 93 with it. But other worlds shrink with hardly any robbery.
+- **Guess 2, people swap away the food they need.** Not shown. The hungry hold no more lasting things than the fed.
+- **Guess 3, people forget how to feed themselves.** It goes together, whatever is the cause: in world 107 nine out of ten can fetch food without anybody's help in the beginning, and one in a hundred after 80 years. Their heads are full of nearly equal versions of one swap.
+
+**What I had not guessed, and saw only in one single life:** a mother and her child took the same thing from each other, back and forth, up to ten times in one season and 150 times in ten years. In that life, 45% of all robbed things and 40% of all swapped things came and went again within the same season. A mind that learned from what it lived through would stop. Mine cannot: `run` writes down the good that was *expected* from a deal at the moment it is done, and nothing ever comes back to correct it when the thing is gone an hour later.
+
+**It explains the older faults, too.** Teaching without end and vain asking had the same root. I had put a rule of thumb on each ("joy at teaching is only hope", "hopes weigh as much as earlier ones came true") and never asked why I needed so many.
+
+**The sign I missed:** three bubbles in a row, each in another place. When the same kind of fault shows up three times, it is the learning and not the place.
+
+**What follows, if the user wants to go on:** what a way is worth may only come from what the body felt afterwards. And a way should not be a fixed script of which every small variation takes up a place in the head, but be put together from pieces people know.

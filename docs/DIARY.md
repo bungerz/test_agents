@@ -237,3 +237,11 @@ The engine can be built for the browser (`view/`). `docs/public/world` is a page
 - **The placed worlds** (`results/stages`): camps and villages live on, every larger place that could be computed falls back into a village, also when people are given everything at once. The city has no answer.
 - **The first rule was broken**, by me and bit by bit: over a thousand fixed numbers decided how people live. The user saw it. The second world is not repaired any further.
 - **Another idea, agreed with the user:** not people grow but their ways of doing things, and the start is a camp that shares. First only a laboratory (`ways/`) with two questions, whose pass marks are written down before the engine is finished: `results/ways/README.md`.
+
+## 27 December 2026: the laboratory has its answer, and it is no
+
+- **Three approaches** to the mind in `ways/`: as first built; judging a way by how much better it is than the next best; nature and minds completed (eating when hungry, putting oneself in the other's place, hopes weighed by experience, minding anger, trying things with one's hands).
+- **Question 1, can the form carry what people really built?** 9 of 12 with the second approach, 5 of 12 with the third, 1 of 12 while people keep inventing. Needed: 10. **Failed.**
+- **Question 2, does it grow by itself?** Twenty fresh worlds, 400 years. Jobs divided in 1 (needed 15), past strangers in 0 (needed 10), still growing in 8 (needed 10). **Failed.** Until about the year 50 it looked good: 17 of 20 had divided their jobs.
+- **Came by itself and was not written in:** swapping with anybody, teaching for pay, robbery. None of it lasted.
+- By the rule agreed beforehand, nothing is built on this. The report, the numbers and one whole life: `results/ways/README.md`. Why it failed: `docs/STEP_BACK.md`.

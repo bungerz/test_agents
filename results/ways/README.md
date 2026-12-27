@@ -1,5 +1,7 @@
 # Do ways of doing things live, and grow?
 
+> **The answer, 27 December 2026: no, not like this.** Both questions failed after three different approaches. By the rule agreed beforehand, nothing is built on it. [What came out](#what-came-out) stands at the end of this page.
+
 26 December 2026. Agreed with the user. The idea: what grows in a civilisation is not people but the web of their **ways of doing things**. People are what the ways live in. This page is written before the engine is finished, so that nobody can move the goal afterwards.
 
 **A way** is a small scene with empty places: *when it is like this, someone does this, someone does that.* Nature answers what a deed does to things. Feelings decide whether people take part. A way changes in four ways only: a mistake in copying, two ways joined into one, one job split between two people, and the "who" made wider or narrower.
@@ -70,3 +72,104 @@ Written on 26 December 2026 after looking at practice worlds 1 to 4, and before 
 ## When it ends
 
 If either question still fails after three really different approaches, that is the result, and nothing is built on it.
+
+# What came out
+
+## Question 1: failed
+
+How many of 5 runs hold (4 are needed), on fresh luck:
+
+| | Arrangement | Second approach | Third, the last one | The last one, while people keep inventing |
+|---|---|---|---|---|
+| 1 | Shared hunt | 5 | 5 | 0 |
+| 2 | Sowing | 5 | 0 | 0 |
+| 3 | Barter | 5 | 5 | 5 |
+| 4 | Money | 4 | 0 | 1 |
+| 5 | Tribute | 5 | 2 | 0 |
+| 6 | Temple store | 1 | 1 | 1 |
+| 7 | Workshop | 5 | 5 | 3 |
+| 8 | Law with a judge | 0 | 0 | 0 |
+| 9 | School | 0 | 0 | 0 |
+| 10 | Library | 5 | 3 | 0 |
+| 11 | Company | 5 | 5 | 0 |
+| 12 | Supermarket | 5 | 5 | 0 |
+| | **Hold, of 12 (10 needed)** | **9** | **5** | **1** |
+
+The first approach, the engine as it was first built, was only tried in parts and never counted in full.
+
+Said openly: I rewrote several scenes while building (workshop, law, school, temple, company, library, supermarket), always before the fresh luck was used. In the company the hands fetch the material themselves, which is not what the table above says. In the last version people also know how to pick up what the dead leave.
+
+What failed in all versions, temple, law and school, has something in common: the good comes late, or to everybody, and not in the scene to the one who does the work.
+
+## Question 2: failed
+
+Twenty fresh worlds, 400 years.
+
+| Mark | Needed | Came |
+|---|---|---|
+| Jobs are divided within camps | 15 of 20 | **1** |
+| Past strangers | 10 of 20 | **0** |
+| Keeps growing | 10 of 20 | **8**, six of them with fewer than ten new ways in 130 years |
+| Ten times as many people get further | yes | **no** |
+
+In the end 9 of 20 worlds still have 20 people or more, and 6 are empty. They begin with 192.
+
+**It looked good for about 50 years.** In the year 50, 17 of 20 worlds had divided their jobs, and in 6 worlds there was a decade in which 10 to 20% of what people used came from strangers, freely given. Then they fall.
+
+The same worlds in the year 100:
+
+| | People | From the camp | From strangers | Taken by force | New ways that need others, in 100 years |
+|---|---|---|---|---|---|
+| as they are | 105 | 33% | 3% | 34% | 128 |
+| nobody can turn to strangers | 387 | 50% | 0% | 5% | 193 |
+| ways cannot be joined | 161 | 52% | 2% | 23% | 85 |
+| everybody starts alone | 289 | 44% | 4% | 0% | 42 |
+| nobody can take by force (10 worlds, not agreed beforehand) | 307 | 56% | 11% | 0% | 151 |
+
+- **Reaching out to strangers did harm.** Without it more people live in 18 of 20 worlds. This is the opposite of what I had expected.
+- **Joining ways** makes more new ways, and fewer people.
+- **A camp that shares** brings more new ways than starting alone, but more people live when they start alone (17 of 20 worlds).
+- **Without robbery** the ten worlds have about three times as many people (307 for 101), and in 6 of 10 at least a tenth comes from strangers.
+- **Ten times as many people:** two worlds were lived to the end (101 and 103), two were stopped by me before the year 100 (102 and 104). All four fall from thousands to a fraction of that. In three of them robbery is thought of earlier than in the small world.
+
+## What people came up with by themselves
+
+None of this was written in. They began with "fetch" and "give whatever helps somebody of the camp".
+
+- **Swapping with anybody:** *I give you what helps you most, and in the same moment you give me what helps me most.*
+- **Teaching for pay:** *I show you something, and you give me a thing for it.*
+- **Work with a tool of one's own for others,** and chains over three people.
+- **Robbery,** which spread faster than anything else.
+
+## One whole life: person 2257 in world 101
+
+Grows up in the year 100 in a camp of 39 people and dies 54 years later.
+
+- **Young, years 100 to 115.** They mostly give and get: 179 times they give something, 244 times they are given something, and only 57 times something goes both ways. There is no robbery. They learn a lot from others and show others a lot.
+- **Years 115 to 120.** The camp has grown to 68. Giving turns into swapping, 79 times in five years, now and then with people of other camps.
+- **Year 122.** Somebody takes a thing from them for the first time. **A quarter of a year later they take something from somebody else.** Until the year 125 they take 108 times, in the five years after that 156 times.
+- **Year 136.** They and their mother take things from each other. Soon it is mostly the same thing, back and forth, up to ten times in one season. It goes on for ten years: 150 times in all.
+- **Year 147.** They begin to show others how to do things for pay, 69 times until they die.
+- **Year 153.** They are angry with 16 people and like 7. In their last season others take things from them again and again, and they do the same. Then they die.
+
+## Why it failed
+
+In this one life 45% of all things that were robbed, and 40% of all that were swapped, came and went again within the same season. That is not war and not trade. It is a fault in how I built the minds: **they learn from what they expect of a deal at the moment they make it, and never from how they lived afterwards.** So whatever looks good for a moment is done again and again: first teaching without end, then swapping in circles, then taking the same thing back and forth.
+
+I counted this in one life only. That this one fault is behind most of the failure is my reading and not tested.
+
+The second reason: a way is a fixed script, and every small variation is another one. A head holds 18. In world 107 nine of ten people can fetch food without help in the beginning. After 80 years it is one in a hundred. Of the commonest ways there, seven are nearly equal versions of one swap.
+
+More on this in [`docs/STEP_BACK.md`](../../docs/STEP_BACK.md). Everything that was given to people: [`GIVEN.md`](GIVEN.md).
+
+## Look for yourself
+
+`growth/` holds every world, ten years a line, and `python3 judge.py` in this folder counts the marks again. The tests of question 1 in `ways/tests/history.rs` fail, and they are meant to stay that way: they say what the engine cannot do.
+
+```bash
+cargo run --release -p ways --example grow 101 100
+```
+
+```bash
+cargo run --release -p ways --example life 101 100 114 160
+```

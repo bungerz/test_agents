@@ -1,0 +1,137 @@
+
+running 12 tests
+2 sowing: 0 of 5
+   luck 21: years 10-20 1.62, years 80-100 0.85 | twin 0.28, 0.27 | alive 274 and 257, of the first 0 -
+   luck 22: years 10-20 1.62, years 80-100 0.81 | twin 0.27, 0.28 | alive 299 and 262, of the first 0 -
+   luck 23: years 10-20 1.61, years 80-100 0.85 | twin 0.27, 0.27 | alive 279 and 249, of the first 0 -
+   luck 24: years 10-20 1.64, years 80-100 0.82 | twin 0.27, 0.27 | alive 294 and 243, of the first 0 -
+   luck 25: years 10-20 1.62, years 80-100 0.80 | twin 0.27, 0.26 | alive 298 and 254, of the first 0 -
+
+
+thread 'a02_sowing' (5690) panicked at ways/tests/history.rs:20:5:
+sowing does not hold
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test a02_sowing ... FAILED
+1 shared hunt: 5 of 5
+   luck 21: years 10-20 1.41, years 80-100 1.13 | twin 0.63, 0.37 | alive 181 and 183, of the first 0 holds
+   luck 22: years 10-20 1.31, years 80-100 1.05 | twin 0.49, 0.37 | alive 169 and 181, of the first 0 holds
+   luck 23: years 10-20 1.35, years 80-100 1.07 | twin 0.58, 0.34 | alive 174 and 185, of the first 0 holds
+   luck 24: years 10-20 1.34, years 80-100 1.08 | twin 0.54, 0.36 | alive 177 and 184, of the first 0 holds
+   luck 25: years 10-20 1.34, years 80-100 1.13 | twin 0.68, 0.36 | alive 164 and 171, of the first 0 holds
+
+test a01_shared_hunt ... ok
+5 tribute: 2 of 5
+   luck 21: years 10-20 0.02, years 80-100 0.14 | twin 0.13, 0.00 | alive 230 and 240, of the first 0 holds
+   luck 22: years 10-20 0.01, years 80-100 0.15 | twin 0.05, 0.08 | alive 244 and 252, of the first 0 holds
+   luck 23: years 10-20 0.07, years 80-100 0.09 | twin 0.02, 0.09 | alive 221 and 238, of the first 0 -
+   luck 24: years 10-20 0.00, years 80-100 0.00 | twin 0.02, 0.12 | alive 238 and 257, of the first 0 -
+   luck 25: years 10-20 0.01, years 80-100 0.14 | twin 0.03, 0.54 | alive 237 and 242, of the first 0 -
+
+
+thread 'a05_tribute' (5693) panicked at ways/tests/history.rs:20:5:
+tribute does not hold
+test a05_tribute ... FAILED
+3 barter: 5 of 5
+   luck 21: years 10-20 0.57, years 80-100 0.56 | twin 0.00, 0.00 | alive 50 and 194, of the first 0 holds
+   luck 22: years 10-20 0.61, years 80-100 0.51 | twin 0.00, 0.00 | alive 42 and 199, of the first 0 holds
+   luck 23: years 10-20 0.65, years 80-100 0.67 | twin 0.00, 0.00 | alive 32 and 187, of the first 0 holds
+   luck 24: years 10-20 0.64, years 80-100 0.76 | twin 0.00, 0.00 | alive 32 and 194, of the first 0 holds
+   luck 25: years 10-20 0.71, years 80-100 0.76 | twin 0.00, 0.00 | alive 18 and 193, of the first 0 holds
+
+test a03_barter ... ok
+6 temple store: 1 of 5
+   luck 21: years 10-20 135.94, years 80-100 89.75 | twin 120.19, 73.15 | alive 95 and 73, of the first 0 -
+   luck 22: years 10-20 139.12, years 80-100 70.21 | twin 115.38, 55.56 | alive 106 and 73, of the first 0 -
+   luck 23: years 10-20 145.19, years 80-100 89.00 | twin 112.25, 58.40 | alive 111 and 45, of the first 0 holds
+   luck 24: years 10-20 136.38, years 80-100 77.56 | twin 109.06, 50.10 | alive 90 and 55, of the first 0 -
+   luck 25: years 10-20 128.44, years 80-100 53.10 | twin 125.31, 61.15 | alive 49 and 51, of the first 0 -
+
+
+thread 'a06_temple' (5694) panicked at ways/tests/history.rs:20:5:
+temple store does not hold
+test a06_temple ... FAILED
+7 workshop: 5 of 5
+   luck 21: years 10-20 10.47, years 80-100 10.57 | twin 6.40, 5.33 | alive 262 and 572, of the first 0 holds
+   luck 22: years 10-20 10.17, years 80-100 10.65 | twin 7.02, 5.35 | alive 279 and 587, of the first 0 holds
+   luck 23: years 10-20 10.75, years 80-100 10.42 | twin 6.27, 5.20 | alive 266 and 570, of the first 0 holds
+   luck 24: years 10-20 10.34, years 80-100 10.67 | twin 6.37, 5.37 | alive 267 and 557, of the first 0 holds
+   luck 25: years 10-20 9.89, years 80-100 10.36 | twin 6.29, 5.36 | alive 272 and 564, of the first 0 holds
+
+test a07_workshop ... ok
+test a04_money has been running for over 60 seconds
+10 library: 3 of 5
+   luck 21: years 10-20 0.72, years 80-100 0.36 | twin 0.13, 0.01 | alive 187 and 255, of the first 0 -
+   luck 22: years 10-20 0.52, years 80-100 0.40 | twin 0.17, 0.02 | alive 175 and 275, of the first 0 holds
+   luck 23: years 10-20 0.70, years 80-100 0.48 | twin 0.27, 0.01 | alive 155 and 262, of the first 0 holds
+   luck 24: years 10-20 0.73, years 80-100 0.34 | twin 0.20, 0.04 | alive 227 and 273, of the first 0 -
+   luck 25: years 10-20 0.60, years 80-100 0.41 | twin 0.20, 0.01 | alive 170 and 258, of the first 0 holds
+
+
+thread 'a10_library' (5700) panicked at ways/tests/history.rs:20:5:
+library does not hold
+test a10_library ... FAILED
+4 money: 0 of 5
+   luck 21: years 10-20 0.35, years 80-100 0.22 | twin 0.28, 0.45 | alive 194 and 173, of the first 0 -
+   luck 22: years 10-20 0.35, years 80-100 0.24 | twin 0.27, 0.24 | alive 193 and 205, of the first 0 -
+   luck 23: years 10-20 0.33, years 80-100 0.20 | twin 0.27, 0.51 | alive 212 and 144, of the first 0 -
+   luck 24: years 10-20 0.37, years 80-100 0.26 | twin 0.27, 0.58 | alive 192 and 146, of the first 0 -
+   luck 25: years 10-20 0.40, years 80-100 0.26 | twin 0.27, 0.43 | alive 185 and 151, of the first 0 -
+
+
+thread 'a04_money' (5692) panicked at ways/tests/history.rs:20:5:
+money does not hold
+test a04_money ... FAILED
+test a08_law has been running for over 60 seconds
+test a09_school has been running for over 60 seconds
+9 school: 0 of 5
+   luck 21: years 10-20 0.59, years 80-100 0.31 | twin 0.49, 0.33 | alive 725 and 696, of the first 0 -
+   luck 22: years 10-20 0.62, years 80-100 0.36 | twin 0.45, 0.36 | alive 718 and 695, of the first 0 -
+   luck 23: years 10-20 0.64, years 80-100 0.35 | twin 0.44, 0.39 | alive 723 and 675, of the first 0 -
+   luck 24: years 10-20 0.61, years 80-100 0.34 | twin 0.46, 0.37 | alive 713 and 694, of the first 0 -
+   luck 25: years 10-20 0.57, years 80-100 0.34 | twin 0.50, 0.37 | alive 712 and 694, of the first 0 -
+
+
+thread 'a09_school' (5697) panicked at ways/tests/history.rs:20:5:
+school does not hold
+test a09_school ... FAILED
+11 company: 5 of 5
+   luck 21: years 10-20 0.85, years 80-100 0.91 | twin 0.00, 0.00 | alive 152 and 249, of the first 0 holds
+   luck 22: years 10-20 0.83, years 80-100 0.90 | twin 0.00, 0.00 | alive 164 and 264, of the first 0 holds
+   luck 23: years 10-20 0.89, years 80-100 0.95 | twin 0.00, 0.00 | alive 142 and 257, of the first 0 holds
+   luck 24: years 10-20 0.85, years 80-100 0.94 | twin 0.00, 0.00 | alive 160 and 267, of the first 0 holds
+   luck 25: years 10-20 0.83, years 80-100 0.89 | twin 0.00, 0.00 | alive 153 and 252, of the first 0 holds
+
+test a11_company ... ok
+8 law with a judge: 0 of 5
+   luck 21: years 10-20 6.93, years 80-100 5.74 | twin 6.87, 5.79 | alive 583 and 607, of the first 0 -
+   luck 22: years 10-20 6.37, years 80-100 5.74 | twin 6.47, 5.84 | alive 594 and 568, of the first 0 -
+   luck 23: years 10-20 6.53, years 80-100 5.79 | twin 6.85, 5.88 | alive 587 and 605, of the first 0 -
+   luck 24: years 10-20 6.48, years 80-100 5.76 | twin 6.61, 5.78 | alive 584 and 593, of the first 0 -
+   luck 25: years 10-20 6.47, years 80-100 5.84 | twin 6.73, 5.76 | alive 578 and 586, of the first 0 -
+
+
+thread 'a08_law' (5696) panicked at ways/tests/history.rs:20:5:
+law with a judge does not hold
+test a08_law ... FAILED
+12 supermarket: 5 of 5
+   luck 21: years 10-20 0.46, years 80-100 1.27 | twin 0.00, 0.00 | alive 242 and 296, of the first 0 holds
+   luck 22: years 10-20 0.82, years 80-100 1.06 | twin 0.00, 0.00 | alive 152 and 282, of the first 0 holds
+   luck 23: years 10-20 0.83, years 80-100 1.15 | twin 0.00, 0.00 | alive 186 and 314, of the first 0 holds
+   luck 24: years 10-20 0.81, years 80-100 1.16 | twin 0.00, 0.00 | alive 162 and 288, of the first 0 holds
+   luck 25: years 10-20 0.69, years 80-100 0.74 | twin 0.00, 0.00 | alive 141 and 310, of the first 0 holds
+
+test a12_supermarket ... ok
+
+failures:
+
+failures:
+    a02_sowing
+    a04_money
+    a05_tribute
+    a06_temple
+    a08_law
+    a09_school
+    a10_library
+
+test result: FAILED. 5 passed; 7 failed; 0 ignored; 0 measured; 0 filtered out; finished in 114.60s
+
