@@ -77,6 +77,47 @@ By the marks written down beforehand step 1 was missed twice, and that stays wri
 
 If a mark is missed, I say which one and why, and do not patch it.
 
+### Written down before the 300 worlds are lived
+
+**The worlds.** Twelve places each; some feed twenty, some many hundreds. Eight groups of 25 begin, who know how to fetch food and trust their own word. Each world has three things people can do together; each needs its own number of hands (3 to 300) and brings its own yield. As drawn, leaving costs much, nothing can be hidden and there is no source to sit on. The three changes: leaving costs a tenth; what somebody has stays unseen four times in five; every place has a source that only its holder can let others work with.
+
+**Whose word counts** (`read.py`, function `way`). A look at every place with ten or more people, every 20 years. In this order:
+
+1. Fewer than half of the seasons bring anybody to a joint work: *nothing together*. There is nothing to decide.
+2. People go more by their own word than by all others': *each by their own word*.
+3. One person has at least 0.4 of all weight: *one person*, or *whoever wears the band* / *who holds the source*, if that is the reason that stands in people's heads.
+4. The people with one sign have at least 0.15 more of the weight than of the heads: *the old*, *the poor*, *those often right* and so on.
+5. Otherwise *all alike* if at least 40% count, else *a few, by no one sign*.
+
+*Nothing together*, *own word* and *a few, by no one sign* are not counted as ways to organise.
+
+**How many decide** is compared on a scale that does not depend on size: the logarithm of the deciders over the logarithm of the people. 0 is one, 1 is all alike. The mean of all groups in the last 200 years, world by world.
+
+**Outlives its founders:** the same way in the same place 80 years later, and at two of the three looks between. Nobody lives longer than about 65 years after growing up.
+
+**Best time:** the largest number at any look, or the 200 of the beginning.
+
+Marks 2, 3 and 4 are read from the worlds as drawn; the changed ones are shown beside them.
+
+**What practice (worlds 1 to 100) let me expect, so that nobody can say later I did not know.** Marks 2 and 3 hold, mark 4 hangs by a thread, and mark 1 fails: where things can be hidden, slightly *fewer* people decide, not more.
+
+**A piece I built and took out again before the freeze.** Seeing that, I gave people a voice on who should hand over what to whom: to all alike or to the bearers of one sign. Only 4% ever handed anything over, which is no more than they try out by chance. And it was against the first rule: an ability for one situation, with the list of possible receivers written by me, added because a mark looked bad. It is not in the program.
+
+### What was repaired in the engine before the freeze, and what that means for step 1
+
+- **A thing's worth fed on itself.** What people thought a thing was worth could climb without end. Now what one got counts by what the body gets of it, or by what it brings once passed on.
+- **Ties favoured one side.** Between equally listened-to people the longest resident won, and between equally good wishes "everybody for themselves" won. Now a tie means nobody, and one's own wish.
+- **One size of work for a whole world.** Now there are three, each with its own number of hands.
+
+The placed town of step 1, 80 runs (luck 301 to 380), how often each part holds:
+
+| | company | court | school | council | neighbours |
+|---|---|---|---|---|---|
+| engine of step 1 | 73 | 15 | 79 | 62 | 80 |
+| engine of step 2 | 76 | 54 | 59 | 19 | 80 |
+
+So the court holds far more often, the school less often, and **the elected council now holds in only one run of four**. Part of the good result of step 1 rested on the faults above. `cargo test -p groups --test town`, which asks for the mark of step 1, is red with this engine. It stays red; nothing was turned until it fits.
+
 ## Step 3: groups of groups
 
 Goes on if groups of groups last longer than a lifetime in at least a quarter of the worlds. Details follow before it is run.

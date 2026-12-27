@@ -4,7 +4,8 @@
 //! life, life of the worst-off tenth, wealth of the richest tenth | robberies, answered, blows, blows for not obeying, work with the big thing, joint work, starved, came: per head and year |
 //! times the one most listen to wanted something else than most, and got it | what stands written about robbers |
 //! how much heads speak for each sign, and which part of the weight goes to people one knows |
-//! for each thing done together: times per head and year, and with how many hands
+//! for each thing done together: times per head and year, and with how many hands |
+//! part of the seasons in which most did what most wanted, and how many wanted it
 use groups::{land::*, person::*, given::*, signs::*, start::*, watch::*, world::*};
 use rayon::prelude::*;
 use std::fmt::Write;
@@ -40,7 +41,7 @@ fn main() {
                 for b in h.by { write!(o, " {:.3} {:.3}", b.0, b.1).unwrap(); }
                 let q = t.people.max(1.0) / 4.0;
                 writeln!(o, " | {} {:.3} {} | {:.2} {:.2} {:.3} | {:.2} {:.2} {:.3} {:.3} {:.2} {:.2} {:.3} {:.3} | {} {} | {:.1} | {}", h.first.0, h.first.1, (w.now - w.p[h.first.0 as usize].born) / 4, f.iter().sum::<f32>() / m as f32, f[..tenth].iter().sum::<f32>() / tenth as f32, g[..tenth].iter().sum::<f32>() / g.iter().sum::<f32>().max(1e-3),
-                    t.took / q, t.back / q, t.hits / q, t.made_to / q, t.worked / q, t.joint / q, t.starved / q, t.moved / q, t.office[0], t.office[1], w.places[d].said[0], h.because.iter().map(|x| format!("{x:.2}")).chain([format!("{:.3} |", h.known)]).chain((0..TOGETHER).map(|o| format!("{:.2} {:.0}", t.did[o] / q, t.hands[o] / t.did[o].max(1.0)))).collect::<Vec<_>>().join(" ")).unwrap();
+                    t.took / q, t.back / q, t.hits / q, t.made_to / q, t.worked / q, t.joint / q, t.starved / q, t.moved / q, t.office[0], t.office[1], w.places[d].said[0], h.because.iter().map(|x| format!("{x:.2}")).chain([format!("{:.3} |", h.known)]).chain((0..TOGETHER).map(|o| format!("{:.2} {:.0}", t.did[o] / q, t.hands[o] / t.did[o].max(1.0)))).chain([format!("| {:.2} {:.2}", t.most[1] / t.most[0].max(1.0), t.most[2] / t.most[0].max(1.0))]).collect::<Vec<_>>().join(" ")).unwrap();
             }
             if w.alive() > 40000 { writeln!(o, "X {s} {c} {y} too many").unwrap(); break; }
         }

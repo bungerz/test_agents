@@ -40,7 +40,9 @@ pub struct Place {
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Tally { pub people: f32, pub took: f32, pub back: f32, pub made_to: f32, pub hits: f32, pub worked: f32, pub joint: f32, pub office: [f32; 2], pub starved: f32, pub moved: f32,
     /// how often each thing was done together, and with how many hands
-    pub did: [f32; TOGETHER], pub hands: [f32; TOGETHER] }
+    pub did: [f32; TOGETHER], pub hands: [f32; TOGETHER],
+    /// seasons; in which most did the thing most wanted; and how many of all had wanted it
+    pub most: [f32; 3] }
 /// Somebody was wronged, as they see it.
 #[derive(Clone, Copy)]
 struct Wrong { who: u32, by: u32, ev: u64, k: usize, n: f32 }
@@ -258,6 +260,7 @@ impl World {
             let m = (0..WISHES).max_by(|&a, &b| want[a].total_cmp(&want[b])).unwrap();
             if w != m && want[w] < want[m] { self.seen.office[0] += 1.0; self.places[c].tally.office[0] += 1.0; if (0..WISHES).all(|o| count[o] <= count[w]) && count[w] > 0.0 { self.seen.office[1] += 1.0; self.places[c].tally.office[1] += 1.0; } }
         }
+        { let top = |v: &[f32; WISHES]| (0..WISHES).fold(0, |b, o| if v[o] > v[b] { o } else { b }); let (m, d) = (top(&want), top(&count)); let t = &mut self.places[c].tally; t.most[0] += 1.0; t.most[1] += (m == d) as u8 as f32; t.most[2] += want[m] / n as f32; }
         for o in 0..TOGETHER { let t = &mut self.places[c].tally; t.did[o] += count[o]; t.hands[o] += count[o] * count[o]; }
         // what falls to everybody, whether they did it with the others or not
         let all: f32 = (0..TOGETHER).map(|a| good[a] * self.land.many(a, count[a]) * count[a]).sum::<f32>() * self.land.spill / n as f32;
