@@ -1,3 +1,5 @@
+//! Lives situations with everything, or with something taken away or changed; `best`: the best possible; `together`, `show`: what kind of
+//! situation it is.
 //! cargo run --release -p meet --example try -- <from> <to> <size> <seasons> [what is taken away or changed ...]
 use meet::{given::*, nature::*, oracle, people::*};
 use rayon::prelude::*;
@@ -12,6 +14,7 @@ fn main() {
     jobs.par_iter().with_max_len(1).map(|(seed, kind)| {
         let n = Nature::draw(*seed as u64);
         if kind == "show" { return format!("{seed} {:.2?}", n); }
+        if kind == "together" { let (a, b) = n.together(size); return format!("{seed} {size} together {} {}", a as u8, b as u8); }
         if kind == "best" { return format!("{seed} {size} best {:.4}", oracle::possible(&n, size, places, t * 3 / 4, t, *seed as u64)); }
         let mut can = ALL;
         let mut s = Inborn { feels: FEELS, back: BACK, ahead: AHEAD, curious: CURIOUS };

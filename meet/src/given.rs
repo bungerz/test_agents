@@ -1,4 +1,5 @@
-//! Every number given to people. The first four are inborn: they are only where the first people start, and births move them.
+//! Every number given to people, 15 of them. The first four are inborn and only a start: births move them, and living sets how strongly
+//! one feels others and how much one tries (`need` and `burnt` in people.rs).
 
 /// How strongly one feels what others show, against what one feels oneself.
 pub const FEELS: f32 = 1.0;
@@ -16,6 +17,10 @@ pub const DIFFER: f32 = 0.15;
 pub const EYES: usize = 3;
 /// So many others one has around oneself at a time. In a small place that is everybody.
 pub const MET: usize = 24;
+/// How fast what one sees the others do becomes what they usually do.
+pub const USUAL: f32 = 0.3;
+/// So often one looks at somebody new just to see.
+pub const NEW: f32 = 0.05;
 /// So often what one hears of somebody's life is from another place.
 pub const FAR: f32 = 0.2;
 /// So many seasons a grown life lasts on average.

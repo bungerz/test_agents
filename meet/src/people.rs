@@ -66,38 +66,47 @@ impl Person {
     /// Feelings grow and fade in parts of themselves, not in fixed steps.
     fn need(&self) -> f32 { self.inborn.feels * self.lack.min(20.0).exp() }
     /// How would life be from now on, if I lived like this and the others like that? One season after the other, as I foretell them:
-    /// how it feels, how others look at me, how the place will be then. On average over the time I look ahead.
-    fn life(&self, deed: usize, part: &[f32; DEEDS], sight: f32, luck: f32, faces: bool) -> f32 {
+    /// how it feels, how others look at me, how the place will be then. On average over the time I look ahead. For each deed, with what
+    /// the others do then.
+    fn life(&self, part: &[[f32; DEEDS]; DEEDS], sight: f32, luck: f32, faces: bool) -> [f32; DEEDS] {
         let d = DEEDS;
         // what I foretell depends on how the place looks: so much anyway, so much by how it looks, so much by its square
         let by = |w: &[f32; FEEL]| {
-            let (mut a, mut b) = (w[deed] + luck * (w[2 * d + deed] + w[6 * d + 1]) + part[deed] * w[3 * d + deed], w[d + deed]);
-            for k in 0..d { a += part[k] * w[4 * d + k]; b += part[k] * w[5 * d + k]; }
-            [a, b, w[6 * d]]
+            let (mut a, mut b) = ([0.0f32; 8], [0.0f32; 8]);
+            for o in 0..d {
+                a[o] = w[o] + luck * (w[2 * d + o] + w[6 * d + 1]) + part[o][o] * w[3 * d + o];
+                b[o] = w[d + o];
+                for k in 0..d { a[o] += part[o][k] * w[4 * d + k]; b[o] += part[o][k] * w[5 * d + k]; }
+            }
+            (a, b, w[6 * d])
         };
         let (mut f, then) = (by(&self.me.w[0]), by(&self.me.w[2]));
-        if faces { let g = by(&self.me.w[1]); let need = self.need(); for q in 0..3 { f[q] += need * g[q]; } }
+        if faces { let g = by(&self.me.w[1]); let need = self.need(); for o in 0..8 { f.0[o] += need * g.0[o]; f.1[o] += need * g.1[o]; } f.2 += need * g.2; }
         let on = 1.0 - 1.0 / self.inborn.ahead.max(1.0);
-        let at = |c: &[f32; 3], s: f32| c[0] + s * (c[1] + s * c[2]);
-        let (mut s, mut left, mut sum) = (sight, 1.0, 0.0);
+        let (mut s, mut left, mut sum) = ([sight; 8], 1.0f32, [0.0f32; 8]);
         while left > 0.01 {
-            sum += left * (1.0 - on) * at(&f, s);
+            let now = left * (1.0 - on);
             left *= on;
-            let next = at(&then, s).clamp(0.0, 1.0);
-            if (next - s).abs() < 1e-3 { s = next; break; }
-            s = next;
+            let mut moves = 0.0f32;
+            for o in 0..8 {
+                sum[o] += now * (f.0[o] + s[o] * (f.1[o] + s[o] * f.2));
+                let next = (then.0[o] + s[o] * (then.1[o] + s[o] * then.2)).max(0.0).min(1.0);
+                moves += (next - s[o]).abs() * if o < DEEDS { 1.0 } else { 0.0 };
+                s[o] = next;
+            }
+            if moves < 1e-3 { break; }
         }
-        sum + left * at(&f, s)
+        std::array::from_fn(|o| sum[o] + left * (f.0[o] + s[o] * (f.1[o] + s[o] * f.2)))
     }
     /// How good each deed looks to me now.
     fn weigh(&self, saw: &[f32; SEE], sight: f32, luck: f32, faces: bool) -> [f32; DEEDS] {
-        std::array::from_fn(|k| self.life(k, &self.foresee_others(saw, k), sight, luck, faces))
+        self.life(&std::array::from_fn(|k| self.foresee_others(saw, k)), sight, luck, faces)
     }
     /// How good each deed looks if the others do this (to look into people's heads from outside).
-    pub fn expects(&self, part: [f32; DEEDS], sight: f32) -> [f32; DEEDS] { std::array::from_fn(|k| self.life(k, &part, sight, 1.0, true)) }
+    pub fn expects(&self, part: [f32; DEEDS], sight: f32) -> [f32; DEEDS] { self.life(&[part; DEEDS], sight, 1.0, true) }
     /// How would I fare if we all did this, or that, me too?
     pub fn if_all(&self, sight: f32, luck: f32, faces: bool) -> [f32; DEEDS] {
-        std::array::from_fn(|k| { let mut p = [0.0; DEEDS]; p[k] = 1.0; self.life(k, &p, sight, luck, faces) })
+        self.life(&std::array::from_fn(|k| { let mut p = [0.0; DEEDS]; p[k] = 1.0; p }), sight, luck, faces)
     }
 }
 
@@ -122,6 +131,10 @@ impl Society {
     pub fn alive(&self) -> usize { self.places.iter().map(|c| c.who.len()).sum() }
 
     pub fn season(&mut self) {
+        // numbers too small to matter count as nothing: the processor is many times slower with them
+        #[cfg(target_arch = "x86_64")]
+        #[allow(deprecated)]
+        unsafe { std::arch::x86_64::_mm_setcsr(std::arch::x86_64::_mm_getcsr() | 0x8040); }
         for c in 0..self.places.len() { if !self.places[c].who.is_empty() { self.live(c); } }
         for c in 0..self.places.len() { if !self.places[c].who.is_empty() { self.learn(c); } }
         self.born_and_die();
@@ -244,7 +257,7 @@ impl Society {
                 }
                 me.others.take(&saw, &part, back, sure); me.me.take(&did, &came, back, sure);
             }
-            for k in 0..DEEDS { me.usually[k] += 0.3 * (me.part[k] - me.usually[k]); }
+            for k in 0..DEEDS { me.usually[k] += USUAL * (me.part[k] - me.usually[k]); }
             if self.can.look { self.look(i, n); }
         }
         self.places[c].who = who;
@@ -262,7 +275,7 @@ impl Society {
         for e in 1..EYES { if me.eyes[e].on == NOBODY || (me.eyes[worst].on != NOBODY && me.eyes[e].use_ < me.eyes[worst].use_) { worst = e; } }
         let known = |o: u32| o == NOBODY || o == i || me.eyes.iter().any(|y| y.on == o);
         let mut pick = (f32::MIN, NOBODY);
-        if me.eyes[worst].on == NOBODY || self.l.chance(0.05) { let o = me.met[self.l.below(MET.min(n - 1))]; if !known(o) { pick = (f32::MAX, o); } }
+        if me.eyes[worst].on == NOBODY || self.l.chance(NEW) { let o = me.met[self.l.below(MET.min(n - 1))]; if !known(o) { pick = (f32::MAX, o); } }
         else { for &o in &me.met { if !known(o) { let v = me.catches.say(&see(&self.p[o as usize]))[0]; if v > pick.0 { pick = (v, o); } } } }
         let back = me.inborn.back;
         let swap = pick.1 != NOBODY && (pick.0 == f32::MAX || (me.eyes[worst].n >= 5.0 && pick.0 > me.eyes[worst].use_));

@@ -59,6 +59,14 @@ impl Nature {
         s.time += 1;
         if self.wander > 0.0 { let a = 1.0 / self.slow; for k in 0..DEEDS { s.now[k] = s.now[k] * (1.0 - a) + self.wander * (2.0 * a).sqrt() * fixed_bell(self.seed, (s.at << 8) + k as u64, s.time); } }
     }
+    /// Must all do the same here? First: a deed is worth at least twice as much to whoever does it when all do it, because it only works
+    /// together. Second: the same, whatever the reason, also because of what the others' deeds do for me.
+    pub fn together(&self, size: usize) -> (bool, bool) {
+        let s = Spot { stock: 0.8, now: [0.0; DEEDS], at: 0, time: 0 };
+        let one = 1.0 / size as f32;
+        let any = (0..DEEDS).any(|k| { let (mut a, mut b) = ([0.0; DEEDS], [0.0; DEEDS]); a[k] = 1.0; b[k] = one; self.brings(&s, k, &a, 1.0) >= 2.0 * self.brings(&s, k, &b, 1.0) });
+        (1.0 >= 2.0 * (1.0 - self.same + self.same * one), any)
+    }
     /// How the place looks. If there is nothing that all live on, it always looks the same.
     pub fn looks(&self, s: &Spot) -> f32 { if self.back > 0.0 { s.stock } else { 0.5 } }
     /// What a deed brings before anything passes from hand to hand. `part`: how many of all do each deed.
