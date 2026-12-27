@@ -4,9 +4,9 @@ use crate::given::*;
 
 #[derive(Clone)]
 pub struct Foretell<const D: usize, const O: usize> { pub w: [[f32; D]; O], doubt: [[f32; D]; D], /// how far off one usually is
-    pub off: [f32; O] }
+    pub off: [f32; O], seen: f32 }
 impl<const D: usize, const O: usize> Default for Foretell<D, O> {
-    fn default() -> Self { let mut p = [[0.0; D]; D]; for i in 0..D { p[i][i] = OPEN; } Foretell { w: [[0.0; D]; O], doubt: p, off: [1.0; O] } }
+    fn default() -> Self { let mut p = [[0.0; D]; D]; for i in 0..D { p[i][i] = OPEN; } Foretell { w: [[0.0; D]; O], doubt: p, off: [1.0; O], seen: 1.0 } }
 }
 #[inline]
 pub fn dot<const D: usize>(a: &[f32; D], b: &[f32; D]) -> f32 {
@@ -30,12 +30,13 @@ impl<const D: usize, const O: usize> Foretell<D, O> {
         for i in 0..D { let r = &self.doubt[i]; let xi = x[i]; if xi != 0.0 { for j in 0..D { px[j] += xi * r[j]; } } }
         let d = keep / sure.max(1e-4) + dot(&px, x);
         if !(d.is_finite() && d > 1e-6) { *self = Self::default(); return; }
-        for o in 0..O { let miss = y[o] - dot(&self.w[o], x); if sure == 1.0 { self.off[o] = (self.off[o] * self.off[o] * keep + (1.0 - keep) * miss * miss / d.max(1.0)).sqrt(); } let e = miss / d; for j in 0..D { self.w[o][j] += e * px[j]; } }
+        if sure == 1.0 { self.seen = self.seen * keep + 1.0; }
+        for o in 0..O { let miss = y[o] - dot(&self.w[o], x); if sure == 1.0 { let was = self.off[o] * self.off[o]; self.off[o] = (was + (miss * miss / d.max(1.0) - was) / self.seen).max(0.0).sqrt(); } let e = miss / d; for j in 0..D { self.w[o][j] += e * px[j]; } }
         let mut open = 0.0;
         for i in 0..D { let k = px[i] / d; let r = &mut self.doubt[i]; for j in 0..D { r[j] = (r[j] - k * px[j]) / keep; } open += self.doubt[i][i]; }
         // nobody gets more unsure than a newcomer
         let most = OPEN * D as f32;
         if open > most { let f = most / open; for r in &mut self.doubt { for v in r { *v *= f; } } }
     }
-    pub fn less_sure(&mut self) { let mut open = 0.0; for i in 0..D { open += self.doubt[i][i]; } let f = TOLD.min(OPEN * D as f32 / open.max(1e-9)); for r in &mut self.doubt { for v in r { *v *= f; } } }
+    pub fn less_sure(&mut self) { self.seen = (self.seen / TOLD).max(1.0); let mut open = 0.0; for i in 0..D { open += self.doubt[i][i]; } let f = TOLD.min(OPEN * D as f32 / open.max(1e-9)); for r in &mut self.doubt { for v in r { *v *= f; } } }
 }

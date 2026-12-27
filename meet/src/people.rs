@@ -29,7 +29,7 @@ pub struct Eye { pub on: u32, pub use_: f32, pub n: f32 }
 pub struct Person {
     pub alive: bool, pub place: u16, pub age: u32, pub inborn: Inborn,
     pub others: Foretell<SEE, DEEDS>, pub me: Foretell<FEEL, 3>, pub catches: Foretell<4, 1>,
-    pub afar: f32, /// how much good regard one has gone without in one's life: a need grows as long as it is not met
+    pub afar: f32, pub heard: f32, /// how much good regard one has gone without in one's life: a need grows as long as it is not met
     pub lack: f32, /// how much trying things has cost one: what hurts, one does less
     pub burnt: f32, pub usually: [f32; DEEDS], pub eyes: [Eye; EYES], 
     pub deed: u8, pub got: f32, pub shown: f32, pub seen_by: f32,
@@ -45,7 +45,7 @@ pub struct Society {
 impl Person {
     pub fn new(place: u16, inborn: Inborn) -> Person {
         Person { alive: true, place, age: 0, inborn, others: Default::default(), me: Default::default(), catches: Default::default(),
-            afar: 1.0, lack: 0.0, burnt: 0.0, hoped: 0.0, usually: [1.0 / DEEDS as f32; DEEDS], eyes: [Eye { on: NOBODY, use_: 0.0, n: 0.0 }; EYES],  deed: 0, got: 0.0, shown: 0.0, seen_by: 0.0,
+            afar: 1.0, heard: 1.0, lack: 0.0, burnt: 0.0, hoped: 0.0, usually: [1.0 / DEEDS as f32; DEEDS], eyes: [Eye { on: NOBODY, use_: 0.0, n: 0.0 }; EYES],  deed: 0, got: 0.0, shown: 0.0, seen_by: 0.0,
             saw: [0.0; SEE], did: [0.0; FEEL], came: [0.0; 3], part: [0.0; DEEDS], sight: 0.5, face: [0.0; DEEDS], met: [NOBODY; MET], eyed: [0; EYES] }
     }
     fn row(deed: usize, part: &[f32; DEEDS], sight: f32, luck: f32) -> [f32; FEEL] {
@@ -234,7 +234,8 @@ impl Society {
                 let mut sure = 1.0;
                 if far {
                     let miss = came[0] - dot(&me.me.w[0], &did);
-                    me.afar = (me.afar * me.afar * (1.0 - 1.0 / back.max(2.0)) + miss * miss / back.max(2.0)).sqrt();
+                    me.heard = me.heard * (1.0 - 1.0 / back.max(2.0)) + 1.0;
+                    me.afar = (me.afar * me.afar * (1.0 - 1.0 / me.heard) + miss * miss / me.heard).sqrt();
                     sure = (me.me.off[0] / me.afar.max(1e-6)).powi(2).min(1.0);
                 }
                 me.others.take(&saw, &part, back, sure); me.me.take(&did, &came, back, sure);
@@ -282,7 +283,7 @@ impl Society {
                     // it knows what its mother knows, less surely, and looks where she looks
                     k.others = m.others.clone(); k.me = m.me.clone(); k.catches = m.catches.clone();
                     k.others.less_sure(); k.me.less_sure(); k.catches.less_sure();
-                    k.usually = m.usually; k.afar = m.afar;
+                    k.usually = m.usually; k.afar = m.afar; k.heard = (m.heard / TOLD).max(1.0); k.lack = m.lack / TOLD; k.burnt = m.burnt / TOLD;
                     for e in 0..EYES { k.eyes[e] = Eye { on: if e == 0 { i } else { m.eyes[e - 1].on }, use_: 0.0, n: 0.0 }; }
                     self.wait.push(k);
                 }
