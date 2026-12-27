@@ -1,0 +1,47 @@
+# The society is the network
+
+27 December 2026, agreed with the user, who asked for something "so new, nobody thought about it", built "around new ai/ml capabilities". Written before there is any code.
+
+**The goal stays:** see how people behave all in all, how they organise, and which kinds of organisation arise.
+
+**The idea.** People share one small network that has learned to learn and has read nothing: it was raised only on worlds drawn by luck, never on a person or a society. After that its weights stand still. All else is learned by living, in what each one holds of past moments. What one can look at is decided by the world: who is near, what still exists, who is still alive. So **the world is the wiring of the network, and people change it by living.** How they are organised is the shape of that wiring.
+
+**The line that is not crossed:** the network is trained to foretell, never to behave.
+
+## The gates
+
+Each can end the plan. A missed mark is told, never moved.
+
+### Gate 1: the newborn
+
+*Does it learn an unknown nature better than everything built by hand?*
+
+- **Natures:** those of `results/ideas/ideas.py`: 24 nameless things to sense, 8 laws, 6 numbers that come of it. Two things must come together (`depth` 2).
+- **Learning:** 150 own tries, picked by luck. Then 1,000 cases nobody has tried. Counted is how much of what comes is foretold, 1 is everything (`Mind.right`).
+- **Mark 1:** at least **0.60** on average over natures 5001 to 5060. The best mind built by hand reached 0.40 on three practice natures. It is measured again on the same 60.
+- **The left-out kind:** natures without any law of the form "more than". There are 12 hidden patterns over 4 of the 24 senses, and what comes depends only on which pattern a case is **nearest** to. Nothing in the training worlds works by nearness.
+- **Mark 2:** in at least **3 of 4** of the left-out natures 6001 to 6060 at least as good as the best hand-built way. That is the one of the four (straight, fixed mixes, own ideas, looking up) that is best on average over these 60.
+- **Raising:** at most ten hours on this computer. Practice natures are numbers below 5000. The test runs once, with the network as it is at the end.
+- If the mark is missed but the result was still clearly rising, I say both and ask the user. The mark stays missed.
+
+**What the training worlds are:** small random programs over the senses. Their steps are weighing up, comparing, both, either, bending, cutting off, switching. Comparing and "both" are among them, so the natures of mark 1 can come up as a rare special case. That is why mark 2 exists.
+
+### Gate 2: nature
+
+*Is there something to gain?* Who knows all laws gets at least 3 times what bare hands bring, and five rounds of making bring more than four, in 3 of 4 of 50 worlds.
+
+### Gate 3: handing on
+
+*Does knowledge grow although nothing in the network changes any more?* 20 people, ten lives long. The tenth generation foretells better than the first in 3 of 4 worlds. It is worse when they can't look at each other, and worse when nothing lasts, each in 2 of 3. How many worlds, and how it is counted, is written here before the first run.
+
+### Gate 4: the society
+
+60 fresh worlds, 2001 to 2060, 500 years, once.
+
+- **Organising:** in half of the worlds, whose mind counts for whom is clearly not chance (compared with faces mixed up), and has the same shape 100 years later, when all who began it are dead. Over all worlds at least three clearly different shapes.
+- **Snowball:** in half of the worlds one go of work brings at least twice what bare hands bring, and more in year 500 than in year 400.
+- Two newborns raised with different luck, 30 worlds each. If the shapes follow the newborn and not the land, I say so.
+
+## My guesses beforehand
+
+Gate 1 55%, gate 2 75%, gate 3 50% if the first two hold, each mark of gate 4 35% if we get there. Everything together about 4%.

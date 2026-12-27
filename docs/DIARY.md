@@ -266,3 +266,9 @@ The engine can be built for the browser (`view/`). `docs/public/world` is a page
 - **Step 1, 200 fresh situations, once: passed.** 0.67, 0.65 and 0.75 of the way to the best possible with 25, 100 and 400 people; all nine marks hold. The first time a step here passes at the first try.
 - **The starting numbers hardly matter any more:** ten times too small or too large changes the result by 0 to 14%.
 - **Not good:** faces also hold people back, in 35 of 200 situations with 100 people. Looking at certain people brings nothing yet. All in `results/meet/README.md`.
+
+## 27 December 2026, afternoon: a new beginning for the mind
+
+- **Step 2 in `meet/`, 16 practice worlds, 500 years:** people live on in 14 of 16, but a way outlasts its founders in only 5 of 16 and choosing whom to watch helps in 10 of 16. Things pile up, their worth doesn't. The large test was not run.
+- **Two calculations** (`results/ideas`): knowledge goes on growing only when ideas are handed on *and* there is much to look at.
+- **The user turned down my plan** because its core was a way of learning from 1989, and agreed to a new one: people share one network that has learned to learn and has read nothing, and the world is its wiring. Gates and marks: `results/newborn/README.md`.
