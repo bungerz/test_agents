@@ -196,3 +196,15 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 - *The basics fell out of the heads once more.* Opinions about people had pushed out how to get food. Not more room was the answer, but two kinds of memory.
 - *Nobody listened to those who know.* I had given words a way of learning of their own. With the same rule as for everything else, those who know count three to four times as much as others, and where all see equally well nobody does.
 - *Fifty voices always beat one, whatever people had learned.* I had written down how voices are added up. Now a voice is a sign like any other ("many want it", "she wants it"), and people learn how much comes of it.
+
+### 27 December 2026: what is a court good for?
+
+**Who saw it first:** the user. After the second miss I wanted to leave the court behind as "does not hold". They asked what makes a court useful to people at all, and said: think on a big scale.
+
+**What I took as given:** that a court is there to punish robbers, that robbery for each person is the right measure, and that a town of 50 is large enough to need one.
+
+**How it went on Earth, looked up:** among 444 wrongs with the Mentawai no outsider ever punished; those who were called in helped to settle. Among the Enga, too, others help to make amends. Judges at medieval fairs told strangers whom they could trust.
+
+**Three guesses.** Courts end feuds: no, revenge hardly occurs here. Robbery gets worse with size: no. A court lets more people live together: **yes, and more so the larger the town is** (+30%, +63%, +73%). I had the number of people on the screen all along, in brackets, and never read it.
+
+**The sign I missed:** I was about to write "it does not carry a court". That is one of the sentences at which I am to stop.

@@ -1,0 +1,19 @@
+  50 in a town at first, nobody sees the band : people 91 | taken by force 0.91 | beatings 0.50 | life 6.03
+  50 in a town at first, band means nothing   : people 99 | taken by force 0.75 | beatings 0.45 | life 5.95
+  50 in a town at first, whoever wears it judges: people 107 | taken by force 0.74 | beatings 0.47 | life 5.91
+     with a judge +30% people +- 11 against no band
+     with a judge +17% people +- 8 against an empty band
+ 150 in a town at first, nobody sees the band : people 264 | taken by force 1.09 | beatings 0.83 | life 6.33
+ 150 in a town at first, band means nothing   : people 307 | taken by force 1.00 | beatings 0.81 | life 6.17
+ 150 in a town at first, whoever wears it judges: people 397 | taken by force 0.97 | beatings 0.73 | life 5.69
+     with a judge +63% people +- 8 against no band
+     with a judge +39% people +- 8 against an empty band
+
+real	0m54.170s
+user	2m53.771s
+sys	0m13.680s
+ 400 in a town at first, nobody sees the band : people 697 | taken by force 1.27 | beatings 0.96 | life 6.19
+ 400 in a town at first, band means nothing   : people 830 | taken by force 1.24 | beatings 1.08 | life 5.96
+ 400 in a town at first, whoever wears it judges: people 1116 | taken by force 1.08 | beatings 0.90 | life 5.58
+     with a judge +73% people +- 10 against no band
+     with a judge +45% people +- 9 against an empty band

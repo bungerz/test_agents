@@ -21,6 +21,7 @@ pub const ASKED: u64 = 1 << 14;
 pub const TOOK: u64 = 1 << 15;
 pub const REFUSED: u64 = 1 << 16;
 pub const AGAINST: u64 = 1 << 17;
+pub const HURT: u64 = 1 << 18; // they hit me
 // what one sees of somebody
 pub const STRONG: u64 = 1 << 24;
 pub const OLDER: u64 = 1 << 25;
@@ -42,8 +43,8 @@ pub const WRITTEN: u64 = 1 << 40; // it stands written, nobody says it now
 pub const ME: u32 = 17;
 pub const ROLE: u64 = STRONG | OLDER | NEW | RIGHT | 7 * BAND | BIG | RICH | POOR | TOP | SOME | MASTER;
 
-pub const NAMES: [(u64, &str); 29] = [(ALONG, "go along"), (JUDGE, "hit whom they say"), (WORK, "work with their thing"), (GIVE, "give"), (MUCH, "much"), (NOTHING, "do nothing"), (TAKE, "take"), (HIT, "hit"), (SHOW, "show"), (SWAP, "swap"), (ASK, "ask"),
-    (WORKED, "who worked for me"), (SHOWED, "who showed me"), (ASKED, "who asks"), (TOOK, "who took"), (REFUSED, "who refused"), (AGAINST, "who went against"),
+pub const NAMES: [(u64, &str); 30] = [(ALONG, "go along"), (JUDGE, "hit whom they say"), (WORK, "work with their thing"), (GIVE, "give"), (MUCH, "much"), (NOTHING, "do nothing"), (TAKE, "take"), (HIT, "hit"), (SHOW, "show"), (SWAP, "swap"), (ASK, "ask"),
+    (WORKED, "who worked for me"), (SHOWED, "who showed me"), (ASKED, "who asks"), (TOOK, "who took"), (REFUSED, "who refused"), (AGAINST, "who went against"), (HURT, "who hit me"),
     (STRONG, "strong"), (OLDER, "old"), (NEW, "young"), (RIGHT, "often right"), (BIG, "holds the big thing"), (RICH, "rich"), (POOR, "poor"), (TOP, "most listen to them"), (SOME, "some listen to them"), (MASTER, "master"), (MINE, "mine"), (SELF, "myself")];
 pub fn tell(bits: u64) -> String {
     let mut v: Vec<String> = NAMES.iter().filter(|x| bits & x.0 != 0).map(|x| x.1.to_string()).collect();

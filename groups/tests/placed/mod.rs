@@ -18,12 +18,15 @@ pub fn heads() -> Vec<(u64, f32)> {
         (SWAP, 0.4), (SWAP | FAR, 0.6),
     ]
 }
-pub fn town(seed: u64, can: Can) -> World {
-    let land = Land { brings: vec![[1.3, 0.12, 0.1, 2.4, 0.0], [0.12, 1.3, 0.1, 2.4, 0.0]], room: 150.0, big: 2.5, big_kind: 2, big_hands: 10.0, together: 2.0, need: 15.0, spill: 0.3, keeps: [0.4, 0.6, 0.8, 0.8, 0.98], way: 0.2, move_: 3.0, carry: 2.0, hide: 0.1 };
+pub fn town(seed: u64, can: Can) -> World { town_of(seed, can, 50) }
+/// The same with more people, and as much more land and workshop.
+pub fn town_of(seed: u64, can: Can, people: usize) -> World {
+    let big = people as f32 / 50.0;
+    let land = Land { brings: vec![[1.3, 0.12, 0.1, 2.4, 0.0], [0.12, 1.3, 0.1, 2.4, 0.0]], room: 150.0 * big, big: 2.5, big_kind: 2, big_hands: 10.0 * big, together: 2.0, need: 15.0, spill: 0.3, keeps: [0.4, 0.6, 0.8, 0.8, 0.98], way: 0.2, move_: 3.0, carry: 2.0, hide: 0.1 };
     let mut w = World::new(land, stir(seed));
     w.can = can;
     for c in 0..2 {
-        for x in 0..50 {
+        for x in 0..people {
             let i = w.add(c, NOBODY) as usize;
             let age = w.l.below(OLD as usize) as i32;
             let mut h = Head::default();

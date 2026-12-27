@@ -48,6 +48,22 @@ Luck 111 to 115, once, after 100 years with everybody replaced (`town/test1.txt`
 
 **The court** really makes little difference. Without it people defend themselves, and by the end robbery is only about 1.4 times as frequent.
 
+### The user's verdict: a warning, not a fail. And what is a court good for?
+
+By the marks written down beforehand step 1 was missed twice, and that stays written here. The user reads the whole of it as "pretty good, a warning at most", and asked what makes a court useful to people, on a big scale. That question found a mistake of mine.
+
+**I had measured the wrong thing.** I counted robberies for each person. What a court changes is **how many people can live together**. Years 80 to 100, the same luck in each line, luck 601 on (`court/size.txt`, `groups/examples/size.rs`):
+
+| People in each town at first | Runs | More people with a judge than where nobody sees the band | than where the band is seen but means nothing at first |
+|---|---|---|---|
+| 50 | 40 | +30% (+- 11) | +17% (+- 8) |
+| 150 | 40 | +63% (+- 8) | +39% (+- 8) |
+| 400 | 24 | +73% (+- 10) | +45% (+- 9) |
+
+**The larger the town, the more a judge is worth.** The single person does not live better there (5.6 against 6.2 in the largest), because it is more crowded. This was found while looking and is not a test passed: the first hint came from luck 401 to 424 and 501 to 524, the table from fresh luck. Why more people live is not known yet: robberies fall by only 10 to 20%.
+
+**Two guesses that did not hold.** Size makes robbery itself no more different (25 to 400 people). And feuds are not the reason: with a switch that makes people resent every blow (`resent`, off), only about one in ten person-years sees revenge, and a judge who forbids it changes nothing.
+
 ## Step 2: does it come by itself?
 
 300 invented worlds nobody has seen (1001 to 1300; practice only on 1 to 100), 500 years. People begin in small groups. They know how to fetch food, and at first they trust their own word most. Each world is lived again with one thing changed.

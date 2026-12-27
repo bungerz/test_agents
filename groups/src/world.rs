@@ -12,8 +12,9 @@ pub const WISHES: usize = TOGETHER + 1;
 pub const BIG_THING: u8 = 8;
 /// What can be taken away from everybody at once, to see what it was good for. All true in an ordinary world.
 #[derive(Clone, Debug)]
-pub struct Can { pub reward: bool, pub see_bands: bool, pub show: bool, pub see_named: bool, pub road: bool, pub hear: bool, pub by_sign: bool, pub hit: bool, pub look: bool, pub mixed: bool }
-impl Default for Can { fn default() -> Self { Can { reward: true, see_bands: true, show: true, see_named: true, road: true, hear: true, by_sign: true, hit: true, look: true, mixed: false } } }
+pub struct Can { pub reward: bool, pub see_bands: bool, pub show: bool, pub see_named: bool, pub road: bool, pub hear: bool, pub by_sign: bool, pub hit: bool, pub look: bool, pub mixed: bool, /// being hit makes angry, whatever it was for
+    pub resent: bool }
+impl Default for Can { fn default() -> Self { Can { reward: true, see_bands: true, show: true, see_named: true, road: true, hear: true, by_sign: true, hit: true, look: true, mixed: false, resent: false } } }
 
 #[derive(Clone, Default)]
 pub struct Place {
@@ -22,19 +23,21 @@ pub struct Place {
     /// things that lie there and nobody holds
     pub lies: u8,
     /// written words: "whoever took, refused, went against gets hit" (above 0) or not (below)
-    pub said: [f32; 3],
+    pub said: [f32; 4],
     pub felt: f32,
     /// what each thing they could do together would really bring this season
     pub good: [f32; TOGETHER],
     /// those one notices anywhere: who holds something, to whom most listen
     pub seen: Vec<u32>,
+    /// blows not forgotten since last season
+    old: Vec<Wrong>,
 }
 /// Somebody was wronged, as they see it.
 #[derive(Clone, Copy)]
 struct Wrong { who: u32, by: u32, ev: u64, k: usize, n: f32 }
 /// Counted for whoever watches; nothing in the world reads it.
 #[derive(Clone, Default, Debug)]
-pub struct Seen { pub took: u32, pub back: u32, pub hits: u32, pub calls: u32, pub worked: f32, pub rewarded: u32, pub shown: u32, pub swaps: [u32; 2], pub gave: u32, pub refused: u32, pub ate: [f32; GOODS], pub from_far: [f32; GOODS], pub born: u32, pub died: u32, pub starved: u32, pub seasons: u32, pub people: f32, pub made: f32, pub office: [f32; 2], pub joint: f32, pub moved: u32, pub ordered: u32, pub pressed: u32 }
+pub struct Seen { pub took: u32, pub back: u32, pub hits: u32, pub calls: u32, pub worked: f32, pub rewarded: u32, pub shown: u32, pub swaps: [u32; 2], pub gave: u32, pub refused: u32, pub ate: [f32; GOODS], pub from_far: [f32; GOODS], pub born: u32, pub died: u32, pub starved: u32, pub seasons: u32, pub people: f32, pub made: f32, pub office: [f32; 2], pub joint: f32, pub moved: u32, pub ordered: u32, pub pressed: u32, pub revenge: u32 }
 
 /// See `World::voices`; `persons`: what comes of it by those they know, and how unsure that is.
 #[derive(Clone)]
@@ -541,6 +544,7 @@ impl World {
     }
     fn complain(&mut self, c: usize, who: &[u32]) {
         let mut wrongs = std::mem::take(&mut self.wrongs);
+        for w in std::mem::take(&mut self.places[c].old) { let ok = |i: u32| self.p[i as usize].alive && self.p[i as usize].place as usize == c; if ok(w.who) && ok(w.by) { wrongs.push(w); } }
         // who did something else than I had wanted
         for &i in who { if self.p[i as usize].wish as usize == TOGETHER { continue; } if let Some(j) = self.someone(c, i) { if self.p[j as usize].act != self.p[i as usize].wish { wrongs.push(Wrong { who: i, by: j, ev: AGAINST, k: 0, n: 0.0 }); } } }
         if !self.can.hit { return; }
@@ -548,11 +552,11 @@ impl World {
         while next < wrongs.len() {
             let w = wrongs[next];
             next += 1;
-            let e = match w.ev { TOOK => 0, REFUSED => 1, _ => 2 };
+            let e = match w.ev { TOOK => 0, REFUSED => 1, HURT => 3, _ => 2 };
             let (s, x) = (self.p[w.who as usize].strong, self.p[w.by as usize].strong);
             let alone = PAIN * x * x / (x * x + s * s);
             // calling costs little; hitting alone is a risk
-            let angry = if w.ev == TOOK { ANGER } else { 0.0 };
+            let angry = if w.ev == TOOK || w.ev == HURT { ANGER } else { 0.0 };
             if (self.stance(w.who, &w) + angry - HAND * REST <= 0.0) != self.l.chance(TRY * LEARN) { continue; }
             self.seen.calls += 1;
             let mut hear: Vec<u32> = (0..HEAR).filter_map(|_| self.someone(c, w.who)).filter(|&h| h != w.by).collect();
@@ -575,7 +579,9 @@ impl World {
                 went.push((h, v > HAND, q));
                 if v > HAND { hit.push(h); if own <= 0.0 { ordered = true; } }
             }
-            if stance_alone(alone, angry + self.expect(w.who, HIT | w.ev, w.by)) || !hit.is_empty() { hit.push(w.who); }
+            // the wronged one listens as well
+            let heed = if self.can.resent { let q = self.verdict(w.who, 0.0, &w, &voices[1..], said); let p = &self.p[w.who as usize]; (0..p.head.words.n).map(|x| p.head.words.w[x] * q[x]).sum() } else { 0.0f32 };
+            if stance_alone(alone, angry + heed + self.expect(w.who, HIT | w.ev, w.by)) || !hit.is_empty() { hit.push(w.who); }
             if hit.is_empty() { self.did(w.who, w.by, NOTHING | w.ev); continue; }
             let all: f32 = hit.iter().map(|&h| self.p[h as usize].strong.powi(2)).sum();
             let win = all / (all + x * x);
@@ -588,7 +594,7 @@ impl World {
             let mut risk = 0.0;
             let price = if w.k == GOODS { self.p[w.by as usize].felt.max(0.0) } else { lose * self.p[w.by as usize].more(w.k) };
             let y;
-            if w.ev != AGAINST && pain > price && (lose > 0.0 || w.k == GOODS) {
+            if w.ev != AGAINST && w.ev != HURT && pain > price && (lose > 0.0 || w.k == GOODS) {
                 if w.k == GOODS { let b = w.n as u8 & self.p[w.by as usize].thing; self.p[w.by as usize].thing &= !b; self.p[w.who as usize].thing |= b; good = price; }
                 else { let g = lose * self.p[w.who as usize].more(w.k); self.p[w.by as usize].hold[w.k] -= lose; self.p[w.who as usize].hold[w.k] += lose; self.came(w.who, w.by, g); good = g; }
                 y = -price;
@@ -604,6 +610,8 @@ impl World {
                 for &h in &hit { self.p[h as usize].hurt += risk; }
                 self.came(w.who, w.by, -risk);
                 self.seen.hits += 1;
+                if w.ev == HURT { self.seen.revenge += 1; }
+                if self.can.resent { let o = hit[self.l.below(hit.len())]; self.places[c].old.push(Wrong { who: w.by, by: o, ev: HURT, k: 0, n: 0.0 }); }
             }
             // whose word on this was worth going along with? What was good for the wronged one counts as far as one feels with others.
             for (h, yes, q) in went {
@@ -620,7 +628,7 @@ impl World {
             self.came(w.by, w.who, y);
             // it hurt not to go along with them
             if w.ev == AGAINST { self.heard(w.by, w.who, -y); }
-            else { let bits = if w.ev == TOOK { TAKE } else { NOTHING | ASKED }; self.witness(c, [w.who, w.by], bits, w.who, y); }
+            else { let bits = if w.ev == TOOK { TAKE } else if w.ev == HURT { HIT } else { NOTHING | ASKED }; self.witness(c, [w.who, w.by], bits, w.who, y); }
         }
     }
 
@@ -742,7 +750,7 @@ impl World {
         // now and then somebody writes down what they think should happen to such people
         if self.l.chance(TRY * LEARN) {
             let role = self.role(i);
-            for (e, ev) in [TOOK, REFUSED, AGAINST].into_iter().enumerate() { let g = self.p[me].head.guess(HIT | ev | role) - self.p[me].head.guess(NOTHING | ev | role); if g.abs() > SURPRISE { let s = &mut self.places[c].said[e]; *s = (*s + g.signum()).clamp(-2.0, 2.0); } }
+            for (e, ev) in [TOOK, REFUSED, AGAINST, HURT].into_iter().enumerate() { let g = self.p[me].head.guess(HIT | ev | role) - self.p[me].head.guess(NOTHING | ev | role); if g.abs() > SURPRISE { let s = &mut self.places[c].said[e]; *s = (*s + g.signum()).clamp(-2.0, 2.0); } }
         }
         if !self.can.look || !self.l.chance(LOOK) || self.places.len() < 2 || !self.can.road { return; }
         let d = self.l.below(self.places.len());
