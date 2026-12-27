@@ -75,6 +75,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "meet"
+version = "0.2.0"
+dependencies = [
+ "rayon",
+]
+
+[[package]]
 name = "mimalloc"
 version = "0.1.52"
 source = "registry+https://github.com/rust-lang/crates.io-index"

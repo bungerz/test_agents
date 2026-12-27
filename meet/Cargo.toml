@@ -1,0 +1,8 @@
+[package]
+name = "meet"
+version.workspace = true
+edition.workspace = true
+
+# On purpose without any of the older crates: nothing from the older worlds can hide in here.
+[dependencies]
+rayon = "1"
