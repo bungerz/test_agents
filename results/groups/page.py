@@ -60,4 +60,28 @@ for name, f in zip(("hear", "sign", "hit", "mixed"), causes):
         for r in G:
             if r["y"] == 500: ends[r["w"]] += r["n"]
         D["cause"][x] = dict(looks=len(G), ways={k: v / len(G) for k, v in n.items()}, spread=st.mean(spread(r) for r in G), life=st.mean(r["life"] for r in G), took=st.mean(r["took"] for r in G), people=st.mean(ends[w] for w in W), most=st.mean(r["most"][0] for r in G))
+# the turning point: a lasting word about robbers comes to stand
+g = collections.defaultdict(dict)
+for r in R:
+    if r["c"] == 0: g[(r["w"], r["d"])][r["y"]] = r
+al = collections.defaultdict(list)
+for v in g.values():
+    for y in sorted(v):
+        if all(y + z in v for z in (-40, -20, 20)) and v[y - 40]["said"] < 1 and v[y - 20]["said"] < 1 and v[y]["said"] >= 1.9 and v[y + 20]["said"] >= 1.5:
+            for z in range(-60, 81, 20):
+                if y + z in v: al[z].append(v[y + z])
+            break
+D["turn"] = [dict(at=z, places=len(G), spread=st.mean(spread(r) for r in G), part=st.mean(r["dec"] / r["n"] for r in G), first=st.mean(r["first"][1] for r in G), took=st.mean(r["took"] for r in G), made=st.mean(r["made"] for r in G)) for z, G in sorted(al.items())]
+# where do all count alike? By how much of the common yield falls to everybody, last 200 years
+spill = {}
+for f in tests:
+    for l in open(f):
+        if l[0] == "W":
+            t = l.split(); spill[int(t[1])] = float(t[t.index("spill") + 1])
+D["where"] = []
+for a, b in ((0, .2), (.2, .4), (.4, .6), (.6, .8)):
+    G = [r for r in R if r["c"] == 0 and r["y"] > 300 and a <= spill[r["w"]] < b + 1e-6]
+    if G:
+        n = collections.Counter(key(r["way"]) for r in G)
+        D["where"].append(dict(name=f"{round(a * 100)} to {round(b * 100)}% to all", side=f"{len({r['w'] for r in G})} worlds, life {st.mean(r['life'] for r in G):.1f}", ways={k: v / len(G) for k, v in n.items()}))
 json.dump(D, open(out + "/data.json", "w"), indent=1)
