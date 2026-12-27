@@ -20,6 +20,8 @@ A town with a company, a court, a school, an elected council, and a neighbouring
 
 **One of the five holds** if in the years 80 to 100 it reaches at least 60% of what it was in the years 10 to 20, **and** is at least one and a half times as good as in the twin town in the years 80 to 100. (For things taken by force both the other way round.) In at least 4 of 5 runs with fresh luck (11 to 15; luck 1 to 5 is for practice).
 
+*Added before the test, 27 December 2026: in practice I had used luck 1 to 20, so 11 to 15 were no longer fresh. The test uses 111 to 115 instead. The council counts only if there was something to keep (at least 5% in the years 10 to 20). "Taken by force" also counts what somebody handed over because they were hit after refusing. The marks did not change.*
+
 **Step 1 passes** with at least 4 of 5. The engine may not get anything that serves only one of them. If it does not pass, I stop and say so.
 
 ## Step 2: does it come by itself?

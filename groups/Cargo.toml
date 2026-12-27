@@ -1,0 +1,8 @@
+[package]
+name = "groups"
+version.workspace = true
+edition.workspace = true
+
+# On purpose without `nature`, `people` or `ways`: nothing from the older worlds can hide in here.
+[dependencies]
+rayon = "1"
