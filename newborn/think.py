@@ -3,7 +3,9 @@ remembers, varies the best of them a little, tries again, and keeps what would h
 In which ways two things can be joined, how far a lucky fit is to be trusted, and how much to lean on ideas is learned before birth; none of it is written here.
 What it sees is weighed up by least squares, so nothing has to be learned slowly while it lives."""
 import torch, torch.nn as nn, torch.nn.functional as F
+import os
 from worlds import COMES
+BORN = bool(os.environ.get('BORN'))
 
 
 def weigh(Z, Y, soft):
@@ -34,44 +36,49 @@ class Thinker(nn.Module):
         came: what then came of the new ones, only while it is raised: every idea it took up or toyed with is judged by whether it would have told that."""
         b, n, s = X.shape; q = Q.shape[1]; dev = X.device; S = torch.cat([X, Q], 1); out, lesson = [], []; one = torch.ones_like(S[..., :1]); mark = torch.zeros(s, device=dev); all_ = torch.arange(b, device=dev)[:, None]
         rounds = rounds or m.rounds; A = torch.arange(s, device=dev); I, J = (z.flatten() for z in torch.meshgrid(A, A, indexing='ij')); new = (I, J); vary = (.8, .3, .1); full = (s + (rounds - 1) * m.k) ** 2 if rounds else 0; bank, P, have = X.new_empty(b, full * m.h, n), torch.zeros(2, full, dtype=torch.long, device=dev), 0
+        name = m.name if not BORN else torch.randn_like(m.name)     # born with ways of joining of one's own
         D = len(m.doubt); logit, says = [], []; flat = (Y - Y.mean(1, keepdim=True)).square().mean((1, 2)) + 1e-6
         for r in range(rounds + 1):
             # weigh up with little and with much doubt; which of all these to believe, and whether further thinking still helped, is told by what they would have said about each moment held
             c = S.shape[-1]; soft = torch.exp(m.doubt)[:, None] * torch.exp(m.trust * mark); soft = torch.cat([soft, torch.full((D, 1), .1, device=dev)], 1).repeat(b, 1)
             Z = torch.cat([S, one], -1); go = lambda z: z.repeat_interleave(D, 0); W, R, L = weigh(go(Z[:, :n]), go(Y), soft); R = R.unflatten(0, (b, D)); P_ = Z[:, None, n:] @ W.unflatten(0, (b, D)); miss = (R.square().mean((2, 3)) / flat[:, None]).clamp(1e-4, 9).log()
             logit.append(m.settle(torch.stack([miss, m.doubt.expand(b, D), torch.full_like(miss, (c - s) / n), torch.full_like(miss, s / n), torch.full_like(miss, n / 100.)], -1))[..., 0] - F.softplus(m.sure) * 5 * miss); says.append(P_)
-            out.append((torch.softmax(torch.cat(logit, 1), 1)[..., None, None] * torch.cat(says, 1)).sum(1)); R = (torch.softmax(logit[-1], 1)[..., None, None] * R).sum(1)
+            out.append((torch.softmax(torch.cat(logit, 1), 1)[..., None, None] * torch.cat(says, 1)).sum(1)); w_ = logit[-1].detach().argmax(1); R = R[all_[:, 0], w_]; L = L.unflatten(0, (b, D))[all_[:, 0], w_]
             if r == rounds: break
-            with torch.no_grad():       # try out: every pair, every way of joining, against what surprised it
-                H = S[:, :n].mT; V = m.how(m.name); z = m.bend(m.both(H[:, new[0]], H[:, new[1]]) @ V[:, 2:].T, V, n).transpose(2, 3).flatten(1, 2); z -= z.mean(-1, keepdim=True); z /= (z.square().sum(-1, keepdim=True) + 1e-3 * n).sqrt(); to = have + len(new[0]); bank[:, have * m.h:to * m.h] = z; P[:, have:to] = torch.stack(new); have = to
-                B = bank[:, :have * m.h]; E = (R - R.mean(1, keepdim=True)).clone(); whole = E.square().sum((1, 2))[:, None] + 1e-6; took, toyed = [], []
+            with torch.no_grad():       # try out: every pair, every way of joining. What counts is what an idea adds to all that is seen already
+                H = S[:, :n].mT; V = m.how(name); z = m.bend(m.both(H[:, new[0]], H[:, new[1]]) @ V[:, 2:].T, V, n).transpose(2, 3).flatten(1, 2); z -= z.mean(-1, keepdim=True); z /= (z.square().sum(-1, keepdim=True) + 1e-3 * n).sqrt(); to = have + len(new[0]); bank[:, have * m.h:to * m.h] = z; P[:, have:to] = torch.stack(new); have = to
+                B = bank[:, :have * m.h]; U = torch.linalg.solve_triangular(L, Z[:, :n].mT, upper=False); E = Y - U.mT @ (U @ Y); whole = E.square().sum((1, 2))[:, None] + 1e-6; took, toyed = [], []
+                free = 1 - (B @ U.mT).square().sum(-1); lam = .02                                                                                              # how much of an idea is not yet seen in other ways
                 for _ in range(m.k):
-                    f, w = ((B @ E).square().sum(-1) / whole).topk(8, 1); pi, pj = P[0][w // m.h], P[1][w // m.h]                                                      # the eight best as they are
-                    N = m.name[w % m.h]; ha, hb = (H.gather(1, x[..., None].expand(-1, -1, n)) for x in (pi, pj)); T_ = m.both(ha, hb); M = None
+                    f, w = ((B @ E).square().sum(-1) / (free.clamp(min=0) + lam) / whole).topk(8, 1); pi, pj = P[0][w // m.h], P[1][w // m.h]                     # the eight best as they are
+                    N = name[w % m.h]; ha, hb = (H.gather(1, x[..., None].expand(-1, -1, n)) for x in (pi, pj)); T_ = m.both(ha, hb); M = torch.arange(8, device=dev).expand(b, 8); lev = U.square().sum(1)[:, None]
                     for v in vary:                                                                  # varied much, then the best of those a little, then a little less
                         N = N[:, :, None] + torch.randn(b, N.shape[1], 8 * 32 // N.shape[1], N.shape[2], device=dev) * v
-                        if M is None: M = torch.arange(8, device=dev).expand(b, 8)                  # which of the eight pairs
                         V = m.how(N); z = m.bend(T_[all_, M] @ V[..., 2:].mT, V[:, :, None], n).mT.flatten(1, 2); z = z - z.mean(-1, keepdim=True); size = (z.square().sum(-1, keepdim=True) + 1e-3 * n).sqrt(); z = z / size
+                        y = z - (z @ U.mT) @ U; a = ((z * y).sum(-1, keepdim=True).clamp(min=0) + lam).sqrt(); k = (z / a) @ E; z = y / a       # what is new in it
                         # held against what it remembers, as if each moment had not been lived: one odd moment is no proof
-                        k = z @ E; e = z.square(); d = 1 / (1 - e).clamp(min=.05).square(); f = 1 - ((d @ E.square()).sum(-1) - 2 * ((d * z)[:, :, None] @ (E[:, None] * k[:, :, None])).sum((2, 3)) + (d * e).sum(-1) * k.square().sum(-1)) / whole
+                        e = z.square(); d = 1 / (1 - lev - e).clamp(min=.05).square(); d0 = (E.square() / (1 - lev[:, 0, :, None]).clamp(min=.05).square()).sum((1, 2))[:, None] + 1e-6
+                        f = 1 - ((d @ E.square()).sum(-1) - 2 * ((d * z)[:, :, None] @ (E[:, None] * k[:, :, None])).sum((2, 3)) + (d * e).sum(-1) * k.square().sum(-1)) / d0
                         M = M[..., None].expand(-1, -1, N.shape[2]).flatten(1); N = N.flatten(1, 2)
                         if v > vary[-1]: f, w = f.topk(16, 1); M = M.gather(1, w); N = N.gather(1, w[..., None].expand(-1, -1, N.shape[-1]))
                     f, w = f.topk(m.short, 1); M = M.gather(1, w); pi, pj = pi.gather(1, M), pj.gather(1, M); N = N.gather(1, w[..., None].expand(-1, -1, N.shape[-1]))
                     said = torch.stack([f * n / 10, f * 10, torch.full_like(f, n / 100.), mark[pi], mark[pj], torch.full_like(f, c / 30.), size[..., 0].gather(1, w) / n ** .5], -1); best = m.judge(torch.cat([said, N], -1))[..., 0].argmax(1, keepdim=True)
                     pickw = lambda x, i: x.gather(1, i if x.dim() == 2 else i[..., None].expand(-1, -1, x.shape[-1]))
                     took.append([pickw(x, best) for x in (pi, pj, N, said)]); any_ = torch.randint(m.short, (b, 1), device=dev); toyed.append([pickw(x, any_) for x in (pi, pj, N, said)])
-                    e = z[all_[:, 0], w.gather(1, best)[:, 0]][..., None]; E = E - e @ (e.mT @ E)
+                    i = w.gather(1, best)[:, 0]; e = z[all_[:, 0], i][:, None]; U = torch.cat([U, e], 1); E = E - e.mT @ k[all_[:, 0], i][:, None]; free = free - (B @ e.mT)[..., 0].square()
                 took, toyed = ([torch.cat(x, 1) for x in zip(*t)] for t in (took, toyed))
             def live(pi, pj, N, said):  # the chosen ones once more, now so that raising can shape them
                 x = S.gather(2, pi[:, None].expand(-1, n + q, -1)); y = S.gather(2, pj[:, None].expand(-1, n + q, -1)); V = m.how(N)[:, None]; z = m.bend((m.both(x, y) * V[..., 2:]).sum(-1), V, n)
                 return ((z - z[:, :n].mean(1, keepdim=True)) / (z[:, :n].var(1, keepdim=True) + 1e-3).sqrt()).clamp(-6, 6)
             z = live(*took); score = m.judge(torch.cat([took[3], took[2]], -1))[..., 0]
-            if came is not None:
-                left = came - out[-1].detach(); base = left.square().sum((1, 2))[:, None] + 1e-3; H_ = R.detach()
-                good = lambda z: (2 * ((z[:, n:].mT @ left) * (z[:, :n].mT @ H_ / n)).sum(-1) - (z[:, n:].square().sum(1) * (z[:, :n].mT @ H_ / n).square().sum(-1))) / base     # how much less wrong it alone would have made it
-                live_ = live(*toyed); g = good(z); t = good(live_); sc = m.judge(torch.cat([toyed[3], toyed[2]], -1))[..., 0]
-                v, o = z[:, n:], live_[:, n:]; told = lambda v: ((v - v.mean(1, keepdim=True)).mT @ left).square().sum(-1) / (((v - v.mean(1, keepdim=True)).square().sum(1) + .01 * q) * base)     # no matter how loudly it says it: whoever says nothing gains nothing
-                lesson.append(50 * ((score - g.detach().clamp(-.5, .5)).square().mean() + (sc - t.detach().clamp(-.5, .5)).square().mean()) - 3 * told(v).mean() - 3 * told(o).mean())
+            if came is not None:        # would it have added something to what one sees, in moments it never lived?
+                Zh, Zn = Z[:, :n].detach(), Z[:, n:].detach(); G = lambda z: torch.cholesky_solve(Zh.mT @ z, L.detach()); wy = G(Y); r0 = Y - Zh @ wy; left = came - Zn @ wy; base = left.square().sum((1, 2))[:, None] + 1e-3
+                Lq = torch.linalg.cholesky(Zn.mT @ Zn + torch.eye(c + 1, device=dev)); own = lambda z: z - Zn @ torch.cholesky_solve(Zn.mT @ z, Lq); rest = own(came); all_rest = rest.square().sum((1, 2))[:, None] + .01 * q
+                def add(z):
+                    g = G(z[:, :n]); zh, zn = z[:, :n] - Zh @ g, z[:, n:] - Zn @ g; w = (zh.mT @ r0) / ((zh * z[:, :n]).sum(1) + lam * n)[..., None]; good = (2 * (zn.mT @ left * w).sum(-1) - zn.square().sum(1) * w.square().sum(-1)) / base
+                    o = own(z[:, n:]); return good, (z[:, n:].mT @ rest).square().sum(-1) / ((o * z[:, n:]).sum(1) + .02 * q) / all_rest
+                g, h1 = add(z); t, h2 = add(live(*toyed)); sc = m.judge(torch.cat([toyed[3], toyed[2]], -1))[..., 0]
+                lesson.append(50 * ((score - g.detach().clamp(-.5, .5)).square().mean() + (sc - t.detach().clamp(-.5, .5)).square().mean()) - 3 * h1.mean() - 3 * h2.mean())
             S = torch.cat([S, z * torch.sigmoid(m.gate[0] * 10 * score[:, None] + m.gate[1])], -1); mark = torch.cat([mark, torch.ones(m.k, device=dev)])
             N = torch.arange(c, c + m.k, device=dev); O = torch.arange(c + m.k, device=dev); i, j = (z.flatten() for z in torch.meshgrid(N, O, indexing='ij')); old = j < c; new = (torch.cat([i, j[old]]), torch.cat([j, i[old]]))
         with torch.no_grad():           # unsure: how wrong it would have been so far, and how much the many ways of weighing it up disagree here
