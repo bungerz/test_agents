@@ -52,7 +52,7 @@ if __name__ == '__main__':
     q = mp.Queue(12); p = mp.Process(target=worker, args=(q, luck * 1000 + at, BUDGET, GUESS), daemon=True); p.start()
     t0 = time.time() - spent; T = hours * 3600; last = said = time.time(); E = []; print(f'{name}: {sum(x.numel() for x in m.parameters())} weights', flush=True)
     while (now := time.time()) - t0 < T:
-        u = (now - t0) / T; lr = LR * min(1, (at + 1) / 200) * (.02 + .98 * .5 * (1 + np.cos(np.pi * u)))
+        u = (now - t0) / T; lr = float(LR * min(1, (at + 1) / 200) * (.02 + .98 * .5 * (1 + np.cos(np.pi * u))))
         for o in opts:
             for g in o.param_groups: g['lr'] = lr
         X, Y, Q, A, upto, z = q.get(); a, c = m(X, Y, Q, upto, quickly=z); e, l = wrong(a, c, A); (e + .2 * l).backward()

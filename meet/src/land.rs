@@ -99,13 +99,15 @@ impl Nature {
         (2.4 * hard * (w.stock / w.room).min(1.5) * (1.0 + fit)).min(w.stock * 0.2).max(0.0)
     }
     pub fn good_ground(&self, g: &V) -> f32 { line(&self.soil, g) }
+    /// How much grows on ground like this, everywhere alike: poor ground little, good ground up to four times the usual. Between them it goes
+    /// steeply, so a little work on a large ground hardly shows, and much work shows a lot.
+    pub fn rich(&self, g: &V) -> f32 { 0.4 + 3.6 / (1.0 + (-3.0 * (self.good_ground(g) - 0.5)).exp()) }
     /// How good a year is for everything that grows; bad ones come in twos and threes.
     pub fn year(&self, y: u32, life: u64) -> f32 { let _ = life; (0.3 * (fixed_bell(self.seed, y as u64, 77) + fixed_bell(self.seed, y as u64 + 1, 77))).exp().min(1.6) }
     pub fn season(&self, p: &mut Place, now: u32) {
         let s = (now % SEASONS) as usize;
         let year = self.year(now / SEASONS, 0);
-        // the ground feeds more or less than it did by nature
-        let rich = (1.0 + 1.5 * (self.good_ground(&p.ground) - self.good_ground(&p.was))).max(0.1);
+        let rich = self.rich(&p.ground);
         for w in &mut p.wild {
             let room = w.room * rich;
             let part = (w.stock / room).max(0.01);
