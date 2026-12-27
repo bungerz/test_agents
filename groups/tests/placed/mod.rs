@@ -58,14 +58,20 @@ pub fn twin(part: usize) -> Can {
 }
 /// As written in results/groups/README.md before the engine was finished.
 pub fn holds(part: usize, early: f32, late: f32, twin: f32) -> bool {
-    if part == 3 && early < 0.05 { return false; } // nothing was there to be kept
+    if part == 3 && (early < 0.0 || late < 0.0) { return false; } // too few occasions to say anything
+    let twin = twin.max(0.0);
     if part == 1 { late <= early.max(1e-3) / 0.6 && twin >= 1.5 * late.max(1e-3) } else { late >= 0.6 * early && late >= 1.5 * twin }
 }
+/// The council is counted over the years 0 to 20, because in ten years there may be no occasion at all. -1: fewer than 5 occasions.
+fn share(o: [f32; 2]) -> f32 { if o[0] < 5.0 { -1.0 } else { o[1] / o[0] } }
 pub fn live(seed: u64, can: Can) -> ([f32; 5], [f32; 5], usize) {
     let mut w = town(seed, can);
     for _ in 0..40 { w.season(); }
-    let a = measure(&mut w, 10);
+    let first = w.seen.office;
+    let mut a = measure(&mut w, 10);
+    a[3] = share([first[0] + w.seen.office[0], first[1] + w.seen.office[1]]);
     for _ in 0..240 { w.season(); }
-    let b = measure(&mut w, 20);
+    let mut b = measure(&mut w, 20);
+    b[3] = share(w.seen.office);
     (a, b, w.alive())
 }

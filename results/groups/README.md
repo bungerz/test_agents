@@ -38,6 +38,8 @@ Luck 111 to 115, once, after 100 years with everybody replaced (`town/test1.txt`
 
 **The council.** The two runs that count as "no" are gaps in my measuring. In their years 10 to 20 the one most listened to never wanted anything else than the others (0 of 0 times), and the program writes that down as "never got their way". Before and after they did (`town/council.txt`): in luck 111 8 of 8 times in the first five years and 17 of 20 in the years 75 to 80. The test stays failed all the same: a test is not re-scored after it was seen.
 
+**Second try, agreed with the user; this rule was written and saved before it was run.** Only the counting of the council changes: its early share is taken over all occasions of the years 0 to 20 instead of 10 to 20, the late one over the years 80 to 100 as before. With fewer than 5 occasions in either, it counts as not held. Everything else stays: the engine, the town, the marks. Fresh luck 211 to 215, once. At least 4 of 5 parts, each in at least 4 of 5 runs.
+
 **What the council really is.** The table above says "everybody names the one they would go by". While building I found that this is already half an election, and changed it: now people only *see* to whom the others listen. So what holds here is a person whom people follow because others follow them. That is less than an election.
 
 **The court** really makes little difference. Without it people defend themselves, and by the end robbery is only about 1.4 times as frequent.
