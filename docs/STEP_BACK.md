@@ -263,3 +263,15 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 
 `results/ideas/README.md`. What I had taken as given: that one mechanism has to do it all.
 
+
+## 27 December 2026, evening: the newborn stood still on its exam, three designs in a row
+
+**The sign:** the number of the practice exam did not move for an hour (0.55, 0.34, 0.23 for one, two, three things at once), neither with twice the layers nor with more lessons. The user asked whether a graphics card would help. I first said yes, by 20 to 40 times. That was an answer to the wrong question.
+
+**What I took as given:** (1) a mind has to be a transformer, (2) what is missing is practice, (3) a mind judges an idea before it has tried it.
+
+- **Guess 1, the knowledge is not in 150 tries:** wrong. A searcher that knows what laws look like gets 0.93 and 0.86 out of them (`newborn/ceiling.py`).
+- **Guess 2, it needs more practice:** wrong. Raised only on natures of the exam's own kind (to find faults, never used for a result), the second design still learned nothing.
+- **Guess 3, joining two things at a time is too little:** wrong. A search by hand that joins only two at a time but **tries each idea out on what it remembers** gets 0.85 and 0.55.
+
+**So a general ability was missing: trying an idea out against what one remembers before believing it.** Built in without saying which ideas or how to judge them, the newborn got to 0.90, 0.52 and 0.27 after three minutes in random worlds. The third design has 3,500 weights, the first had 560,000.

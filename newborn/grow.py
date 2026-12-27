@@ -1,5 +1,5 @@
 """Raise a newborn: python grow.py <name> <hours> <luck>. Its only lesson: foretell what comes, in ever new worlds drawn by luck.
-Outside: THREADS, LR, SAY (seconds between exams), SHAPE (wide,ways,rounds,ideas,short)."""
+Outside: THREADS, LR, SAY (seconds between exams), SHAPE (wide,ways,rounds,ideas,short,code)."""
 import sys, time, os, numpy as np, torch, torch.multiprocessing as mp
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'results', 'ideas'))
 from worlds import many
@@ -47,7 +47,7 @@ def right(m, X, Y, T, U): return 1 - ((U - foretell(m, X, Y, T)) ** 2).sum() / (
 if __name__ == '__main__':
     name, hours, luck = sys.argv[1], float(sys.argv[2]), int(sys.argv[3]); torch.manual_seed(luck); torch.set_num_threads(int(E_('THREADS', 4)))
     LR, BUDGET, PATH = float(E_('LR', 2e-3)), int(E_('BUDGET', 600000)), name + '.pt'
-    m = Thinker(*(int(x) for x in E_('SHAPE', '32,16,8,4,32').split(','))); o = torch.optim.AdamW(m.parameters(), lr=LR, weight_decay=1e-4)
+    m = Thinker(*(int(x) for x in E_('SHAPE', '32,16,8,4,32,8').split(','))); o = torch.optim.AdamW(m.parameters(), lr=LR, weight_decay=1e-4)
     slow = {k: v.clone() for k, v in m.state_dict().items()}; at, spent, seen = 0, 0., 0
     if os.path.exists(PATH): s = torch.load(PATH); m.load_state_dict(s['m']); o.load_state_dict(s['o']); slow, at, spent, seen = s['slow'], s['at'], s['spent'], s['seen']
     q = mp.Queue(12); p = mp.Process(target=worker, args=(q, luck * 1000003 + at, BUDGET), daemon=True); p.start()
