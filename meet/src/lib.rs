@@ -6,3 +6,5 @@ pub mod mind;
 pub mod nature;
 pub mod oracle;
 pub mod people;
+pub mod land;
+pub mod lives;
