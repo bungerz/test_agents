@@ -140,7 +140,7 @@ impl World {
 
     // ---- foreseeing ----
     /// What would come of this, how would I stand then, and how would life go on from there? Gives what one foresees, how good that is, and how unsure one is of it.
-    fn foresee(&self, i: u32, base: &Base, d: &Deed, with: u32, bold: f32, l: &mut Luck) -> (Seen, f32, f32) {
+    fn foresee(&self, i: u32, base: &Base, d: &Deed, with: u32, bold: Option<&V>) -> (Seen, f32, f32) {
         let me = &self.p[i as usize]; let h = &me.head; let c = me.place; let place = &self.places[c];
         let hand = [0.0; K]; let a = if d.a == HAND { &hand } else { &me.hold[d.a].t.v };
         let (b, bm) = match d.kind { WILD => { let w = &place.wild[d.b]; (self.n.raw[w.kind], w.stock / w.room) } WORK => { let t = &me.hold[d.b].t; (t.v, 0.7 * t.much.ln_1p()) } GROUND => (place.ground, 1.0), PICK => { let t = &place.lying[d.b]; (t.v, 0.7 * t.much.ln_1p()) }
@@ -150,7 +150,7 @@ impl World {
         match d.kind {
             WILD => { let m = amount(h.gets.say(&h.before(&x))[0]); self.then(me, base, &mut x, HAND, &b, m); }
             WORK | GROUND => {
-                let q = h.before(&x); let say = h.becomes.say(&q); let doubt = bold * h.becomes.unsure(&q); let mut by: V = std::array::from_fn(|k| say[k] + doubt * l.bell());
+                let q = h.before(&x); let say = h.becomes.say(&q); let mut by = say; if let Some(m) = bold { let doubt = CURIOUS * h.becomes.unsure(&q); for k in 0..K { by[k] += doubt * m[k]; } }
                 if d.kind == WORK { let t = &me.hold[d.b].t; let large = (t.much / 4.0).max(1.0); for k in 0..K { by[k] = t.v[k] + by[k] / large; } self.then(me, base, &mut x, d.b, &by, t.much); } else { x[C..C + K].copy_from_slice(&by); }
             }
             PICK => { let t = &place.lying[d.b]; self.then(me, base, &mut x, HAND, &t.v, t.much); }
@@ -159,7 +159,7 @@ impl World {
             GO => { self.here(d.b, 1.0, &mut x); x[REACH] = reach(self.rates(me, &x, d.b).into_iter().fold(0.0, f32::max)); }
             _ => {}
         }
-        (x, h.deed(&x, d.kind), if bold > 0.0 { bold * h.unsure(&x, d.kind) } else { 0.0 })
+        (x, h.deed(&x, d.kind), if bold.is_some() { CURIOUS * h.unsure(&x, d.kind) } else { 0.0 })
     }
     /// How I would stand with this in my hands and without that.
     fn then(&self, me: &Person, base: &Base, x: &mut Seen, without: usize, v: &V, much: f32) {
@@ -217,20 +217,21 @@ impl World {
     fn lean(&mut self, i: u32) {
         let mut l = self.l.clone(); let base = self.base(i); let me = &self.p[i as usize];
         let mut best: Option<(Deed, Seen, f32)> = None; let mut per = [f32::MIN; EYES + 1];
-        let keen: [f32; DEEDS] = std::array::from_fn(|_| l.bell());       // how much one feels like something new now, for each kind of deed
-        let mut take = |s: &World, d: Deed, from: usize, l: &mut Luck, best: &mut Option<(Deed, Seen, f32)>| -> f32 {
-            let (x, w, doubt) = s.foresee(i, &base, &d, NOBODY, CURIOUS, l); let v = w + doubt * keen[d.kind]; per[from] = per[from].max(w);
+        // what one feels like now: how much something new, for each kind of deed, and in what way things may turn out differently from what one thinks
+        let keen: [f32; DEEDS] = std::array::from_fn(|_| l.bell()); let mood: V = std::array::from_fn(|_| l.bell());
+        let mut take = |s: &World, d: Deed, from: usize, best: &mut Option<(Deed, Seen, f32)>| -> f32 {
+            let (x, w, doubt) = s.foresee(i, &base, &d, NOBODY, Some(&mood)); let v = w + doubt * keen[d.kind]; per[from] = per[from].max(w);
             if best.as_ref().map_or(true, |b| v > b.2) { *best = Some((d, x, v)); } w };
         // whoever stands before something wild thinks of everything they could use on it
-        for b in 0..GROWS { for a in std::iter::once(HAND).chain(0..me.hold.len()) { take(self, Deed { kind: WILD, a, b, to: NOBODY }, EYES, &mut l, &mut best); } }
-        for _ in 0..NEW { if let Some(d) = self.chance(i, &mut l) { take(self, d, EYES, &mut l, &mut best); } }
+        for b in 0..GROWS { for a in std::iter::once(HAND).chain(0..me.hold.len()) { take(self, Deed { kind: WILD, a, b, to: NOBODY }, EYES, &mut best); } }
+        for _ in 0..NEW { if let Some(d) = self.chance(i, &mut l) { take(self, d, EYES, &mut best); } }
         for _ in 0..OLD { let k = 1 + l.below(DEEDS - 1); let h = &me.head.held[k]; if h.is_empty() || k == GO { continue; }
             let m = &h[l.below(h.len())]; let o = &h[l.below(h.len())]; let m = if o.life > m.life { o } else { m };
             let v = |f: usize| -> V { std::array::from_fn(|q| m.x[f + q]) }; let a = v(A); let to = if l.chance(0.5) { me.eyes[l.below(EYES)].on } else { NOBODY };
-            if let Some(d) = self.like(i, &Done { kind: k as u8, a, bare: a == [0.0; K], b: v(B), slot: 0, to }, &mut l) { take(self, d, EYES, &mut l, &mut best); } }
-        if let Some(o) = &me.last { if let Some(d) = self.like(i, o, &mut l) { take(self, d, EYES, &mut l, &mut best); } }
-        for e in 0..EYES { let j = me.eyes[e].on; if j != NOBODY { if let Some(o) = &self.p[j as usize].last { if let Some(d) = self.like(i, o, &mut l) { take(self, d, e, &mut l, &mut best); } } } }
-        if self.way.gather { let c = me.place; let b = (0..GROWS).max_by(|&x, &y| { let f = |b: usize| { let w = &self.places[c].wild[b]; self.kinds[w.kind][FEEDS] * self.n.takes(None, w, self.now) * self.n.hands(w.kind, 1.0) }; f(x).total_cmp(&f(y)) }).unwrap(); let d = Deed { kind: WILD, a: HAND, b, to: NOBODY }; let (x, w, _) = self.foresee(i, &base, &d, NOBODY, 0.0, &mut l); best = Some((d, x, w)); }
+            if let Some(d) = self.like(i, &Done { kind: k as u8, a, bare: a == [0.0; K], b: v(B), slot: 0, to }, &mut l) { take(self, d, EYES, &mut best); } }
+        if let Some(o) = &me.last { if let Some(d) = self.like(i, o, &mut l) { take(self, d, EYES, &mut best); } }
+        for e in 0..EYES { let j = me.eyes[e].on; if j != NOBODY { if let Some(o) = &self.p[j as usize].last { if let Some(d) = self.like(i, o, &mut l) { take(self, d, e, &mut best); } } } }
+        if self.way.gather { let c = me.place; let b = (0..GROWS).max_by(|&x, &y| { let f = |b: usize| { let w = &self.places[c].wild[b]; self.kinds[w.kind][FEEDS] * self.n.takes(None, w, self.now) * self.n.hands(w.kind, 1.0) }; f(x).total_cmp(&f(y)) }).unwrap(); let d = Deed { kind: WILD, a: HAND, b, to: NOBODY }; let (x, w, _) = self.foresee(i, &base, &d, NOBODY, None); best = Some((d, x, w)); }
         let (d, x, _) = best.unwrap(); let done = self.done(i, &d); self.l = l;
         let me = &mut self.p[i as usize];
         for e in 0..EYES { if me.eyes[e].on != NOBODY { let other = (0..=EYES).filter(|&o| o != e).fold(f32::MIN, |m, o| m.max(per[o])); let g = if per[e] > f32::MIN && other > f32::MIN { (per[e] - other).clamp(0.0, 5.0) } else { 0.0 }; me.eyes[e].good += g / TURNS as f32; } }
@@ -244,11 +245,11 @@ impl World {
         let me = &self.p[i as usize];
         // my own, now that I see how many are with me. (Whatever drew me that way, curiosity too, I have already decided on it: only what is clearly better turns me)
         let Some(d) = self.find(i, &own) else { self.p[i as usize].lean = None; return };
-        let (x, first, _) = self.foresee(i, &base, &d, NOBODY, 0.0, &mut l);
+        let (x, first, _) = self.foresee(i, &base, &d, NOBODY, None);
         let mut top = (own, x, first, NOBODY);
         if !self.way.gather { for e in 0..EYES { let j = me.eyes[e].on; if j == NOBODY || self.p[j as usize].place != c { continue; } let Some(o) = self.p[j as usize].lean.as_ref().map(|l| l.d) else { continue };
             if let Some(d) = self.like(i, &o, &mut l) { let d = if d.kind == WILD { Deed { b: o.slot as usize, ..d } } else { d }; if d.to == i { continue; }
-                let (x, w, _) = self.foresee(i, &base, &d, j, 0.0, &mut l); if w > top.2 { top = (self.done(i, &d), x, w, j); } } } }
+                let (x, w, _) = self.foresee(i, &base, &d, j, None); if w > top.2 { top = (self.done(i, &d), x, w, j); } } } }
         self.l = l;
         if let Some(s) = self.slot(c, top.0.kind as usize, top.0.slot as usize) { self.counts[c][s] += 1.0; }
         self.w.looked += 1.0;
@@ -374,7 +375,7 @@ impl World {
         }
         // how everybody really stands now
         for c in 0..PLACES { for k in 0..self.places[c].who.len() { let i = self.places[c].who[k]; let b = self.base(i); let st: Stand = std::array::from_fn(|k| b.x[k]);
-            for w in &mut self.p[i as usize].waits { if w.turn == turn { match w.age { 0 => w.m.real = st, 1 => w.m.next = st, LATER => w.m.then = st, _ => {} } } } } }
+            let me = &mut self.p[i as usize]; for w in &mut me.waits { if w.turn == turn { match w.age { 0 => { w.m.real = st; me.head.at_once(&w.m, 1.0); } 1 => w.m.next = st, LATER => w.m.then = st, _ => {} } } } } }
     }
     /// The body: eats what is there when hungry, freezes, heals. And what it feels.
     fn body(&mut self, i: u32, c: usize) {
@@ -419,7 +420,7 @@ impl World {
             let j = if j == NOBODY { i } else { j }; let at = l.below(3); let t = match at { 0 => { let t = &self.places[c].lying; if t.is_empty() { None } else { t[l.below(t.len())].drawn.as_ref() } } _ => { let t = &self.p[if at == 1 { i } else { j } as usize].hold; if t.is_empty() { None } else { t[l.below(t.len())].t.drawn.as_ref() } } };
             if let Some(m) = t { if m.who != me.name { self.w.read += 1.0; if self.now > m.when + 160 { self.w.read_old += 1.0; } seen.push((m.blurred(SHOWN, &mut l), SHOWN)); } }
             let me = &mut self.p[i as usize];
-            for (mut m, by) in seen { me.head.see(&m, sure(by)); me.head.lived(&mut m, if by == SEEN { 1.0 } else { 0.5 }, &mut l); if m.strange > me.strange { me.strange = m.strange; me.mind = Some(Rc::new(m)); } }
+            for (mut m, by) in seen { me.head.see(&m, sure(by)); let once = if by == SEEN { 1.0 } else { 0.5 }; me.head.at_once(&m, once); me.head.lived(&mut m, once, &mut l); if m.strange > me.strange { me.strange = m.strange; me.mind = Some(Rc::new(m)); } }
             self.l = l;
         } }
     }
@@ -475,7 +476,7 @@ impl World {
         for (n, k, by) in [("fed", FED, 1.0f32), ("health", HEALTH, 0.3), ("food", FOOD, 0.7), ("lasts", LASTS, 0.5), ("reach", REACH, 0.3), ("pain", PAIN, 1.0), ("crowd", CROWD, 0.4), ("kids", KIDS, 0.33)] { let mut y = base.x; y[k] += by; o += &format!(" {n}+{by}: {:+.2}", h.how_good(&y) - h.how_good(&base.x)); }
         o += "\n";
         let mut all: Vec<Deed> = (0..GROWS).map(|b| Deed { kind: WILD, a: HAND, b, to: NOBODY }).collect(); for &b in &self.places[c].near { all.push(Deed { kind: GO, a: HAND, b, to: NOBODY }); } for _ in 0..10 { if let Some(d) = self.chance(i, &mut l) { if d.kind != GO { all.push(d); } } }
-        for d in all { let (x, w, _) = self.foresee(i, &base, &d, NOBODY, 0.0, &mut l); let g = h.how_good(&x);
+        for d in all { let (x, w, _) = self.foresee(i, &base, &d, NOBODY, None); let g = h.how_good(&x);
             let (cr, re) = (x[CROWD] - base.x[CROWD], x[MOOD]); o += &format!("     {:6} {} crowd {cr:+.2} mood {re:.2} food then {:.2} (now {:.2}) reach {:.2} (now {:.2}); good {:+.2} and besides {:+.2}, unsure {:.2}\n", ["wild", "work", "ground", "pick", "give", "take", "strike", "go"][d.kind], if d.kind == WILD { let k = self.places[c].wild[d.b].kind; format!("feeds {:.1} force {:.0}", self.kinds[k][FEEDS], self.n.force[k]) } else { String::new() }, x[FOOD], base.x[FOOD], x[REACH], base.x[REACH], g - h.how_good(&base.x), w - g, h.unsure(&x, d.kind)); }
         o
     }

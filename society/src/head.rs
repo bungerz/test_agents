@@ -90,6 +90,8 @@ impl<const O: usize> Weigh<O> {
         for i in 0..D { let k = px[i]; let r = &mut self.doubt[i]; for j in 0..D { r[j] = (r[j] - k * px[j] * by) * more; } open += r[i]; }
         if open > self.open { let f = self.open / open; for r in &mut self.doubt { for v in r { *v *= f; } } }       // nobody gets more unsure than a newcomer
     }
+    /// The same about what swings: the more it does, the less a single time tells.
+    fn swing(&mut self, x: &All, y: f32, sure: f32) where [f32; O]: Sized { let noise = self.off[0].powi(2).max(0.1); self.learn(x, &[y; O], sure / noise, BACK); }
     /// Slot k now holds something else: nothing is known about it.
     fn clear(&mut self, k: usize) { for o in 0..O { self.w[o][k] = 0.0; } for i in 0..D { self.doubt[i][k] = 0.0; self.doubt[k][i] = 0.0; } self.doubt[k][k] = self.open / D as f32; }
     /// With a new idea in the head everything remembered is weighed up once more, starting from what one thought before.
@@ -123,8 +125,8 @@ pub struct Head {
     pub gets: Weigh<1>, pub becomes: Weigh<K>,
     /// what one will feel (place 0) and how one will stand, a season on; and what follows from that when it is thought on and on: how good it is to stand so
     pub next: Box<Weigh<D>>, good: All, /// how far off that usually is, from one season to the next
-    wrong: f32, /// what such a deed brings besides what one foresaw
-    pub adds: [Weigh<1>; DEEDS],
+    wrong: f32, /// how much better or worse than foreseen such a deed turns out at once; and what else follows from it later
+    pub turns: [Weigh<1>; DEEDS], pub adds: [Weigh<1>; DEEDS],
     pub held: [Vec<Moment>; DEEDS],
 }
 /// so exactly one sees what comes of one's own deeds, and how noisy life is
@@ -137,7 +139,7 @@ const VARIED: usize = 12;
 const AT_ONCE: usize = 96;
 
 impl Head {
-    pub fn new() -> Box<Head> { Box::new(Head { ideas: [None; IDEAS], order: vec![], gets: Weigh::new(OPEN), becomes: Weigh::new(OPEN), next: Box::new(Weigh::new(OPEN)), good: [0.0; D], wrong: 1.0, adds: std::array::from_fn(|_| Weigh::new(ADDS)), held: Default::default() }) }
+    pub fn new() -> Box<Head> { Box::new(Head { ideas: [None; IDEAS], order: vec![], gets: Weigh::new(OPEN), becomes: Weigh::new(OPEN), next: Box::new(Weigh::new(OPEN)), good: [0.0; D], wrong: 1.0, turns: std::array::from_fn(|_| Weigh::new(OPEN)), adds: std::array::from_fn(|_| Weigh::new(ADDS)), held: Default::default() }) }
     /// Everything noticed, and what one's ideas say about it.
     #[inline]
     pub fn all(&self, x: &Seen) -> All { let mut a = [0.0; D]; a[..S].copy_from_slice(x); for &k in &self.order { a[S + k as usize] = self.ideas[k as usize].as_ref().unwrap().say(&a); } a }
@@ -151,8 +153,8 @@ impl Head {
     #[inline]
     pub fn how_good(&self, x: &[f32]) -> f32 { dot(&self.good, &self.stand(x)) }
     /// How good is this deed, with all that one foresees of it?
-    pub fn deed(&self, x: &Seen, kind: usize) -> f32 { self.how_good(x) + self.adds[kind].say(&self.all(x))[0] }
-    pub fn unsure(&self, x: &Seen, kind: usize) -> f32 { self.adds[kind].unsure(&self.all(x)) }
+    pub fn deed(&self, x: &Seen, kind: usize) -> f32 { let a = self.all(x); self.how_good(x) + self.turns[kind].say(&a)[0] + self.adds[kind].say(&a)[0] }
+    pub fn unsure(&self, x: &Seen, kind: usize) -> f32 { let a = self.all(x); (self.turns[kind].unsure(&a).powi(2) + self.adds[kind].unsure(&a).powi(2)).sqrt().min(ADDS) }
     /// Think it on, a season further each time, as far as one looks ahead (and what comes after counts little).
     pub fn imagine(&mut self) {
         let f: Vec<usize> = (0..STAND).chain(self.order.iter().map(|&k| S + k as usize)).collect(); let n = f.len();
@@ -169,6 +171,8 @@ impl Head {
         if k == WILD { let a = self.before(&m.x); self.gets.learn(&a, &[m.much], sure, 1e6); }
         if k == WORK || k == GROUND { let a = self.before(&m.x); self.becomes.learn(&a, &m.came, sure, 1e6); }
     }
+    /// Right after the deed: did it turn out as foreseen?
+    pub fn at_once(&mut self, m: &Moment, sure: f32) { let (a, more) = (self.all(&m.x), self.how_good(&m.real) - self.how_good(&m.x)); self.turns[m.kind as usize].swing(&a, more, sure); }
     /// what comes next, as one weighs it: what is felt, and how one stands
     fn comes(&self, m: &Moment) -> All { let mut y = self.stand(&m.next); y[0] = m.felt; y }
     /// how good it was, seen from the end; and what of that one had not foreseen
@@ -178,9 +182,9 @@ impl Head {
         let q = self.stand(&m.real); let y = self.comes(m);
         let e = m.felt + ON * self.how_good(&m.next) - dot(&self.good, &q); self.wrong += 0.01 * (e * e - self.wrong);
         self.next.learn(&q, &y, sure, BACK);
-        m.life = self.whole(m); let more = m.life - self.how_good(&m.x); let a = self.all(&m.x); let w = &mut self.adds[m.kind as usize];
+        m.life = self.whole(m); let more = m.life - self.how_good(&m.real); let a = self.all(&m.x); let w = &mut self.adds[m.kind as usize];
         let strange = (more - w.say(&a)[0]) / w.off[0].max(0.1);
-        let noise = w.off[0].powi(2).max(1.0); w.learn(&a, &[more], sure / noise, BACK);     // the more life swings, the less a single time tells
+        w.swing(&a, more, sure);
         m.strange = strange.abs();
         // remembered is what surprised, rather than what was as always
         let h = &mut self.held[m.kind as usize];
@@ -201,7 +205,7 @@ impl Head {
         let pick: Vec<&Moment> = pick.iter().map(|&(k, i)| &self.held[k][i]).collect();
         let look = |h: &Head, m: &Moment| if things { h.before(&m.x) } else if k == DEEDS { h.stand(&m.real) } else { h.all(&m.x) };
         let xs: Vec<All> = pick.iter().map(|m| look(self, m)).collect();
-        let life = |h: &Head, m: &Moment| if k == DEEDS { m.felt + ON * h.how_good(&m.next) } else { h.whole(m) - h.how_good(&m.x) };
+        let life = |h: &Head, m: &Moment| if k == DEEDS { m.felt + ON * h.how_good(&m.next) } else { h.whole(m) - h.how_good(&m.real) };
         let outs = if !things || k == WILD { 1 } else { K };
         let clear = 1.0 / (1.0 / OWN + SEEN * SEEN);
         let mut ys = vec![vec![0.0f32; n]; outs];
@@ -247,7 +251,7 @@ impl Head {
         let slot = match self.ideas.iter().position(|i| i.is_none()) { Some(s) => s, None => { let used = |k: usize| id.u as usize == S + k || id.v as usize == S + k || self.ideas.iter().flatten().any(|i| i.u as usize == S + k || i.v as usize == S + k); let Some(k) = (0..IDEAS).filter(|&k| !used(k)).min_by(|&x, &y| self.good(x).total_cmp(&self.good(y))) else { return false }; k } };
         if self.ideas[slot].is_some() { self.order.retain(|&o| o as usize != slot); }
         self.ideas[slot] = Some(id); self.order.push(slot as u8);
-        self.gets.clear(S + slot); self.becomes.clear(S + slot); self.next.clear(S + slot); self.next.w[S + slot] = [0.0; D]; self.good[S + slot] = 0.0; for w in &mut self.adds { w.clear(S + slot); }
+        self.gets.clear(S + slot); self.becomes.clear(S + slot); self.next.clear(S + slot); self.next.w[S + slot] = [0.0; D]; self.good[S + slot] = 0.0; for w in self.adds.iter_mut().chain(&mut self.turns) { w.clear(S + slot); }
         if things { let ks: &[usize] = if k == WILD { &[WILD] } else { &[WORK, GROUND] }; let ms: Vec<&Moment> = ks.iter().flat_map(|&k| &self.held[k]).collect(); let xs: Vec<All> = ms.iter().map(|m| self.before(&m.x)).collect();
             if k == WILD { let y: Vec<[f32; 1]> = ms.iter().map(|m| [m.much]).collect(); self.gets.again(&xs, &y, clear); } else { let y: Vec<[f32; K]> = ms.iter().map(|m| m.came).collect(); self.becomes.again(&xs, &y, clear); }
         } else if k == DEEDS {
@@ -260,14 +264,14 @@ impl Head {
     /// How much an idea changes what one foretells anywhere, against how far off one is there.
     fn good(&self, k: usize) -> f32 {
         let f = S + k; let mut g = (self.gets.w[0][f] / self.gets.off[0].max(0.03)).powi(2) + (0..K).map(|o| (self.becomes.w[o][f] / self.becomes.off[o].max(0.03)).powi(2)).sum::<f32>();
-        for w in &self.adds { g += (w.w[0][f] / w.off[0].max(0.1)).powi(2); } g + self.good[f] * self.good[f] / self.wrong.max(0.01)
+        for w in self.adds.iter().chain(&self.turns) { g += (w.w[0][f] / w.off[0].max(0.1)).powi(2); } g + self.good[f] * self.good[f] / self.wrong.max(0.01)
     }
     /// A childhood: the moments somebody else remembers, seen blurred, one after the other. Every idea has to be found again.
     pub fn child(of: &Head, now: u32, l: &mut Luck) -> Box<Head> {
         let mut h = Head::new();
         let mut m: Vec<&Moment> = of.held.iter().flatten().collect(); l.mixup(&mut m);
         let each = m.len() / 20 + 1;
-        for (i, m) in m.iter().enumerate() { let mut m = m.blurred(SEEN, l); h.see(&m, sure(SEEN)); h.lived(&mut m, 1.0, l); if i % each == each - 1 { h.imagine(); h.think(now, l); } }
+        for (i, m) in m.iter().enumerate() { let mut m = m.blurred(SEEN, l); h.see(&m, sure(SEEN)); h.at_once(&m, 1.0); h.lived(&mut m, 1.0, l); if i % each == each - 1 { h.imagine(); h.think(now, l); } }
         h.imagine(); h
     }
 }
