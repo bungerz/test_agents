@@ -1,0 +1,105 @@
+luck 111: y5 8/8 joint 0.50 top 0.4 decide 2+4 
+ y10 0/0 joint 0.32 top 0.5 decide 2+3 
+ y15 0/0 joint 0.35 top 0.6 decide 3+3 
+ y20 0/0 joint 0.35 top 0.6 decide 4+6 
+ y25 2/2 joint 0.37 top 0.8 decide 5+3 
+ y30 0/1 joint 0.34 top 1.0 decide 6+4 
+ y35 7/11 joint 0.44 top 1.3 decide 10+4 
+ y40 7/7 joint 0.56 top 1.6 decide 8+3 
+ y45 1/1 joint 0.36 top 2.0 decide 4+3 
+ y50 1/1 joint 0.41 top 2.0 decide 3+3 
+ y55 9/9 joint 0.70 top 2.4 decide 5+2 
+ y60 10/10 joint 0.69 top 2.6 decide 4+2 
+ y65 12/12 joint 0.59 top 2.8 decide 4+2 
+ y70 18/20 joint 0.72 top 2.7 decide 3+8 
+ y75 20/20 joint 0.75 top 2.8 decide 3+5 
+ y80 17/20 joint 0.78 top 3.1 decide 3+5 
+ y85 24/27 joint 0.65 top 2.9 decide 3+7 
+ y90 9/11 joint 0.52 top 3.6 decide 3+4 
+ y95 12/12 joint 0.65 top 3.6 decide 2+4 
+ y100 16/19 joint 0.52 top 3.6 decide 6+4 
+
+luck 112: y5 3/3 joint 0.40 top 0.4 decide 2+2 
+ y10 0/0 joint 0.26 top 0.5 decide 1+2 
+ y15 2/2 joint 0.33 top 0.5 decide 4+2 
+ y20 7/9 joint 0.57 top 0.6 decide 33+2 
+ y25 7/13 joint 0.52 top 0.6 decide 31+2 
+ y30 7/10 joint 0.46 top 0.8 decide 15+3 
+ y35 10/13 joint 0.66 top 1.1 decide 19+9 
+ y40 7/15 joint 0.61 top 1.3 decide 28+4 
+ y45 13/17 joint 0.75 top 1.4 decide 33+13 
+ y50 9/16 joint 0.76 top 1.6 decide 20+6 
+ y55 19/19 joint 0.73 top 1.7 decide 13+5 
+ y60 22/25 joint 0.86 top 1.7 decide 12+9 
+ y65 16/16 joint 0.69 top 1.9 decide 6+3 
+ y70 12/13 joint 0.75 top 1.8 decide 9+9 
+ y75 12/16 joint 0.71 top 1.8 decide 4+9 
+ y80 8/9 joint 0.62 top 2.0 decide 4+8 
+ y85 12/14 joint 0.66 top 2.1 decide 5+4 
+ y90 11/13 joint 0.61 top 2.2 decide 7+6 
+ y95 22/24 joint 0.64 top 2.2 decide 8+4 
+ y100 22/23 joint 0.77 top 2.7 decide 9+2 
+
+luck 113: y5 6/6 joint 0.36 top 0.5 decide 1+3 
+ y10 0/0 joint 0.27 top 0.5 decide 1+3 
+ y15 12/17 joint 0.47 top 0.6 decide 3+12 
+ y20 10/17 joint 0.63 top 0.7 decide 36+6 
+ y25 0/17 joint 0.48 top 0.9 decide 48+5 
+ y30 1/9 joint 0.57 top 1.3 decide 38+4 
+ y35 3/14 joint 0.48 top 1.4 decide 41+3 
+ y40 0/10 joint 0.47 top 1.7 decide 39+3 
+ y45 4/10 joint 0.47 top 1.9 decide 15+2 
+ y50 11/12 joint 0.60 top 2.0 decide 13+4 
+ y55 18/19 joint 0.72 top 2.1 decide 8+4 
+ y60 18/21 joint 0.84 top 2.3 decide 4+2 
+ y65 10/10 joint 0.57 top 2.3 decide 4+2 
+ y70 13/13 joint 0.59 top 2.5 decide 2+2 
+ y75 15/18 joint 0.69 top 2.5 decide 5+5 
+ y80 15/20 joint 0.67 top 2.9 decide 4+4 
+ y85 19/20 joint 0.73 top 2.6 decide 3+3 
+ y90 11/11 joint 0.51 top 2.7 decide 3+2 
+ y95 10/10 joint 0.49 top 3.2 decide 5+2 
+ y100 15/15 joint 0.83 top 3.2 decide 7+3 
+
+luck 114: y5 14/14 joint 0.71 top 0.3 decide 5+4 
+ y10 17/19 joint 0.88 top 0.2 decide 33+22 
+ y15 14/25 joint 0.79 top 0.3 decide 36+4 
+ y20 2/8 joint 0.52 top 0.8 decide 41+2 
+ y25 0/12 joint 0.54 top 0.9 decide 40+2 
+ y30 1/6 joint 0.57 top 1.4 decide 29+2 
+ y35 3/10 joint 0.61 top 1.6 decide 24+2 
+ y40 2/7 joint 0.46 top 1.8 decide 18+2 
+ y45 8/9 joint 0.64 top 2.0 decide 12+2 
+ y50 8/8 joint 0.64 top 2.0 decide 7+2 
+ y55 4/5 joint 0.45 top 2.2 decide 3+2 
+ y60 9/9 joint 0.54 top 2.1 decide 2+4 
+ y65 3/3 joint 0.41 top 2.6 decide 3+2 
+ y70 6/6 joint 0.59 top 2.6 decide 3+2 
+ y75 4/4 joint 0.67 top 3.0 decide 3+2 
+ y80 11/11 joint 0.66 top 3.1 decide 6+2 
+ y85 6/6 joint 0.63 top 3.7 decide 3+2 
+ y90 9/9 joint 0.58 top 3.8 decide 2+2 
+ y95 6/6 joint 0.58 top 3.9 decide 2+3 
+ y100 9/9 joint 0.67 top 4.0 decide 3+3 
+
+luck 115: y5 9/9 joint 0.44 top 0.4 decide 1+5 
+ y10 9/11 joint 0.42 top 0.3 decide 2+12 
+ y15 0/0 joint 0.31 top 0.5 decide 2+5 
+ y20 0/0 joint 0.29 top 0.6 decide 2+4 
+ y25 0/0 joint 0.28 top 0.7 decide 2+3 
+ y30 6/9 joint 0.43 top 0.6 decide 18+4 
+ y35 4/7 joint 0.58 top 0.8 decide 34+3 
+ y40 9/12 joint 0.61 top 1.2 decide 13+8 
+ y45 12/12 joint 0.66 top 1.6 decide 20+3 
+ y50 12/14 joint 0.62 top 2.0 decide 7+3 
+ y55 7/9 joint 0.58 top 2.2 decide 8+3 
+ y60 8/9 joint 0.40 top 2.5 decide 4+2 
+ y65 0/0 joint 0.37 top 2.9 decide 4+3 
+ y70 0/0 joint 0.38 top 3.4 decide 3+3 
+ y75 0/0 joint 0.34 top 3.7 decide 3+2 
+ y80 8/8 joint 0.51 top 3.6 decide 40+34 
+ y85 12/14 joint 0.55 top 3.4 decide 6+4 
+ y90 20/21 joint 0.87 top 3.2 decide 4+6 
+ y95 23/25 joint 0.54 top 3.2 decide 2+3 
+ y100 6/7 joint 0.40 top 3.6 decide 2+5 
+

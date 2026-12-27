@@ -24,6 +24,24 @@ A town with a company, a court, a school, an elected council, and a neighbouring
 
 **Step 1 passes** with at least 4 of 5. The engine may not get anything that serves only one of them. If it does not pass, I stop and say so.
 
+### Result of step 1, 27 December 2026: **not passed**, 3 of 5 instead of 4
+
+Luck 111 to 115, once, after 100 years with everybody replaced (`town/test1.txt`; program ca8382e):
+
+| | holds in | years 10 to 20 | years 80 to 100 | twin town |
+|---|---|---|---|---|
+| Company: useful things for each person | **5 of 5** | 1.42 | 1.19 | 0.51 |
+| School: how well the older ones master the craft | **5 of 5** | 0.71 | 0.56 | 0.01 |
+| Neighbouring town: the scarcer food for each person | **5 of 5** | 1.27 | 1.30 | 0.06 |
+| Elected council: the one listened to most gets their way | 3 of 5 | see below | 0.94 | 0.46 |
+| Court: things taken by force, for each person in a year | 1 of 5 | 2.01 | 0.73 | 1.04 |
+
+**The council.** The two runs that count as "no" are gaps in my measuring. In their years 10 to 20 the one most listened to never wanted anything else than the others (0 of 0 times), and the program writes that down as "never got their way". Before and after they did (`town/council.txt`): in luck 111 8 of 8 times in the first five years and 17 of 20 in the years 75 to 80. The test stays failed all the same: a test is not re-scored after it was seen.
+
+**What the council really is.** The table above says "everybody names the one they would go by". While building I found that this is already half an election, and changed it: now people only *see* to whom the others listen. So what holds here is a person whom people follow because others follow them. That is less than an election.
+
+**The court** really makes little difference. Without it people defend themselves, and by the end robbery is only about 1.4 times as frequent.
+
 ## Step 2: does it come by itself?
 
 300 invented worlds nobody has seen (1001 to 1300; practice only on 1 to 100), 500 years. People begin in small groups. They know how to fetch food, and at first they trust their own word most. Each world is lived again with one thing changed.

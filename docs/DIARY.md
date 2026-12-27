@@ -245,3 +245,10 @@ The engine can be built for the browser (`view/`). `docs/public/world` is a page
 - **Question 2, does it grow by itself?** Twenty fresh worlds, 400 years. Jobs divided in 1 (needed 15), past strangers in 0 (needed 10), still growing in 8 (needed 10). **Failed.** Until about the year 50 it looked good: 17 of 20 had divided their jobs.
 - **Came by itself and was not written in:** swapping with anybody, teaching for pay, robbery. None of it lasted.
 - By the rule agreed beforehand, nothing is built on this. The report, the numbers and one whole life: `results/ways/README.md`. Why it failed: `docs/STEP_BACK.md`.
+
+## 27 December 2026: "Who decides?", step 1 fails by one part
+
+- **The goal in the user's words** now stands at the top of `results/groups/README.md`: how do people organise themselves, does democracy come by itself, are there better ways nobody knows of?
+- **New engine, `groups/`:** 1,200 lines, 29 numbers given to people, one rule for learning everything. It lives 150,000 to 280,000 seasons of one person in a second on one core; the laboratory lived about 1,850.
+- **The placed town after 100 years, on five fresh lucks:** company, school and trade with the neighbours hold in 5 of 5. The council holds in 3 of 5, the court in 1 of 5. Four parts were needed. **Failed.** The council's two misses are a hole in my measuring (0 of 0 occasions counted as failure), not repaired afterwards.
+- **Seen on the way, not tested yet:** in small camps where nothing was placed, people came to go by whoever is most listened to.

@@ -1,0 +1,10 @@
+luck 111 people  136 | company 1.24 > 1.11, twin 0.46 (143) YES | court 2.11 > 0.71, twin 1.34 (63) YES | school 0.71 > 0.61, twin 0.01 (171) YES | elected council 0.00 > 0.88, twin 0.18 (133) no | neighbours 1.25 > 1.30, twin 0.08 (152) YES |
+luck 112 people  156 | company 1.33 > 1.32, twin 0.67 (117) YES | court 2.27 > 0.77, twin 1.04 (116) no | school 0.71 > 0.57, twin 0.01 (192) YES | elected council 0.82 > 0.91, twin 0.58 (142) YES | neighbours 1.25 > 1.32, twin 0.08 (164) YES |
+luck 113 people  130 | company 1.53 > 1.22, twin 0.50 (158) YES | court 1.91 > 0.71, twin 0.76 (110) no | school 0.70 > 0.60, twin 0.01 (176) YES | elected council 0.65 > 0.98, twin 0.45 (155) YES | neighbours 1.32 > 1.33, twin 0.06 (119) YES |
+luck 114 people  151 | company 1.57 > 1.10, twin 0.49 (179) YES | court 1.45 > 0.65, twin 0.96 (85) no | school 0.72 > 0.53, twin 0.01 (129) YES | elected council 0.48 > 1.00, twin 0.48 (99) YES | neighbours 1.29 > 1.32, twin 0.06 (125) YES |
+luck 115 people  155 | company 1.43 > 1.22, twin 0.44 (182) YES | court 2.33 > 0.80, twin 1.08 (85) no | school 0.70 > 0.48, twin 0.01 (145) YES | elected council 0.00 > 0.91, twin 0.60 (130) no | neighbours 1.24 > 1.22, twin 0.04 (100) YES |
+company          5 of 5
+court            1 of 5
+school           5 of 5
+elected council  3 of 5
+neighbours       5 of 5

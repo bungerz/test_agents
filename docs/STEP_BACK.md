@@ -182,3 +182,17 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **The sign I missed:** three bubbles in a row, each in another place. When the same kind of fault shows up three times, it is the learning and not the place.
 
 **What follows, if the user wants to go on:** what a way is worth may only come from what the body felt afterwards. And a way should not be a fixed script of which every small variation takes up a place in the head, but be put together from pieces people know.
+
+### 27 December 2026: groups that could not decide anything
+
+**Who saw it first:** the user. My plan was about facts, food and forgetting. They asked what the goal is to me, and then said it themselves: how people organise, and whether democracy comes by itself. In my plan groups could not decide anything together. The question had no place in it.
+
+**The sign I missed:** I was busy with the last failure and took the goal for granted.
+
+**One explanation of mine did not hold.** I had told the user that the laboratory failed because minds learn from the bargain and not from life afterwards. A small calculation did not show that: people lived about equally well either way (9.05 and 8.98).
+
+**While building the new engine,** three things that looked like missing rules were again one missing principle each:
+
+- *The basics fell out of the heads once more.* Opinions about people had pushed out how to get food. Not more room was the answer, but two kinds of memory.
+- *Nobody listened to those who know.* I had given words a way of learning of their own. With the same rule as for everything else, those who know count three to four times as much as others, and where all see equally well nobody does.
+- *Fifty voices always beat one, whatever people had learned.* I had written down how voices are added up. Now a voice is a sign like any other ("many want it", "she wants it"), and people learn how much comes of it.
