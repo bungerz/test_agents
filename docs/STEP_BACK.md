@@ -252,3 +252,14 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **What did help,** each time by taking something away or finding a fault instead of adding a number: throwing out the second learner for the future; judging by "what if we all did that, me too?"; a wrong average that left people with long memories unsure for life; a limit of mine that let faces frown but never hope.
 
 **A sign I nearly missed:** three changes to the strength of curiosity in a row. The cause was that wrong average, not curiosity.
+
+## 27 December 2026, afternoon: my new way of learning was wrong, and a minute of computing showed it
+
+**The sign:** the user asked for a design before anything is built, after I had proposed that knowledge should be nothing but moments one attends to.
+
+- **Guess 1, looking up is enough:** wrong. It is the worst of four ways, in every nature tried.
+- **Guess 2, ideas found one at a time are enough:** half wrong. They help one mind, but in a harder nature they stand still from one generation to the next.
+- **Guess 3, from the user: learning material is the limit:** right. Ideas and material together go on for ten generations, either alone stands still after one.
+
+`results/ideas/README.md`. What I had taken as given: that one mechanism has to do it all.
+
