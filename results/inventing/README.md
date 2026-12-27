@@ -8,7 +8,7 @@
 
 | 25 people, 400 seasons, a head holds 40 things | Best life at the end (four natures) | Longest chain of steps |
 |---|---|---|
-| Try anything, no foretelling | 8, 5, 8, 11 | 9 to 25 |
+| Try anything, no foretelling | 11, 8, 5, 8 | 7 to 25 |
 | Foretell what a joining will give | 10, 11, 10, 20 | 28 to 38 |
 | Foretell, and everybody is good at something else | 12, 10, 15, 15 | 22 to 69, rises and falls |
 | No foretelling, but it can be read off afterwards how things were made | 14, 16, 19, 32 | 70 to 178 |
@@ -18,7 +18,7 @@ Over 1,200 seasons, about 15 lifetimes, the last row keeps rising in a straight 
 
 **What it says:**
 
-1. **They don't lack ideas, they can't keep them.** About 8,000 new things were tried in every row. Without memory outside heads nearly all are lost again.
+1. **They don't lack ideas, they can't keep them.** Between 6,000 and 9,400 new things were tried in every row. Without memory outside heads nearly all are lost again.
 2. **Neither foretelling nor keeping is enough alone.** Together they bring several times more than either.
 3. **When everybody knows something else, chains get two to three times longer, but it collapses again and again:** one death, and all that hung on that person is gone.
 
@@ -28,3 +28,5 @@ Over 1,200 seasons, about 15 lifetimes, the last row keeps rising in a straight 
 - Trying costs nothing here, and nobody goes hungry meanwhile. What a body needs is fixed (four needs) and known.
 - It rises in a straight line, not faster and faster as on Earth. 100 people get only a little further than 25, because many find the same thing.
 - My first version showed chains of 5,384 steps without any memory outside heads. That was a fault in my check for lost knowledge. It is repaired in this one.
+
+The user saw the direction first, on 25 December: "if they discover libraries or writing they could learn by this mean, even if they discover internet". See also `results/round-03/outside-heads`.
