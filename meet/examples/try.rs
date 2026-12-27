@@ -15,7 +15,7 @@ fn main() {
         if kind == "best" { return format!("{seed} {size} best {:.4}", oracle::possible(&n, size, places, t * 3 / 4, t, *seed as u64)); }
         let mut can = ALL;
         let mut s = Inborn { feels: FEELS, back: BACK, ahead: AHEAD, curious: CURIOUS };
-        for k in kind.split('+') { match k { "all" => {} "nofaces" => can.faces = false, "nolook" => can.look = false, "wrong" => can.right = false, "still" => can.born = false, "nolean" => can.lean = false,
+        for k in kind.split('+') { match k { "all" => {} "nofaces" => can.faces = false, "nolook" => can.look = false, "wrong" => can.right = false, "still" => can.born = false, "nolean" => can.lean = false, "feel10" => s.feels *= 10.0, "feel01" => s.feels /= 10.0, "back10" => s.back *= 10.0, "back01" => s.back /= 10.0, "ahead10" => s.ahead *= 10.0, "ahead01" => s.ahead /= 10.0, "cur10" => s.curious *= 10.0, "cur01" => s.curious /= 10.0,
             "small" => { s.feels /= 10.0; s.back /= 10.0; s.ahead /= 10.0; s.curious /= 10.0; } "large" => { s.feels *= 10.0; s.back *= 10.0; s.ahead *= 10.0; s.curious *= 10.0; } x => panic!("{x}") } }
         let mut w = Society::new(n, places, size, s, can, *seed as u64);
         let mut sum = [0.0f64; 4]; let mut cnt = [0.0f64; 4];

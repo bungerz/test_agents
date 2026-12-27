@@ -28,11 +28,11 @@ pub struct Eye { pub on: u32, pub use_: f32, pub n: f32 }
 #[derive(Clone)]
 pub struct Person {
     pub alive: bool, pub place: u16, pub age: u32, pub inborn: Inborn,
-    pub others: Foretell<SEE, DEEDS>, pub me: Foretell<FEEL, 3>, pub worth: Foretell<3, 1>, pub catches: Foretell<4, 1>,
-    pub afar: f32, pub usually: [f32; DEEDS], pub eyes: [Eye; EYES], pub mean: f32,
+    pub others: Foretell<SEE, DEEDS>, pub me: Foretell<FEEL, 3>, pub catches: Foretell<4, 1>,
+    pub afar: f32, pub usually: [f32; DEEDS], pub eyes: [Eye; EYES], 
     pub deed: u8, pub got: f32, pub shown: f32, pub seen_by: f32,
     /// this season, as others can hear of it
-    saw: [f32; SEE], did: [f32; FEEL], came: [f32; 3], part: [f32; DEEDS], sight: f32, face: [f32; DEEDS], best: f32, met: [u32; MET], eyed: [u8; EYES],
+    saw: [f32; SEE], did: [f32; FEEL], came: [f32; 3], part: [f32; DEEDS], sight: f32, face: [f32; DEEDS], met: [u32; MET], eyed: [u8; EYES],
 }
 pub struct Place { pub spot: Spot, pub who: Vec<u32> }
 pub struct Society {
@@ -42,11 +42,10 @@ pub struct Society {
 
 impl Person {
     pub fn new(place: u16, inborn: Inborn) -> Person {
-        Person { alive: true, place, age: 0, inborn, others: Default::default(), me: Default::default(), worth: Default::default(), catches: Default::default(),
-            afar: 1.0, usually: [1.0 / DEEDS as f32; DEEDS], eyes: [Eye { on: NOBODY, use_: 0.0, n: 0.0 }; EYES], mean: 0.0, deed: 0, got: 0.0, shown: 0.0, seen_by: 0.0,
-            saw: [0.0; SEE], did: [0.0; FEEL], came: [0.0; 3], part: [0.0; DEEDS], sight: 0.5, face: [0.0; DEEDS], best: 0.0, met: [NOBODY; MET], eyed: [0; EYES] }
+        Person { alive: true, place, age: 0, inborn, others: Default::default(), me: Default::default(), catches: Default::default(),
+            afar: 1.0, usually: [1.0 / DEEDS as f32; DEEDS], eyes: [Eye { on: NOBODY, use_: 0.0, n: 0.0 }; EYES],  deed: 0, got: 0.0, shown: 0.0, seen_by: 0.0,
+            saw: [0.0; SEE], did: [0.0; FEEL], came: [0.0; 3], part: [0.0; DEEDS], sight: 0.5, face: [0.0; DEEDS], met: [NOBODY; MET], eyed: [0; EYES] }
     }
-    fn worth_of(&self, s: f32) -> f32 { let s = s.clamp(0.0, 1.0); self.worth.w[0][0] + self.worth.w[0][1] * s + self.worth.w[0][2] * s * s }
     fn row(deed: usize, part: &[f32; DEEDS], sight: f32, luck: f32) -> [f32; FEEL] {
         let mut x = [0.0; FEEL];
         let d = DEEDS;
@@ -62,17 +61,37 @@ impl Person {
         for k in 0..DEEDS { q[k] = (dot(&self.others.w[k], saw) + self.others.w[k][MINE + deed]).max(0.0); all += q[k]; }
         if all > 0.01 { for v in &mut q { *v /= all; } q } else { self.usually }
     }
-    /// How good each deed looks: how it will feel, how others will look at me, and what the place will be worth then.
+    /// How would life be from now on, if I lived like this and the others like that? One season after the other, as I foretell them:
+    /// how it feels, how others look at me, how the place will be then. On average over the time I look ahead.
+    fn life(&self, deed: usize, part: &[f32; DEEDS], sight: f32, luck: f32, faces: bool) -> f32 {
+        let d = DEEDS;
+        // what I foretell depends on how the place looks: so much anyway, so much by how it looks, so much by its square
+        let by = |w: &[f32; FEEL]| {
+            let (mut a, mut b) = (w[deed] + luck * (w[2 * d + deed] + w[6 * d + 1]) + part[deed] * w[3 * d + deed], w[d + deed]);
+            for k in 0..d { a += part[k] * w[4 * d + k]; b += part[k] * w[5 * d + k]; }
+            [a, b, w[6 * d]]
+        };
+        let (mut f, then) = (by(&self.me.w[0]), by(&self.me.w[2]));
+        if faces { let g = by(&self.me.w[1]); for q in 0..3 { f[q] += self.inborn.feels * g[q]; } }
+        let on = 1.0 - 1.0 / self.inborn.ahead.max(1.0);
+        let at = |c: &[f32; 3], s: f32| c[0] + s * (c[1] + s * c[2]);
+        let (mut s, mut left, mut sum) = (sight, 1.0, 0.0);
+        while left > 0.01 {
+            sum += left * (1.0 - on) * at(&f, s);
+            left *= on;
+            let next = at(&then, s).clamp(0.0, 1.0);
+            if (next - s).abs() < 1e-3 { s = next; break; }
+            s = next;
+        }
+        sum + left * at(&f, s)
+    }
+    /// How good each deed looks to me now.
     fn weigh(&self, saw: &[f32; SEE], sight: f32, luck: f32, faces: bool) -> [f32; DEEDS] {
-        std::array::from_fn(|k| self.good(&Person::row(k, &self.foresee_others(saw, k), sight, luck), faces))
+        std::array::from_fn(|k| self.life(k, &self.foresee_others(saw, k), sight, luck, faces))
     }
-    fn good(&self, x: &[f32; FEEL], faces: bool) -> f32 {
-        let y = self.me.say(x);
-        y[0] + if faces { self.inborn.feels * y[1] } else { 0.0 } + (1.0 - 1.0 / self.inborn.ahead.max(1.0)) * self.worth_of(y[2])
-    }
-    /// How I would fare if everybody else did this, or that, and I made the best of it.
-    pub fn fare(&self, sight: f32, luck: f32, faces: bool) -> [f32; DEEDS] {
-        std::array::from_fn(|o| { let mut p = [0.0; DEEDS]; p[o] = 1.0; (0..DEEDS).map(|k| self.good(&Person::row(k, &p, sight, luck), faces)).fold(f32::MIN, f32::max) })
+    /// How would I fare if we all did this, or that, me too?
+    pub fn if_all(&self, sight: f32, luck: f32, faces: bool) -> [f32; DEEDS] {
+        std::array::from_fn(|k| { let mut p = [0.0; DEEDS]; p[k] = 1.0; self.life(k, &p, sight, luck, faces) })
     }
 }
 
@@ -116,7 +135,7 @@ impl Society {
         // what comes to mind first, before anybody has moved: as if all were like me
                 if self.can.lean { for (x, &i) in who.iter().enumerate() {
             let me = &self.p[i as usize];
-            let v = std::array::from_fn(|k| { let mut p = [0.0; DEEDS]; p[k] = 1.0; me.good(&Person::row(k, &p, looks, luck[x]), self.can.faces) });
+            let v = me.if_all(looks, luck[x], self.can.faces);
             deed[x] = first(&v) as u8;
         } } else { for (x, &i) in who.iter().enumerate() { deed[x] = self.p[i as usize].deed; } }
         for (x, &i) in who.iter().enumerate() { self.at[i as usize] = x as u32; }
@@ -136,19 +155,18 @@ impl Society {
             if !last && !self.can.lean { continue; }
             let mut v = me.weigh(&saw, sight, luck[x], self.can.faces);
             let mut k = first(&v);
-            let best = v[k];
             if !last { deed[x] = k as u8; continue; }
             // what one is unsure of draws one
             for o in 0..DEEDS { v[o] += me.inborn.curious * me.me.off[0] * me.me.unsure(&Person::row(o, &me.foresee_others(&saw, o), sight, luck[x])) * self.l.bell(); }
             k = first(&v);
-            // what others' deeds mean to me: if people did like this, and I made the best of it, how would I fare, against how it usually is?
+            // what others' deeds mean to me: if we all did like this, me too, how would I fare, against how it usually is?
             let me = &mut self.p[i as usize];
             let d = DEEDS;
-            let mut face = me.fare(sight, luck[x], false);
+            let mut face = me.if_all(sight, luck[x], false);
             let usual: f32 = (0..d).map(|o| face[o] * me.usually[o]).sum();
             for f in &mut face { *f = (*f - usual).clamp(-3.0, 3.0); }
             saw[MINE + k] = 1.0;
-            me.saw = saw; me.face = face; me.best = best; me.sight = sight; me.deed = k as u8; me.eyed = eyed;
+            me.saw = saw; me.face = face; me.sight = sight; me.deed = k as u8; me.eyed = eyed;
             deed[x] = k as u8;
         } }
         let mut got = vec![];
@@ -187,7 +205,7 @@ impl Society {
             let j = if self.l.chance(FAR) { let o = self.l.below(self.places.len()); let w = if o == c { &who } else { &self.places[o].who }; if w.is_empty() { i } else { w[self.l.below(w.len())] } }
                 else { let q = self.l.below(MET + EYES); let j = if q < MET { me.met[q] } else { me.eyes[q - MET].on }; if j == NOBODY { i } else { j } };
             let o = &self.p[j as usize];
-            let (saw, part, did, came, sight, far) = (o.saw, o.part, o.did, o.came, o.sight, o.place as usize != c);
+            let (saw, part, did, came, far) = (o.saw, o.part, o.did, o.came, o.place as usize != c);
             let eye = me.eyed;
             let me = &mut self.p[i as usize];
             let back = me.inborn.back;
@@ -216,12 +234,6 @@ impl Society {
                 me.others.take(&saw, &part, back, sure); me.me.take(&did, &came, back, sure);
             }
             for k in 0..DEEDS { me.usually[k] += 0.3 * (me.part[k] - me.usually[k]); }
-            // what is it worth to be in such a place? As I find it here, and as I imagine it there.
-            me.mean += (me.came[0] + if self.can.faces { me.inborn.feels * me.came[1] } else { 0.0 } - me.mean) / (me.age as f32 + 1.0).min(20.0);
-            if self.nature.back > 0.0 {
-                let there = me.weigh(&a, sight, 1.0, self.can.faces).into_iter().fold(f32::MIN, f32::max);
-                for (s, v) in [(me.sight, me.best), (sight, there)] { me.worth.learn(&[1.0, s, s * s], &[(v - me.mean).clamp(-50.0, 50.0)], back); }
-            }
             if self.can.look { self.look(i, n); }
         }
         self.places[c].who = who;
@@ -262,9 +274,9 @@ impl Society {
                     let mut k = Person::new(c as u16, vary(m.inborn, self.p[f as usize].inborn, &mut self.l));
                     if !self.can.born { k.inborn = m.inborn; }
                     // it knows what its mother knows, less surely, and looks where she looks
-                    k.others = m.others.clone(); k.me = m.me.clone(); k.worth = m.worth.clone(); k.catches = m.catches.clone();
-                    k.others.less_sure(); k.me.less_sure(); k.worth.less_sure(); k.catches.less_sure();
-                    k.usually = m.usually; k.afar = m.afar; k.mean = m.mean;
+                    k.others = m.others.clone(); k.me = m.me.clone(); k.catches = m.catches.clone();
+                    k.others.less_sure(); k.me.less_sure(); k.catches.less_sure();
+                    k.usually = m.usually; k.afar = m.afar;
                     for e in 0..EYES { k.eyes[e] = Eye { on: if e == 0 { i } else { m.eyes[e - 1].on }, use_: 0.0, n: 0.0 }; }
                     self.wait.push(k);
                 }
