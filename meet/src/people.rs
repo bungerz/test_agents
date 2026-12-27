@@ -29,11 +29,12 @@ pub struct Eye { pub on: u32, pub use_: f32, pub n: f32 }
 pub struct Person {
     pub alive: bool, pub place: u16, pub age: u32, pub inborn: Inborn,
     pub others: Foretell<SEE, DEEDS>, pub me: Foretell<FEEL, 3>, pub catches: Foretell<4, 1>,
-    pub afar: f32, /// how much good regard one has gone without, as far back as one remembers: a need grows as long as it is not met
-    pub lack: f32, pub usually: [f32; DEEDS], pub eyes: [Eye; EYES], 
+    pub afar: f32, /// how much good regard one has gone without in one's life: a need grows as long as it is not met
+    pub lack: f32, /// how much trying things has cost one: what hurts, one does less
+    pub burnt: f32, pub usually: [f32; DEEDS], pub eyes: [Eye; EYES], 
     pub deed: u8, pub got: f32, pub shown: f32, pub seen_by: f32,
     /// this season, as others can hear of it
-    saw: [f32; SEE], did: [f32; FEEL], came: [f32; 3], part: [f32; DEEDS], sight: f32, face: [f32; DEEDS], met: [u32; MET], eyed: [u8; EYES],
+    saw: [f32; SEE], did: [f32; FEEL], came: [f32; 3], part: [f32; DEEDS], sight: f32, face: [f32; DEEDS], met: [u32; MET], eyed: [u8; EYES], hoped: f32,
 }
 pub struct Place { pub spot: Spot, pub who: Vec<u32> }
 pub struct Society {
@@ -44,7 +45,7 @@ pub struct Society {
 impl Person {
     pub fn new(place: u16, inborn: Inborn) -> Person {
         Person { alive: true, place, age: 0, inborn, others: Default::default(), me: Default::default(), catches: Default::default(),
-            afar: 1.0, lack: 0.0, usually: [1.0 / DEEDS as f32; DEEDS], eyes: [Eye { on: NOBODY, use_: 0.0, n: 0.0 }; EYES],  deed: 0, got: 0.0, shown: 0.0, seen_by: 0.0,
+            afar: 1.0, lack: 0.0, burnt: 0.0, hoped: 0.0, usually: [1.0 / DEEDS as f32; DEEDS], eyes: [Eye { on: NOBODY, use_: 0.0, n: 0.0 }; EYES],  deed: 0, got: 0.0, shown: 0.0, seen_by: 0.0,
             saw: [0.0; SEE], did: [0.0; FEEL], came: [0.0; 3], part: [0.0; DEEDS], sight: 0.5, face: [0.0; DEEDS], met: [NOBODY; MET], eyed: [0; EYES] }
     }
     fn row(deed: usize, part: &[f32; DEEDS], sight: f32, luck: f32) -> [f32; FEEL] {
@@ -158,7 +159,8 @@ impl Society {
             let mut k = first(&v);
             if !last { deed[x] = k as u8; continue; }
             // what one is unsure of draws one
-            for o in 0..DEEDS { v[o] += me.inborn.curious * me.me.off[0] * me.me.unsure(&Person::row(o, &me.foresee_others(&saw, o), sight, luck[x])) * self.l.bell(); }
+            let sure = v;
+            for o in 0..DEEDS { v[o] += me.inborn.curious / (1.0 + me.burnt) * me.me.off[0] * me.me.unsure(&Person::row(o, &me.foresee_others(&saw, o), sight, luck[x])) * self.l.bell(); }
             k = first(&v);
             // what others' deeds mean to me: if we all did like this, me too, how would I fare, against the best I can think of?
             let me = &mut self.p[i as usize];
@@ -168,6 +170,7 @@ impl Society {
             for (o, f) in face.iter_mut().enumerate() { let mut p = [0.0; DEEDS]; p[o] = 1.0; *f = (*f - best + me.me.off[0] * me.me.unsure(&Person::row(o, &p, sight, luck[x]))).clamp(-3.0, 0.0); }
             saw[MINE + k] = 1.0;
             me.saw = saw; me.face = face; me.sight = sight; me.deed = k as u8; me.eyed = eyed;
+            me.hoped = if first(&sure) == k { f32::INFINITY } else { sure[first(&sure)] };
             deed[x] = k as u8;
         } }
         let mut got = vec![];
@@ -220,7 +223,8 @@ impl Society {
                     y.n += 1.0; y.use_ += (h - y.use_) * (1.0 / y.n).max(1.0 / back.max(2.0));
                 } }
             }
-            me.lack = me.lack * (1.0 - 1.0 / back.max(2.0)) - me.came[1];
+            if me.hoped.is_finite() { me.burnt += (me.hoped - me.came[0] - if self.can.faces { me.inborn.feels * (1.0 + me.lack) * me.came[1] } else { 0.0 }).max(0.0); }
+            me.lack -= me.came[1];
             // be surprised: what I lived, and what I heard
             let (a, b) = (me.saw, me.did);
             me.others.learn(&a, &me.part.clone(), back);
