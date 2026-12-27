@@ -22,13 +22,15 @@ impl<const D: usize, const O: usize> Foretell<D, O> {
     /// How unsure one is in such a case.
     pub fn unsure(&self, x: &[f32; D]) -> f32 { let mut s = 0.0; for i in 0..D { if x[i] != 0.0 { s += x[i] * dot(&self.doubt[i], x); } } s.max(0.0).sqrt() }
     /// `back`: so many seasons one remembers.
-    pub fn learn(&mut self, x: &[f32; D], y: &[f32; O], back: f32) {
+    pub fn learn(&mut self, x: &[f32; D], y: &[f32; O], back: f32) { self.take(x, y, back, 1.0) }
+    /// `sure`: how much this counts against what one has seen oneself.
+    pub fn take(&mut self, x: &[f32; D], y: &[f32; O], back: f32, sure: f32) {
         let keep = 1.0 - 1.0 / back.max(2.0);
         let mut px = [0.0f32; D];
         for i in 0..D { let r = &self.doubt[i]; let xi = x[i]; if xi != 0.0 { for j in 0..D { px[j] += xi * r[j]; } } }
-        let d = keep + dot(&px, x);
+        let d = keep / sure.max(1e-4) + dot(&px, x);
         if !(d.is_finite() && d > 1e-6) { *self = Self::default(); return; }
-        for o in 0..O { let miss = y[o] - dot(&self.w[o], x); self.off[o] = (self.off[o] * self.off[o] * keep + (1.0 - keep) * miss * miss / d.max(1.0)).sqrt(); let e = miss / d; for j in 0..D { self.w[o][j] += e * px[j]; } }
+        for o in 0..O { let miss = y[o] - dot(&self.w[o], x); if sure == 1.0 { self.off[o] = (self.off[o] * self.off[o] * keep + (1.0 - keep) * miss * miss / d.max(1.0)).sqrt(); } let e = miss / d; for j in 0..D { self.w[o][j] += e * px[j]; } }
         let mut open = 0.0;
         for i in 0..D { let k = px[i] / d; let r = &mut self.doubt[i]; for j in 0..D { r[j] = (r[j] - k * px[j]) / keep; } open += self.doubt[i][i]; }
         // nobody gets more unsure than a newcomer
