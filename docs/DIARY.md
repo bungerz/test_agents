@@ -272,3 +272,6 @@ The engine can be built for the browser (`view/`). `docs/public/world` is a page
 - **Step 2 in `meet/`, 16 practice worlds, 500 years:** people live on in 14 of 16, but a way outlasts its founders in only 5 of 16 and choosing whom to watch helps in 10 of 16. Things pile up, their worth doesn't. The large test was not run.
 - **Two calculations** (`results/ideas`): knowledge goes on growing only when ideas are handed on *and* there is much to look at.
 - **The user turned down my plan** because its core was a way of learning from 1989, and agreed to a new one: people share one network that has learned to learn and has read nothing, and the world is its wiring. Gates and marks: `results/newborn/README.md`.
+- **Gate 1, the newborn, 120 fresh natures, once: missed.** It foretells 0.49 of what comes where two things must come together; 0.60 was the mark. The second mark is met: on a kind of nature it had never met it gets 0.42, the best hand-built way 0.08, and it is ahead in 60 of 60.
+- **Why:** raised for minutes it is better in unknown natures than raised for hours. It becomes a specialist for the worlds it grows up in. And most of its skill is the way of thinking I built, not something learned before birth.
+- **Gate 2, nature: narrowly missed,** 36 of 50 worlds, 38 needed. There is about four times as much to gain as people in `meet/` ever found.

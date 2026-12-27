@@ -33,11 +33,35 @@ Each can end the plan. A missed mark is told, never moved.
 - **Six trains of thought** in one head; what it foretells is what they say together. On six practice natures: one 0.54, three 0.59, six 0.60 (network raised for 15 minutes).
 - **Raising:** two newborns side by side, luck 1 and 2, three hours each on two cores. **Luck 1 takes the test**, luck 2 is only for gate 4. Command: `BORN=1 python grow.py born1 3 1`, then once `python compare.py born1.pt test`.
 
-**How the raising ended** (27 December 2026, 19:42 UTC, written before the test). On the practice exam, with one train of thought, luck 1 sank from 0.84 / 0.52 / 0.24 (one, two, three things at once, after 72 minutes) to 0.73 / 0.44 / 0.26 at the end. Luck 2 ended at 0.85 / 0.51 / 0.28. Luck 1 also fails one of the checks with known answers: where everything is chance it should say that it isn't sure, and it is too sure. Its foretelling itself stays right there. **The test is run with luck 1 all the same**, because that was fixed before. Choosing the better one now would be picking.
+**How the raising ended** (27 December 2026, 19:40 UTC, written before the test). On the practice exam, with one train of thought, luck 1 sank from 0.84 / 0.52 / 0.24 (one, two, three things at once, after 72 minutes) to 0.73 / 0.44 / 0.26 at the end. Luck 2 ended at 0.85 / 0.51 / 0.28. Luck 1 also fails one of the checks with known answers: where everything is chance it should say that it isn't sure, and it is too sure. Its foretelling itself stays right there. **The test is run with luck 1 all the same**, because that was fixed before. Choosing the better one now would be picking.
 
 **What I gave it, openly:** weighing up by least squares; joining always two things at a time; trying an idea out on what is remembered, as if each moment had not been lived; that a new idea counts only by what it adds; six trains of thought and the number of rounds. Which ideas, how to join, how far to trust a lucky fit, how much doubt, when to stop believing in more thinking, and how unsure to be are learned in worlds drawn by luck.
 
 **What I changed from the plan:** it is not a transformer of 800,000 numbers. Two of that kind learned nothing on the practice exam (`docs/STEP_BACK.md`). Moving things and "how life goes on from here" are not in the training worlds yet; they are needed only from gate 3 on.
+
+**Result, 27 December 2026, once: missed.** Every nature stands in `gate1.txt`.
+
+| | Newborn | Best by hand | Mark |
+|---|---|---|---|
+| Two things at once, 60 natures | **0.49** | 0.36 | 0.60: **missed** |
+| The left-out kind, 60 natures | **0.42** | 0.08 | as good in 45 of 60: **met**, 60 of 60 |
+
+It is better than everything I had built by hand in all 120 natures. But mark 1 is missed, and the result was not rising any more. So there is no "still rising" to plead. More hours of the same raising would not help.
+
+**Looked at afterwards** (practice natures only, 24 of each kind, not a test; `newborn/why.py`):
+
+| Head | Two things at once | Left-out kind | New worlds of the kind it was raised in |
+|---|---|---|---|
+| Never raised, luck 1 | 0.53 | 0.37 | 0.81 |
+| Never raised, luck 2 | 0.38 | 0.30 | 0.80 |
+| Raised 2.4 minutes | **0.62** | **0.46** | 0.83 |
+| Raised three hours, luck 1 (took the test) | 0.50 | 0.42 | 0.87 |
+| Raised three hours, luck 2 | 0.56 | 0.44 | 0.87 |
+
+1. **Long raising makes it a specialist.** It gets better in worlds like those it grows up in and worse in others. My training worlds are too easy and too much alike.
+2. **Most of what it can do is the way of thinking I built,** not something it learned before birth. A head that was never raised already beats the hand-built ones. "It has learned to learn" promised more than is true so far.
+3. **More living helps a lot.** With 400 own tries instead of 150 the heads get from 0.62 to 0.78, 0.56 to 0.73 and 0.49 to 0.63 (eight natures each). So there is something to gain for people who can use each other's moments.
+4. **It is slow.** One thought about 150 moments takes about three seconds on one core. A hundred people who think once a season for 500 years would need about a week per world. I should have measured that before.
 
 ### Gate 2: nature
 

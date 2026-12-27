@@ -279,3 +279,15 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **Afterwards, 15:40 UTC:** raised longer, that design sank back from 0.52 to 0.45. The cause was a fault: an idea could turn into "this is always so", which tells nobody anything, and was even rewarded for it. Now an idea always says something about some moments and not about others, the best ideas are varied a little and tried again, and one odd moment no longer counts as proof. Found on the way: several trains of thought together foretell better (0.49) than a single one (0.43). That matters for the society later: other heads are worth something, without anybody having said so.
 
 **And once more, 16:40 UTC:** the next version sank too, from 0.51 to 0.45. All its ways of joining two things had become alike, because an idea was praised for telling again what was already seen. Now only what it **adds** counts, and it stayed at 0.56 until the end. A code review, asked for by the user before the long run, found nine faults on top; the worst: the judge of ideas was taught something other than what it is asked, and the once-only test could not have been repeated.
+
+## 27 December 2026, 20:00 UTC: after gate 1, and the user asked "with some recoil, how is this heading"
+
+**The signs I missed:** the number had stood still for two of the three hours, a round had ended, and my last changes were all of one kind: a better head.
+
+**What I took as given:** (1) more raising makes a better newborn, (2) what it can do it has learned before birth, (3) the head has to be good enough before anybody may live with others.
+
+- **Guess 1, luck 1 was just unlucky:** only partly. Luck 2 is better, but it too is worse than the one raised for 2.4 minutes.
+- **Guess 2, it becomes a specialist:** right. In its own kind of world it goes on getting better, in others it gets worse.
+- **Guess 3, the raising does little, the build does most:** right. Heads never raised get 0.53 and 0.38, raised ones 0.50 to 0.62.
+- **Given 3 is not tested, and it is the one that matters.** The question is how people organise, and in this design not one person has met another yet. Again I worked on a part and took the frame around it as given.
+
