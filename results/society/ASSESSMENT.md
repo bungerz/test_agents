@@ -3,19 +3,20 @@
 27 December 2026, 22:40 UTC. The user asked: "Should we stop and assess?" Yes. All of this is practice (worlds 1 to 32). The fresh worlds 3001 to 3012 are untouched.
 
 ## What works
-- **People who know nothing live on together.** At the start of the evening 9 of 12 worlds died out within 300 years; in the best version 12 worlds grew from 720 to about 1,450 people in 200 years (9 still counted then, 2 died out, 1 not finished in time).
+- **People who know nothing live on together, in most worlds.** At the start of the evening 9 of 12 worlds died out within 300 years; in the best version 2 of 12 did within 200 years. Altogether they grew from 720 to about 1,450 people. But two worlds alone (406 and 607 people) make up most of that: only 5 of the 9 worlds counted at year 200 had more people than at the start, one world was not finished in time.
 - **What parents hand on matters.** Where children begin with an empty head there are fewer people in 8 of 8 worlds, 90 instead of 681 altogether after 100 years.
 - **It is fast:** about 5 minutes for a world of 500 years.
 
 ## What doesn't
 | Fixed mark | In practice |
 |---|---|
+| As many people at the end as at the start, in 9 of 12 | 5 of 11 after 200 years |
 | Gathering gets better from life to life | No: 1.4 times bare hands early, 1.3 later |
 | Things done together: 1 go in 5 | 0 to 5 in 100 |
 | It matters whom one looks at | No: with people picked by luck it goes as well in 4 of 8 worlds |
 | At least twice what bare hands bring | 1.3 |
 
-The large run would miss at least three of five marks. So it is not run: it would use up fresh worlds to learn what is known already.
+The large run would most likely miss all five marks, or nearly. So it is not run: it would use up fresh worlds to learn what is known already.
 
 ## The one finding that counts
 I gave people **perfect knowledge** of what one deed will do (test copy, the same 8 worlds, 100 years):

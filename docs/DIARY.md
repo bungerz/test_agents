@@ -278,7 +278,7 @@ The engine can be built for the browser (`view/`). `docs/public/world` is a page
 
 ## 27 December 2026, night: people live together, and don't get further
 
-- **New crate `society/`:** people who know nothing live on together, up to about 1,450 in 12 practice worlds. What parents hand on matters in 8 of 8 worlds.
+- **New crate `society/`:** people who know nothing live on together for 200 years in most practice worlds, but only 5 of 11 worlds had more people then than at the start. What parents hand on matters in 8 of 8 worlds.
 - **Not reached in practice:** tools stop at 1.3 times bare hands, hardly anything is done together, and it makes no difference whom one looks at. The large run on fresh worlds was not started.
 - **One law of time and strength** (`results/society/TIME.md`), its mark written down first: missed.
 - **The finding:** with perfect knowledge of every single deed people do no better. They lack judgement, not knowledge. All in `results/society/ASSESSMENT.md`.
