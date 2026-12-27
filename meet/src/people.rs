@@ -179,10 +179,10 @@ impl Society {
             let mut part = [0.0f32; DEEDS];
             let mut shown = 0.0;
             let mut met = [NOBODY; MET];
-            let m = MET.min(n - 1);
+            let m = (MET * MOMENTS).min(n - 1);
             for q in 0..m {
                 let y = around(&mut self.l, q, m, x, n);
-                met[q] = who[y];
+                if q < MET { met[q] = who[y]; }
                 part[deed[y] as usize] += 1.0 / m as f32;
                 shown += faces[y][k] / m as f32;
             }
