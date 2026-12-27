@@ -1,0 +1,35 @@
+# Test 1: is judgement the bottleneck?
+
+27 December 2026, written before any code. The user: "Yes run the first test, and think big scale".
+
+**Question:** if people know nature perfectly and only *judge* differently, by living their last year again with one change in it, do they get far beyond 1.3 times bare hands?
+
+## The two sides
+Same land, same first people, same bodies, same law of time and tiredness (`results/society/TIME.md`).
+
+| | Knows what a single deed brings | Judges by |
+|---|---|---|
+| **old** | perfectly | the learned feeling for how life goes on (`society/` as it is) |
+| **relive** | perfectly | reliving the coming year as the last one was, with and without the change |
+
+**What a person in *relive* does.** They have a usual year: what they fetch in each month, and how much. Once a month they imagine changes and take the best one, if it is better than going on as now:
+- 20 makings drawn by luck: use something on something, out of what they have and what grows here;
+- fetching something raw as it is, picking up something that lies here;
+- fetching something else, more, less, or nothing, in this month, this season or all year;
+- going to a neighbouring place; living the year of somebody who is here.
+
+Each is lived through in the head for two years with the true laws of nature and of the body, and felt with the same feelings as in *old*. The second year counts for as many years as one can expect to live and the new thing to last. No number for patience, none for curiosity.
+
+**Left out, and told:** in *relive* nobody gives, takes, strikes, works the ground or tells of a day. They think of nobody's help. Somebody can stop fetching when they have as much as they wanted (*old* always goes for a full go, but can rest).
+
+## Marks (from `DESIGN.md`, they don't move)
+Fresh worlds 4001 to 4020, 100 years, once, program frozen and committed. Counted over the last ten years: all food fetched, against what bare hands would have brought in the same time and place. A world without people counts as 0.
+- **Pass:** the median is at least **2.2**, and at least 15 of 20 worlds are above **1.8**.
+- **Dead:** the median is below **1.7**.
+- **Between:** one search for faults, one repeat on 4021 to 4040. Below 2.2 again is dead.
+
+Practice only on worlds 1 to 50. A check that must hold first: what one person foresaw for a year is what then comes, when nobody else is there.
+
+**What a pass would not show:** that people can do it when they have to learn nature themselves (test 2), nor anything about living together.
+
+**My guess:** 70% that it passes.
