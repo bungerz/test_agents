@@ -1,5 +1,6 @@
-"""The newborn, second design: it thinks in rounds. What surprised it is laid next to every pair of things it can see; from the best pairs it makes
-ideas, and an idea is something it can see from then on. How to judge a pair and what to make of it is learned before birth; nothing says which.
+"""The newborn, third design: it thinks in rounds, and it TRIES OUT what it thinks. It joins any two things it can see in many ways, holds each against what it
+remembers, and keeps what would have told it what surprised it. From then on that idea is something it can see, and can be joined again.
+In which ways two things can be joined, how far a lucky fit is to be trusted, and how much to lean on ideas is learned before birth; none of it is written here.
 What it sees is weighed up by least squares, so nothing has to be learned slowly while it lives."""
 import torch, torch.nn as nn, torch.nn.functional as F
 from worlds import COMES
@@ -12,28 +13,48 @@ def weigh(Z, Y, soft):
 
 
 class Thinker(nn.Module):
-    def __init__(m, d=32, wide=64, rounds=6, ideas=6, code=16):
-        super().__init__(); m.shape = (d, wide, rounds, ideas, code); m.rounds, m.k = rounds, ideas
-        m.u = nn.Sequential(nn.Linear(1, wide), nn.SiLU(), nn.Linear(wide, 2 * d)); m.mix = nn.Linear(d, wide, bias=False); m.flat = nn.Linear(d, wide, bias=False)
-        m.judge = nn.Sequential(nn.Linear(2 * wide + 3, 2 * wide), nn.SiLU(), nn.Linear(2 * wide, 2 * wide), nn.SiLU(), nn.Linear(2 * wide, 1 + code))
-        m.make = nn.Sequential(nn.Linear(2 + code, wide), nn.SiLU(), nn.Linear(wide, wide), nn.SiLU(), nn.Linear(wide, 1)); m.trust = nn.Parameter(torch.zeros(2))
+    def __init__(m, wide=32, ways=16, rounds=8, ideas=4, short=32):
+        super().__init__(); m.shape = (wide, ways, rounds, ideas, short); m.h, m.rounds, m.k, m.short = ways, rounds, ideas, short
+        m.join = nn.Sequential(nn.Linear(2, wide), nn.Tanh(), nn.Linear(wide, wide), nn.SiLU(), nn.Linear(wide, ways)); m.sharp = nn.Parameter(torch.zeros(ways) + .5)
+        with torch.no_grad(): m.join[0].weight.mul_(2.5); m.join[4].weight.mul_(3)
+        m.name = nn.Parameter(torch.randn(ways, 6)); m.judge = nn.Sequential(nn.Linear(6 + 6, wide), nn.SiLU(), nn.Linear(wide, wide), nn.SiLU(), nn.Linear(wide, 1))
+        with torch.no_grad(): m.judge[4].weight.mul_(.1)
+        m.doubt = nn.Parameter(torch.tensor([-1., 0., 1., 2., 3., 4.])); m.trust = nn.Parameter(torch.zeros(1)); m.gate = nn.Parameter(torch.tensor([1., 2.]))
+        m.settle = nn.Sequential(nn.Linear(5, wide), nn.SiLU(), nn.Linear(wide, 1)); m.sure = nn.Parameter(torch.tensor(2.))
 
-    def forward(m, X, Y, Q, rounds=None):
-        """X, Y: moments held; Q: new ones. Gives what it foretells after every round of thinking, and how unsure it is at the end."""
-        b, n, s = X.shape; q = Q.shape[1]; S = torch.cat([X, Q], 1); out = []; one = torch.ones_like(S[..., :1]); size = torch.full((b, 1, 1), n / 100., dtype=X.dtype, device=X.device); mark = torch.zeros(s, device=X.device)
-        for r in range((rounds or m.rounds) + 1):
-            c = S.shape[-1]; soft = torch.cat([F.softplus(m.trust[0]) * 1.5 * (1 - mark) + F.softplus(m.trust[1]) * 1.5 * mark, torch.full((1,), .1, device=X.device)]).expand(b, -1)
-            Z = torch.cat([S, one], -1); W, R, L = weigh(Z[:, :n], Y, soft); out.append(Z[:, n:] @ W)
-            if r == (rounds or m.rounds): break
-            R = R - R.mean(1, keepdim=True); R = R / (R.square().mean((1, 2), keepdim=True).sqrt() + 1e-3)
-            u, v = m.u(S[:, :n, :, None]).chunk(2, -1); u, v = u.permute(0, 3, 2, 1), v.permute(0, 3, 2, 1)         # world, d, seen, moment
-            g = torch.stack([(u * R[:, None, None, :, o]) @ v.mT for o in range(COMES)], -1) / n ** .5                 # surprise, laid next to every pair
-            p = m.mix(g.permute(0, 2, 3, 4, 1)).square().sum(3); e = m.flat((u @ v.mT / n).permute(0, 2, 3, 1))
-            t = torch.cat([torch.log1p(p), e, size[:, None].expand(b, c, c, 1), mark.view(1, c, 1, 1).expand(b, c, c, 1), mark.view(1, 1, c, 1).expand(b, c, c, 1)], -1)
-            j = m.judge(t).flatten(1, 2); best = j[..., 0].detach().topk(min(m.k, c * c), 1).indices; J = j.gather(1, best[..., None].expand(-1, -1, j.shape[-1]))
-            xa = S.gather(2, (best // c)[:, None].expand(-1, n + q, -1)); xb = S.gather(2, (best % c)[:, None].expand(-1, n + q, -1))
-            z = m.make(torch.cat([xa[..., None], xb[..., None], J[:, None, :, 1:].expand(-1, n + q, -1, -1)], -1))[..., 0]
-            mu, sd = z[:, :n].mean(1, keepdim=True), z[:, :n].std(1, keepdim=True); z = ((z - mu) / (sd + .05)).clamp(-6, 6) * torch.sigmoid(J[:, None, :, 0])
-            S = torch.cat([S, z], -1); mark = torch.cat([mark, torch.ones(z.shape[-1], device=X.device)])
-        with torch.no_grad(): h = torch.linalg.solve_triangular(L, Z[:, n:].mT, upper=False).square().sum(1); unsure = torch.log(R.square().mean(1, keepdim=True) * (1 + h[..., None]) + 1e-6)
-        return out, unsure
+    def ways(m, a, b): return torch.tanh(m.join(torch.stack([a, b], -1)) * F.softplus(m.sharp) * 2)     # one more axis: every way of joining the two
+
+    def forward(m, X, Y, Q, rounds=None, came=None):
+        """X, Y: moments held; Q: new ones. Gives what it foretells after every round of thinking, and how unsure it is at the end.
+        came: what then came of the new ones, only while it is raised: every idea it took up or toyed with is judged by whether it would have told that."""
+        b, n, s = X.shape; q = Q.shape[1]; dev = X.device; S = torch.cat([X, Q], 1); out, lesson = [], []; one = torch.ones_like(S[..., :1]); mark = torch.zeros(s, device=dev); all_ = torch.arange(b, device=dev)[:, None]
+        rounds = rounds or m.rounds; A = torch.arange(s, device=dev); I, J = (z.flatten() for z in torch.meshgrid(A, A, indexing='ij')); new = (I, J); full = (s + (rounds - 1) * m.k) ** 2 if rounds else 0; bank, P, have = X.new_empty(b, full * m.h, n), torch.zeros(2, full, dtype=torch.long, device=dev), 0
+        D = len(m.doubt); logit, says = [], []; flat = (Y - Y.mean(1, keepdim=True)).square().mean((1, 2)) + 1e-6
+        for r in range(rounds + 1):
+            # weigh up with little and with much doubt; which of all these to believe, and whether further thinking still helped, is told by what they would have said about each moment held
+            c = S.shape[-1]; soft = torch.exp(m.doubt)[:, None] * torch.exp(m.trust * mark); soft = torch.cat([soft, torch.full((D, 1), .1, device=dev)], 1).repeat(b, 1)
+            Z = torch.cat([S, one], -1); go = lambda z: z.repeat_interleave(D, 0); W, R, L = weigh(go(Z[:, :n]), go(Y), soft); R = R.unflatten(0, (b, D)); P_ = Z[:, None, n:] @ W.unflatten(0, (b, D)); miss = (R.square().mean((2, 3)) / flat[:, None]).clamp(1e-4, 9).log()
+            logit.append(m.settle(torch.stack([miss, m.doubt.expand(b, D), torch.full_like(miss, (c - s) / n), torch.full_like(miss, s / n), torch.full_like(miss, n / 100.)], -1))[..., 0] - F.softplus(m.sure) * 5 * miss); says.append(P_)
+            out.append((torch.softmax(torch.cat(logit, 1), 1)[..., None, None] * torch.cat(says, 1)).sum(1)); R = (torch.softmax(logit[-1], 1)[..., None, None] * R).sum(1)
+            if r == rounds: break
+            with torch.no_grad():       # try out: every pair, every way of joining, against what surprised it
+                H = S[:, :n].mT; z = m.ways(H[:, new[0]], H[:, new[1]]).transpose(2, 3).flatten(1, 2); z -= z.mean(-1, keepdim=True); z /= (z.square().sum(-1, keepdim=True) + .05 * n).sqrt(); to = have + len(new[0]); bank[:, have * m.h:to * m.h] = z; P[:, have:to] = torch.stack(new); have = to
+                B = bank[:, :have * m.h]; E = (R - R.mean(1, keepdim=True)).clone(); whole = E.square().sum((1, 2))[:, None] + 1e-6; took = []; toyed = []; told = []
+                for _ in range(m.k):
+                    fit = B @ E; fit = fit.square().sum(-1) / whole; f, w = fit.topk(m.short, 1); pi, pj, way = P[0][w // m.h], P[1][w // m.h], w % m.h
+                    said = torch.stack([torch.log(f * n + 1e-3), f * 10, torch.full_like(f, n / 100.), mark[pi], mark[pj], torch.full_like(f, c / 30.)], -1); score = m.judge(torch.cat([said, m.name[way]], -1))[..., 0]
+                    best = score.argmax(1, keepdim=True); took.append(w.gather(1, best)[:, 0]); told.append((said, way, best)); toyed.append(w.gather(1, torch.randint(m.short, (b, 1), device=dev))[:, 0])
+                    e = B[all_[:, 0], took[-1]][..., None]; E = E - e @ (e.mT @ E)
+            def live(w):                # the chosen ones once more, now so that raising can shape them
+                x = S.gather(2, P[0][w // m.h][:, None].expand(-1, n + q, -1)); y = S.gather(2, P[1][w // m.h][:, None].expand(-1, n + q, -1)); z = m.ways(x, y).gather(-1, (w % m.h)[:, None, :, None].expand(-1, n + q, -1, 1))[..., 0]
+                return ((z - z[:, :n].mean(1, keepdim=True)) / (z[:, :n].var(1, keepdim=True) + .05).sqrt()).clamp(-6, 6)
+            took = torch.stack(took, 1); z = live(took); score = torch.cat([m.judge(torch.cat([a, m.name[y]], -1))[..., 0].gather(1, x) for a, y, x in told], 1)
+            if came is not None:
+                left = came - out[-1].detach(); base = left.square().sum((1, 2))[:, None] + 1e-3; H = R.detach()
+                good = lambda z: (2 * ((z[:, n:].mT @ left) * (z[:, :n].mT @ H / n)).sum(-1) - (z[:, n:].square().sum(1) * (z[:, :n].mT @ H / n).square().sum(-1))) / base     # how much less wrong it alone would have made it
+                g = good(z); t = good(live(torch.stack(toyed, 1))); lesson.append(100 * (score - g.detach().clamp(-.5, .5)).square().mean() - g.mean() - t.mean())
+            S = torch.cat([S, z * torch.sigmoid(m.gate[0] * 10 * score[:, None] + m.gate[1])], -1); mark = torch.cat([mark, torch.ones(m.k, device=dev)])
+            N = torch.arange(c, c + m.k, device=dev); O = torch.arange(c + m.k, device=dev); i, j = (z.flatten() for z in torch.meshgrid(N, O, indexing='ij')); old = j < c; new = (torch.cat([i, j[old]]), torch.cat([j, i[old]]))
+        with torch.no_grad():           # unsure: how wrong it would have been so far, and how much the many ways of weighing it up disagree here
+            p = torch.softmax(torch.cat(logit, 1), 1)[..., None, None]; h = (p * (torch.cat(says, 1) - out[-1][:, None]).square()).sum(1); unsure = torch.log(R.square().mean(1, keepdim=True) + h + 1e-6)
+        return (out, unsure) if came is None else (out, sum(lesson) / len(lesson))

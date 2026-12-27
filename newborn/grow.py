@@ -1,5 +1,5 @@
 """Raise a newborn: python grow.py <name> <hours> <luck>. Its only lesson: foretell what comes, in ever new worlds drawn by luck.
-Outside: THREADS, LR, SAY (seconds between exams), SHAPE (d,wide,rounds,ideas,code)."""
+Outside: THREADS, LR, SAY (seconds between exams), SHAPE (wide,ways,rounds,ideas,short)."""
 import sys, time, os, numpy as np, torch, torch.multiprocessing as mp
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'results', 'ideas'))
 from worlds import many
@@ -12,8 +12,12 @@ E_ = os.environ.get
 def worker(q, luck, budget):
     torch.set_num_threads(1); r = np.random.default_rng(luck)
     while True:  # small worlds are cheap, large ones dear: each lesson has about the same amount to look at
-        s = int(r.choice([3, 4, 6, 8, 12, 16, 24], p=[.04, .06, .1, .15, .2, .2, .25])); n = int(r.integers(24, HELD + 1)); new = 64; b = min(64, max(2, int(budget / (n * (s + 18) ** 2))))
-        X, Y = many(r, b, n + new, s); X, Y = torch.from_numpy(X), torch.from_numpy(Y); q.put((X[:, :n], Y[:, :n], X[:, n:], Y[:, n:]))
+        s = int(r.choice([3, 4, 6, 8, 12, 16, 24], p=[.04, .06, .1, .15, .2, .2, .25])); n = int(r.integers(24, HELD + 1)); new = 128; b = min(64, max(2, int(budget / (n * (s + 20) ** 2))))
+        if E_('ONLY_TO_FIND_FAULTS'):
+            from ideas import World
+            s, n, b = 24, 150, 16; W = [World(int(r.integers(10**6, 10**9)), int(r.integers(1, 3))) for _ in range(b)]; X = np.stack([w.see(n + new) for w in W]).astype(np.float32); Y = np.stack([w.comes(x) / 1.5 for w, x in zip(W, X)]).astype(np.float32)
+        else: X, Y = many(r, b, n + new, s)
+        X, Y = torch.from_numpy(X), torch.from_numpy(Y); q.put((X[:, :n], Y[:, :n], X[:, n:], Y[:, n:]))
 
 
 def exam(m, depths=(1, 2, 3), seeds=range(4001, 4013), tries=150):
@@ -43,7 +47,7 @@ def right(m, X, Y, T, U): return 1 - ((U - foretell(m, X, Y, T)) ** 2).sum() / (
 if __name__ == '__main__':
     name, hours, luck = sys.argv[1], float(sys.argv[2]), int(sys.argv[3]); torch.manual_seed(luck); torch.set_num_threads(int(E_('THREADS', 4)))
     LR, BUDGET, PATH = float(E_('LR', 2e-3)), int(E_('BUDGET', 600000)), name + '.pt'
-    m = Thinker(*(int(x) for x in E_('SHAPE', '32,64,6,6,16').split(','))); o = torch.optim.AdamW(m.parameters(), lr=LR, weight_decay=1e-4)
+    m = Thinker(*(int(x) for x in E_('SHAPE', '32,16,8,4,32').split(','))); o = torch.optim.AdamW(m.parameters(), lr=LR, weight_decay=1e-4)
     slow = {k: v.clone() for k, v in m.state_dict().items()}; at, spent, seen = 0, 0., 0
     if os.path.exists(PATH): s = torch.load(PATH); m.load_state_dict(s['m']); o.load_state_dict(s['o']); slow, at, spent, seen = s['slow'], s['at'], s['spent'], s['seen']
     q = mp.Queue(12); p = mp.Process(target=worker, args=(q, luck * 1000003 + at, BUDGET), daemon=True); p.start()
@@ -52,8 +56,8 @@ if __name__ == '__main__':
     while (now := time.time()) - t0 < T:
         lr = float(LR * min(1, (at + 1) / 200) * (.02 + .98 * .5 * (1 + np.cos(np.pi * (now - t0) / T))))
         for g in o.param_groups: g['lr'] = lr
-        X, Y, Q, A = q.get(); f, _ = m(X, Y, Q); var = A.var((1, 2)) + .05; e = torch.stack([((x - A) ** 2).mean((1, 2)) / var for x in f])   # wrong after each round, for each world
-        w = torch.arange(1., len(f)); loss = (e[1:].clamp(max=3).mean(1) * w).sum() / w.sum(); loss.backward()
+        X, Y, Q, A = q.get(); f, lesson = m(X, Y, Q, came=A); var = A.var((1, 2)) + .05; e = torch.stack([((x - A) ** 2).mean((1, 2)) / var for x in f])   # wrong after each round, for each world
+        w = torch.arange(1., len(f)); loss = (e[1:].clamp(max=3).mean(1) * w).sum() / w.sum() + float(E_('LESSON', 1)) * lesson; loss.backward()
         big = torch.nn.utils.clip_grad_norm_(m.parameters(), 1.)
         if torch.isfinite(big): o.step()
         o.zero_grad(set_to_none=True); at += 1; seen += len(X); E.append([float(e[0].detach().mean()), float(e[-1].detach().mean())])
