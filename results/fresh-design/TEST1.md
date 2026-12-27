@@ -43,3 +43,16 @@ Practice only on worlds 1 to 50. A check that must hold first: what one person f
 
 ## The run, 4001 to 4020 (once, `test1.txt`)
 **In between.** *relive*: median **2.05**, above 1.8 in 11 of 20. *old*: median 1.27, above 1.8 in 3 of 20. The pass needed 2.2 and 15 of 20. So, as written before: one search for faults, one repeat on 4021 to 4040; below 2.2 again is dead.
+
+## The one search for faults
+A code review and my own reading. Only what differs from the description above was repaired; nothing new was given to people.
+1. The head took today's amount of wild things for the whole coming year. Now each month is as it was a year ago ("as the last one was").
+2. Somebody still busy with a plan judged a change of their usual year only for as long as the thing they were busy with lasts.
+3. Full hands: what to drop was judged with the second year counting five times, a number for patience that this page rules out. Now it counts for the years one can expect to live.
+4. Whoever moved away went on feeling with those they had left.
+5. *old* didn't know what working the ground brings, though it should know every single deed.
+
+The check now also holds with nothing held still: somebody alone, two years in, foresees the third year to within 0.01 in 24 worlds. (The first version of this check put the wild things back each month, which I had not written down.)
+
+**The repairs did not lift the practice worlds** (1 to 20, 60 years: 1.72, before 1.84; that is before repair 3). They stay, because they are faults, not because of the result.
+One proposal of the review was left out: that people can give up a plan. It is not in the list above, so it would be something new.

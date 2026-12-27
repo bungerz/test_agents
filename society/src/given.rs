@@ -54,7 +54,7 @@ pub const GROWN: f32 = 14.0;
 mod tests {
     #[test]
     fn no_names_for_what_people_make() {
-        for s in [include_str!("head.rs"), include_str!("world.rs"), include_str!("nature.rs"), include_str!("given.rs").split("#[cfg(test)]").next().unwrap()] {
+        for s in [include_str!("head.rs"), include_str!("world.rs"), include_str!("days.rs"), include_str!("nature.rs"), include_str!("given.rs").split("#[cfg(test)]").next().unwrap()] {
             for w in s.to_lowercase().split(|c: char| !c.is_alphabetic()) { assert!(!["vote", "chief", "leader", "price", "trust", "council", "tax", "trade", "king", "owner", "rank", "tribe"].contains(&w), "{w}"); }
         }
     }

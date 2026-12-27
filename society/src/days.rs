@@ -4,7 +4,7 @@
 //! In this first test the head knows nature's true laws (results/fresh-design/TEST1.md).
 use super::*;
 
-const MONTHS: usize = SEASONS as usize * TURNS;
+pub(super) const MONTHS: usize = SEASONS as usize * TURNS;
 /// so many different things one usually fetches in a month; so many things to do before a change is made
 const FETCH: usize = 4;
 const FIRSTS: usize = 3;
@@ -34,7 +34,8 @@ impl Default for Days { fn default() -> Self { Days { year: [[Fetch::default(); 
 struct Item { v: V, d: [f32; DOES], much: f32 }
 /// Somebody in somebody's head, mostly oneself.
 #[derive(Clone)]
-struct Life { hold: [Item; HOLD + 1], n: usize, b: Body, weary: [f32; 2], free: f32, kids: f32, grief: f32, place: usize, first: [First; FIRSTS], todo: Month, /// what came of the change: the thing made or picked up, else the raw thing fetched for it
+struct Life { /// which month of the year it is; none: the one that is now
+    month: Option<usize>, hold: [Item; HOLD + 1], n: usize, b: Body, weary: [f32; 2], free: f32, kids: f32, grief: f32, place: usize, first: [First; FIRSTS], todo: Month, /// what came of the change: the thing made or picked up, else the raw thing fetched for it
     made: Option<V>, sure: bool }
 
 /// the wild thing here that is most like this kind
@@ -64,7 +65,7 @@ impl World {
     }
     fn as_i_am(&self, i: u32) -> Life {
         let p = &self.p[i as usize]; let mut hold = [Item { v: [0.0; K], d: [0.0; DOES], much: 0.0 }; HOLD + 1]; for (k, h) in p.hold.iter().enumerate() { hold[k] = Item { v: h.t.v, d: h.d, much: h.t.much }; }
-        Life { hold, n: p.hold.len(), b: p.body(0.0), weary: p.weary, free: p.free, kids: p.kids.len() as f32, grief: p.grief, place: p.place, first: [First::None; FIRSTS], todo: Default::default(), made: None, sure: false }
+        Life { month: None, hold, n: p.hold.len(), b: p.body(0.0), weary: p.weary, free: p.free, kids: p.kids.len() as f32, grief: p.grief, place: p.place, first: [First::None; FIRSTS], todo: Default::default(), made: None, sure: false }
     }
     /// The next two years in the head, from now on: what I would feel in each. And what I would have at the start and the end of the second.
     fn relive(&self, me: &Life, c: &Change, least: &V) -> ([f32; 2], Life, Life) {
@@ -74,7 +75,7 @@ impl World {
             let at = self.month + m; let season = self.now + (at / TURNS) as u32; let month = (season % SEASONS) as usize * TURNS + at % TURNS;
             // (the first month has already begun)
             let light = self.n.light(season); if m > 0 { l.free = (l.free + light).min(light); }
-            l.todo = c.year[month];
+            l.todo = c.year[month]; l.month = (m > 0).then_some(month);
             for go in 0..BEGIN { if l.free <= 0.0 { break; } l.b.cold = self.chill(l.place, season, best_of(l.have(), WARMS)); if go == BEGIN - 1 || !self.do_next(&mut l, season, least) { let t = l.free; l.free = 0.0; l.tires(t, false); break; } }
             if at % TURNS != TURNS - 1 { continue; }
             // the season ends: eat, freeze, feel, just as the body really does
@@ -108,8 +109,8 @@ impl World {
         false
     }
     fn fetch_in_head(&self, l: &mut Life, a: &mut Fetch, season: u32, least: &V) -> bool {
-        let p = &self.places[l.place]; let w = &p.wild[most_like(&self.n, p, a.kind as usize)]; let s = l.b.strength(); let (k, rate) = self.best_tool(l.have(), w, season, s); if rate < 1e-3 { return true; }
-        let part = (a.want / rate).min(1.0); l.free -= part / s; l.tires(part / s, true); let y = part * rate; a.want -= y; if let Some(k) = k { l.wear(k, part); } if y > 0.01 { l.get(&self.n, &self.n.raw[w.kind], y, least); } a.want < 1e-3
+        let p = &self.places[l.place]; let b = most_like(&self.n, p, a.kind as usize); let mut w = p.wild[b]; if let Some(m) = l.month { w.stock = self.was[l.place][m][b]; } let w = &w; let s = l.b.strength(); let (k, rate) = self.best_tool(l.have(), w, season, s); if rate < 1e-3 { return true; }
+        let part = (a.want / rate).min(1.0); l.free -= part / s; l.tires(part / s, true); let y = (part * rate).min(w.stock * 0.2); a.want -= part * rate; if let Some(k) = k { l.wear(k, part); } if y > 0.01 { l.get(&self.n, &self.n.raw[w.kind], y, least); } a.want < 1e-3
     }
 
     // ---- once a month ----
@@ -123,32 +124,34 @@ impl World {
         let mut l = self.l.clone(); let me = &self.p[i as usize]; let life = self.as_i_am(i); let mine = &me.days; let place = &self.places[me.place]; let month = (self.now % SEASONS) as usize * TURNS + self.month;
         let as_now = Change { first: mine.first, year: mine.year }; let mut least = mine.least;
         // hands full: what would I miss least?
-        if me.hold.len() >= HOLD { let mut m = f32::MIN; for k in 0..me.hold.len() { let mut x = life.clone(); let v = x.hold[k].v; x.drop(k); let (f, _, _) = self.relive(&x, &as_now, &v); let f = f[0] + 5.0 * f[1]; if f > m { m = f; least = v; } } }
+        if me.hold.len() >= HOLD { let mut m = f32::MIN; for k in 0..me.hold.len() { let mut x = life.clone(); let v = x.hold[k].v; x.drop(k); let (f, mut h, e) = self.relive(&x, &as_now, &v); h.made = None; let f = f[0] + self.years(i, &h, &e) * f[1]; if f > m { m = f; least = v; } } }
         let (now, _, _) = self.relive(&life, &as_now, &least); let mut best = (1e-3, as_now, now);
-        let mut hear = |c: Change| { let (f, h, e) = self.relive(&life, &c, &least); let g = f[0] - now[0] + if f[1] == now[1] { 0.0 } else { self.years(i, &h, &e) * (f[1] - now[1]) }; if g > best.0 { best = (g, c, f); } };
+        // (another usual year stays, however long the thing lasts that I am still busy with)
+        let mut hear = |c: Change, only_year: bool| { let (f, mut h, e) = self.relive(&life, &c, &least); if only_year { h.made = None; } let g = f[0] - now[0] + if f[1] == now[1] { 0.0 } else { self.years(i, &h, &e) * (f[1] - now[1]) }; if g > best.0 { best = (g, c, f); } };
         let nothing = [First::None; FIRSTS]; let busy = !matches!(mine.first, [First::None, First::None, First::None]);
         if !busy {
             // make something
             for _ in 0..MAKE {
                 let mut first = nothing; let mut n = 0; let mut some = |l: &mut Luck, bare: bool| -> Option<V> { let h = life.n; let k = l.below(h + GROWS + bare as usize); if k < h { Some(life.hold[k].v) } else if k < h + GROWS { let w = place.wild[k - h].kind; let v = self.n.raw[w]; if life.find(&v).is_none() { first[n] = First::Fetch(Fetch { kind: w as u8, want: 1.0 }); n += 1; } Some(v) } else { None } };
                 let b = some(&mut l, false).unwrap(); let a = some(&mut l, true); if a.map_or(false, |a| far(&a, &b) < SAME_THING) || self.n.use_on(&a.unwrap_or([0.0; K]), &b, 1.0).is_none() { continue; }
-                first[n] = First::Work(a, b); hear(Change { first, year: mine.year });
+                first[n] = First::Work(a, b); hear(Change { first, year: mine.year }, false);
             }
-            for w in &place.wild { hear(Change { first: [First::Fetch(Fetch { kind: w.kind as u8, want: 1.0 }), First::None, First::None], year: mine.year }); }
-            for _ in 0..place.lying.len().min(3) { hear(Change { first: [First::Pick(place.lying[l.below(place.lying.len())].v), First::None, First::None], year: mine.year }); }
-            for _ in 0..2 { let c = place.near[l.below(place.near.len())]; let mut year = mine.year; if l.chance(0.5) { let k = self.places[c].wild[l.below(GROWS)].kind as u8; let from = l.below(FETCH); for m in &mut year { m[from].kind = k; } } hear(Change { first: [First::Go(c), First::None, First::None], year }); }
+            for w in &place.wild { hear(Change { first: [First::Fetch(Fetch { kind: w.kind as u8, want: 1.0 }), First::None, First::None], year: mine.year }, false); }
+            for _ in 0..place.lying.len().min(3) { hear(Change { first: [First::Pick(place.lying[l.below(place.lying.len())].v), First::None, First::None], year: mine.year }, false); }
+            for _ in 0..2 { let c = place.near[l.below(place.near.len())]; let mut year = mine.year; if l.chance(0.5) { let k = self.places[c].wild[l.below(GROWS)].kind as u8; let from = l.below(FETCH); for m in &mut year { m[from].kind = k; } } hear(Change { first: [First::Go(c), First::None, First::None], year }, false); }
         }
         // fetch something else, more, less
         for _ in 0..OTHERWISE {
             let mut year = mine.year; let (from, to) = match l.below(3) { 0 => (month, month + 1), 1 => (month / TURNS * TURNS, month / TURNS * TURNS + TURNS), _ => (0, MONTHS) }; let e = l.below(FETCH);
             match l.below(4) { 0 => { let f = Fetch { kind: place.wild[l.below(GROWS)].kind as u8, want: 0.3 * 40f32.powf(l.unit()) }; for m in &mut year[from..to] { m[e] = f; } } 1 => for m in &mut year[from..to] { m[e].want = 0.0; }, _ => { let by = 4f32.powf(2.0 * l.unit() - 1.0); for m in &mut year[from..to] { m[e].want *= by; } } }
-            hear(Change { first: mine.first, year });
+            hear(Change { first: mine.first, year }, true);
         }
-        if place.who.len() > 1 { let o = place.who[l.below(place.who.len())]; if o != i { hear(Change { first: mine.first, year: self.p[o as usize].days.year }); } }
+        if place.who.len() > 1 { let o = place.who[l.below(place.who.len())]; if o != i { hear(Change { first: mine.first, year: self.p[o as usize].days.year }, true); } }
         let (_, c, hoped) = best; self.l = l; let d = &mut self.p[i as usize].days; *d = Days { year: c.year, first: c.first, todo: c.year[month], least, hoped };
     }
     /// A month of everybody: change what is worth changing, then live it.
     pub(super) fn a_month(&mut self) {
+        let month = (self.now % SEASONS) as usize * TURNS + self.month; for c in 0..PLACES { self.was[c][month] = self.places[c].wild.map(|w| w.stock); }
         for c in 0..PLACES { for i in self.places[c].who.clone() { self.imagine(i); } }
         self.live_month();
     }
@@ -169,7 +172,7 @@ impl World {
             First::Work(a, b) => { self.p[i as usize].days.first[f] = First::None; let me = &self.p[i as usize]; let at = |v: &V| me.hold.iter().position(|h| far(&h.t.v, v) < SAME_THING); let Some(kb) = at(&b) else { continue }; let ka = match &a { None => HAND, Some(a) => match at(a) { Some(k) if k != kb => k, _ => continue } };
                 let t = me.hold[kb].t.clone(); let steps = if ka == HAND { 0 } else { me.hold[ka].t.steps }; let new = self.n.use_on(&a.unwrap_or([0.0; K]), &t.v, (t.much / 4.0).max(1.0)); self.spend(i, WORK, work_on(t.much));
                 if new.is_some() { self.p[i as usize].hold[kb].t.much = 0.0; } self.wear(i, ka); self.p[i as usize].hold.retain(|h| h.t.much > 0.0); if let Some(v) = new { self.receive(i, Thing { v, much: t.much, drawn: None, steps: t.steps.max(steps).saturating_add(1) }); } return true; }
-            First::Go(to) => { self.p[i as usize].days.first[f] = First::None; let load = self.p[i as usize].hold.iter().map(|h| h.t.much).sum(); self.spend(i, GO, way(load)); self.places[c].who.retain(|&x| x != i); self.places[to].who.push(i); self.p[i as usize].place = to; return true; }
+            First::Go(to) => { self.p[i as usize].days.first[f] = First::None; let load = self.p[i as usize].hold.iter().map(|h| h.t.much).sum(); self.spend(i, GO, way(load)); self.places[c].who.retain(|&x| x != i); self.places[to].who.push(i); self.p[i as usize].place = to; self.out_of_sight(i, c); return true; }
         } }
         for f in 0..FETCH { let mut a = self.p[i as usize].days.todo[f]; if a.want > 1e-3 { if self.fetch(i, &mut a) { a.want = 0.0; } self.p[i as usize].days.todo[f] = a; return true; } }
         false
@@ -201,7 +204,7 @@ mod tests {
             let i = (0..w.p.len() as u32).find(|&i| w.p[i as usize].alive && w.p[i as usize].kids.is_empty()).unwrap(); let c = w.p[i as usize].place;
             for q in &mut w.places { q.who.clear(); } w.places[c].who.push(i);
             let stock = w.places[c].wild; let me = &mut w.p[i as usize]; me.days.first = [First::None; FIRSTS]; me.faces = 0.0; for e in &mut me.eyes { e.on = NOBODY; }
-            // four seasons, a month at a time, without changing one's mind
+            w.was[c] = [stock.map(|w| w.stock); MONTHS]; // four seasons, a month at a time, without changing one's mind
             let light = w.n.light(w.now); w.month = 0; w.p[i as usize].free = (w.p[i as usize].free + light).min(light);
             let year = w.p[i as usize].days.year; let least = w.p[i as usize].days.least; let (f, _, _) = w.relive(&w.as_i_am(i), &Change { first: [First::None; FIRSTS], year }, &least);
             let mut really = 0.0;
@@ -210,6 +213,30 @@ mod tests {
                 if at == TURNS - 1 { w.body(i, c); really += w.p[i as usize].feels; w.now += 1; } }
             println!("{seed}: foreseen {:.3}, came {really:.3}", f[0]); assert!((f[0] - really).abs() < 0.02 * really.abs().max(1.0), "{seed}: foreseen {} came {really}", f[0]);
         }
+    }
+    /// The same with nothing held still: wild things get fewer and more, no year is like the last one. How far off is one, by last year's land and by today's?
+    #[test]
+    fn how_well_a_real_year_is_foreseen() {
+        let mut off = [vec![], vec![]];
+        for seed in 1..=24 {
+            let mut w = World::new(seed, 1, Way { relive: true, ..Default::default() }); for _ in 0..FIRST { w.season(); }
+            let Some(i) = (0..w.p.len() as u32).find(|&i| w.p[i as usize].alive && w.p[i as usize].kids.is_empty()) else { continue }; let c = w.p[i as usize].place;
+            for q in &mut w.places { q.who.clear(); } w.places[c].who.push(i); for e in &mut w.p[i as usize].eyes { e.on = NOBODY; }
+            let mut said = [0.0; 2]; let mut came = 0.0; let mut year = Year::default(); let mut least = [0.0; K];
+            for m in 0..3 * MONTHS {
+                let at = m % TURNS; w.month = at; let month = m % MONTHS; let light = w.n.light(w.now); { let p = &mut w.p[i as usize]; p.free = (p.free + light).min(light); p.kids.clear(); }
+                if m < 2 * MONTHS { w.a_month(); } else {
+                    w.was[c][month] = w.places[c].wild.map(|w| w.stock);
+                    if m == 2 * MONTHS { let me = &mut w.p[i as usize]; me.days.first = [First::None; FIRSTS]; me.faces = 0.0; year = me.days.year; least = me.days.least; let ch = Change { first: [First::None; FIRSTS], year };
+                        said[0] = w.relive(&w.as_i_am(i), &ch, &least).0[0]; let keep = w.was[c]; w.was[c] = [w.places[c].wild.map(|w| w.stock); MONTHS]; said[1] = w.relive(&w.as_i_am(i), &ch, &least).0[0]; w.was[c] = keep; }
+                    w.p[i as usize].days.todo = year[month]; w.live_month();
+                }
+                if at == TURNS - 1 { w.body(i, c); if m >= 2 * MONTHS { came += w.p[i as usize].feels; } let now = w.now; for p in &mut w.places { w.n.season(p, now); } w.now += 1; }
+            }
+            println!("{seed}: by last year's land {:.2}, by today's {:.2}, came {came:.2}", said[0], said[1]); for k in 0..2 { off[k].push((said[k] - came).abs()); }
+        }
+        let m = |v: &mut Vec<f32>| { v.sort_by(f32::total_cmp); (v[v.len() / 2], v.iter().sum::<f32>() / v.len() as f32) };
+        println!("off by (median, mean): last year's land {:?}, today's {:?}", m(&mut off[0]), m(&mut off[1]));
     }
 }
 impl World {
