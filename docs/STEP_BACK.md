@@ -275,3 +275,5 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 - **Guess 3, joining two things at a time is too little:** wrong. A search by hand that joins only two at a time but **tries each idea out on what it remembers** gets 0.85 and 0.55.
 
 **So a general ability was missing: trying an idea out against what one remembers before believing it.** Built in without saying which ideas or how to judge them, the newborn got to 0.90, 0.52 and 0.27 after three minutes in random worlds. The third design has 3,500 weights, the first had 560,000.
+
+**Afterwards, 15:40 UTC:** raised longer, that design sank back from 0.52 to 0.45. The cause was a fault: an idea could turn into "this is always so", which tells nobody anything, and was even rewarded for it. Now an idea always says something about some moments and not about others, the best ideas are varied a little and tried again, and one odd moment no longer counts as proof. Found on the way: several trains of thought together foretell better (0.49) than a single one (0.43). That matters for the society later: other heads are worth something, without anybody having said so.

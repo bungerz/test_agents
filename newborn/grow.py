@@ -60,10 +60,10 @@ if __name__ == '__main__':
         w = torch.arange(1., len(f)); loss = (e[1:].clamp(max=3).mean(1) * w).sum() / w.sum() + float(E_('LESSON', 1)) * lesson; loss.backward()
         big = torch.nn.utils.clip_grad_norm_(m.parameters(), 1.)
         if torch.isfinite(big): o.step()
-        o.zero_grad(set_to_none=True); at += 1; seen += len(X); E.append([float(e[0].detach().mean()), float(e[-1].detach().mean())])
+        o.zero_grad(set_to_none=True); at += 1; seen += len(X); E.append([float(e[0].detach().mean()), float(e[-1].detach().mean()), float(lesson.detach()), float(big)])
         with torch.no_grad(): k = min(.999, at / (at + 50)); [slow[z].lerp_(v, 1 - k) for z, v in m.state_dict().items()]
         if time.time() - said > float(E_('SAY', 120)):
             now_ = {z: v.clone() for z, v in m.state_dict().items()}; m.load_state_dict(slow); x = exam(m); m.load_state_dict(now_); said = time.time()
-            print(f'{(said - t0) / 60:6.1f} min, {at} lessons, {seen} worlds: wrong without thinking {np.mean(E, 0)[0]:.3f}, after {np.mean(E, 0)[1]:.3f}; practice, one two three at once', *(f'{v:.2f}' for v in x), flush=True); E = []
-        if time.time() - last > 600: last = time.time(); keep()
+            print(f'{(said - t0) / 60:6.1f} min, {at} lessons, {seen} worlds: wrong without thinking {np.mean(E, 0)[0]:.3f}, after {np.mean(E, 0)[1]:.3f}, lesson {np.mean(E, 0)[2]:.2f}, push {np.median(E, 0)[3]:.1f} to {np.max(E, 0)[3]:.0f}; practice, one two three at once', *(f'{v:.2f}' for v in x), flush=True); E = []
+        if time.time() - last > float(E_('KEEP', 600)): last = time.time(); keep()
     keep(); m.load_state_dict(slow); print('raised:', at, seen, *(f'{v:.2f}' for v in exam(m)), flush=True); p.terminate()
