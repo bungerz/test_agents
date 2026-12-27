@@ -1,21 +1,21 @@
 """Checks with a known answer: python check.py <raised.pt>"""
 import sys, numpy as np, torch
-from mind import Newborn, quick
+from think import weigh
 from grow import foretell, load
 from worlds import many
 
 
 def main(path):
+    torch.set_num_threads(1)
     m = load(path); r = np.random.default_rng(7); ok = True
     def say(name, good, *what): nonlocal ok; ok &= bool(good); print('ok  ' if good else 'BAD ', name, *what)
     a, b = many(np.random.default_rng(3), 4, 50, 7), many(np.random.default_rng(3), 4, 50, 7); say('same luck, same worlds', all((x == y).all() for x, y in zip(a, b)))
-    # the quick guess is what one gets by weighing up all at once
-    X, Y = (torch.from_numpy(z).double() for z in a); torch.set_default_dtype(torch.float64); _, h = quick(X[:, :40], Y[:, :40], X[:, 40:], torch.full((10,), 40)); torch.set_default_dtype(torch.float32)
-    one = lambda z: torch.cat([z, torch.ones_like(z[..., :1])], -1); f = one(X[:, :40]); w = torch.linalg.solve(f.mT @ f + torch.eye(8), f.mT @ Y[:, :40]); say('quick guess', torch.allclose(h, one(X[:, 40:]) @ w, atol=1e-8))
-    # a new moment changes nothing for another new one, and moments that come later are not seen
-    X, Y = (torch.from_numpy(z) for z in many(r, 1, 60, 5)); n = torch.randn(1, 1, 5, m.d); go = lambda x, y, q, u: m(x, y, q, torch.tensor(u), names=n)[0].detach()
-    say('new ones apart', torch.allclose(go(X[:, :40], Y[:, :40], X[:, 40:42], [40, 40])[:, 0], go(X[:, :40], Y[:, :40], X[:, 40:41], [40])[:, 0], atol=1e-4))
-    say('nothing from later', torch.allclose(go(X[:, :40], Y[:, :40], X[:, 40:41], [20]), go(X[:, :20], Y[:, :20], X[:, 40:41], [20]), atol=1e-4))
+    # being surprised "without having lived it" is what one gets by really leaving that moment out
+    X, Y = (torch.from_numpy(z).double() for z in many(r, 1, 30, 5)); Z = X[:, :, :]; soft = torch.ones(1, 5).double(); _, R, _ = weigh(Z, Y, soft); k = [i for i in range(30) if i != 7]
+    w = torch.linalg.solve(Z[0, k].T @ Z[0, k] + torch.eye(5), Z[0, k].T @ Y[0, k]); say('surprise', torch.allclose(R[0, 7], Y[0, 7] - Z[0, 7] @ w, atol=1e-8))
+    # a new moment changes nothing for another new one; the order in which one lived, and of the senses, is no matter
+    X, Y = (torch.from_numpy(z) for z in many(r, 1, 60, 5)); go = lambda x, y, q: m(x, y, q)[0][-1].detach(); p = torch.randperm(40); c = torch.randperm(5); H, G, Q = X[:, :40], Y[:, :40], X[:, 40:]
+    say('new ones apart', torch.allclose(go(H, G, Q)[:, :1], go(H, G, Q[:, :1]), atol=1e-3)); say('order is no matter', torch.allclose(go(H, G, Q), go(H[:, p], G[:, p], Q), atol=1e-2) and torch.allclose(go(H, G, Q), go(H[..., c], G, Q[..., c]), atol=1e-2))
     # a planted law is found; where there is only chance, it says it isn't sure and claims nothing
     G, U, V = [], [], []
     for _ in range(12):

@@ -38,7 +38,7 @@ def step(r, pool):
 def nature(r, n, s):
     """n moments in one nature: what was there, and what came of it"""
     x = senses(r, n, s); used = r.permutation(s)[:int(r.integers(1, s + 1))]
-    pool = [x[:, j] for j in used]; k = int(np.exp(r.uniform(np.log(2), np.log(32)))); made = []
+    pool = [x[:, j] for j in used]; k = int(np.exp(r.uniform(np.log(2), np.log(48)))); made = []
     for _ in range(k):
         z = step(r, pool); d = z.std()
         if d < 1e-3 or not np.isfinite(d): continue
