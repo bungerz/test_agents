@@ -56,3 +56,32 @@ The check now also holds with nothing held still: somebody alone, two years in, 
 
 **The repairs did not lift the practice worlds** (1 to 20, 60 years: 1.72, before 1.84; that is before repair 3). They stay, because they are faults, not because of the result.
 One proposal of the review was left out: that people can give up a plan. It is not in the list above, so it would be something new.
+
+## The repeat, 4021 to 4040 (once, `test1-repeat.txt`)
+**Dead.** *relive*: median **1.41**, above 1.8 in 6 of 20. *old*: median 1.13, above 1.8 in 2 of 20. The mark was 2.2. Judging by reliving the year does not carry people beyond 1.3 to 2 times bare hands, even when they know nature perfectly.
+
+## What it did change (seen afterwards, no mark was set for it)
+All 40 fresh worlds, median per world after 100 years:
+
+| | old | relive |
+|---|---|---|
+| people | 6 | 389 |
+| worlds without people | 7 | 0 |
+| how life feels in a season | -1.5 | +0.1 |
+| time spent resting | 12% | 84% |
+
+In all 37 worlds where the last ten years of both can be compared, life feels better in *relive*. Part of this can come from being able to stop when one has enough, which *old* can't; the two were not taken apart.
+
+## Why no further? Three quick checks
+Practice worlds 1 to 20, 50 years, in a copy outside the project; not a test.
+
+| | median | above 1.8 |
+|---|---|---|
+| as it was | 1.66 | 7 |
+| **They don't hit on the right thing:** five times as many makings come to mind | 1.87 | 12 |
+| **They forget how it was made:** one remembers the last twelve makings | 1.79 | 9 |
+| **They need no more:** a body needs three times as much food | 1.93 | 14 |
+
+Each helps a little, none reaches 2.2. The largest lift comes from needing more. People here have enough after about a sixth of their time, so a better tool can spare them at most a little tiredness (0.13 a season, where being half hungry is 1).
+
+**My reading, not tested:** I was wrong that judgement is what holds growth back. Poor judgement made life miserable, and that is mended. But whoever judges well and has enough has no reason to go on. The two independent agents of 26 December said the same about another world: "they soon have enough".

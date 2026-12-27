@@ -282,3 +282,10 @@ The engine can be built for the browser (`view/`). `docs/public/world` is a page
 - **Not reached in practice:** tools stop at 1.3 times bare hands, hardly anything is done together, and it makes no difference whom one looks at. The large run on fresh worlds was not started.
 - **One law of time and strength** (`results/society/TIME.md`), its mark written down first: missed.
 - **The finding:** with perfect knowledge of every single deed people do no better. They lack judgement, not knowledge. All in `results/society/ASSESSMENT.md`.
+
+## 27 December 2026, late: people who judge well live well, and stop
+
+- **Test 1 of the fresh design** (`results/fresh-design/TEST1.md`, marks written before any code): people know nature perfectly and judge by living their last year again with one change in it. First run in between (2.05), one search for faults, repeat **1.41 where 2.2 was needed. By its own marks the idea is dead** as a way to further growth.
+- **What it did do:** 389 people a world instead of 6, no world died out, life feels better in every world that can be compared.
+- **I was wrong earlier today** (`results/society/ASSESSMENT.md`): judgement is not what holds growth back. Three quick checks (more ideas, remembering what one made, needing more) each help a little and none is enough.
+- **What I read out of it, not tested:** people who have enough rest 84% of their time. Nothing here is wanted once one is fed, warm and not alone.

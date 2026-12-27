@@ -27,6 +27,8 @@ I gave people **perfect knowledge** of what one deed will do (test copy, the sam
 | Perfect knowledge of every single deed | 1.36 | 541 |
 | A calculation from outside that takes the most useful step five times in a row | 3.1 | |
 
+> **Later that day this turned out half wrong:** with far better judgement people live much better (389 a world instead of 6), but their tools still don't get further. See `results/fresh-design/TEST1.md`.
+
 **So they don't lack knowledge of nature. They lack judgement of what is worth doing.** All my work on the head was meant to make it foretell better. That was not the bottleneck.
 
 Why judgement is so poor: how good it is to stand somewhere, each learns alone from their own noisy life, some hundred deeds. Their guesses swing by 5 where a season feels like 1.
