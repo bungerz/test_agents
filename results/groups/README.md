@@ -109,6 +109,8 @@ Marks 2, 3 and 4 are read from the worlds as drawn; the changed ones are shown b
 2. *The harder it is to leave, the fewer worlds have all count alike* (-0.33 in practice). It holds if it is below -0.15.
 3. *Groups go through ages:* first one person or whoever wears a band, then all alike, then those who are often right or most listened to. It holds if each of the three is most frequent in that order of time.
 
+4. *The turning point is the day people begin to answer robbers together* (`turning.py`). In 79 places of the practice worlds the number of deciders jumps from 0.64 to 0.86 on the scale of mark 1 at the very look at which a lasting word about robbers comes to stand, and blows for not obeying rise from 0.12 to 0.55. Before and after that it hardly moves. It holds if the jump in the 300 worlds is above 0.1 and more than twice its standard error.
+
 ### What was repaired in the engine before the freeze, and what that means for step 1
 
 - **A thing's worth fed on itself.** What people thought a thing was worth could climb without end. Now what one got counts by what the body gets of it, or by what it brings once passed on.
