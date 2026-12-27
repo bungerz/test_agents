@@ -241,7 +241,7 @@ impl Society {
                 } }
             }
             if me.hoped.is_finite() { me.burnt += (me.hoped - me.came[0] - if self.can.faces { me.need() * me.came[1] } else { 0.0 }).max(0.0); }
-            me.lack -= me.came[1];
+            me.lack = (me.lack - me.came[1]).max(0.0); // nobody is more than full
             // be surprised: what I lived, and what I heard
             let (a, b) = (me.saw, me.did);
             me.others.learn(&a, &me.part.clone(), back);

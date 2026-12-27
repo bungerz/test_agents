@@ -39,3 +39,30 @@ How many people one can look at and meet in a season is a limit of the body and 
 **Also lived:** without looking; with faces that are shown to the wrong person. If the wrong person does as well, faces mean nothing.
 
 **If a mark is missed, I say so and stop.** No number is turned to save it.
+
+## Fixed before the test: what exactly is lived and counted
+
+Written after the practice and before the first look at situations 1001 to 1200. The marks above have not been touched.
+
+- Every life lasts 700 seasons, about nine generations. Groups of 25 live in 12 places, groups of 100 in 8, groups of 400 in 6. The last 175 seasons count.
+- **Mark 2 is taken in the stricter way:** only situations where a deed *works* only together. Where a deed pays more because others' work helps me too, faces have an easier time, so that number is told but doesn't count.
+- **"Without looking"** means: seeing neither what others lean towards nor keeping an eye on anybody.
+- **Mark 3** holds only if both starts, too small and too large, hold.
+- The step as a whole is passed only if every mark holds for all three sizes. That's nine yes.
+- `marks.py` does the counting. The engine is the commit that adds these lines.
+
+**What changed in the engine during practice**, on situations 1 to 50 only:
+
+| Change | What it did |
+|---|---|
+| People show what they lean towards and can think again before they act | Better at first; in the end it brings nothing |
+| Curious about what they are unsure of, instead of trying at random | Better, also for people without faces |
+| Everybody in a small place sees what everybody does | Better |
+| A second learner for "what is the future worth" thrown out; they walk forward in their minds instead | Simpler and better |
+| Judging by "what if we *all* did that, me too?" instead of "what if the others did that?" | Feeling others ten times more strongly stops doing harm |
+| A need grows as long as it isn't met, and one gets careful with what has cost one something; both in parts of themselves | The four starting numbers nearly stop mattering |
+| Frowning only as far as one is sure; and looking forward to what nobody knows yet | Groups get out of ways they were stuck in |
+| Taking after those who live better | **Worse.** Caring for others died out exactly where it was needed. Taken out |
+| Getting to know one's own doubt | **Worse.** Taken out |
+
+I saw the numbers of situations 1 to 50 many times while doing this, so they flatter the engine. Only the test counts.
