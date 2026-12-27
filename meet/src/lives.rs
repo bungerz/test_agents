@@ -70,7 +70,7 @@ pub struct Person {
     pub lack: f32, pub burnt: f32, pub liked: f32, pub eyes: [Eye; EYES], pub seen_by: f32, been: [[f32; LOOK]; PLACES], known: u32,
     own: [Done; OWN], pub last: Done, worked: Worked, all: f32,
     lesson: Option<Box<([f32; STAND], [f32; STAND + 2])>>,
-    shown: f32, times: f32, shows: f32, pub feels: f32, grief: f32, pub deeds: u32,
+    shown: f32, times: f32, shows: f32, pub feels: f32, grief: f32, pub deeds: u32, pub reach_now: f32,
 }
 pub struct World {
     pub n: Nature, pub places: Vec<Place>, pub p: Vec<Person>, free: Vec<u32>, pub can: Can, l: Luck, pub now: u32, young: u32, turn: usize, mixes: Box<[[f32; 32]; 32]>, kinds: [[f32; DOES]; KINDS],
@@ -111,7 +111,7 @@ impl Person {
         Person { alive: true, place, age: 14.0, inborn, health: 1.0, pain: 0.0, fed: 1.0, kids: vec![], hold: vec![], comes: Foretell::wide(), reach: Foretell::wide(), feel: Default::default(), life: Foretell::wide(),
             show: Foretell::wide(), whence: Foretell::wide(), catches: Default::default(), fights: Default::default(), lack: 0.0, burnt: 0.0, liked: 0.0, eyes: [Eye { on: NOBODY, use_: 0.0, n: 0.0 }; EYES], seen_by: 0.0, been: [[0.0; LOOK]; PLACES], known: 0,
             own: [NOTHING; OWN], last: NOTHING, worked: Worked { a: [0.0; K], b: [0.0; K], by: [0.0; K], there: false }, all: 0.0, goes: [[0.0; STAND]; 2], felt_most: 1.0, was: None, lesson: None,
-            shown: 0.0, times: 0.0, shows: 0.0, feels: 0.0, grief: 0.0, deeds: 0 }
+            shown: 0.0, times: 0.0, shows: 0.0, feels: 0.0, grief: 0.0, deeds: 0, reach_now: 0.0 }
     }
     fn need(&self) -> f32 { self.inborn.feels * self.lack.min(20.0).exp() }
     fn ahead(&self) -> f32 { self.inborn.ahead.max(2.0) }
@@ -548,7 +548,7 @@ impl World {
             me.life.learn(&x, &y, back);
             me.lesson = Some(Box::new((*x, y)));
         }
-        me.was = Some(Box::new(row));
+        me.was = Some(Box::new(row)); me.reach_now = h.reach;
         let on = 1.0 - 1.0 / me.ahead();
         for f in 0..2 { for _ in 0..WALK {
             let mut g = me.life.w[f];
