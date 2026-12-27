@@ -66,3 +66,26 @@ Written after the practice and before the first look at situations 1001 to 1200.
 | Getting to know one's own doubt | **Worse.** Taken out |
 
 I saw the numbers of situations 1 to 50 many times while doing this, so they flatter the engine. Only the test counts.
+
+## The test: passed
+
+Once, on situations 1001 to 1200, with the engine of commit 8bb7c10. All lines are in `test/`; `python3 results/meet/marks.py results/meet/test/*.txt` counts them again.
+
+| | 25 people | 100 people | 400 people |
+|---|---|---|---|
+| **Mark 1:** part of the way to the best possible (needed 0.50) | **0.67** | **0.65** | **0.75** |
+| **Mark 2:** where a deed only works together (needed 0.50) | **0.69** | **0.66** | **0.82** |
+| **Mark 3:** every start ten times too small, off by (allowed under 25%) | **6%** | **4%** | **14%** |
+| every start ten times too large, off by | **4%** | **4%** | **0%** |
+| *Faces shown to the wrong person* | *-1.31* | *-0.73* | *-0.51* |
+| *Without looking* | *0.70 against 0.74* | *0.75 against 0.74* | *0.75 against 0.75* |
+
+**How sure:** drawing the situations again by chance, mark 1 lies between 0.58 and 0.74, 0.56 and 0.73, 0.63 and 0.84.
+
+**What is not good, plainly:**
+
+- **Faces also do harm.** People live clearly worse with them in 18 of 200 situations with 25 people and in 35 of 200 with 100. Clearly better in 69 and 72. In the rest there is little to gain together. The first look says it happens where the world changes and people hold each other to what was good before; not checked for all.
+- **Looking at certain people brings nothing.** I had expected leaders to come from there. Here everybody sees the same, so nobody is worth following.
+- **Faces for the wrong person don't bring nothing, they do great harm.** People then bend to blame that has nothing to do with what they did.
+- **Five nameless deeds are not a society.** No land, no things, no hunger. The step shows that the way of learning works, no more.
+- **Not lived:** half and double the number of people one can see in a season, which I had announced without a mark. Still to do.

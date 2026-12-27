@@ -258,3 +258,11 @@ The engine can be built for the browser (`view/`). `docs/public/world` is a page
 - **Worse than the missed mark:** by deciding together, groups make 0.49 of what is possible. If each did what they wanted it would be 0.64, if all did what most want 0.90. People who can't hear each other live better. They listen in many ways, but none of these decides anything well.
 - **The engine of step 1 had faults.** Repaired, the council holds in 19 of 80 runs instead of 62 and the court in 54 instead of 15.
 - **Stopped here, as the user asked.** The assessment: `docs/ASSESSMENT.md`. The atlas: `docs/public/groups`.
+
+## 27 December 2026: a new way of learning, and step 1 passes
+
+- **The user turned down my list of feelings and promises:** base layers only, the rest has to come from living together. So a new crate, `meet/`, from nothing: 650 lines, 15 numbers given.
+- **One step, repeated:** look, foresee, do, be surprised, show what others' deeds mean to me. No goal from outside.
+- **Step 1, 200 fresh situations, once: passed.** 0.67, 0.65 and 0.75 of the way to the best possible with 25, 100 and 400 people; all nine marks hold. The first time a step here passes at the first try.
+- **The starting numbers hardly matter any more:** ten times too small or too large changes the result by 0 to 14%.
+- **Not good:** faces also hold people back, in 35 of 200 situations with 100 people. Looking at certain people brings nothing yet. All in `results/meet/README.md`.
