@@ -288,4 +288,4 @@ The engine can be built for the browser (`view/`). `docs/public/world` is a page
 - **Test 1 of the fresh design** (`results/fresh-design/TEST1.md`, marks written before any code): people know nature perfectly and judge by living their last year again with one change in it. First run in between (2.05), one search for faults, repeat **1.41 where 2.2 was needed. By its own marks the idea is dead** as a way to further growth.
 - **What it did do:** 389 people a world instead of 6, no world died out, life feels better in every world that can be compared.
 - **I was wrong earlier today** (`results/society/ASSESSMENT.md`): judgement is not what holds growth back. Three quick checks (more ideas, remembering what one made, needing more) each help a little and none is enough.
-- **What I read out of it, not tested:** people who have enough rest 84% of their time. Nothing here is wanted once one is fed, warm and not alone.
+- **What I read out of it, not tested:** people who have enough rest 84% of their time. Little is wanted here once one is fed, warm and not alone: only things that please, and children.

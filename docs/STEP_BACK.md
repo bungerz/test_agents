@@ -311,5 +311,5 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 - **They don't hit on the right thing** (five times as many makings come to mind): helps a little, 1.66 to 1.87.
 - **They forget how it was made** (one remembers the last twelve makings): helps a little, 1.79.
 - **They need no more** (a body needs three times as much): helps most, 1.93, and still not enough.
-- One level up: they rest 84% of their time and want nothing. On Earth, too, people gathered for some 300,000 years. What is missing is perhaps not in how they think, but in what they feel once they have enough. Not tested.
+- One level up: they rest 84% of their time and want little. On Earth, too, people gathered for some 300,000 years. What is missing is perhaps not in how they think, but in what they feel once they have enough. Not tested.
 - Which sign I missed: the agents of 26 December had written "they soon have enough", and I went on looking at the head.
