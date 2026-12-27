@@ -22,7 +22,7 @@ pub const HELD: usize = 192;
 pub const AHEAD: f32 = 20.0;
 /// How open a head is that knows nothing yet.
 pub const OPEN: f32 = 10.0;
-/// The same about what a single deed adds to how life goes anyway: about as much as one season can feel.
+/// The same about what a deed brings besides what one foresaw: about as much as one season can feel.
 pub const ADDS: f32 = 1.0;
 /// So many moments until what one lived about how life goes counts half (a nature that changes; the laws of things are not forgotten).
 pub const BACK: f32 = 3000.0;
