@@ -7,6 +7,9 @@ use crate::nature::*;
 use crate::watch::Watch;
 use std::rc::Rc;
 
+#[path = "days.rs"]
+pub mod days;
+
 pub const NOBODY: u32 = u32::MAX;
 /// what a body can do. WILD, WORK, GROUND: use the thing in the hand on something wild, on a thing, on the ground
 pub const PICK: usize = 3;
@@ -25,7 +28,8 @@ pub const HAND: usize = usize::MAX;
 /// How a copy of a world differs. All off: the world as it is.
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Way { pub mixed: bool, pub undrawn: bool, pub single: bool, pub unhanded: bool, /// a check from outside, no way of living: everybody only takes the wild food that promises most
-    pub gather: bool }
+    pub gather: bool, /// results/fresh-design/TEST1.md: everybody knows what a single deed brings; and they judge by living the year again
+    pub knows: bool, pub relive: bool }
 
 #[derive(Clone)]
 pub struct Held { pub t: Thing, pub d: [f32; DOES] }
@@ -52,9 +56,10 @@ fn reach(rate: f32) -> f32 { 0.7 * rate.ln_1p() }
 pub struct Person {
     pub alive: bool, pub born: u32, /// a number nobody else ever had (only to look at from outside)
     pub name: u32, pub mother: u32, pub place: usize, pub age: f32, pub fed: f32, /// 0 rested, 1 worn out; and how much time one has before the month is over (less than none: still busy with something long)
-    pub tired: f32, pub free: f32, pub health: f32, pub pain: f32, pub kids: Vec<f32>, pub hold: Vec<Held>,
+    pub tired: f32, pub free: f32, /// how tired one was in this season, moment for moment, and how long that is
+    weary: [f32; 2], pub health: f32, pub pain: f32, pub kids: Vec<f32>, pub hold: Vec<Held>,
     pub head: Box<Head>, pub eyes: [Eye; EYES], pub known: Vec<Known>, waits: Vec<Wait>, fresh: Vec<Moment>, pub mind: Option<Rc<Moment>>, strange: f32,
-    pub last: Option<Done>, lean: Option<Lean>, pub feels: f32, faces: f32, grief: f32, pub seen_by: u32,
+    pub last: Option<Done>, lean: Option<Lean>, pub feels: f32, faces: f32, grief: f32, pub seen_by: u32, pub days: days::Days,
 }
 pub struct World {
     pub n: Nature, pub places: Vec<Place>, pub p: Vec<Person>, free: Vec<u32>, names: u32, pub way: Way, pub now: u32, l: Luck, kinds: [[f32; DOES]; KINDS],
@@ -80,9 +85,10 @@ impl Has {
 impl Person {
     fn has(&self, without: usize) -> Has { let mut h = Has { food: 0.0, lasts: 0.0, best: [0.0; 4] }; for (i, x) in self.hold.iter().enumerate() { if i != without { h.add(&x.d, x.t.much); } } h }
     fn new(name: u32, mother: u32, place: usize, age: f32, now: u32, head: Box<Head>) -> Person {
-        Person { alive: true, born: now, name, mother, place, age, fed: 1.0, tired: 0.0, free: 0.0, health: 1.0, pain: 0.0, kids: vec![], hold: vec![], head, eyes: [Eye { on: NOBODY, good: 0.0, n: 0.0 }; EYES], known: vec![], waits: vec![], fresh: vec![], mind: None, strange: 0.0,
-            last: None, lean: None, feels: 0.0, faces: 0.0, grief: 0.0, seen_by: 0 }
+        Person { alive: true, born: now, name, mother, place, age, fed: 1.0, tired: 0.0, free: 0.0, weary: [0.0; 2], health: 1.0, pain: 0.0, kids: vec![], hold: vec![], head, eyes: [Eye { on: NOBODY, good: 0.0, n: 0.0 }; EYES], known: vec![], waits: vec![], fresh: vec![], mind: None, strange: 0.0,
+            last: None, lean: None, feels: 0.0, faces: 0.0, grief: 0.0, seen_by: 0, days: Default::default() }
     }
+    fn tires(&mut self, to: f32, time: f32) { self.weary[0] += 0.5 * (self.tired + to) * time; self.weary[1] += time; self.tired = to; }
     pub fn armed(&self) -> f32 { self.hold.iter().fold(0.0, |m, h| f32::max(m, h.d[HURTS])) }
     fn body(&self, cold: f32) -> Body { Body { fed: self.fed, health: self.health, pain: self.pain, tired: self.tired, age: self.age, cold, small: self.kids.iter().filter(|&&k| k < 3.0).count() as f32 } }
     pub fn strength(&self) -> f32 { self.body(0.0).strength() + self.armed() }
@@ -122,7 +128,7 @@ impl World {
     /// How much to eat would I get in one go in this place, alone, with that in my hand?
     fn rate(&self, h: &Head, x: &Seen, c: usize, v: &V) -> f32 {
         let mut m = 0.0f32; let mut x = *x; x[A..].fill(0.0); x[A..A + K].copy_from_slice(v);
-        for w in &self.places[c].wild { let f = self.kinds[w.kind][FEEDS]; if f > 0.05 { x[B..B + K].copy_from_slice(&self.n.raw[w.kind]); x[BM] = w.stock / w.room; m = m.max(f * amount(h.gets.say(&h.before(&x))[0])); } } m
+        for w in &self.places[c].wild { let f = self.kinds[w.kind][FEEDS]; if f > 0.05 { x[B..B + K].copy_from_slice(&self.n.raw[w.kind]); x[BM] = w.stock / w.room; m = m.max(f * if self.way.knows { self.n.takes(Some(v), w, self.now) * self.n.hands(w.kind, 1.0) } else { amount(h.gets.say(&h.before(&x))[0]) }); } } m
     }
     fn rates(&self, me: &Person, x: &Seen, c: usize) -> [f32; HOLD + 2] { let mut r = [0.0; HOLD + 2]; r[0] = self.rate(&me.head, x, c, &[0.0; K]); for (k, h) in me.hold.iter().enumerate() { r[k + 1] = self.rate(&me.head, x, c, &h.t.v); } r }
     fn here(&self, c: usize, more: f32, x: &mut Seen) { let p = &self.places[c]; x[CROWD] = 0.4 * (p.who.len() as f32 + more).max(1.0).ln(); x[MOOD] = self.moods[c].clamp(-3.0, 3.0); x[WINTER] = p.winter; let mut s = 0.0; for w in &p.wild { s += self.kinds[w.kind][FEEDS].max(0.0) * w.stock; } x[STOCK] = 0.3 * (0.02 * s).ln_1p(); }
@@ -162,10 +168,10 @@ impl World {
         self.about(i, if with != NOBODY { with } else { d.to }, &mut x);
         let (time, tired) = self.takes(me, d); x[SPENT] = tired; x[LEFT] -= time / TURNS as f32;
         match d.kind {
-            WILD => { let m = amount(h.gets.say(&h.before(&x))[0]); self.then(me, base, &mut x, HAND, &b, m); }
+            WILD => { let m = if self.way.knows { let w = &place.wild[d.b]; self.n.takes(Some(a), w, self.now) * self.n.hands(w.kind, me.body(0.0).strength() * (1.0 + self.same(i, d))) } else { amount(h.gets.say(&h.before(&x))[0]) }; self.then(me, base, &mut x, HAND, &b, m); }
             WORK | GROUND => {
                 let q = h.before(&x); let say = h.becomes.say(&q); let mut by = say; if let Some(m) = bold { let doubt = CURIOUS * h.becomes.unsure(&q); for k in 0..K { by[k] += doubt * m[k]; } }
-                if d.kind == WORK { let t = &me.hold[d.b].t; let large = (t.much / 4.0).max(1.0); for k in 0..K { by[k] = t.v[k] + by[k] / large; } self.then(me, base, &mut x, d.b, &by, t.much); } else { x[C..C + K].copy_from_slice(&by); }
+                if d.kind == WORK { let t = &me.hold[d.b].t; let large = (t.much / 4.0).max(1.0); if self.way.knows { by = self.n.use_on(a, &t.v, large).unwrap_or(t.v); } else { for k in 0..K { by[k] = t.v[k] + by[k] / large; } } self.then(me, base, &mut x, d.b, &by, t.much); } else { x[C..C + K].copy_from_slice(&by); }
             }
             PICK => { let t = &place.lying[d.b]; self.then(me, base, &mut x, HAND, &t.v, t.much); }
             TAKE => { let t = &self.p[d.to as usize].hold[d.b].t; self.then(me, base, &mut x, HAND, &t.v, t.much.min(2.0)); }
@@ -312,7 +318,7 @@ impl World {
         let Some(d) = self.find(i, &lean.d) else { return };
         let mut m = Moment::new(d.kind, lean.x, self.p[i as usize].name, self.now);
         let a = lean.d.a; let steps = if d.a == HAND { 0 } else { self.p[i as usize].hold[d.a].t.steps };
-        let (time, tired) = self.takes(&self.p[i as usize], &d); let me = &mut self.p[i as usize]; me.free -= time; me.tired = tired; self.w.did[d.kind] += 1.0; self.w.took[d.kind] += time;
+        let (time, tired) = self.takes(&self.p[i as usize], &d); let me = &mut self.p[i as usize]; me.free -= time; me.tires(tired, time); self.w.did[d.kind] += 1.0; self.w.took[d.kind] += time;
         match d.kind {
             WILD => {
                 let w = self.places[c].wild[d.b]; let alone = self.n.takes(if d.a == HAND { None } else { Some(&a) }, &w, self.now); let y = (alone * self.n.hands(w.kind, strong[d.b])).min(w.stock * 0.2);
@@ -367,13 +373,14 @@ impl World {
         unsafe { std::arch::x86_64::_mm_setcsr(std::arch::x86_64::_mm_getcsr() | 0x8040); }
         for t in 0..TURNS {
             self.month = t; let light = self.n.light(self.now); for p in &mut self.p { if p.alive { p.free = (p.free + light).min(light); } }
+            if self.way.relive { self.a_month(); continue; }
             for _ in 0..OFTEN { if !self.turn(t as u8) { break; } }
             self.stands(t as u8);
         }
         for c in 0..PLACES { for i in self.places[c].who.clone() { self.body(i, c); } }
         for c in 0..PLACES { let w = &self.places[c].who; self.moods[c] = if w.is_empty() { 0.0 } else { w.iter().map(|&i| self.p[i as usize].feels).sum::<f32>() / w.len() as f32 }; }
-        self.look_back(); self.learn_from_others();
-        for c in 0..PLACES { for i in self.places[c].who.clone() { self.whom(i, c); if self.l.chance(THINK) { let mut l = self.l.clone(); let now = self.now; if self.p[i as usize].head.think(now, &mut l) { self.w.ideas += 1.0; } self.l = l; } } }
+        if !self.way.relive { self.look_back(); self.learn_from_others(); }
+        if !self.way.relive { for c in 0..PLACES { for i in self.places[c].who.clone() { self.whom(i, c); if self.l.chance(THINK) { let mut l = self.l.clone(); let now = self.now; if self.p[i as usize].head.think(now, &mut l) { self.w.ideas += 1.0; } self.l = l; } } } }
         for p in &mut self.p { p.seen_by = 0; }
         for c in 0..PLACES { for &i in &self.places[c].who { for e in 0..EYES { let o = self.p[i as usize].eyes[e].on; if o != NOBODY { self.p[o as usize].seen_by += 1; } } } }
         let now = self.now; for p in &mut self.places { self.n.season(p, now); }
@@ -420,7 +427,7 @@ impl World {
         let hunger = 2.0 * (0.5 - me.fed).max(0.0);
         me.health = (me.health + 0.1 - 0.3 * (-me.fed).max(0.0) - 0.08 * cold - 0.1 * me.pain).clamp(least, 1.0);
         // hunger, cold, pain, grief, pleasing things, children, alone, those I look at, faces, tired
-        let parts = [-hunger, -cold, -me.pain, -std::mem::take(&mut me.grief), PLEASED * me.best(PLEASES).ln_1p(), CHILDREN_PLEASE * (me.kids.len() as f32).ln_1p(), -ALONE * alone as u8 as f32, with, FACES * std::mem::take(&mut me.faces).clamp(-3.0, 3.0), -TIRED * me.tired];
+        let parts = [-hunger, -cold, -me.pain, -std::mem::take(&mut me.grief), PLEASED * me.best(PLEASES).ln_1p(), CHILDREN_PLEASE * (me.kids.len() as f32).ln_1p(), -ALONE * alone as u8 as f32, with, FACES * std::mem::take(&mut me.faces).clamp(-3.0, 3.0), -TIRED * me.weary[0] / me.weary[1].max(1e-3)]; me.weary = [0.0; 2];
         me.feels = parts.iter().sum(); for k in 0..10 { self.w.parts[k] += parts[k]; } for k in 0..4 { self.w.best[k] += me.best(WARMS + k); }
         me.pain *= 0.7 / (1.0 + me.best(HEALS));
         for h in &mut me.hold { self.n.rot(&mut h.t); } me.hold.retain(|h| h.t.much > 0.05);
@@ -495,7 +502,7 @@ impl World {
         if self.alive() >= MOST { self.full = true; return; }
         let mut l = self.l.clone(); let now = self.now;
         let head = if self.way.unhanded { Head::new() } else { Head::child(&self.p[i as usize].head, now, &mut l) }; self.l = l;
-        let mut k = Person::new(self.names, i, c, GROWN, now, head); self.names += 1; k.eyes[0].on = i;
+        let mut k = Person::new(self.names, i, c, GROWN, now, head); self.names += 1; k.eyes[0].on = i; k.days.year = self.p[i as usize].days.year;
         let x = if let Some(x) = self.free.pop() { self.p[x as usize] = k; x } else { self.p.push(k); self.p.len() as u32 - 1 };
         self.places[c].who.push(x); self.w.born += 1;
     }

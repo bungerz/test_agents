@@ -1,15 +1,16 @@
 //! What could somebody reach who knows nature by heart? (No person, only a calculation from outside.) In every place of a world: with the wild things
-//! of that place, making things step by step. `greedy` takes the step that helps most at once, `ahead` looks for the best way of several steps.
+//! of that place, making things step by step. With `lasting` as third word: what feeds doesn't count as a tool, because it rots or gets eaten.
+//! `greedy` takes the step that helps most at once, `ahead` looks for the best way of several steps.
 use society::{luck::*, nature::*};
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect(); let (from, to): (u64, u64) = (a[0].parse().unwrap(), a[1].parse().unwrap());
     println!("world | gathering against bare hands after 1 2 5 10 20 40 steps, best at once | the same, looking ahead (60 ways kept) | most pleasing thing after 5 10 20 40 steps, looking ahead");
-    let steps = [1usize, 2, 5, 10, 20, 40]; let mut sum = [[0.0f32; 6]; 3]; let mut n = 0.0;
+    let lasting = a.get(2).map_or(false, |x| x == "lasting"); let steps = [1usize, 2, 5, 10, 20, 40]; let mut sum = [[0.0f32; 6]; 3]; let mut n = 0.0;
     for seed in from..=to {
         let nat = Nature::new(seed); let places = nat.places(); let mut l = Luck(mix(seed, 1, 2)); let mut m = [[0.0f32; 6]; 3]; let mut k = 0.0;
         for _ in 0..6 { let p = &places[l.below(PLACES)];
             let raw: Vec<V> = p.wild.iter().map(|w| nat.raw[w.kind]).collect();
-            let rate = |v: &V| p.wild.iter().map(|w| nat.does(&nat.raw[w.kind])[FEEDS].max(0.0) * nat.hands(w.kind, 1.0) * nat.takes(Some(v), w, 0)).fold(0.0, f32::max); let bare = rate(&[0.0; K]);
+            let rate = |v: &V| if lasting && nat.does(v)[FEEDS] > 0.05 { 0.0 } else { p.wild.iter().map(|w| nat.does(&nat.raw[w.kind])[FEEDS].max(0.0) * nat.hands(w.kind, 1.0) * nat.takes(Some(v), w, 0)).fold(0.0, f32::max) }; let bare = p.wild.iter().map(|w| nat.does(&nat.raw[w.kind])[FEEDS].max(0.0) * nat.hands(w.kind, 1.0) * nat.takes(None, w, 0)).fold(0.0, f32::max);
             // one step after the other, each time what helps most at once; what doesn't help any more ends it
             let mut have = raw.clone(); let mut best = have.iter().map(|v| rate(v)).fold(bare, f32::max); let mut g = [0.0; 6]; let mut at = 0;
             for s in 1..=40 { let mut top = (best, None); let hands = [0.0; K]; for a in have.iter().chain([&hands]) { for b in &have { if let Some(v) = nat.use_on(a, b, 1.0) { let r = rate(&v); if r > top.0 + 1e-3 { top = (r, Some(v)); } } } } if let Some(v) = top.1 { best = top.0; have.push(v); if have.len() > HOLD { have.remove(raw.len()); } } if steps[at] == s { g[at] = best / bare; at += 1; } }

@@ -33,3 +33,10 @@ Practice only on worlds 1 to 50. A check that must hold first: what one person f
 **What a pass would not show:** that people can do it when they have to learn nature themselves (test 2), nor anything about living together.
 
 **My guess:** 70% that it passes.
+
+## Before the run: what practice changed (worlds 1 to 20)
+- **A fault in the law of time, repaired for both sides:** tiredness was felt only at the end of a season. People in *relive* found that out, did all their work in the first month and never felt it. Now it is felt for as long as one is tired.
+- **A fault in the new judging:** a thing made from a larger piece was looked for under the wrong description, so it seemed to last 0 years.
+- After both: median 1.84 in *relive*, 1.39 in *old* (60 years).
+- The check holds: in 12 worlds, what somebody alone foresaw for a year is what came.
+- For reading the result, not for the marks: many of the best tools are made of something that feeds, so they rot or get eaten. With lasting things only, a maker who always takes the best next step reaches 1.6 times after one step, 2.2 after five, 2.6 after ten (average of these 20 worlds).
