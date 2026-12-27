@@ -26,6 +26,17 @@ Each can end the plan. A missed mark is told, never moved.
 
 **What the training worlds are:** small random programs over the senses. Their steps are weighing up, comparing, both, either, bending, cutting off, switching. Comparing and "both" are among them, so the natures of mark 1 can come up as a rare special case. That is why mark 2 exists.
 
+**The newborn that takes the test** (written on 27 December 2026, 17:00 UTC, before its raising ended and before any test nature was seen):
+
+- **How it thinks** (`newborn/think.py`, 6,028 numbers learned before birth). It weighs up what it sees by least squares. What still surprises it is held against every pair of things it sees, joined in many ways. The best are varied and tried again on what it remembers. What adds something to all it sees already becomes an idea, and is from then on one more thing it sees. Eight rounds, four ideas each.
+- **Born different:** in which ways a head tries to join two things is drawn by luck at the start of each train of thought. What can be made of such a draw is learned before birth.
+- **Six trains of thought** in one head; what it foretells is what they say together. On six practice natures: one 0.54, three 0.59, six 0.60 (network raised for 15 minutes).
+- **Raising:** two newborns side by side, luck 1 and 2, three hours each on two cores. **Luck 1 takes the test**, luck 2 is only for gate 4. Command: `BORN=1 python grow.py born1 3 1`, then once `python compare.py born1.pt test`.
+
+**What I gave it, openly:** weighing up by least squares; joining always two things at a time; trying an idea out on what is remembered, as if each moment had not been lived; that a new idea counts only by what it adds; six trains of thought and the number of rounds. Which ideas, how to join, how far to trust a lucky fit, how much doubt, when to stop believing in more thinking, and how unsure to be are learned in worlds drawn by luck.
+
+**What I changed from the plan:** it is not a transformer of 800,000 numbers. Two of that kind learned nothing on the practice exam (`docs/STEP_BACK.md`). Moving things and "how life goes on from here" are not in the training worlds yet; they are needed only from gate 3 on.
+
 ### Gate 2: nature
 
 *Is there something to gain?* Who knows all laws gets at least 3 times what bare hands bring, and five rounds of making bring more than four, in 3 of 4 of 50 worlds.

@@ -16,7 +16,7 @@ class Near:
 
 
 def one(job):
-    path, kind, seed = job; torch.set_num_threads(1); w = Near(seed) if kind == 'nearest' else World(seed, 2)
+    path, kind, seed = job; torch.set_num_threads(1); torch.manual_seed(seed); w = Near(seed) if kind == 'nearest' else World(seed, 2)
     T = w.see(NEW); U = w.comes(T); X = w.see(TRIES); Y = w.comes(X); out = [right(load(path), X, Y, T, U)]
     for how in HAND[:3]:
         m = Mind(np.random.default_rng(seed + 99), how)
@@ -29,6 +29,7 @@ def one(job):
 
 if __name__ == '__main__':
     path, what = sys.argv[1:3]; jobs = [(path, 'two at once', s) for s in range(4001, 4013)] if what == 'practice' else [(path, k, s) for k, a in (('two at once', 5001), ('nearest', 6001)) for s in range(a, a + 60)] if what == 'test' else None
+    if what == 'test' and load(path).faults: sys.exit('This one was raised on the kind of nature it is tested on (ONLY_TO_FIND_FAULTS). It may not take the test.')
     with mp.get_context('spawn').Pool(int(os.environ.get('CORES', 4))) as p: R = p.map(one, jobs, chunksize=1)
     print('nature', 'newborn', *HAND, sep='\t')
     for k, s, o in R: print(s, *(f'{v:.2f}' for v in o), sep='\t')
