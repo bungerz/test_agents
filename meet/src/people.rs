@@ -63,6 +63,8 @@ impl Person {
         for k in 0..DEEDS { q[k] = (dot(&self.others.w[k], saw) + self.others.w[k][MINE + deed]).max(0.0); all += q[k]; }
         if all > 0.01 { for v in &mut q { *v /= all; } q } else { self.usually }
     }
+    /// Feelings grow and fade in parts of themselves, not in fixed steps.
+    fn need(&self) -> f32 { self.inborn.feels * self.lack.min(20.0).exp() }
     /// How would life be from now on, if I lived like this and the others like that? One season after the other, as I foretell them:
     /// how it feels, how others look at me, how the place will be then. On average over the time I look ahead.
     fn life(&self, deed: usize, part: &[f32; DEEDS], sight: f32, luck: f32, faces: bool) -> f32 {
@@ -74,7 +76,7 @@ impl Person {
             [a, b, w[6 * d]]
         };
         let (mut f, then) = (by(&self.me.w[0]), by(&self.me.w[2]));
-        if faces { let g = by(&self.me.w[1]); let need = self.inborn.feels * (1.0 + self.lack); for q in 0..3 { f[q] += need * g[q]; } }
+        if faces { let g = by(&self.me.w[1]); let need = self.need(); for q in 0..3 { f[q] += need * g[q]; } }
         let on = 1.0 - 1.0 / self.inborn.ahead.max(1.0);
         let at = |c: &[f32; 3], s: f32| c[0] + s * (c[1] + s * c[2]);
         let (mut s, mut left, mut sum) = (sight, 1.0, 0.0);
@@ -91,6 +93,8 @@ impl Person {
     fn weigh(&self, saw: &[f32; SEE], sight: f32, luck: f32, faces: bool) -> [f32; DEEDS] {
         std::array::from_fn(|k| self.life(k, &self.foresee_others(saw, k), sight, luck, faces))
     }
+    /// How good each deed looks if the others do this (to look into people's heads from outside).
+    pub fn expects(&self, part: [f32; DEEDS], sight: f32) -> [f32; DEEDS] { std::array::from_fn(|k| self.life(k, &part, sight, 1.0, true)) }
     /// How would I fare if we all did this, or that, me too?
     pub fn if_all(&self, sight: f32, luck: f32, faces: bool) -> [f32; DEEDS] {
         std::array::from_fn(|k| { let mut p = [0.0; DEEDS]; p[k] = 1.0; self.life(k, &p, sight, luck, faces) })
@@ -160,7 +164,7 @@ impl Society {
             if !last { deed[x] = k as u8; continue; }
             // what one is unsure of draws one
             let sure = v;
-            for o in 0..DEEDS { v[o] += me.inborn.curious / (1.0 + me.burnt) * me.me.off[0] * me.me.unsure(&Person::row(o, &me.foresee_others(&saw, o), sight, luck[x])) * self.l.bell(); }
+            for o in 0..DEEDS { v[o] += me.inborn.curious * (-me.burnt).exp() * me.me.off[0] * me.me.unsure(&Person::row(o, &me.foresee_others(&saw, o), sight, luck[x])) * self.l.bell(); }
             k = first(&v);
             // what others' deeds mean to me: if we all did like this, me too, how would I fare, against the best I can think of?
             let me = &mut self.p[i as usize];
@@ -223,7 +227,7 @@ impl Society {
                     y.n += 1.0; y.use_ += (h - y.use_) * (1.0 / y.n).max(1.0 / back.max(2.0));
                 } }
             }
-            if me.hoped.is_finite() { me.burnt += (me.hoped - me.came[0] - if self.can.faces { me.inborn.feels * (1.0 + me.lack) * me.came[1] } else { 0.0 }).max(0.0); }
+            if me.hoped.is_finite() { me.burnt += (me.hoped - me.came[0] - if self.can.faces { me.need() * me.came[1] } else { 0.0 }).max(0.0); }
             me.lack -= me.came[1];
             // be surprised: what I lived, and what I heard
             let (a, b) = (me.saw, me.did);
