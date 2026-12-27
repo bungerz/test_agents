@@ -389,7 +389,9 @@ impl World {
         me.fed = (me.fed + ate - need).clamp(-1.0, 1.5);
         let hunger = 2.0 * (0.5 - me.fed).max(0.0); let cold = (winter - me.best(WARMS)).max(0.0);
         me.health = (me.health + 0.1 - 0.3 * (-me.fed).max(0.0) - 0.08 * cold - 0.1 * me.pain).clamp(least, 1.0);
-        me.feels = -hunger - cold - me.pain - std::mem::take(&mut me.grief) + PLEASED * me.best(PLEASES).ln_1p() + CHILDREN_PLEASE * (me.kids.len() as f32).ln_1p() - ALONE * alone as u8 as f32 + with + FACES * std::mem::take(&mut me.faces).clamp(-3.0, 3.0);
+        // hunger, cold, pain, grief, pleasing things, children, alone, those I look at, faces
+        let parts = [-hunger, -cold, -me.pain, -std::mem::take(&mut me.grief), PLEASED * me.best(PLEASES).ln_1p(), CHILDREN_PLEASE * (me.kids.len() as f32).ln_1p(), -ALONE * alone as u8 as f32, with, FACES * std::mem::take(&mut me.faces).clamp(-3.0, 3.0)];
+        me.feels = parts.iter().sum(); for k in 0..9 { self.w.parts[k] += parts[k]; } for k in 0..4 { self.w.best[k] += me.best(WARMS + k); }
         me.pain *= 0.7 / (1.0 + me.best(HEALS));
         for h in &mut me.hold { self.n.rot(&mut h.t); } me.hold.retain(|h| h.t.much > 0.05);
         self.w.felt += self.p[i as usize].feels; self.w.lives += 1.0;
@@ -402,7 +404,7 @@ impl World {
             for w in &mut me.waits { if w.age == 0 { w.m.felt = me.feels; } if w.age < LATER { w.m.rest += ON.powi(w.age as i32) * me.feels; } w.age += 1; }
             while me.waits.first().map_or(false, |w| w.age > LATER) {
                 let mut w = me.waits.remove(0); self.w.tell(2, w.m.felt, me.head.next.say(&me.head.stand(&w.m.real))[0]);
-                let s = me.head.lived(&mut w.m, 1.0, &mut l);
+                me.head.went_on(&w.m, 1.0); let s = me.head.lived(&mut w.m, 1.0, &mut l);
                 if w.with != NOBODY { let now = self.now; let k = me.knows(w.with, now); k.paid += 0.3 * (s.clamp(-3.0, 3.0) - k.paid); }
                 if w.m.strange > me.strange { me.strange = w.m.strange; me.mind = Some(Rc::new(w.m.clone())); }
                 me.fresh.push(w.m);
@@ -420,7 +422,7 @@ impl World {
             let j = if j == NOBODY { i } else { j }; let at = l.below(3); let t = match at { 0 => { let t = &self.places[c].lying; if t.is_empty() { None } else { t[l.below(t.len())].drawn.as_ref() } } _ => { let t = &self.p[if at == 1 { i } else { j } as usize].hold; if t.is_empty() { None } else { t[l.below(t.len())].t.drawn.as_ref() } } };
             if let Some(m) = t { if m.who != me.name { self.w.read += 1.0; if self.now > m.when + 160 { self.w.read_old += 1.0; } seen.push((m.blurred(SHOWN, &mut l), SHOWN)); } }
             let me = &mut self.p[i as usize];
-            for (mut m, by) in seen { me.head.see(&m, sure(by)); let once = if by == SEEN { 1.0 } else { 0.5 }; me.head.at_once(&m, once); me.head.lived(&mut m, once, &mut l); if m.strange > me.strange { me.strange = m.strange; me.mind = Some(Rc::new(m)); } }
+            for (mut m, by) in seen { me.head.see(&m, sure(by)); let once = if by == SEEN { 1.0 } else { 0.5 }; me.head.at_once(&m, once); me.head.went_on(&m, once); me.head.lived(&mut m, once, &mut l); if m.strange > me.strange { me.strange = m.strange; me.mind = Some(Rc::new(m)); } }
             self.l = l;
         } }
     }
@@ -471,13 +473,13 @@ impl World {
 impl World {
     /// Only to look at from outside: how does somebody stand, and what do they foresee of the deeds before them?
     pub fn ask(&self, i: u32) -> String {
-        let me = &self.p[i as usize]; let h = &me.head; let base = self.base(i); let mut l = Luck(5); let c = me.place;
+        let me = &self.p[i as usize]; let h = &me.head; let base = self.base(i); let c = me.place;
         let mut o = format!("-- {} place {c} with {} age {:.0} fed {:.2} food {:.2} feels {:.2} kids {}; next season {:.2}; stands {:.2};", me.name, self.places[c].who.len(), me.age, me.fed, me.food(), me.feels, me.kids.len(), h.next.say(&h.stand(&base.x))[0], h.how_good(&base.x));
-        for (n, k, by) in [("fed", FED, 1.0f32), ("health", HEALTH, 0.3), ("food", FOOD, 0.7), ("lasts", LASTS, 0.5), ("reach", REACH, 0.3), ("pain", PAIN, 1.0), ("crowd", CROWD, 0.4), ("kids", KIDS, 0.33)] { let mut y = base.x; y[k] += by; o += &format!(" {n}+{by}: {:+.2}", h.how_good(&y) - h.how_good(&base.x)); }
+        for (n, k, by) in [("fed", FED, 1.0f32), ("health", HEALTH, 0.3), ("food", FOOD, 0.7), ("lasts", LASTS, 0.5), ("reach", REACH, 0.3), ("pain", PAIN, 1.0), ("warms", BEST, 1.0), ("pleases", BEST + 3, 1.0), ("crowd", CROWD, 0.4), ("kids", KIDS, 0.33)] { let mut y = base.x; y[k] += by; o += &format!(" {n}+{by}: {:+.2}", h.how_good(&y) - h.how_good(&base.x)); }
         o += "\n";
-        let mut all: Vec<Deed> = (0..GROWS).map(|b| Deed { kind: WILD, a: HAND, b, to: NOBODY }).collect(); for &b in &self.places[c].near { all.push(Deed { kind: GO, a: HAND, b, to: NOBODY }); } for _ in 0..10 { if let Some(d) = self.chance(i, &mut l) { if d.kind != GO { all.push(d); } } }
+        let mut all: Vec<Deed> = (0..GROWS).map(|b| Deed { kind: WILD, a: HAND, b, to: NOBODY }).collect(); for &b in &self.places[c].near { all.push(Deed { kind: GO, a: HAND, b, to: NOBODY }); } for a in std::iter::once(HAND).chain(0..me.hold.len()) { for b in 0..me.hold.len() { if a != b { all.push(Deed { kind: WORK, a, b, to: NOBODY }); } } }
         for d in all { let (x, w, _) = self.foresee(i, &base, &d, NOBODY, None); let g = h.how_good(&x);
-            let (cr, re) = (x[CROWD] - base.x[CROWD], x[MOOD]); o += &format!("     {:6} {} crowd {cr:+.2} mood {re:.2} food then {:.2} (now {:.2}) reach {:.2} (now {:.2}); good {:+.2} and besides {:+.2}, unsure {:.2}\n", ["wild", "work", "ground", "pick", "give", "take", "strike", "go"][d.kind], if d.kind == WILD { let k = self.places[c].wild[d.b].kind; format!("feeds {:.1} force {:.0}", self.kinds[k][FEEDS], self.n.force[k]) } else { String::new() }, x[FOOD], base.x[FOOD], x[REACH], base.x[REACH], g - h.how_good(&base.x), w - g, h.unsure(&x, d.kind)); }
+            let (cr, re) = (x[CROWD] - base.x[CROWD], x[MOOD]); o += &format!("     {:6} {} crowd {cr:+.2} mood {re:.2} food {:.2}>{:.2} reach {:.2}>{:.2} pleases {:.2}>{:.2}; good {:+.2} and besides {:+.2}, unsure {:.2}\n", ["wild", "work", "ground", "pick", "give", "take", "strike", "go"][d.kind], if d.kind == WILD { let k = self.places[c].wild[d.b].kind; format!("feeds {:.1} force {:.0}", self.kinds[k][FEEDS], self.n.force[k]) } else if d.kind == WORK { let a = if d.a == HAND { [0.0; K] } else { me.hold[d.a].t.v }; let b = &me.hold[d.b].t; let v = self.n.use_on(&a, &b.v, (b.much / 4.0).max(1.0)).unwrap_or(b.v); format!("(really pleases {:.2})", self.n.does(&v)[PLEASES]) } else { String::new() }, base.x[FOOD], x[FOOD], base.x[REACH], x[REACH], base.x[BEST + 3], x[BEST + 3], g - h.how_good(&base.x), w - g, h.unsure(&x, d.kind)); }
         o
     }
 }

@@ -61,8 +61,17 @@ impl Idea { #[inline] fn say(&self, x: &All) -> f32 { let (a, b) = (x[self.u as 
 #[inline]
 fn bent(t: f32) -> f32 { t / (1.0 + t.abs()) }
 #[inline]
-pub fn dot(a: &All, b: &All) -> f32 { let mut s = [0.0f32; 16]; for (x, y) in a.chunks_exact(16).zip(b.chunks_exact(16)) { for i in 0..16 { s[i] += x[i] * y[i]; } } s.iter().sum() }
-const _: () = assert!(D % 16 == 0);
+pub fn dot(a: &All, b: &All) -> f32 { let mut s = [0.0f32; 40]; for (x, y) in a.chunks_exact(40).zip(b.chunks_exact(40)) { for i in 0..40 { s[i] = x[i].mul_add(y[i], s[i]); } } let mut t = [0.0f32; 8]; for c in s.chunks_exact(8) { for i in 0..8 { t[i] += c[i]; } } t.iter().sum() }
+/// A square of numbers times a row of them. By columns, four at a time: that way the processor never waits for itself.
+#[inline]
+fn times<const N: usize>(a: &[[f32; N]], x: &[f32; N]) -> [f32; N] {
+    let mut y = [0.0f32; N];
+    for (r, v) in a.chunks_exact(4).zip(x.chunks_exact(4)) { if v == [0.0; 4] { continue; } let (p, q, s, t) = (&r[0], &r[1], &r[2], &r[3]); for i in 0..N { y[i] = v[3].mul_add(t[i], v[2].mul_add(s[i], v[1].mul_add(q[i], v[0].mul_add(p[i], y[i])))); } }
+    y
+}
+#[inline]
+fn total<const N: usize>(x: &[f32; N]) -> f32 { let mut t = [0.0f32; 16]; for c in x.chunks_exact(16) { for i in 0..16 { t[i] += c[i]; } } t.iter().sum() }
+const _: () = assert!(D % 40 == 0 && AT_ONCE % 16 == 0);
 
 /// Weighing up by least squares, corrected on the spot.
 #[derive(Clone)]
@@ -73,12 +82,11 @@ impl<const O: usize> Weigh<O> {
     fn new(open: f32) -> Self { let mut p = [[0.0; D]; D]; for i in 0..D { p[i][i] = open / D as f32; } Weigh { w: [[0.0; D]; O], doubt: p, open, off: [1.0; O], seen: 1.0 } }
     #[inline]
     pub fn say(&self, x: &All) -> [f32; O] { std::array::from_fn(|o| dot(&self.w[o], x)) }
-    pub fn unsure(&self, x: &All) -> f32 { let mut s = 0.0; for i in 0..D { if x[i] != 0.0 { s += x[i] * dot(&self.doubt[i], x); } } s.max(0.0).sqrt() }
+    pub fn unsure(&self, x: &All) -> f32 { dot(&times(&self.doubt, x), x).max(0.0).sqrt() }
     /// `sure`: how exactly this was seen; `back`: so many moments until it counts half
     fn learn(&mut self, x: &All, y: &[f32; O], sure: f32, back: f32) {
         let keep = 1.0 - 0.7 / back;
-        let mut px: All = [0.0; D];
-        for i in 0..D { let xi = x[i]; if xi != 0.0 { let r = &self.doubt[i]; for j in 0..D { px[j] += xi * r[j]; } } }
+        let px = times(&self.doubt, x);
         let own = dot(&px, x);
         // rounding of the computer can spoil the doubts in the long run (nobody can be less than sure): then doubt anew, keep what one thinks
         if !(own >= 0.0 && own.is_finite()) { self.doubt = [[0.0; D]; D]; for i in 0..D { self.doubt[i][i] = 0.1 * self.open / D as f32; } if !self.w.iter().flatten().all(|v| v.is_finite()) { self.w = [[0.0; D]; O]; } return; }
@@ -137,6 +145,7 @@ const TOP: usize = 4;
 const VARIED: usize = 12;
 /// so many remembered moments one holds an idea against at a time
 const AT_ONCE: usize = 96;
+type Row = [f32; AT_ONCE];
 
 impl Head {
     pub fn new() -> Box<Head> { Box::new(Head { ideas: [None; IDEAS], order: vec![], gets: Weigh::new(OPEN), becomes: Weigh::new(OPEN), next: Box::new(Weigh::new(OPEN)), good: [0.0; D], wrong: 1.0, turns: std::array::from_fn(|_| Weigh::new(OPEN)), adds: std::array::from_fn(|_| Weigh::new(ADDS)), held: Default::default() }) }
@@ -177,12 +186,17 @@ impl Head {
     fn comes(&self, m: &Moment) -> All { let mut y = self.stand(&m.next); y[0] = m.felt; y }
     /// how good it was, seen from the end; and what of that one had not foreseen
     fn whole(&self, m: &Moment) -> f32 { m.rest + ON.powi(LATER as i32) * self.how_good(&m.then) }
-    /// See how life went on. Gives how surprising that was, against how far off one usually is.
-    pub fn lived(&mut self, m: &mut Moment, sure: f32, l: &mut Luck) -> f32 {
+    /// See how one stood and felt a season later.
+    pub fn went_on(&mut self, m: &Moment, sure: f32) {
         let q = self.stand(&m.real); let y = self.comes(m);
         let e = m.felt + ON * self.how_good(&m.next) - dot(&self.good, &q); self.wrong += 0.01 * (e * e - self.wrong);
         self.next.learn(&q, &y, sure, BACK);
-        m.life = self.whole(m); let more = m.life - self.how_good(&m.real); let a = self.all(&m.x); let w = &mut self.adds[m.kind as usize];
+    }
+    /// what followed from a deed, besides what one foresaw right after it
+    fn besides(&self, m: &Moment) -> f32 { self.whole(m) - self.how_good(&m.real) }
+    /// Look back on it. Gives how surprising that was, against how far off one usually is.
+    pub fn lived(&mut self, m: &mut Moment, sure: f32, l: &mut Luck) -> f32 {
+        m.life = self.whole(m); let more = self.besides(m); let a = self.all(&m.x); let w = &mut self.adds[m.kind as usize];
         let strange = (more - w.say(&a)[0]) / w.off[0].max(0.1);
         w.swing(&a, more, sure);
         m.strange = strange.abs();
@@ -205,7 +219,7 @@ impl Head {
         let pick: Vec<&Moment> = pick.iter().map(|&(k, i)| &self.held[k][i]).collect();
         let look = |h: &Head, m: &Moment| if things { h.before(&m.x) } else if k == DEEDS { h.stand(&m.real) } else { h.all(&m.x) };
         let xs: Vec<All> = pick.iter().map(|m| look(self, m)).collect();
-        let life = |h: &Head, m: &Moment| if k == DEEDS { m.felt + ON * h.how_good(&m.next) } else { h.whole(m) - h.how_good(&m.real) };
+        let life = |h: &Head, m: &Moment| if k == DEEDS { m.felt + ON * h.how_good(&m.next) } else { h.besides(m) };
         let outs = if !things || k == WILD { 1 } else { K };
         let clear = 1.0 / (1.0 / OWN + SEEN * SEEN);
         let mut ys = vec![vec![0.0f32; n]; outs];
@@ -218,19 +232,25 @@ impl Head {
         let mut a = vec![0.0f32; n * n];
         for i in 0..n { for j in 0..=i { let v = PRIOR * dot(&xs[i], &xs[j]) + if i == j { noise } else { 0.0 }; a[i * n + j] = v; a[j * n + i] = v; } }
         if !turned_any(&mut a, n) { return false; }
-        let al: Vec<Vec<f32>> = ys.iter().map(|y| (0..n).map(|i| dot_any(&a[i * n..(i + 1) * n], y)).collect()).collect();
-        let dia: Vec<f32> = (0..n).map(|i| a[i * n + i]).collect();
-        let base: f32 = al.iter().map(|q| q.iter().zip(&dia).map(|(x, d)| (x / d) * (x / d)).sum::<f32>()).sum();
+        // from here on in rows of one length, the rest of each filled with nothing
+        let wide = |v: &mut dyn Iterator<Item = f32>| -> Row { let mut r = [0.0f32; AT_ONCE]; for (r, v) in r.iter_mut().zip(v) { *r = v; } r };
+        let mut there = [0.0f32; AT_ONCE]; there[..n].fill(1.0);
+        let mut b = vec![[0.0f32; AT_ONCE]; AT_ONCE]; for i in 0..n { b[i][..n].copy_from_slice(&a[i * n..(i + 1) * n]); } let a = b;
+        let al: Vec<Row> = ys.iter().map(|y| times(&a, &wide(&mut y.iter().copied()))).collect();
+        let mut dia = [1.0f32; AT_ONCE]; for i in 0..n { dia[i] = a[i][i]; }
+        let base: f32 = al.iter().map(|q| { let mut e = *q; for i in 0..AT_ONCE { e[i] = (e[i] / dia[i]).powi(2); } total(&e) }).sum();
         if base < 1e-3 * n as f32 { return false; }        // nothing surprises
+        let cols: Vec<Row> = (0..D).map(|f| wide(&mut xs.iter().map(|x| x[f]))).collect();
         // only what is not always the same can be joined
-        let live: Vec<usize> = (1..D).filter(|&f| { if f >= S && self.ideas[f - S].is_none() { return false; } let m = xs.iter().map(|x| x[f]).sum::<f32>() / n as f32; xs.iter().map(|x| (x[f] - m) * (x[f] - m)).sum::<f32>() > 1e-3 * n as f32 }).collect();
+        let live: Vec<usize> = (1..D).filter(|&f| { if f >= S && self.ideas[f - S].is_none() { return false; } let c = &cols[f]; let m = total(c) / n as f32; let mut e = *c; for i in 0..AT_ONCE { e[i] = there[i] * (e[i] - m) * (e[i] - m); } total(&e) > 1e-3 * n as f32 }).collect();
         if live.len() < 2 { return false; }
-        let mut z = vec![0.0f32; n]; let mut p = vec![0.0f32; n];
-        let mut told = |id: &Idea| -> f32 {
-            for (z, x) in z.iter_mut().zip(&xs) { *z = id.say(x); }
-            for i in 0..n { p[i] = dot_any(&a[i * n..(i + 1) * n], &z); }
-            let den = 1.0 / PRIOR + dot_any(&z, &p); let mut s = 0.0;
-            for q in &al { let b = dot_any(&z, q) / den; for i in 0..n { let e = (q[i] - p[i] * b) / (dia[i] - p[i] * p[i] / den).max(1e-6); s += e * e; } }
+        let told = |id: &Idea| -> f32 {
+            let (u, v, w) = (&cols[id.u as usize], &cols[id.v as usize], id.w); let mut z = [0.0f32; AT_ONCE];
+            for i in 0..AT_ONCE { let t = w[0] * u[i] + w[1] * v[i] + w[2] * u[i] * v[i] + w[3]; z[i] = there[i] * t / (1.0 + t.abs()); }
+            let p = times(&a, &z); let mut e = [0.0f32; AT_ONCE]; for i in 0..AT_ONCE { e[i] = z[i] * p[i]; }
+            let den = 1.0 / (1.0 / PRIOR + total(&e)); let mut d = [0.0f32; AT_ONCE]; for i in 0..AT_ONCE { let v = dia[i] - p[i] * p[i] * den; d[i] = if v > 1e-6 { v } else { 1e-6 }; }
+            let mut s = 0.0;
+            for q in &al { for i in 0..AT_ONCE { e[i] = z[i] * q[i]; } let b = total(&e) * den; for i in 0..AT_ONCE { let v = (q[i] - p[i] * b) / d[i]; e[i] = v * v; } s += total(&e); }
             s
         };
         let mut tried = 0; let mut best: Vec<(f32, Idea)> = vec![];
@@ -238,8 +258,8 @@ impl Head {
         for _ in 0..TRIES {
             let (u, v) = (live[l.below(live.len())], live[l.below(live.len())]);
             let mut w = [0.0f32; 4]; for q in 0..3 { if l.chance(0.6) { w[q] = l.bell(); } } if w == [0.0; 4] { w[0] = 1.0; }
-            let t: Vec<f32> = xs.iter().map(|x| w[0] * x[u] + w[1] * x[v] + w[2] * x[u] * x[v]).collect();
-            let m = t.iter().sum::<f32>() / n as f32; let sd = (t.iter().map(|x| (x - m) * (x - m)).sum::<f32>() / n as f32).sqrt(); if sd < 1e-3 { continue; }
+            let (cu, cv) = (&cols[u], &cols[v]); let mut t = [0.0f32; AT_ONCE]; for i in 0..AT_ONCE { t[i] = w[0] * cu[i] + w[1] * cv[i] + w[2] * cu[i] * cv[i]; }
+            let m = total(&t) / n as f32; let mut e = t; for i in 0..AT_ONCE { e[i] = there[i] * (e[i] - m) * (e[i] - m); } let sd = (total(&e) / n as f32).sqrt(); if sd < 1e-3 { continue; }
             let sharp = (2.5 * l.unit() - 0.5).exp() / sd; let at = t[l.below(n)];
             let id = Idea { u: u as u8, v: v as u8, w: [w[0] * sharp, w[1] * sharp, w[2] * sharp, -at * sharp], deep: 1 + self.deep(u).max(self.deep(v)), when: now };
             tried += 1; let s = told(&id); put(id, s, &mut best);
@@ -271,13 +291,13 @@ impl Head {
         let mut h = Head::new();
         let mut m: Vec<&Moment> = of.held.iter().flatten().collect(); l.mixup(&mut m);
         let each = m.len() / 20 + 1;
-        for (i, m) in m.iter().enumerate() { let mut m = m.blurred(SEEN, l); h.see(&m, sure(SEEN)); h.at_once(&m, 1.0); h.lived(&mut m, 1.0, l); if i % each == each - 1 { h.imagine(); h.think(now, l); } }
+        for (i, m) in m.into_iter().enumerate() { let mut m = m.blurred(SEEN, l); h.see(&m, sure(SEEN)); h.at_once(&m, 1.0); h.went_on(&m, 1.0); h.lived(&mut m, 1.0, l); if i % each == each - 1 { h.imagine(); h.think(now, l); } }
         h.imagine(); h
     }
 }
 /// How much something counts that was seen so blurred.
 pub fn sure(by: f32) -> f32 { 1.0 / (1.0 / OWN + by * by) }
-fn dot_any(a: &[f32], b: &[f32]) -> f32 { let mut s = [0.0f32; 16]; let (x, y) = (a.chunks_exact(16), b.chunks_exact(16)); let t: f32 = x.remainder().iter().zip(y.remainder()).map(|(p, q)| p * q).sum(); for (x, y) in x.zip(y) { for i in 0..16 { s[i] += x[i] * y[i]; } } t + s.iter().sum::<f32>() }
+fn dot_any(a: &[f32], b: &[f32]) -> f32 { let mut s = [0.0f32; 16]; let (x, y) = (a.chunks_exact(16), b.chunks_exact(16)); let t: f32 = x.remainder().iter().zip(y.remainder()).map(|(p, q)| p * q).sum(); for (x, y) in x.zip(y) { for i in 0..16 { s[i] = x[i].mul_add(y[i], s[i]); } } t + s.iter().sum::<f32>() }
 fn turned_any(a: &mut [f32], n: usize) -> bool {
     let mut l = vec![0.0f32; n * n];        // rows of the lower triangle
     for i in 0..n { for j in 0..=i { let s = a[i * n + j] - dot_any(&l[i * n..i * n + j], &l[j * n..j * n + j]); if i == j { if s <= 1e-7 { return false; } l[i * n + i] = s.sqrt(); } else { l[i * n + j] = s / l[j * n + j]; } } }
@@ -290,25 +310,35 @@ fn turned_any(a: &mut [f32], n: usize) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn world(x: &Seen, kind: usize) -> f32 { match kind { 0 => 0.5 * x[A + 1], 1 => 0.5 * x[A + 1] + if x[A] > x[B + 1] { 0.8 } else { 0.0 }, _ => 0.0 } }
+    fn world(x: &Seen, kind: usize) -> f32 { match kind { 0 => 0.5 * x[A + 1], 1 => 0.5 * x[A + 1] + if x[A] > x[B + 1] { 0.8 } else { 0.0 }, _ => x[A] * x[B + 1] } }
     fn some(l: &mut Luck) -> Seen { let mut x = [0.0; S]; x[0] = 1.0; for v in &mut x[1..4] { *v = 0.7 * l.bell(); } for v in &mut x[KIDS..C] { *v = 0.7 * l.bell(); } x }
     fn moment(x: Seen, much: f32, felt: f32) -> Moment { let mut m = Moment::new(WILD, x, 0, 0); m.much = much; m.felt = felt; m.rest = felt; m }
     /// how much of what comes is foretold after so many moments
     fn told(kind: usize, n: usize, noise: f32, seed: u64) -> f32 {
         let mut l = Luck(seed); let mut h = Head::new();
-        for i in 0..n { let x = some(&mut l); let y = world(&x, kind) + noise * l.bell(); let mut m = moment(x, y, 0.0); h.see(&m, OWN); h.lived(&mut m, 1.0, &mut l); if i % 6 == 5 { h.think(0, &mut l); } }
+        for i in 0..n { let x = some(&mut l); let y = world(&x, kind) + noise * l.bell(); let mut m = moment(x, y, 0.0); h.see(&m, OWN); h.went_on(&m, 1.0); h.lived(&mut m, 1.0, &mut l); if i % 6 == 5 { h.think(0, &mut l); } }
         let (mut e, mut v) = (0.0, 0.0);
         for _ in 0..400 { let x = some(&mut l); let y = world(&x, kind); let p = h.gets.say(&h.before(&x))[0]; e += (y - p) * (y - p); v += (y - 0.4 * (kind == 1) as u8 as f32).powi(2); }
         1.0 - e / v
     }
+    /// the same without ever having an idea
+    fn plain(kind: usize, n: usize, seed: u64) -> f32 {
+        let mut l = Luck(seed); let mut h = Head::new(); for _ in 0..n { let x = some(&mut l); let y = world(&x, kind); h.see(&moment(x, y, 0.0), OWN); }
+        let (mut e, mut v) = (0.0, 0.0); for _ in 0..400 { let x = some(&mut l); let y = world(&x, kind); let p = h.gets.say(&h.before(&x))[0]; e += (y - p) * (y - p); v += (y - 0.4 * (kind == 1) as u8 as f32).powi(2); } 1.0 - e / v
+    }
     #[test]
     fn a_plain_law_is_found() { assert!(told(0, 150, 0.0, 1) > 0.95); }
     #[test]
-    fn two_things_that_must_come_together_are_found() { let t = told(1, 400, 0.0, 2); assert!(t > 0.8, "{t}"); }
+    fn two_things_that_must_come_together_are_found() {
+        // a step where one thing outweighs another: plain weighing gets 0.78 of it, so ideas can add only a little
+        let t = (1..=9).map(|s| told(1, 400, 0.0, s)).sum::<f32>() / 9.0; assert!(t > 0.8, "{t}");
+        // something that only the two together tell: plain weighing gets nothing at all
+        let (t, plain) = ((1..=9).map(|s| told(2, 400, 0.0, s)).sum::<f32>() / 9.0, (1..=9).map(|s| plain(2, 400, s)).sum::<f32>() / 9.0); println!("together {t:.2}, plain {plain:.2}"); assert!(t > 0.7 && plain < 0.1, "{t} {plain}");
+    }
     #[test]
     fn what_is_not_there_is_not_found() {
         let mut l = Luck(5); let mut h = Head::new(); let mut had = 0;
-        for i in 0..400 { let x = some(&mut l); let y = l.bell(); let mut m = moment(x, y, y); let z = some(&mut l); m.next.copy_from_slice(&z[..STAND]); m.then = m.next; h.see(&m, 1.0); h.lived(&mut m, 1.0, &mut l);  if i % 6 == 5 { h.imagine(); had += h.think(0, &mut l) as u8; } }
+        for i in 0..400 { let x = some(&mut l); let y = l.bell(); let mut m = moment(x, y, y); let z = some(&mut l); m.next.copy_from_slice(&z[..STAND]); m.then = m.next; h.see(&m, 1.0); h.went_on(&m, 1.0); h.lived(&mut m, 1.0, &mut l);  if i % 6 == 5 { h.imagine(); had += h.think(0, &mut l) as u8; } }
         assert!(had <= 8, "{had} ideas about nothing");
         let mut far = 0.0; for _ in 0..200 { let (x, y) = (some(&mut l), some(&mut l)); far += (h.deed(&x, WILD) - h.deed(&y, WILD)).powi(2) / 400.0; } assert!(far < 0.8, "{far}");
     }
@@ -316,7 +346,7 @@ mod tests {
     #[test]
     fn how_life_goes_on_follows_from_the_next_season() {
         let mut l = Luck(7); let mut h = Head::new();
-        for _ in 0..400 { let x = some(&mut l); let mut m = moment(x, 0.0, x[FED] + 0.5 * l.bell()); let z = some(&mut l); m.next.copy_from_slice(&z[..STAND]); m.next[FED] = 0.8 * x[FED] + 0.2 * l.bell(); m.then = m.next; h.lived(&mut m, 1.0, &mut l); } h.imagine();
+        for _ in 0..400 { let x = some(&mut l); let mut m = moment(x, 0.0, x[FED] + 0.5 * l.bell()); let z = some(&mut l); m.next.copy_from_slice(&z[..STAND]); m.next[FED] = 0.8 * x[FED] + 0.2 * l.bell(); m.then = m.next; h.went_on(&m, 1.0); h.lived(&mut m, 1.0, &mut l); } h.imagine();
         let mut x = [0.0; S]; x[0] = 1.0; let a = h.how_good(&x); x[FED] = 1.0; let b = h.how_good(&x) - a; let true_ = 1.0 / (1.0 - 0.8 * ON); assert!((b - true_).abs() < 0.2 * true_, "{b} and not {true_}");
     }
     #[test]

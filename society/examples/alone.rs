@@ -8,7 +8,7 @@ fn main() {
         let make = |l: &mut Luck| { let (a, b) = (v(l), v(l)); let mut x = [0.0; S]; x[0] = 1.0; for i in 1..9 { x[i] = 0.5 * l.bell(); } x[A..A + K].copy_from_slice(&a); x[B..B + K].copy_from_slice(&b); let c = n.use_on(&a, &b, 1.0).unwrap_or(b); let by: V = std::array::from_fn(|i| c[i] - b[i]); (x, by) };
         for t in 1..=1600u32 {
             let (x, by) = make(&mut l); let mut m = Moment::new(WORK, x, 0, t); m.came = by;
-            let s = Instant::now(); h.see(&m, Head::own()); h.lived(&mut m, 1.0, &mut l); see += s.elapsed().as_secs_f64();
+            let s = Instant::now(); h.see(&m, Head::own()); h.went_on(&m, 1.0); h.lived(&mut m, 1.0, &mut l); see += s.elapsed().as_secs_f64();
             if t % 4 == 0 { let s = Instant::now(); had += h.think(t, &mut l) as u32; think += s.elapsed().as_secs_f64(); }
             if [100, 200, 400, 800, 1600].contains(&t) {
                 let (mut e, mut s) = (0.0, 0.0); let mut mean = [0.0; K]; let many: Vec<_> = (0..400).map(|_| make(&mut l)).collect(); for m in &many { for k in 0..K { mean[k] += m.1[k] / 400.0; } }
