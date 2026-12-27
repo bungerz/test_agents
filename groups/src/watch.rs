@@ -12,6 +12,10 @@ pub struct Shape {
     pub own: f32,
     /// share of all weight that goes to people with this sign, and share of people who bear it
     pub by: [(f32, f32); 13],
+    /// how much what stands in their heads speaks for each sign: tells apart two signs that one person bears
+    pub because: [f32; 13],
+    /// part of all weight that goes to people because one knows them
+    pub known: f32,
     /// whose word counts most, and how much of all it is
     pub first: (u32, f32),
 }
@@ -41,15 +45,28 @@ pub fn shape(w: &World, c: usize) -> Shape {
     if n < 2 { return Shape { people: n, ..Default::default() }; }
     let mut sum = vec![0.0f32; n];
     let mut own = 0.0;
-    for (y, &i) in who.iter().enumerate() {
+    // in a large place every so-manieth is asked
+    let step = (n / 100).max(1);
+    let asked = n.div_ceil(step) as f32;
+    for (y, &i) in who.iter().enumerate().step_by(step) {
         let v = weights(w, i, who);
-        for x in 0..n { sum[x] += v[x] / n as f32; }
-        own += v[y] / n as f32;
+        for x in 0..n { sum[x] += v[x] / asked; }
+        own += v[y] / asked;
     }
     let mut by = [(0.0, 0.0); 13];
     for (x, &j) in who.iter().enumerate() { for (y, b) in BY.iter().enumerate() { if w.p[j as usize].signs & b.0 != 0 { by[y].0 += sum[x]; by[y].1 += 1.0 / n as f32; } } }
+    let mut because = [0.0f32; 13];
+    let mut known = 0.0;
+    for &i in who.iter().step_by(step) {
+        let p = &w.p[i as usize];
+        let (me, h) = (w.role(i), &p.head.words);
+        let mut all = 0.0;
+        for x in 0..h.n { let s = h.sign[x]; if s & ALONG == 0 || s & (ROLE << ME) & !me != 0 || h.w[x] <= 0.0 { continue; } all += h.w[x]; for (y, b) in BY.iter().enumerate() { if s & b.0 != 0 { because[y] += h.w[x] / asked; } } }
+        let t: f32 = p.ties.iter().filter(|t| t.known && t.word > 0.0 && who.contains(&t.who)).map(|t| t.word).sum();
+        if all + t > 0.0 { known += t / (all + t) / asked; }
+    }
     let f = (0..n).max_by(|&a, &b| sum[a].total_cmp(&sum[b])).unwrap();
-    Shape { people: n, deciders: 1.0 / sum.iter().map(|x| x * x).sum::<f32>(), own, by, first: (who[f], sum[f]) }
+    Shape { people: n, deciders: 1.0 / sum.iter().map(|x| x * x).sum::<f32>(), own, by, because, known, first: (who[f], sum[f]) }
 }
 /// The facts most heads in a place agree on.
 pub fn common(w: &World, c: usize) -> Vec<(u64, f32, f32)> {

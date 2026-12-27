@@ -14,9 +14,11 @@ impl Default for Shelf { fn default() -> Self { Shelf { n: 0, sign: [0; HEAD], w
 impl Shelf {
     #[inline]
     pub fn guess(&self, bits: u64) -> f32 {
-        let mut s = 0.0;
-        for i in 0..self.n { s += if self.sign[i] & !bits == 0 { self.w[i] } else { 0.0 }; }
-        s
+        // eight at a time; past `n` every weight is 0
+        let mut s = [0.0f32; 8];
+        let no = !bits;
+        for (g, w) in self.sign.chunks_exact(8).zip(self.w.chunks_exact(8)).take(self.n.div_ceil(8)) { for x in 0..8 { s[x] += if g[x] & no == 0 { w[x] } else { 0.0 }; } }
+        (s[0] + s[4]) + (s[1] + s[5]) + ((s[2] + s[6]) + (s[3] + s[7]))
     }
     fn fits(&self, bits: u64) -> usize { (0..self.n).filter(|&i| self.sign[i] & !bits == 0).count() }
     pub fn put(&mut self, sign: u64, w: f32, now: i32) {
@@ -35,11 +37,11 @@ impl Shelf {
         let e = y - g;
         let d = by * e / u;
         for i in 0..self.n { if self.sign[i] & !bits == 0 {
-            self.w[i] = (self.w[i] + d * self.open[i]);
+            self.w[i] += d * self.open[i];
             self.open[i] = (self.open[i] * (1.0 - by * self.open[i] / u)).max(SURE);
             self.last[i] = now;
         } }
-        if let Some(t) = tie { *t.0 = (*t.0 + d * *t.1); *t.1 = (*t.1 * (1.0 - by * *t.1 / u)).max(SURE); }
+        if let Some(t) = tie { *t.0 += d * *t.1; *t.1 = (*t.1 * (1.0 - by * *t.1 / u)).max(SURE); }
         if e.abs() > SURPRISE && l.chance(by * e.abs().min(1.0)) { self.wonder(bits, LEARN * by * e, now, l); }
     }
     /// The same for many signs at once, each there to some part: `part` says how much, `rest` what else was expected, and `more` how unsure that is.

@@ -1,17 +1,14 @@
-//! look <world> <years>: one invented world, every 20 years.
-use groups::{given::*, land::*, person::*, signs::*, watch::*, world::*};
+//! village <world> <years> [0 nothing, 1 leaving easier, 2 hiding, 3 a source]: one invented world, every 20 years.
+use groups::{land::*, signs::*, start::*, watch::*, world::*};
 fn main() {
     let a: Vec<u64> = std::env::args().skip(1).map(|x| x.parse().unwrap()).collect();
-    let mut land = Land::draw(a[0], 8);
-    if a.get(2) == Some(&1) { land.big = 1.5; }
-    let mut w = World::new(land, a[0]);
-    println!("{:?}", w.land);
-    for c in 0..6 { for _ in 0..20 { let i = w.add(c, NOBODY); w.p[i as usize].born = -(w.l.below(OLD as usize / 2) as i32); w.p[i as usize].head.put(ALONG | SELF, 1.0, 0); w.p[i as usize].usual = 1.0; } if w.land.big > 0.0 { w.places[c].lies = BIG_THING; } }
+    let mut w = begin(a[0], CHANGES[a.get(2).map_or(0, |x| *x as usize)], Can::default());
+    println!("room {:.0?} need {:.0?} together {:.1?} spill {:.2} move {:.1} hide {:.1} big {:.1} hands {:.0} carry {:.1}", w.land.room, w.land.need, w.land.together, w.land.spill, w.land.move_, w.land.hide, w.land.big, w.land.big_hands, w.land.carry);
     let t = std::time::Instant::now();
     let mut ps = 0.0;
     for y in 1..=a[1] {
         for _ in 0..4 { w.season(); }
-        if w.alive() > 5000 { println!("too many"); return; }
+        if w.alive() > 30000 { println!("too many"); return; }
         if y % 20 == 0 {
             let s = std::mem::take(&mut w.seen);
             ps += s.people;

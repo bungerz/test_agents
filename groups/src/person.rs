@@ -1,6 +1,14 @@
 //! One person: a body, a head, what they hold and whom they know.
 use crate::given::*;
 use crate::mind::Head;
+/// Whom one knows; the dead know nobody.
+pub type Ties = Vec<Tie>;
+/// The dead have no head any more, which keeps long histories small.
+#[derive(Clone, Default)]
+pub struct Mind(Option<Box<Head>>);
+impl From<Head> for Mind { fn from(h: Head) -> Self { Mind(Some(Box::new(h))) } }
+impl std::ops::Deref for Mind { type Target = Head; #[inline] fn deref(&self) -> &Head { self.0.as_ref().expect("dead") } }
+impl std::ops::DerefMut for Mind { #[inline] fn deref_mut(&mut self) -> &mut Head { self.0.as_mut().expect("dead") } }
 
 /// Two kinds of food, something useful, something well made (a hard craft), something that is good for nothing.
 pub const GOODS: usize = 5;
@@ -42,27 +50,29 @@ pub struct Person {
     pub hold: [f32; GOODS],
     /// what one of it brought when they gave it away, lately; how much of it they gave away in a season
     pub worth: [f32; GOODS],
+    /// the same, counting only what the body got out of it
+    pub plain: [f32; GOODS],
     pub gave: [f32; GOODS],
     /// which of the things there is only one of: three bands and the big thing
     pub thing: u8,
     pub felt: f32,
     pub hurt: f32,
     pub right: f32,
-    /// what is done together: what they want, what they did, what it brought them, what it usually brings
+    /// what is done together: what they want, what they did, what it brought them, what each usually brings
     pub wish: u8,
     pub act: u8,
     pub pay: f32,
-    pub usual: f32,
+    pub usual: [f32; crate::land::TOGETHER],
     pub names: u32,
     pub named: u16,
     pub signs: u64,
-    pub head: Head,
-    pub ties: [Tie; TIES],
+    pub head: Mind,
+    pub ties: Ties,
 }
 impl Person {
     pub fn new(place: u16, born: i32, mother: u32) -> Person {
-        Person { alive: true, place, born, mother, strong: 1.0, sight: 1.0, skill: 0.0, busy: 0.0, least: 0.0, hold: [0.0; GOODS], worth: [0.0; GOODS], gave: [0.0; GOODS], thing: 0, felt: 0.0, hurt: 0.0, right: 0.0, wish: 0, act: APART, pay: 0.0, usual: 0.0,
-            names: NOBODY, named: 0, signs: 0, head: Head::default(), ties: [NO_TIE; TIES] }
+        Person { alive: true, place, born, mother, strong: 1.0, sight: 1.0, skill: 0.0, busy: 0.0, least: 0.0, hold: [0.0; GOODS], worth: [0.0; GOODS], plain: [0.0; GOODS], gave: [0.0; GOODS], thing: 0, felt: 0.0, hurt: 0.0, right: 0.0, wish: 0, act: APART, pay: 0.0, usual: [0.0; crate::land::TOGETHER],
+            names: NOBODY, named: 0, signs: 0, head: Head::default().into(), ties: [NO_TIE; TIES].into() }
     }
     /// How much one more of it does for them: what it does for the body, or what it would bring.
     #[inline]

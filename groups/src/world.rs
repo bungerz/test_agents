@@ -10,6 +10,8 @@ use crate::signs::*;
 pub const WISHES: usize = TOGETHER + 1;
 /// Things there is only one of in a place: three bands, and the big thing.
 pub const BIG_THING: u8 = 8;
+/// Room for so many different signs in one round; far more than 32 kinds of facts in a few thousand heads ever were.
+const KNOWN: usize = 1 << 15;
 /// What can be taken away from everybody at once, to see what it was good for. All true in an ordinary world.
 #[derive(Clone, Debug)]
 pub struct Can { pub reward: bool, pub see_bands: bool, pub show: bool, pub see_named: bool, pub road: bool, pub hear: bool, pub by_sign: bool, pub hit: bool, pub look: bool, pub mixed: bool, /// being hit makes angry, whatever it was for
@@ -31,7 +33,14 @@ pub struct Place {
     pub seen: Vec<u32>,
     /// blows not forgotten since last season
     old: Vec<Wrong>,
+    pub tally: Tally,
 }
+/// The same as `Seen`, for one place: seasons lived, robberies, robbers hit or made to give back, hit for not doing what somebody wanted, all blows,
+/// work with the big thing, and how often the one most listen to got their way against most others.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Tally { pub people: f32, pub took: f32, pub back: f32, pub made_to: f32, pub hits: f32, pub worked: f32, pub joint: f32, pub office: [f32; 2], pub starved: f32, pub moved: f32,
+    /// how often each thing was done together, and with how many hands
+    pub did: [f32; TOGETHER], pub hands: [f32; TOGETHER] }
 /// Somebody was wronged, as they see it.
 #[derive(Clone, Copy)]
 struct Wrong { who: u32, by: u32, ev: u64, k: usize, n: f32 }
@@ -57,15 +66,20 @@ pub struct World {
     wrongs: Vec<Wrong>,
     /// the eyes of a season: how each kind of person looks, and how many of them want what
     looks: Vec<(u64, [f32; WISHES])>,
+    /// what was counted already this round: sign, who of those wants what, round
+    known: Vec<std::cell::Cell<(u64, [f32; WISHES], u64)>>,
+    round: u64,
     asked: Vec<Voices>,
     /// where each person is and what they want this season
     wants: Vec<(u16, u8)>,
+    /// whose day is told aloud
+    pub trace: u32,
 }
 
 impl World {
     pub fn new(land: Land, seed: u64) -> World {
         let n = land.brings.len();
-        World { land, p: vec![], places: vec![Place { stock: [1.0; GOODS], ..Default::default() }; n], now: 0, l: Luck(seed), can: Can::default(), seen: Seen::default(), works: vec![], shows: vec![], wrongs: vec![], looks: vec![], asked: vec![], wants: vec![] }
+        World { land, p: vec![], places: vec![Place { stock: [1.0; GOODS], ..Default::default() }; n], now: 0, l: Luck(seed), can: Can::default(), seen: Seen::default(), works: vec![], shows: vec![], wrongs: vec![], looks: vec![], known: vec![Default::default(); KNOWN], round: 0, asked: vec![], wants: vec![], trace: NOBODY }
     }
     pub fn alive(&self) -> usize { self.places.iter().map(|c| c.who.len()).sum() }
     pub fn add(&mut self, place: usize, mother: u32) -> u32 {
@@ -75,7 +89,7 @@ impl World {
         let (ms, me) = if mother == NOBODY { (1.0, 1.0) } else { (self.p[mother as usize].strong, self.p[mother as usize].sight) };
         p.strong = half(ms, self.l.bell());
         p.sight = half(me, self.l.bell());
-        p.right = 1.0 / TOGETHER as f32;
+        p.right = 1.0 / WISHES as f32;
         self.p.push(p);
         self.places[place].who.push(i);
         i
@@ -171,7 +185,8 @@ impl World {
         for &i in &who { let x = self.p[i as usize].names; if x != NOBODY && self.p[x as usize].alive && self.p[x as usize].place as usize == c { self.p[x as usize].named += 1; } else { self.p[i as usize].names = NOBODY; } }
         let wealth = |p: &Person| (0..GOODS).map(|k| p.hold[k] * NEEDS[k].max(p.worth[k])).sum::<f32>();
         let (mut mean, mut strong, mut top) = (0.0, 0.0, (1u16, NOBODY));
-        for &i in &who { let p = &self.p[i as usize]; mean += wealth(p) / n; strong += p.strong / n; if p.named > top.0 { top = (p.named, i); } }
+        for &i in &who { let p = &self.p[i as usize]; mean += wealth(p) / n; strong += p.strong / n; if p.named > top.0 { top = (p.named, i); } else if p.named == top.0 { top.1 = NOBODY; } }
+        // two who are listened to alike: then nobody is the one most listen to
         self.places[c].seen.clear();
         for &i in &who {
             let hid = self.l.chance(self.land.hide);
@@ -202,22 +217,22 @@ impl World {
         let mut good = [0.0f32; TOGETHER];
         for g in &mut good { *g = (DIFFERENT * self.l.bell()).exp(); }
         self.places[c].good = good;
-        let best = (0..TOGETHER).max_by(|&a, &b| good[a].total_cmp(&good[b])).unwrap() as u8;
         let mut taste = vec![[0.0f32; TOGETHER]; n];
         self.looks.clear();
+        self.round += 1;
         let mut want = [0.0f32; WISHES];
         for (x, &i) in who.iter().enumerate() {
             let own = (0..GOODS).map(|k| self.p[i as usize].good(k, self.makes(i, k, c))).fold(REST, f32::max);
             let sight = self.p[i as usize].sight;
-            let (mut b, mut w) = (f32::MIN, 0u8);
+            // what I would expect of each: what it usually brings, and how it looks to me now
+            let (mut b, mut w) = (own, TOGETHER as u8);
             for o in 0..TOGETHER {
                 taste[x][o] = (DIFFERENT * self.l.bell()).exp();
-                let see = good[o].ln() + taste[x][o].ln() + self.l.bell() / (2.0 * sight);
+                let see = self.p[i as usize].usual[o] * good[o] * taste[x][o] * (self.l.bell() / (2.0 * sight)).exp();
                 if see > b { b = see; w = o as u8; }
             }
             let p = &mut self.p[i as usize];
-            p.right += LEARN * ((w == best) as u8 as f32 - p.right);
-            p.wish = if p.usual < own { TOGETHER as u8 } else { w };
+            p.wish = w;
             p.pay = own;
             want[p.wish as usize] += 1.0;
             let (s, w) = (p.signs, p.wish as usize);
@@ -231,34 +246,34 @@ impl World {
             let p = &self.p[i as usize];
             let mut v = [0.0f32; WISHES];
             for o in 0..WISHES { v[o] = q.persons[o].0; for x in 0..p.head.words.n { v[o] += p.head.words.w[x] * q.part[o][x]; } }
-            if v.iter().all(|x| *x == v[0]) { v[p.wish as usize] += 1.0; } // no idea whom to go by: then as they like
             self.asked.push(q);
-            let a = if self.l.chance(TRY) { self.l.below(WISHES) } else { (0..WISHES).max_by(|&a, &b| v[a].total_cmp(&v[b])).unwrap() };
+            // only what somebody wants is there to choose from; between equals they do as they like
+            let a = if self.l.chance(TRY) { self.l.below(WISHES) } else { let own = self.p[i as usize].wish as usize; (0..WISHES).filter(|&o| want[o] > 0.0).fold(own, |b, o| if v[o] > v[b] { o } else { b }) };
             self.p[i as usize].act = a as u8;
             count[a] += 1.0;
         }
         // for whoever watches: does the one who is named by most get what they want, when most others want something else?
-        let t = *who.iter().max_by_key(|&&t| self.p[t as usize].named).unwrap();
-        if self.p[t as usize].named >= 2 {
+        if let Some(t) = who.iter().copied().max_by_key(|&t| self.p[t as usize].named).filter(|&t| { let n = self.p[t as usize].named; n >= 2 && who.iter().filter(|&&o| self.p[o as usize].named == n).count() == 1 }) {
             let w = self.p[t as usize].wish as usize;
             let m = (0..WISHES).max_by(|&a, &b| want[a].total_cmp(&want[b])).unwrap();
-            if w != m && want[w] < want[m] { self.seen.office[0] += 1.0; if (0..WISHES).all(|o| count[o] <= count[w]) && count[w] > 0.0 { self.seen.office[1] += 1.0; } }
+            if w != m && want[w] < want[m] { self.seen.office[0] += 1.0; self.places[c].tally.office[0] += 1.0; if (0..WISHES).all(|o| count[o] <= count[w]) && count[w] > 0.0 { self.seen.office[1] += 1.0; self.places[c].tally.office[1] += 1.0; } }
         }
+        for o in 0..TOGETHER { let t = &mut self.places[c].tally; t.did[o] += count[o]; t.hands[o] += count[o] * count[o]; }
         // what falls to everybody, whether they did it with the others or not
-        let all: f32 = (0..TOGETHER).map(|a| self.land.together * good[a] * self.land.many(count[a]) * count[a]).sum::<f32>() * self.land.spill / n as f32;
+        let all: f32 = (0..TOGETHER).map(|a| good[a] * self.land.many(a, count[a]) * count[a]).sum::<f32>() * self.land.spill / n as f32;
         for (x, &i) in who.iter().enumerate() {
             let a = self.p[i as usize].act as usize;
             let mut y = all;
-            if a < TOGETHER { y += self.land.together * good[a] * taste[x][a] * self.land.many(count[a]) * (1.0 - self.land.spill); }
+            if a < TOGETHER { y += good[a] * taste[x][a] * self.land.many(a, count[a]) * (1.0 - self.land.spill); }
             let st = self.places[c].stock;
             let p = &mut self.p[i as usize];
             let b = self.land.brings[c];
             let k = if b[0] * st[0] * p.more(0) >= b[1] * st[1] * p.more(1) { 0 } else { 1 };
             y *= b[k] * st[k];
-            self.places[c].stock[k] *= (-y / (self.land.room * 2.0)).exp();
+            self.places[c].stock[k] *= (-y / (self.land.room[c] * 2.0)).exp();
             let v = p.good(k, y);
             p.hold[k] += y;
-            if a < TOGETHER { p.pay = v; p.usual += LEARN * (v - p.usual); self.seen.joint += 1.0; } else { p.pay += v; p.act = APART; }
+            if a < TOGETHER { p.pay = v; p.usual[a] += LEARN * (v - p.usual[a]); self.seen.joint += 1.0; self.places[c].tally.joint += 1.0; } else { p.pay += v; p.act = APART; }
         }
     }
 
@@ -275,10 +290,22 @@ impl World {
             if s & SELF != 0 { q.part[p.wish as usize][x] = 1.0; continue; }
             if !self.can.hear { continue; }
             let s = s & !ALONG;
-            let mut m = [0.0f32; WISHES];
-            for (l, n) in &self.looks { if s & !l == 0 { for o in 0..WISHES { m[o] += n[o]; } } }
-            let all: f32 = m.iter().sum();
-            if all > 0.0 { for o in 0..WISHES { q.part[o][x] = m[o] / all; } }
+            // the same sign looks the same to everybody here: count once
+            let mut at = (crate::luck::stir(s) as usize) & (KNOWN - 1);
+            let m = loop {
+                let z = self.known[at].get();
+                if z.0 == s && z.2 == self.round { break z.1; }
+                if z.2 != self.round {
+                    let mut m = [0.0f32; WISHES];
+                    for (l, n) in &self.looks { if s & !l == 0 { for o in 0..WISHES { m[o] += n[o]; } } }
+                    let all: f32 = m.iter().sum();
+                    if all > 0.0 { for o in 0..WISHES { m[o] /= all; } }
+                    self.known[at].set((s, m, self.round));
+                    break m;
+                }
+                at = (at + 1) & (KNOWN - 1);
+            };
+            for o in 0..WISHES { q.part[o][x] = m[o]; }
         }
         if self.can.hear { for t in &p.ties { if t.known && t.who != NOBODY { let o = &self.p[t.who as usize]; if o.alive && o.place as usize == c { let z = &mut q.persons[o.wish as usize]; z.0 += t.word; z.1 += t.hazy; } } } }
         q
@@ -337,9 +364,10 @@ impl World {
             least = least.min(best.0);
             if ran { best = all[self.l.below(m)]; }
             let (_, what, k, o) = best;
+            if i == self.trace { println!("   {} {k} for {:.2} | has {:.2?}", ["rests", "fetches", "works for", "swaps", "takes", "shows"][what as usize], best.0, self.p[me].hold); }
             match what {
                 0 => {}
-                1 => { let y = self.makes(i, k, c); self.p[me].hold[k] += y; let s = &mut self.places[c].stock[k]; *s *= (-1.0 / (self.land.room * 2.0)).exp(); if k == 3 { let s = &mut self.p[me].skill; *s += DOING * (1.0 - *s); } }
+                1 => { let y = self.makes(i, k, c); self.p[me].hold[k] += y; let s = &mut self.places[c].stock[k]; *s *= (-1.0 / (self.land.room[c] * 2.0)).exp(); if k == 3 { let s = &mut self.p[me].skill; *s += DOING * (1.0 - *s); } }
                 2 => self.works.push((i, o, 1.0)),
                 3 => { let far = k == 1; let mut y = self.swap(i, c, far); if far { left -= self.land.way; y /= 1.0 + self.land.way; } let b = SWAP | me_ | if far { FAR } else { 0 }; let now = self.now; self.p[me].head.learn(b, y, None, 1.0, now, &mut self.l); }
                 4 => self.take(i, o, k),
@@ -389,10 +417,13 @@ impl World {
                 } }
                 let (_, x, y, nx, ny) = best;
                 if nx <= 0.0 { break; }
-                let (ga, gb) = (ny * ma[y], nx * mb[x]);
-                total += ga - nx * ma[x];
-                self.gives(i, x, nx, ga);
-                self.gives(j, y, ny, gb);
+                total += ny * ma[y] - nx * ma[x];
+                // what a thing brought is known by what one got for it: by what that does for the body, or, if it is good for nothing, by what that brings in turn.
+                // (Counting what useful things bring as well let hopes feed on hopes, up to millions.)
+                let felt = |p: &Person, k: usize, n: f32| { let b = NEEDS[k] * n / (1.0 + p.hold[k] + 0.5 * n); (b, b.max(n * p.plain[k] * LATER)) };
+                let (fa, fb) = (felt(a, y, ny), felt(b, x, nx));
+                self.gives(i, x, nx, fa);
+                self.gives(j, y, ny, fb);
                 self.p[i as usize].hold[y] += ny;
                 self.p[j as usize].hold[x] += nx;
                 self.seen.swaps[far as usize] += 1;
@@ -402,10 +433,11 @@ impl World {
         total
     }
     /// Gives away so much and gets this good for it.
-    fn gives(&mut self, i: u32, k: usize, n: f32, good: f32) {
+    fn gives(&mut self, i: u32, k: usize, n: f32, (body, good): (f32, f32)) {
         let p = &mut self.p[i as usize];
         p.hold[k] = (p.hold[k] - n).max(0.0);
         p.worth[k] += LEARN * (good / n - p.worth[k]);
+        p.plain[k] += LEARN * (body / n - p.plain[k]);
         p.gave[k] += LEARN * n;
     }
 
@@ -430,6 +462,7 @@ impl World {
             self.wrongs.push(Wrong { who: t, by: i, ev: TOOK, k, n });
         }
         self.seen.took += 1;
+        let c = self.p[i as usize].place as usize; self.places[c].tally.took += 1.0;
     }
 
     /// "Give me something." The other gives or doesn't.
@@ -474,7 +507,7 @@ impl World {
             let y = n * self.land.hands(all / SLOTS as f32);
             let v = y * self.p[h as usize].more(k);
             self.p[h as usize].hold[k] += y;
-            self.seen.made += y; self.seen.worked += n;
+            self.seen.made += y; self.seen.worked += n; { let c = self.p[i as usize].place as usize; self.places[c].tally.worked += n; }
             if i == h { self.learn(i, WORK, i, v / n - self.land.hands(1.0 / SLOTS as f32) * self.p[i as usize].more(k), 1.0); continue; }
             self.came(h, i, v);
             let g = self.reward(h, i, v, WORKED);
@@ -530,6 +563,8 @@ impl World {
         let mut q = [0.0; HEAD];
         let me = self.role(h);
         let f = &self.p[h as usize].head.words;
+        let mut looks = [0u64; HEAR + 8];
+        for (x, &(o, _)) in voices.iter().enumerate() { looks[x] = JUDGE | w.ev | self.look(h, o); }
         for x in 0..f.n {
             let s = f.sign[x];
             if s & JUDGE == 0 { continue; }
@@ -537,7 +572,7 @@ impl World {
             if s & WRITTEN != 0 { if s & !(JUDGE | WRITTEN | w.ev | me) == 0 { q[x] = said.clamp(-1.0, 1.0); } continue; }
             if !self.can.hear { continue; }
             let (mut m, mut n) = (0.0, 0.0);
-            for &(o, y) in voices { if o != h && s & !(JUDGE | w.ev | self.look(h, o)) == 0 { m += y; n += 1.0; } }
+            for (x, &(o, y)) in voices.iter().enumerate() { if o != h && s & !looks[x] == 0 { m += y; n += 1.0; } }
             if n > 0.0 { q[x] = m / n; }
         }
         q
@@ -598,7 +633,7 @@ impl World {
                 if w.k == GOODS { let b = w.n as u8 & self.p[w.by as usize].thing; self.p[w.by as usize].thing &= !b; self.p[w.who as usize].thing |= b; good = price; }
                 else { let g = lose * self.p[w.who as usize].more(w.k); self.p[w.by as usize].hold[w.k] -= lose; self.p[w.who as usize].hold[w.k] += lose; self.came(w.who, w.by, g); good = g; }
                 y = -price;
-                if w.ev == TOOK { self.seen.back += 1; } else {
+                if w.ev == TOOK { self.seen.back += 1; self.places[c].tally.back += 1.0; } else {
                     // whoever had to give because they were hit was robbed as well
                     self.seen.took += 1; self.seen.pressed += 1;
                     wrongs.push(Wrong { who: w.by, by: w.who, ev: TOOK, k: w.k, n: lose });
@@ -610,6 +645,9 @@ impl World {
                 for &h in &hit { self.p[h as usize].hurt += risk; }
                 self.came(w.who, w.by, -risk);
                 self.seen.hits += 1;
+                self.places[c].tally.hits += 1.0;
+                if w.ev == TOOK { self.places[c].tally.back += 1.0; }
+                if w.ev == AGAINST { self.places[c].tally.made_to += 1.0; }
                 if w.ev == HURT { self.seen.revenge += 1; }
                 if self.can.resent { let o = hit[self.l.below(hit.len())]; self.places[c].old.push(Wrong { who: w.by, by: o, ev: HURT, k: 0, n: 0.0 }); }
             }
@@ -646,8 +684,15 @@ impl World {
         let (mut got, mut did, mut all) = ([0.0f32; WISHES], [0.0f32; WISHES], 0.0);
         self.wants.resize(self.p.len(), (u16::MAX, 0));
         for &i in who { let p = &self.p[i as usize]; self.wants[i as usize] = (c as u16, p.wish); let a = p.act.min(TOGETHER as u8) as usize; got[a] += p.pay; did[a] += 1.0; all += p.pay / n; }
+        // which of the things that were done was the best one to want?
+        let best = (0..WISHES).filter(|&o| did[o] > 0.0).max_by(|&a, &b| (got[a] / did[a]).total_cmp(&(got[b] / did[b]))).unwrap() as u8;
         for (x, &i) in who.iter().enumerate() {
             let me = i as usize;
+            {
+                let p = &mut self.p[me];
+                p.right += LEARN * ((p.wish == best) as u8 as f32 - p.right);
+                for o in 0..TOGETHER { if did[o] > 0.0 && p.act != o as u8 { p.usual[o] += LEARN * SEEN * (got[o] / did[o] - p.usual[o]); } }
+            }
             let act = self.p[me].act.min(TOGETHER as u8);
             let pay = self.p[me].pay;
             let came = |w: u8| if w == act { Some(pay - all) } else if did[w as usize] > 0.0 { Some(got[w as usize] / did[w as usize] - all) } else { None };
@@ -684,22 +729,25 @@ impl World {
         p.hurt = 0.0;
         for k in 0..GOODS { felt += NEEDS[k] * (1.0 + p.hold[k]).ln(); }
         let had = p.hold[0] + p.hold[1];
+        if i == self.trace { println!("   eats {had:.2}"); }
         for k in 0..2 { self.seen.ate[k] += p.hold[k]; }
         for k in 2..GOODS { self.seen.ate[k] += p.hold[k]; }
         p.felt += LEARN * (felt - p.felt);
         for k in 0..GOODS { p.hold[k] *= self.land.keeps[k]; p.gave[k] *= 1.0 - LEARN; }
-        self.seen.people += 1.0;
+        self.seen.people += 1.0; self.places[c].tally.people += 1.0;
         let hungry = (1.0 - had / WELL).max(0.0);
         let age = (now - self.p[me].born) as f32;
         let old = ((age - OLD) / (OLD * 0.25)).max(0.0);
         let (starve, other) = (STARVE * hungry * hungry, DEATH * (1.0 + 10.0 * old * old));
         if self.l.chance(starve + other) {
             self.seen.died += 1;
-            if starve > other { self.seen.starved += 1; }
+            if starve > other { self.seen.starved += 1; self.places[c].tally.starved += 1.0; }
             self.places[c].who.retain(|&j| j != i);
             self.places[c].lies |= self.p[me].thing;
             self.p[me].alive = false;
             self.p[me].thing = 0;
+            self.p[me].ties = Default::default();
+            self.p[me].head = Default::default();
             return;
         }
         if age > YOUNG as f32 * 0.25 && age < OLD && self.l.chance(BIRTH * (2.0 * had / WELL - 1.0).clamp(0.0, 1.0)) { self.child(i, c); }
@@ -716,6 +764,7 @@ impl World {
         self.p[j].head = h;
         self.p[j].usual = self.p[i as usize].usual;
         self.p[j].worth = self.p[i as usize].worth;
+        self.p[j].plain = self.p[i as usize].plain;
         self.p[j].felt = self.p[i as usize].felt;
     }
     fn take_over(&mut self, h: &mut crate::mind::Head, q: &crate::mind::Head, part: f32) {
@@ -767,7 +816,7 @@ impl World {
             // they live better there: do as somebody there does, without knowing why
             let o = self.places[d].who[self.l.below(self.places[d].who.len())];
             let q = self.p[o as usize].head.clone();
-            let mut h = std::mem::take(&mut self.p[me].head);
+            let mut h = self.p[me].head.clone();
             self.take_over(&mut h, &q, 0.5);
             self.p[me].head = h;
         }
@@ -779,7 +828,7 @@ impl World {
         let p = &mut self.p[i as usize];
         p.thing = 0; p.place = d as u16; p.names = NOBODY;
         self.places[d].who.push(i);
-        self.seen.moved += 1;
+        self.seen.moved += 1; self.places[d].tally.moved += 1.0;
     }
 }
 fn stance_alone(risk: f32, good: f32) -> bool { good > risk }

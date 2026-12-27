@@ -22,7 +22,7 @@ pub fn town(seed: u64, can: Can) -> World { town_of(seed, can, 50) }
 /// The same with more people, and as much more land and workshop.
 pub fn town_of(seed: u64, can: Can, people: usize) -> World {
     let big = people as f32 / 50.0;
-    let land = Land { brings: vec![[1.3, 0.12, 0.1, 2.4, 0.0], [0.12, 1.3, 0.1, 2.4, 0.0]], room: 150.0 * big, big: 2.5, big_kind: 2, big_hands: 10.0 * big, together: 2.0, need: 15.0, spill: 0.3, keeps: [0.4, 0.6, 0.8, 0.8, 0.98], way: 0.2, move_: 3.0, carry: 2.0, hide: 0.1 };
+    let land = Land { brings: vec![[1.3, 0.12, 0.1, 2.4, 0.0], [0.12, 1.3, 0.1, 2.4, 0.0]], room: vec![150.0 * big; 2], big: 2.5, big_kind: 2, big_hands: 10.0 * big, together: [2.0; TOGETHER], need: [15.0; TOGETHER], spill: 0.3, keeps: [0.4, 0.6, 0.8, 0.8, 0.98], way: 0.2, move_: 3.0, carry: 2.0, hide: 0.1 };
     let mut w = World::new(land, stir(seed));
     w.can = can;
     for c in 0..2 {
@@ -33,7 +33,7 @@ pub fn town_of(seed: u64, can: Can, people: usize) -> World {
             for (s, v) in heads() { h.put(s, v, 0); }
             for s in h.shelves_mut() { s.open = [groups::mind::SURE; HEAD]; }
             let p = &mut w.p[i];
-            p.born = -age; p.head = h; p.usual = 1.0; p.felt = 5.0; p.hold = [1.0, 1.0, 0.0, 0.0, 0.0];
+            p.born = -age; p.head = h.into(); p.usual = [1.0; TOGETHER]; p.felt = 5.0; p.hold = [1.0, 1.0, 0.0, 0.0, 0.0];
             if age > 40 { p.skill = 0.7; }
             if x == 0 { p.thing = 1; }
             if x == 1 { p.thing = BIG_THING; }

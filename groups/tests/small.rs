@@ -2,42 +2,41 @@
 use groups::{given::*, land::*, luck::*, person::*, signs::*, watch::*, world::*};
 
 fn land(places: usize) -> Land {
-    Land { brings: vec![[1.0, 0.7, 0.2, 0.0, 0.0]; places], room: 60.0, big: 0.0, big_kind: 2, big_hands: 5.0, together: 3.0, need: 15.0, spill: 0.2, keeps: [0.4, 0.6, 0.9, 0.9, 0.98], way: 0.5, move_: 3.0, carry: 1.0, hide: 0.2 }
+    Land { brings: vec![[1.0, 0.7, 0.2, 0.0, 0.0]; places], room: vec![60.0; places], big: 0.0, big_kind: 2, big_hands: 5.0, together: [3.0; TOGETHER], need: [15.0; TOGETHER], spill: 0.2, keeps: [0.4, 0.6, 0.9, 0.9, 0.98], way: 0.5, move_: 3.0, carry: 1.0, hide: 0.2 }
 }
 /// Everybody begins by going by their own word.
 fn camp(seed: u64, land: Land, people: usize) -> World {
     let n = land.brings.len();
     let mut w = World::new(land, stir(seed));
-    for c in 0..n { for _ in 0..people { let i = w.add(c, NOBODY) as usize; w.p[i].born = -(w.l.below(60) as i32); w.p[i].head.put(ALONG | SELF, 0.7, 0); w.p[i].usual = 1.0; w.p[i].hold = [1.0; GOODS]; } }
+    for c in 0..n { for _ in 0..people { let i = w.add(c, NOBODY) as usize; w.p[i].born = -(w.l.below(60) as i32); w.p[i].head.put(ALONG | SELF, 0.7, 0); w.p[i].usual = [1.0; TOGETHER]; w.p[i].hold = [1.0; GOODS]; } }
     w
 }
-fn mean(f: impl Fn(u64) -> f32, n: u64) -> f32 { (1..=n).map(f).sum::<f32>() / n as f32 }
 
 /// Three of thirty see what is best, the others see nothing. Nobody hits. The word of the three must come to count much more
 /// than that of the others; and where all see equally well nobody's may.
 #[test]
 fn those_who_know_are_heard() {
-    let run = |seed: u64, clever: bool| {
-        let mut w = camp(seed, land(1), 30);
-        w.can.hit = false;
-        let mut got = 0.0;
-        for t in 0..80 {
-            for i in 0..w.p.len() { w.p[i].sight = if clever { if i < 3 { 9.0 } else { 0.02 } } else { 1.0 }; }
-            w.season();
-            if t < 40 { continue; }
-            // how much more weight than their share do the three get from the others?
-            let who = w.places[0].who.clone();
-            let share = who.iter().filter(|&&i| i < 3).count() as f32 / who.len() as f32;
-            if share == 0.0 { break; }
-            let mut g = 0.0;
-            for &i in &who { let v = weights(&w, i, &who); let others: f32 = who.iter().zip(&v).filter(|x| *x.0 != i).map(|x| x.1).sum(); if others > 0.0 { g += who.iter().zip(&v).filter(|x| *x.0 < 3 && *x.0 != i).map(|x| x.1).sum::<f32>() / others / who.len() as f32; } }
-            got += g / share / 40.0;
+    // how much an average one of the three weighs with the others, as a multiple of an average one of the rest who were there from the start
+    let run = |clever: bool| {
+        let (mut three, mut rest) = ((0.0, 0.0), (0.0, 0.0));
+        for seed in 1..=60 {
+            let mut w = camp(seed, land(1), 30);
+            w.can.hit = false;
+            for t in 0..80 {
+                for i in 0..w.p.len() { w.p[i].sight = if clever { if i < 3 { 9.0 } else { 0.02 } } else { 1.0 }; }
+                w.season();
+                if t < 40 { continue; }
+                let who = w.places[0].who.clone();
+                for &i in &who {
+                    let v = weights(&w, i, &who);
+                    for (y, &j) in who.iter().enumerate() { if j == i || j >= 30 { continue; } let s = if j < 3 { &mut three } else { &mut rest }; s.0 += v[y]; s.1 += 1.0; }
+                }
+            }
         }
-        if seed < 3 { println!("clever {clever} {:?} {:?}", shape(&w, 0), common(&w, 0).iter().filter(|x| x.0 & ALONG != 0).take(8).map(|x| (tell(x.0), x.1, x.2)).collect::<Vec<_>>()); }
-        got
+        (three.0 / three.1) / (rest.0 / rest.1)
     };
-    let (a, b) = (mean(|s| run(s, true), 12), mean(|s| run(s, false), 12));
-    println!("weight of those who know, as a multiple of their share: {a:.2}; where all see alike: {b:.2}");
+    let (a, b) = (run(true), run(false));
+    println!("weight of those who know, as a multiple of the others': {a:.2}; where all see alike: {b:.2}");
     assert!(a > 2.0 && b < 1.5 && a > b + 1.0);
 }
 
@@ -64,7 +63,7 @@ fn the_band_outlives_the_one_who_wears_it() {
 #[test]
 fn the_hungry_find_food() {
     let mut l = land(1);
-    l.room = 500.0;
+    for r in &mut l.room { *r = 500.0; }
     let mut w = camp(7, l, 30);
     for _ in 0..40 { w.season(); }
     w.seen = Seen::default();
