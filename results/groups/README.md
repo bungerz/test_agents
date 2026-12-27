@@ -103,6 +103,12 @@ Marks 2, 3 and 4 are read from the worlds as drawn; the changed ones are shown b
 
 **A piece I built and took out again before the freeze.** Seeing that, I gave people a voice on who should hand over what to whom: to all alike or to the bearers of one sign. Only 4% ever handed anything over, which is no more than they try out by chance. And it was against the first rule: an ability for one situation, with the list of possible receivers written by me, added because a mark looked bad. It is not in the program.
 
+**Three guesses from the practice worlds, written down before the 300 worlds were looked at for them** (`where.py`; not marks, and they change no mark):
+
+1. *What decides whether all count alike is how much of the common yield falls to everybody, also to those who did nothing for it.* Rank correlation in 70 practice worlds +0.58, by chance up to 0.24. It holds if it is above +0.3 in the 300 worlds.
+2. *The harder it is to leave, the fewer worlds have all count alike* (-0.33 in practice). It holds if it is below -0.15.
+3. *Groups go through ages:* first one person or whoever wears a band, then all alike, then those who are often right or most listened to. It holds if each of the three is most frequent in that order of time.
+
 ### What was repaired in the engine before the freeze, and what that means for step 1
 
 - **A thing's worth fed on itself.** What people thought a thing was worth could climb without end. Now what one got counts by what the body gets of it, or by what it brings once passed on.
