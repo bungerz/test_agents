@@ -2,3 +2,5 @@ target/
 worlds/
 *.world
 view/target
+__pycache__/
+*.pt
