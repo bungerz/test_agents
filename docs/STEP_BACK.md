@@ -222,3 +222,17 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 1. *What spreads decisions to everybody is fear of the many.* Hidden things can't be robbed (robberies fall from 0.74 to 0.03 for each person and year). With robbery, hitting goes, and with hitting being made to obey (0.10 to 0.02). Whoever needn't fear the others listens to those who are often right instead of to everybody. **If so, fewer decide in the worlds where nobody can hit as well.**
 2. *It is only the size:* no. At equal size the difference stays (practice worlds, four sizes).
 3. *Rich and poor can't be seen any more,* so two signs are missing to go by. Then more would be all alike, not fewer. It is the other way round.
+
+**What the runs said:** the first guess holds. Where nobody can hit, all count alike in 0.5% of looks instead of 37%.
+
+### 27 December 2026: the numbers were good and nobody decided anything
+
+**Who saw it first:** me, but after the test instead of before. "What most want gets done" was 49% in groups where all count alike. I had put that number in and nearly passed over it.
+
+**What I took as given:** that what stands in heads is what people do. I measured whose word counts by looking into heads, not at what the group then did. A simple question would have shown it in the first hour: *are they better off for listening to each other?* They are not.
+
+**The sign I missed:** I measured the form of a thing for a whole day before I measured whether it is good for anything. The same happened with the court, and the user had to ask "what makes a court useful?". **From now on the first number of every new ability is: what does it bring people, against not having it?**
+
+**A guess that did not hold:** that opinions pile up over centuries.
+
+**What I think now, not tested:** everybody decides once, alone and at the same moment. Nobody can hear what the others are about to do and change their mind. In every real meeting people do exactly that.

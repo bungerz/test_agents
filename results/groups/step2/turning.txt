@@ -1,0 +1,9 @@
+471 places where a word about robbers came to stand for good
+ -60 years:  341 | spread 0.58 deciders/people 0.28 first 0.28 | robbed 0.73 made 0.05 hits 0.06 people 83
+ -40 years:  471 | spread 0.56 deciders/people 0.26 first 0.30 | robbed 0.75 made 0.05 hits 0.06 people 80
+ -20 years:  471 | spread 0.59 deciders/people 0.29 first 0.26 | robbed 0.77 made 0.12 hits 0.13 people 96
+  +0 years:  471 | spread 0.84 deciders/people 0.57 first 0.10 | robbed 0.48 made 0.56 hits 0.60 people 116
+ +20 years:  471 | spread 0.83 deciders/people 0.53 first 0.10 | robbed 0.26 made 0.61 hits 0.67 people 138
+ +40 years:  461 | spread 0.82 deciders/people 0.49 first 0.09 | robbed 0.26 made 0.42 hits 0.47 people 161
+ +60 years:  452 | spread 0.79 deciders/people 0.44 first 0.11 | robbed 0.26 made 0.31 hits 0.35 people 184
+ +80 years:  449 | spread 0.79 deciders/people 0.43 first 0.10 | robbed 0.27 made 0.24 hits 0.27 people 214

@@ -1,0 +1,41 @@
+300 worlds, 1200 lives, 183295 looks at groups of ten or more
+
+MARK 1: how many decide (0 one, 1 all alike), last 200 years, the same world with one thing changed
+  leaving is easy        +0.020 +- 0.006 in 245 worlds: clear, as on Earth
+  things can be hidden   -0.020 +- 0.005 in 261 worlds: clear, THE WRONG WAY
+  a source to sit on     +0.010 +- 0.006 in 246 worlds: not clear
+  => NOT passed
+
+MARK 2: worlds with an organisation, and with one that is still there 80 years later
+  as drawn               257 of 300
+  leaving is easy        255 of 298
+  things can be hidden   300 of 300
+  a source to sit on     253 of 300
+  => PASSED
+
+MARK 3: at the end at least 70% as many people as at the best time (the beginning counts as well)
+  as drawn               240 of 300 (80%); died out: 38; people at the end, median 1169, most 7057
+  leaving is easy        237 of 300 (79%); died out: 35; people at the end, median 1779, most 11662
+  things can be hidden   298 of 300 (99%); died out: 0; people at the end, median 1897, most 18710
+  a source to sit on     234 of 300 (78%); died out: 28; people at the end, median 1328, most 12751
+  => PASSED
+
+MARK 4: ways to organise, year 100 to 500, worlds as drawn
+   31.7% all alike                people   83 (middle), decide  61% of them; life 4.58, worst-off 3.47; robbed 0.44, made to obey 0.21; what most want gets done 49%
+   27.3% those often right        people  130 (middle), decide  47% of them; life 4.69, worst-off 3.50; robbed 0.54, made to obey 0.11; what most want gets done 52%
+   13.3% those most listen to     people  187 (middle), decide  37% of them; life 5.00, worst-off 3.68; robbed 0.64, made to obey 0.09; what most want gets done 56%
+    7.8% the poor                 people  154 (middle), decide  24% of them; life 4.68, worst-off 3.49; robbed 0.39, made to obey 0.11; what most want gets done 30%
+    6.2% nothing together         people   23 (middle), decide  40% of them; life 4.69, worst-off 3.44; robbed 0.49, made to obey 0.06; what most want gets done 57%
+    4.9% whoever wears the band   people   39 (middle), decide  18% of them; life 5.06, worst-off 3.86; robbed 0.41, made to obey 0.13; what most want gets done 44%
+    3.9% a few, by no one sign    people  236 (middle), decide  32% of them; life 4.86, worst-off 3.73; robbed 0.32, made to obey 0.24; what most want gets done 50%
+    1.6% the strong               people   50 (middle), decide  30% of them; life 5.14, worst-off 3.96; robbed 0.30, made to obey 0.11; what most want gets done 52%
+    1.6% one person               people   23 (middle), decide  14% of them; life 5.47, worst-off 3.87; robbed 0.77, made to obey 0.04; what most want gets done 39%
+    1.3% the old                  people   46 (middle), decide  53% of them; life 4.76, worst-off 3.72; robbed 0.30, made to obey 0.21; what most want gets done 43%
+    0.3% the young                people   20 (middle), decide  55% of them; life 5.14, worst-off 3.91; robbed 0.53, made to obey 0.08; what most want gets done 46%
+    0.0% each by their own word   people   10 (middle), decide  64% of them; life 5.59, worst-off 4.92; robbed 0.71, made to obey 0.01; what most want gets done 47%
+    0.0% the rich                 people   39 (middle), decide  52% of them; life 3.67, worst-off 2.82; robbed 0.48, made to obey 0.14; what most want gets done 30%
+  as drawn               ways with 3% or more: 5
+  leaving is easy        ways with 3% or more: 4
+  things can be hidden   ways with 3% or more: 5
+  a source to sit on     ways with 3% or more: 5
+  => PASSED

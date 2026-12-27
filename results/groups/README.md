@@ -126,6 +126,37 @@ The placed town of step 1, 80 runs (luck 301 to 380), how often each part holds:
 
 So the court holds far more often, the school less often, and **the elected council now holds in only one run of four**. Part of the good result of step 1 rested on the faults above. `cargo test -p groups --test town`, which asks for the mark of step 1, is red with this engine. It stays red; nothing was turned until it fits.
 
+### Result of step 2, 27 December 2026: **not passed**, and the reason goes deeper than the missed mark
+
+300 worlds, each lived four times, run once with the frozen engine (2b31693). All numbers in `step2/`, all worlds to look at in `docs/public/groups`.
+
+| Mark | Result |
+|---|---|
+| 1. What Earth found | **Missed.** Leaving is easy: more count (+0.020 ± 0.006), as expected. Things can be hidden: fewer count (-0.020 ± 0.005), the wrong way. A source to sit on: not clear (+0.010 ± 0.006) |
+| 2. Outlives people | Met, 257 of 300 worlds |
+| 3. Worlds don't die | Met, 240 of 300; 38 died out |
+| 4. Variety | Met, exactly the five ways that were needed |
+
+**The four guesses written down beforehand.** (1) The more of the common yield falls to all, the more often all count alike: **holds**, +0.64. (2) Harder to leave, fewer all alike: **does not hold**, -0.10. (3) Ages, first one person or a band, then all alike, then those often right or most listened to: **holds**. (4) The turning point is the day robbers are answered together: **holds**, from 0.59 to 0.84 in 471 places. And the guess in `docs/STEP_BACK.md`: where nobody can hit, fewer decide: **holds**, -0.26 ± 0.02 in 51 worlds; all alike in 0.5% of looks instead of 37%.
+
+**Found after the test, and it takes away most of what the marks seem to say** (`made.rs`, `made.py`). "Whose word counts" was read from what stands in heads *for* others. But heads hold as much *against* others, and people do the opposite of what those want. So I looked at what groups really do:
+
+| First 60 worlds, years 100 to 500 | made of the possible |
+|---|---|
+| what they really made | **0.49** |
+| if each had done what they wanted | 0.64 |
+| if all had followed the one most listened to | 0.77 |
+| if all had done what most wanted | 0.90 |
+
+- What most want gets done in only half of the seasons, also where "all count alike". **That is no democracy.**
+- Where people can't hear each other they live better (+0.46 ± 0.05, about a tenth), and just as many live there.
+- With signs shuffled between people everything stays the same. What they learned about each other brought them nothing for their work.
+- What does matter: being able to hit robbers. Without it a third as many people live.
+
+**Why they decide so badly is open.** My guess, that opinions pile up over centuries and cancel out, was tried once on 12 practice worlds in a separate copy: with fading opinions 0.52 instead of 0.50. Not the main reason. The engine was not changed.
+
+Marks 2 and 4 therefore count ways of *listening*, not ways of *deciding*. Step 3 does not begin.
+
 ## Step 3: groups of groups
 
 Goes on if groups of groups last longer than a lifetime in at least a quarter of the worlds. Details follow before it is run.

@@ -1,0 +1,15 @@
+all.txt                     26491 seasons | made 0.49 | all as most want 0.90 | each as they want 0.64 | all as the most listened-to wants 0.77 | most get their way 0.50
+hear.txt                    22478 seasons | made 0.61 | all as most want 0.92 | each as they want 0.66 | all as the most listened-to wants 0.77 | most get their way 0.87
+sign.txt                    25022 seasons | made 0.53 | all as most want 0.91 | each as they want 0.64 | all as the most listened-to wants 0.77 | most get their way 0.82
+hit.txt                     19836 seasons | made 0.45 | all as most want 0.88 | each as they want 0.60 | all as the most listened-to wants 0.75 | most get their way 0.39
+mixed.txt                   25818 seasons | made 0.48 | all as most want 0.90 | each as they want 0.64 | all as the most listened-to wants 0.77 | most get their way 0.54
+those most listen to         3380 seasons | made 0.54 | all as most want 0.94 | each as they want 0.70 | all as the most listened-to wants 0.82 | most get their way 0.56
+those often right            7777 seasons | made 0.53 | all as most want 0.93 | each as they want 0.66 | all as the most listened-to wants 0.79 | most get their way 0.52
+a few, by no one sign        1336 seasons | made 0.51 | all as most want 0.94 | each as they want 0.70 | all as the most listened-to wants 0.83 | most get their way 0.51
+the strong                    388 seasons | made 0.49 | all as most want 0.90 | each as they want 0.65 | all as the most listened-to wants 0.79 | most get their way 0.49
+all alike                    9694 seasons | made 0.47 | all as most want 0.89 | each as they want 0.62 | all as the most listened-to wants 0.75 | most get their way 0.50
+whoever wears the band       1443 seasons | made 0.45 | all as most want 0.87 | each as they want 0.58 | all as the most listened-to wants 0.75 | most get their way 0.48
+the old                       454 seasons | made 0.43 | all as most want 0.86 | each as they want 0.56 | all as the most listened-to wants 0.74 | most get their way 0.41
+one person                    324 seasons | made 0.42 | all as most want 0.83 | each as they want 0.53 | all as the most listened-to wants 0.71 | most get their way 0.39
+the poor                     1176 seasons | made 0.38 | all as most want 0.85 | each as they want 0.58 | all as the most listened-to wants 0.72 | most get their way 0.29
+nothing together              397 seasons | made 0.32 | all as most want 0.44 | each as they want 0.33 | all as the most listened-to wants 0.49 | most get their way 0.52

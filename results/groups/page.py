@@ -1,6 +1,7 @@
 """Makes the data for docs/public/groups from what `atlas` wrote. python3 page.py <out folder> <test files...> -- <hear> <sign> <hit> <mixed>"""
 import collections, json, math, statistics as st, sys
-from read import rows, way, spread, NOT_A_WAY
+from read import rows, way, spread
+import made
 
 out, rest = sys.argv[1], sys.argv[2:]
 cut = rest.index("--")
@@ -84,4 +85,10 @@ for a, b in ((0, .2), (.2, .4), (.4, .6), (.6, .8)):
     if G:
         n = collections.Counter(key(r["way"]) for r in G)
         D["where"].append(dict(name=f"{round(a * 100)} to {round(b * 100)}% to all", side=f"{len({r['w'] for r in G})} worlds, life {st.mean(r['life'] for r in G):.1f}", ways={k: v / len(G) for k, v in n.items()}))
+# what deciding together brings (`made`)
+import os
+folder = os.path.dirname(causes[0])
+for k in D["cause"]: D["cause"][k]["gain"] = made.line(list(made.load(f"{folder}/made_{k}.txt")))
+G = made.ways(tests, folder + "/made_all.txt")
+for t in D["ways"][0]: t["gain"] = G[t["way"]]["made"] if t["way"] in G else None
 json.dump(D, open(out + "/data.json", "w"), indent=1)
