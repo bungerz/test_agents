@@ -8,7 +8,7 @@ const USES: f32 = 30.0; // so many goes a tool is good for
 
 fn main() {
     let a: Vec<u64> = std::env::args().skip(1).map(|x| x.parse().unwrap()).collect();
-    let (mut three, mut five, mut all) = (0, 0, vec![]);
+    let (mut three, mut five, mut both, mut all) = (0, 0, 0, vec![]);
     for w in a[0]..=a[1] {
         let n = Nature::new(w); let mut r = vec![0.0f32; 7]; let mut best_ground = [0.0f32; 7]; let mut places = 0.0;
         for p in n.places() {
@@ -49,10 +49,10 @@ fn main() {
             }
         }
         for x in r.iter_mut().chain(best_ground.iter_mut()) { *x /= places; }
-        if r[5] >= 3.0 { three += 1; } if r[5] > r[4] * 1.02 { five += 1; }
+        if r[5] >= 3.0 { three += 1; } if r[5] > r[4] * 1.02 { five += 1; if r[5] >= 3.0 { both += 1; } }
         if a.len() > 2 { println!("{w}: food {} ground {}", r.iter().map(|x| format!("{x:.1}")).collect::<Vec<_>>().join(" "), best_ground.iter().map(|x| format!("{x:.1}")).collect::<Vec<_>>().join(" ")); }
         all.push(r);
     }
     let m = |k: usize| { let mut v: Vec<f32> = all.iter().map(|r| r[k]).collect(); v.sort_by(f32::total_cmp); v[v.len() / 2] };
-    println!("worlds {}: at least 3 times bare hands after five rounds: {three}; five rounds more than four: {five}; usual gain by rounds: {}", all.len(), (0..7).map(|k| format!("{:.1}", m(k))).collect::<Vec<_>>().join(" "));
+    println!("worlds {}: at least 3 times bare hands after five rounds: {three}; five rounds more than four: {five}; both: {both}; usual gain by rounds: {}", all.len(), (0..7).map(|k| format!("{:.1}", m(k))).collect::<Vec<_>>().join(" "));
 }

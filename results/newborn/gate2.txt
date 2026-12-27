@@ -48,4 +48,4 @@
 98: food 1.6 2.0 2.6 2.9 3.1 3.2 3.2 ground 3.0 3.5 3.7 3.7 3.7 3.5 3.5
 99: food 1.8 2.1 2.1 2.1 2.2 2.3 2.5 ground 1.1 1.3 1.5 1.5 1.5 1.5 1.4
 100: food 1.9 3.0 4.9 6.5 8.1 9.5 10.7 ground 3.3 3.5 3.5 3.5 3.5 3.5 3.5
-worlds 50: at least 3 times bare hands after five rounds: 43; five rounds more than four: 41; usual gain by rounds: 1.8 2.7 3.2 3.8 4.3 4.7 4.8
+worlds 50: at least 3 times bare hands after five rounds: 43; five rounds more than four: 41; both: 36; usual gain by rounds: 1.8 2.7 3.2 3.8 4.3 4.7 4.8

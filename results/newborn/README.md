@@ -32,9 +32,11 @@ Each can end the plan. A missed mark is told, never moved.
 
 *How it is counted* (written after looking at practice worlds 1 to 50, before the test on worlds 51 to 100): `meet/examples/knows.rs`. In each place a maker who knows every law uses everything on everything, round after round, and keeps what is best for each purpose. Counted is the food one go of gathering brings with the best tool and the best way of preparing the food, with the goes for making the tool taken off (a tool is good for 30 goes). Averaged over the places of a world where something can be eaten. "More" means at least 2% more. What working on the ground brings is told next to it.
 
-**Result, 27 December 2026, worlds 51 to 100, once: passed.** At least three times bare hands in 43 of 50, five rounds more than four in 41 of 50; 38 were needed. The usual gain after 0 to 6 rounds: 1.8, 2.7, 3.2, 3.8, 4.3, 4.7, 4.8 times. Working 60 goes on the ground makes 2.4 times as much grow there. All worlds: `gate2.txt`.
+**Result, 27 December 2026, worlds 51 to 100, once: narrowly missed.** Both conditions hold together in 36 of 50 worlds; 38 were needed. Each alone would have been enough: at least three times bare hands in 43, five rounds more than four in 41. I first counted them each alone and wrote "passed" (commit before this one). The mark says "and", so that was wrong. On the practice worlds both held in 43 of 50.
 
-**What it means:** I had guessed that nature might be at fault, because people in `meet/` gained nothing from making things. It was not: how food is gathered and prepared has not been changed, only the ground. There was a fourfold gain lying about and nobody found it. The fault is in the heads.
+The usual gain after 0 to 6 rounds: 1.8, 2.7, 3.2, 3.8, 4.3, 4.7, 4.8 times. Working 60 goes on the ground makes 2.4 times as much grow there. All worlds: `gate2.txt`. Nothing in nature is changed because of this. Whether to go on is the user's decision.
+
+**What it means all the same:** I had guessed that nature might be at fault, because people in `meet/` gained nothing from making things. It was not: how food is gathered and prepared has not been changed, only the ground. In most worlds a gain of about four times lay about and nobody found it. So most of the fault is in the heads.
 
 ### Gate 3: handing on
 
