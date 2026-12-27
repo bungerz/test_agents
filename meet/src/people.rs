@@ -164,7 +164,8 @@ impl Society {
             let me = &mut self.p[i as usize];
             let mut face = me.if_all(sight, luck[x], false);
             let best = face[first(&face)];
-            for f in &mut face { *f = (*f - best).max(-3.0); }
+            // only as far as I am sure of it
+            for (o, f) in face.iter_mut().enumerate() { let mut p = [0.0; DEEDS]; p[o] = 1.0; *f = (*f - best + me.me.off[0] * me.me.unsure(&Person::row(o, &p, sight, luck[x]))).clamp(-3.0, 0.0); }
             saw[MINE + k] = 1.0;
             me.saw = saw; me.face = face; me.sight = sight; me.deed = k as u8; me.eyed = eyed;
             deed[x] = k as u8;
