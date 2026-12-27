@@ -26,7 +26,7 @@ Each can end the plan. A missed mark is told, never moved.
 
 **What the training worlds are:** small random programs over the senses. Their steps are weighing up, comparing, both, either, bending, cutting off, switching. Comparing and "both" are among them, so the natures of mark 1 can come up as a rare special case. That is why mark 2 exists.
 
-**The newborn that takes the test** (written on 27 December 2026, 17:00 UTC, before its raising ended and before any test nature was seen):
+**The newborn that takes the test** (written on 27 December 2026, 16:39 UTC, as its raising began and before any test nature was seen):
 
 - **How it thinks** (`newborn/think.py`, 6,028 numbers learned before birth). It weighs up what it sees by least squares. What still surprises it is held against every pair of things it sees, joined in many ways. The best are varied and tried again on what it remembers. What adds something to all it sees already becomes an idea, and is from then on one more thing it sees. Eight rounds, four ideas each.
 - **Born different:** in which ways a head tries to join two things is drawn by luck at the start of each train of thought. What can be made of such a draw is learned before birth.
