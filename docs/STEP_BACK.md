@@ -208,3 +208,17 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **Three guesses.** Courts end feuds: no, revenge hardly occurs here. Robbery gets worse with size: no. A court lets more people live together: **yes, and more so the larger the town is** (+30%, +63%, +73%). I had the number of people on the screen all along, in brackets, and never read it.
 
 **The sign I missed:** I was about to write "it does not carry a court". That is one of the sentences at which I am to stop.
+
+### 27 December 2026: where things can be hidden, fewer decide
+
+**Who saw it first:** me, in the practice worlds. On Earth it seems to go the other way: where rulers can't see the harvest, they have to ask people.
+
+**What I did first, and it was wrong:** I built an ability for exactly this gap, a voice on who should hand over what to whom. That is an ability for one situation, with a list written by me, because a mark looked bad. It is the very mistake the first rule describes. Nobody used it either. It is out again.
+
+**What I took as given:** that whoever is listened to gets something out of it. In these worlds they don't. The only things decided together are what to work on and whom to hit. So nobody has a reason to sit on power, and nobody a reason to hide from it.
+
+**Three guesses why hiding has the opposite effect here,** written down before the runs that can tell:
+
+1. *What spreads decisions to everybody is fear of the many.* Hidden things can't be robbed (robberies fall from 0.74 to 0.03 for each person and year). With robbery, hitting goes, and with hitting being made to obey (0.10 to 0.02). Whoever needn't fear the others listens to those who are often right instead of to everybody. **If so, fewer decide in the worlds where nobody can hit as well.**
+2. *It is only the size:* no. At equal size the difference stays (practice worlds, four sizes).
+3. *Rich and poor can't be seen any more,* so two signs are missing to go by. Then more would be all alike, not fewer. It is the other way round.
