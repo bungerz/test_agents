@@ -236,3 +236,19 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **A guess that did not hold:** that opinions pile up over centuries.
 
 **What I think now, not tested:** everybody decides once, alone and at the same moment. Nobody can hear what the others are about to do and change their mind. In every real meeting people do exactly that.
+
+### 27 December 2026: I read the first rule as a list of what I may add
+
+**Who saw it first:** the user, twice in one day. I had planned eight feelings, a promise with five slots and about 40 numbers. Their words: *"I just don't want tinkering. We should provide base layers and the simulation and interaction must do the tweaking itself by learning."*
+
+**What I took as given:** that a society needs parts, and that somebody has to list them. The question that helped was the other way round: what is the one step that, repeated often enough, makes a society learn?
+
+**Three guesses that turned out wrong:**
+
+1. *It helps to hear what others are about to do and think again.* My own proposal after step 2. Two percent in the old engine, nothing in the new one.
+2. *People should take after those who live better,* and so set their own strength of feeling. It killed caring for others exactly where it was needed: whoever gives nothing lives a little better than the neighbours.
+3. *Leaders come from looking at those who help to foresee.* Nothing so far. Where everybody sees the same, nobody is worth looking at.
+
+**What did help,** each time by taking something away or finding a fault instead of adding a number: throwing out the second learner for the future; judging by "what if we all did that, me too?"; a wrong average that left people with long memories unsure for life; a limit of mine that let faces frown but never hope.
+
+**A sign I nearly missed:** three changes to the strength of curiosity in a row. The cause was that wrong average, not curiosity.
