@@ -1,0 +1,40 @@
+# Who decides?
+
+27 December 2026. Agreed with the user. **The goal, in their words:** people end up "making decisions to live in groups and what are the group organizations. Like does democracy come up naturally? [...] are there better ways to organize we do not know of?"
+
+This page is written before the engine is finished, so that nobody can move the goal afterwards.
+
+**The idea.** People can say what they want done. Everybody else learns one thing: *is this one's word worth following?* It is, when things went well after going along with it, or when it hurt not to. Leader, tyrant, democracy, office, law are patterns that may come of this. None of these names is in the program that runs people.
+
+## Step 1: can it carry a small piece of our world?
+
+A town with a company, a court, a school, an elected council, and a neighbouring town. It is placed by hand: only what stands in people's heads, who holds which thing, and what lies where. It is a **test only** and never counts as something people built. Then 100 years go by, and everybody is replaced by their children.
+
+| | What is placed | "It works" is measured by | What is missing in the twin town |
+|---|---|---|---|
+| Company | somebody holds a workshop, others work there and are given food for it; what is made is swapped | useful things in use for each person | nobody can give anything for work that was done |
+| Court | who was robbed says so; people go by the word of whoever wears the judge's band, and that word is to hit the robber or make them give back | things taken by force for each person in a year (few is good) | nobody can see who wears the band |
+| School | whoever knows a hard craft shows it to the young and is given food for it | how well people older than 25 master the hard craft | nobody can show anything |
+| Elected council | everybody names the one they would go by; in what is done together people go by whoever is named by most | how often what is done together is what the most-named wants, when most others by themselves would have wanted something else | nobody can see who is named by how many |
+| Neighbouring town | each town has a food the other lacks; people go over and swap | of the food each person eats: the scarcer kind | the road is closed |
+
+**One of the five holds** if in the years 80 to 100 it reaches at least 60% of what it was in the years 10 to 20, **and** is at least one and a half times as good as in the twin town in the years 80 to 100. (For things taken by force both the other way round.) In at least 4 of 5 runs with fresh luck (11 to 15; luck 1 to 5 is for practice).
+
+**Step 1 passes** with at least 4 of 5. The engine may not get anything that serves only one of them. If it does not pass, I stop and say so.
+
+## Step 2: does it come by itself?
+
+300 invented worlds nobody has seen (1001 to 1300; practice only on 1 to 100), 500 years. People begin in small groups. They know how to fetch food, and at first they trust their own word most. Each world is lived again with one thing changed.
+
+1. **It finds what Earth found.** (a) people can leave more easily: more people decide; (b) what somebody has can be hidden: more people decide; (c) somebody can sit on the source of wealth: fewer decide. At least two of three come out clearly, none the wrong way round.
+2. **It outlives people.** In at least half of the worlds with an organisation it is still there when everybody who began it is dead.
+3. **The worlds don't die.** In at least three of four there are at the end at least 70% as many people as at their best time.
+4. **There is variety.** At least five clearly different ways to organise, each in at least 3% of the groups.
+
+**How many decide** is a number between 1 and all: one over the sum of squares of everybody's share in what the others go by. "Clearly" means: the difference between the paired worlds is more than twice its standard error. "An organisation" is a group in which what people do together is decided by fewer than all acting for themselves, that is: people go by others' words for more than half of the weight. How ways to organise are told apart is written here before the 300 worlds are lived, and before then only practice worlds are looked at.
+
+If a mark is missed, I say which one and why, and do not patch it.
+
+## Step 3: groups of groups
+
+Goes on if groups of groups last longer than a lifetime in at least a quarter of the worlds. Details follow before it is run.
