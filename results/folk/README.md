@@ -460,3 +460,44 @@ All on practice lands, looked at after the test (`room`, `life`, `pairs`).
 **Proposed, not built, no yes yet:** a body that grows. One law from birth to old age for strength, reach, hunger and learning, instead of a switch at 14; and milk, which a mother's body makes from what she has eaten. What a child does with its hands is not written.
 
 **My guesses:** the first look holds 50%: wrong. Mark 3 in reach 15%: not reached.
+
+# Sixth design: a body that grows
+
+28 December 2026, night. The user: "Yes give them a body that grows, and think big scale". Written before any code of it. The three marks of the first test and its lands stay exactly as they are.
+
+**The idea in one sentence:** *there are no children and no grown people in the program any more, only bodies of a size, from birth to old age, and the same laws for all of them.*
+
+## What nature gets
+
+| | Until now | Now |
+|---|---|---|
+| Growing | a mouth until 14, then a whole grown person overnight | a size that grows from month to month as on Earth (3 kg at birth, 16 at five, 26 at ten, 47 at sixteen, 53 grown). Who is hungry grows more slowly, and catches up when there is food, until twenty |
+| What an hour brings | the same for everybody grown, nothing for the others | as much as the size of the body and its practice. What one sets out to do is measured by one's own body: a body half as large does half as much |
+| What a body needs | a line up to 14 | follows from the size; small bodies need more for their weight |
+| How long it can go hungry | two numbers, small and grown | follows from the size: what it has to draw on against what it needs. That makes hunger **more** dangerous for the smallest than before |
+| Milk | none | the body that bore a child makes milk, at most about [530 kcal a day](https://consensus.app/papers/details/w:fe52fb5f-5946-43cc-ac20-c1334aa2e69c/?utm_source=claude_desktop), from the first birthday on slowly less, until three and a half years. It costs her a quarter more than it gives. It flows for whatever small one is with her and sucks, whoever bore it. The hungrier she is, the less. In its first half year a body can take nothing else |
+| Children come | 30 months at least, then the same small chance (0.032) for ever | nine months in the body, which cost food. While all the milk flows nothing begins; then the chance comes back as the milk goes. Without milk it is 0.15 a month: [68 of 100 women who no longer nurse conceive within six months, 45 of 100 who do](https://consensus.app/papers/details/w:5aa7bd48-f945-4691-9a42-c042f4ae05ea/?utm_source=claude_desktop). If a baby dies, the next one can come sooner. The hungrier, the less |
+| Looking after somebody small | the same for each under eight | the smaller, the more |
+
+The number 0.032 was mine. It goes out because the whole piece is replaced by what was measured, not because people are too few. What comes out of it for well-fed people is checked against Earth (about three to four years between two births) before anybody lives in a land.
+
+## Rules of mine that go out with the switch
+
+- *At 14 one takes over the life, the head, the knowledge and half the practice of a grown one.* Now one begins to do things as soon as the body is a quarter grown (about three and a half years), beginning with what the one does whom one goes after, as small as one is. Everything else comes from years of doing and hearing, as with everybody.
+- *A child goes after the closest grown one until 14.* Now **going after somebody is a deed like any other**: live where they live, eat where they eat. Everybody can do it, drop it, or think of it. Nobody is told when to leave.
+- *Children can't be hit, can't take where somebody stands ready, are not seen, are not copied, are not asked.* All gone. One law for all.
+
+**What stays inborn, and why:** a body that doesn't yet do anything clings to whoever is closest and large enough to carry it, a sucking one to who gives milk. Somebody not yet fully grown who has nobody and no fire clings the same way. Without that no baby of any mammal lives. Love between a man and a woman, and children, only concern bodies that are fully grown (eighteen years and older).
+
+## Why this is large and not only about children
+
+Until now nobody could *go with* anybody: each one moved alone. With going after somebody as a deed, a family, a band or a following can come about, or not. And what people know has to pass from one generation to the next by living together for years, not by being copied at 14. Who grew up with whom begins to matter.
+
+## What would prove it wrong, looked at first
+
+1. **The body against Earth, without any land** (a test in the program): a well-fed woman bears a child every three to four years; a body half as large as a grown one brings in part of what it needs, not all. [Hadza children above five gather up to half of what they need](https://consensus.app/papers/details/w:ad4fee2a-adbd-43e8-9aa5-2853ca60d896/?utm_source=claude_desktop).
+2. **The count from birth to old age** (`life`, lands 1 to 40, 60 years, 40 ideas). Before: 26 of 100 reach 17, one daughter is followed by 0.29. **Holds if at least 50 of 100 reach 17 and one daughter is followed by at least 1.** Below 0.6 it is dead: then it wasn't the body. In between I say "half", and nothing is turned.
+
+**Then** practice with the three marks on lands 1 to 20. If mark 3 comes to 10 of 20 or more: freeze, one helper reads for hidden rules, and the test on lands 1141 to 1170, once, as planned. If not, one check on unused lands 1231 to 1260 and a report. Repairs only where the program does something else than this page.
+
+**My guess:** the count holds 35%, mark 3 in reach 30%.
