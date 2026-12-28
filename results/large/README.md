@@ -127,3 +127,49 @@ Measured: a year of one person takes about 4 ms without ideas and about 44 ms wi
 **Copying slips** whenever a child begins or somebody takes over what another does: amounts by about 5 in 100, and 2 times in 100 a month is one off or a deed is forgotten.
 
 **One written line stays, said openly:** children begin by following the one they cling to and go on until they think of something else. The pull might make that needless, but this test changes four things and no more.
+
+# What came: the first test
+
+28 December 2026. Countries 1501 to 1520, once, frozen as commit 99f6242. Every line is in `fresh.txt`, counted by `count.py`.
+
+| Mark | Needed | Came | |
+|---|---|---|---|
+| **A. They hold** | 150 people in 12 of 20 | **6 of 20** | **missed** |
+| **B. It is the pull** | more than without it in 15 of 20 | **20 of 20** (2,200 people against 179) | holds |
+| **C. Thinking no longer kills** | 0.9 times as many as without ideas | **1.39** (2,200 against 1,586) | holds, but see below |
+| Check on myself: the pull ten times weaker, ten times stronger | within a third | 1.16 and 0.97 | holds |
+
+**The first test is not passed. The large run is not started.**
+
+**What the numbers say beyond the marks**
+- People fall from 150 to about 110 a country in the first twenty years and then stay there: 2,220, 2,266 and 2,200 people in the years 20, 40 and 60. In sixty years they don't fill an almost empty country, and they don't die out either.
+- C is weaker than it looks. On practice countries it was 0.87, more people with ideas in 9 of 20; on the fresh ones 16 of 20. Between countries there is much luck.
+- B tests everything the pull brings together: feet, eyes that find food, and going on looking when hungry. Which part does how much was not taken apart.
+- Camps: about 5 people on average with the pull, 1.2 without. **That is not something people built.** Being alone pulls, and I gave that. In one practice country they moved about three times a year, and of two who lived together about 6 in 10 still did a year later (`folk/examples/camps.rs`).
+
+**What I did wrong:** the reader for hidden rules was agreed for *before* the fresh countries. I forgot it and ran without it. It read afterwards.
+
+## The search for faults
+
+Two found and repaired after the test:
+1. **Ideas were counted wrongly.** This page says so many ideas *a year*. The program gave so many *each time* somebody thinks, and people think 4 to 8 times a year because bad months upset them.
+2. **A rule for people, on this page itself:** whoever has a field where they live isn't pulled away. The line makes no sense if nobody had ever farmed. It is out. A test did not catch it, and nor did I while writing it.
+
+On practice countries people become slightly fewer with both repaired: 2,091 instead of 2,277 after 60 years, 4 instead of 5 of 20 countries with 150. That is 0.80 of what they are without ideas, so C would be missed there (`practice-repaired.txt`).
+
+**The repeat on 1521 to 1540 was not run.** Where nobody has ideas, neither fault does anything, and there A is missed too (3 of 20 fresh countries, 5 of 20 for practice). So these faults are not why A was missed. The countries stay unused.
+
+## What the reader found that still stands in the program
+
+Checked line by line by me. These are older than the pull:
+
+| What the program does | Why it is one of my rules |
+|---|---|
+| Whoever comes across a better stuff for digging, hitting or keeping takes it at once, and is never wrong (`tries_things`) | People don't find out what is better. The program tells them |
+| Whoever has a pot that stands great heat gets a hotter fire (`tries_things`) | That is a furnace, and nobody thought of it |
+| Each month one hears *everything* somebody else knows, without a mistake (`learns`) | Nobody decides to tell, keep back or lie |
+| Going through the coming year uses the true amount in heaps and the true hours of others within 3 km | People see through walls |
+| Who fathers a child: never kin, closer ones sooner (`meets`) | Perhaps inborn, but it stood nowhere openly |
+| Only seeds that will grow come to mind for sowing | People don't find out which |
+
+The first was told openly as a simplification in `results/folk/README.md`; the others were not told clearly enough.

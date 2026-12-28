@@ -408,3 +408,12 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **One level up:** from three separate troubles to one. Feelings only gave marks afterwards; they never moved anybody. Every animal has that, and I had left it out since the first head.
 **What I missed until now:** I gave people all human feelings and never asked what a feeling is for.
 **Not proven:** the pull is untried. What it should bring was only placed by hand.
+
+## Sixteenth: a test that can't be repaired into passing (28 December 2026, late night)
+
+**Sign:** a large test had ended, one mark of three missed.
+**Taken as given:** that a miss is a fault in the program; that a page I wrote myself holds no rule for people; that 150 people is what a country can carry.
+**Guesses and checks:** (1) thinking still kills: not on the fresh countries (1.39), but yes on practice (0.87), so open. (2) Faults of mine hold them down: wrong, two were found and repairing them brings slightly fewer people. (3) They are still dying out: wrong, from year 20 to 60 their number stands still. (4) The strength of the pull decides: wrong, a hundredfold range changes little.
+**One level up:** from "do they live on?" to "is it still clean?". A second pair of eyes needed one minute to find what I had overlooked for days: a rule about fields in the newest file, and tools that people never have to judge.
+**What I missed until now:** I forgot the reader that was agreed for before the test. And I called the camps something nobody wrote, although I had given the pull that makes them.
+**Not known:** why their number stands still in an almost empty country.

@@ -379,3 +379,9 @@ Even there, ideas of their own cost lives: 108 people after 40 years without any
 The user wanted the large world designed. Looking first, in a copy: a large country by itself is not enough, because people lose each other in it. Shared fires placed by hand, and gatherers who go where something grows, bring one daughter from 0.54 to 0.92 followers; 1 is needed. People with ideas of their own still become only about half as many.
 
 The design draws one thing from that: until now a feeling was only a mark given afterwards and never moved anybody. The new law is that what one feels moves one's feet, also without a thought. Marks, countries and guesses are fixed in `results/large/README.md`. Nothing is built. A fault of mine was found: children never took over the habit of leaving when hungry.
+
+## The pull, built and tested once (28 December 2026, late night)
+
+What one feels now moves one's feet and one's own mouth, in one country of 240 by 240 km. On twenty fresh countries for 60 years: with the pull there are 2,200 people at the end, without it 179, and it hardly matters how strong the pull begins. Thinking no longer costs lives there (1.39 times as many people as without ideas; on practice countries 0.87, so that isn't sure). But only 6 of 20 countries keep 150 people, and 12 were needed. The first test is not passed and the large run not started.
+
+A reader looking for hidden rules came too late, after the test, by my mistake. It found a rule about fields inside the pull itself, now out, and older ones that still stand: people never have to judge a tool, a hot pot is a furnace by itself, everybody passes on all they know. The repeat was not run, because the faults found don't explain the miss. Everything is in `results/large/README.md`.

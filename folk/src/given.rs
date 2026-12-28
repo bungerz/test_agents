@@ -128,7 +128,7 @@ pub const ROUGHLY: f32 = 0.5;
 pub const COPIES: (f32, f32) = (0.05, 0.02);
 
 // ---- how much one thinks ----
-/// How many ideas come to somebody when they think their life over: the first people from least to most, every size as likely. Born like the feelings.
+/// How many ideas come to somebody in a year, however often they think their life over: the first people from least to most, every size as likely. Born like the feelings.
 pub const THINKS: (f32, f32) = (0.02, 40.0);
 
 // ---- the first people: they gather whatever there is until some food lies there, eat, and go somewhere else when they are hungry ----

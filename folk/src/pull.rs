@@ -26,9 +26,9 @@ impl World {
         let mut there: Vec<u16> = cells_near(home, KNOWS).filter(|c| !self.cells[*c as usize].people.is_empty()).collect(); there.extend(near_stretches(home)); there.sort(); there.dedup(); there.retain(|c| *c != home);
         let mut best: Option<(u16, f32)> = None; for c in there { let x = sum(self.senses(l, i, c, m)) - here; if best.is_none_or(|b| x > b.1) { best = Some((c, x)); } } best
     }
-    /// Has this one learned something that says where they are now: stay, stand ready, a certain place, a field where they live?
+    /// Has this one learned something that says where they are now: stay, stand ready, a certain place?
     fn bound(&self, i: u32, m: usize) -> bool {
-        let p = &self.p[i as usize]; let is_here = |s: Spot| self.where_is(s) == p.cell; p.life.iter().any(|d| match d.verb { Verb::Stay => is_here(d.to) && d.at(m) && self.now(i, d), Verb::Press => is_here(d.from) && d.at(m) && self.now(i, d), Verb::Go => d.to == Spot::Place(p.cell) && d.at(m) && self.now(i, d), _ => [d.from, d.to].iter().any(|s| matches!(s, Spot::Field(_)) && is_here(*s)) })
+        let p = &self.p[i as usize]; let is_here = |s: Spot| self.where_is(s) == p.cell; p.life.iter().any(|d| match d.verb { Verb::Stay => is_here(d.to) && d.at(m) && self.now(i, d), Verb::Press => is_here(d.from) && d.at(m) && self.now(i, d), Verb::Go => d.to == Spot::Place(p.cell) && d.at(m) && self.now(i, d), Verb::Move | Verb::Say => false })
     }
     /// Where somebody goes now who goes after nobody: where what they learned says; if it only says elsewhere, or says nothing, where they are drawn to.
     pub fn where_to(&self, l: &mut Luck, i: u32, m: usize) -> Option<u16> {

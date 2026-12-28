@@ -25,7 +25,7 @@ pub struct Person {
     pub heart: [f32; 9], pub hungry: f32, pub hurt: f32,
     /// hours of practice: gathering, fields, pressing; and with what: for the ground, in the hand, around things
     pub skill: [f32; 3], pub hands: [u32; 3], pub bred: [f32; 14],
-    pub head: Years, pub now: Lesson, pub last: Lesson, pub thinks: i32, pub hopes: f32, pub burnt: f32, pub upset: bool,
+    pub head: Years, pub now: Lesson, pub last: Lesson, pub thinks: i32, pub thought: i32, pub hopes: f32, pub burnt: f32, pub upset: bool,
     /// what came of deeds, as far as this one saw it or heard of it; what is being tried; how the year was gone through beforehand, and since when
     pub knows: Knows, pub tries: Vec<Deed>, pub goes: Goes, pub since: i32, pub usual: f32,
     pub feels: f32, pub pain: f32, pub hours: f32, pub felt: f32, pub worked: f32, pub ate: f32,
@@ -99,7 +99,7 @@ impl World {
     pub fn is_born(&mut self, from: u32, father: u32, cell: u16) -> u32 {
         let i = self.p.len() as u32; let l = &mut self.l;
         let heart = if from == NOBODY { let mid = [CLOSE, FACES, LIKED, CURIOUS, 0.0, 1.0, 1.0, 1.0, 1.0]; std::array::from_fn(|k| if k == 4 { THINKS.0 * (THINKS.1 / THINKS.0).powf(l.unit()) } else { mid[k] * (DIFFER * l.bell()).exp() }) } else { let (h, g) = (self.p[from as usize].heart, self.p[father as usize].heart); std::array::from_fn(|k| if l.chance(0.5) { h[k] } else { g[k] } * (SHIFTS * l.bell()).exp()) }; let woman = l.chance(0.5); let none = Lesson { id: 0, x: [0.0; YEAR], felt: 0.0, months: 0.0 };
-        self.p.push(Person { born: self.month, from, father, woman, dear: vec![], cell, life: vec![], was: vec![], on: true, acts: false, size: grows_to(0), bore: -1000, due: i32::MIN, by: NOBODY, guide: from, follow: 0.0, gets: 0.0, gives: 0.0, heart, hungry: 0.0, hurt: 0.0, skill: [0.0; 3], hands: [0; 3], bred: [0.0; 14], head: Years::default(), now: none, last: none, thinks: 0, hopes: 0.0, burnt: 0.0, upset: false, knows: Knows::default(), tries: vec![], goes: Goes { months: [0.0; 12], year: 0.0, known: false }, since: 0, usual: 0.0, feels: 0.0, pain: 0.0, hours: 0.0, felt: 0.0, worked: 0.0, ate: 0.0 });
+        self.p.push(Person { born: self.month, from, father, woman, dear: vec![], cell, life: vec![], was: vec![], on: true, acts: false, size: grows_to(0), bore: -1000, due: i32::MIN, by: NOBODY, guide: from, follow: 0.0, gets: 0.0, gives: 0.0, heart, hungry: 0.0, hurt: 0.0, skill: [0.0; 3], hands: [0; 3], bred: [0.0; 14], head: Years::default(), now: none, last: none, thought: self.month, thinks: 0, hopes: 0.0, burnt: 0.0, upset: false, knows: Knows::default(), tries: vec![], goes: Goes { months: [0.0; 12], year: 0.0, known: false }, since: 0, usual: 0.0, feels: 0.0, pain: 0.0, hours: 0.0, felt: 0.0, worked: 0.0, ate: 0.0 });
         self.cells[cell as usize].people.push(i); if from != NOBODY { for (a, b) in [(from, i), (father, i), (from, father)] { self.grows_close(a, b, 1.0, 1.0); self.grows_close(b, a, 1.0, 1.0); } } i
     }
     pub fn age(&self, i: u32) -> i32 { self.month - self.p[i as usize].born }
@@ -304,13 +304,13 @@ impl World {
     /// After a year what came of it is known first. After a bad month one thinks with what one knew before; the year goes on, unless one changes one's life now.
     fn thinks(&mut self, i: u32) {
         let over = self.month >= self.p[i as usize].thinks; if over { self.ends(i); self.p[i as usize].tries.clear(); } self.count.thinks += 1.0; let mut head = std::mem::take(&mut self.p[i as usize].head); head.settle(); let mut l = self.l.clone(); let p = &self.p[i as usize]; let (cell, life) = (p.cell, p.life.clone());
-        let mut seen: Vec<((u16, Option<Spot>), crate::see::Near)> = vec![]; let born = p.heart[4]; let mine = if self.way.thinks { born as usize + l.chance(born.fract()) as usize } else { 0 }; let w = &*self; let mut as_year = |cell: u16, life: &[Deed]| -> Year { let fire = w.meals(i, life).first().map(|h| Spot::Heap(*h)); let k = match seen.iter().position(|s| s.0 == (cell, fire)) { Some(k) => k, None => { seen.push(((cell, fire), w.near(i, cell, fire, None))); seen.len() - 1 } }; year(&w.as_life(i, cell, life), &w.sees(i, cell, life), &w.around(&seen[k].1, i, cell, fire, life)) };
+        let mut seen: Vec<((u16, Option<Spot>), crate::see::Near)> = vec![]; let born = p.heart[4]; let since = (self.month - p.thought) as f32 / 12.0; let mine = if self.way.thinks { let k = born * since.clamp(0.0, 1.0); k as usize + l.chance(k.fract()) as usize } else { 0 }; let w = &*self; let mut as_year = |cell: u16, life: &[Deed]| -> Year { let fire = w.meals(i, life).first().map(|h| Spot::Heap(*h)); let k = match seen.iter().position(|s| s.0 == (cell, fire)) { Some(k) => k, None => { seen.push(((cell, fire), w.near(i, cell, fire, None))); seen.len() - 1 } }; year(&w.as_life(i, cell, life), &w.sees(i, cell, life), &w.around(&seen[k].1, i, cell, fire, life)) };
         // how the year would go, and how much better or worse such years turned out than one had gone through them
         let s = Supposes::new(&w.p[i as usize].knows); let mut others = Seen::default(); let mut value = |cell: u16, life: &[Deed]| { let g = w.goes_through(i, cell, life, &s, &mut others); let x = as_year(cell, life); let more = head.say(&x); (g, more, x) };
         let mut best = value(cell, &life); let stay = best.0.year + best.1; let (at, _) = think(w, &mut l, i, cell, &p.was, mine, w.way.tells, stay, |x| { let v = value(x.cell, &x.life); v.0.year + v.1 }); let at = at.filter(|x| x.life != life || x.cell != cell); if let Some(x) = &at { best = value(x.cell, &x.life); }
         // once a year, perhaps, something new, small
         let mut new = None; if over && w.way.thinks && l.chance((p.heart[3] * (-p.burnt).exp()).min(1.0)) { let from = at.as_ref().map_or(&life, |x| &x.life); if at.as_ref().is_none_or(|x| x.cell == cell && x.ask.is_none()) { new = small(w, &mut l, i, cell, &p.was, w.way.tells).filter(|n| from.len() + n.0.len() <= DEEDS); } }
-        self.l = l; let p = &mut self.p[i as usize]; p.head = head; p.upset = false; if at.is_none() && new.is_none() && !over { return; } if !over { self.ends(i); } self.p[i as usize].thinks = self.month + 12;
+        self.l = l; let p = &mut self.p[i as usize]; p.head = head; p.upset = false; p.thought = self.month; if at.is_none() && new.is_none() && !over { return; } if !over { self.ends(i); } self.p[i as usize].thinks = self.month + 12;
         if at.is_some() { self.count.changes += 1.0; self.p[i as usize].was = life.clone(); } let (mut life, cell, mut ask) = at.map_or((life, cell, None), |x| (x.life, x.cell, x.ask)); let n = new.as_ref().map_or(0, |n| n.0.len()); if let Some((deeds, a)) = new { self.count.tries += 1.0; life.splice(0..0, deeds); ask = ask.or(a); }
         self.lives(i, life, cell, ask); let p = &mut self.p[i as usize]; p.tries = p.life[..n.min(p.life.len())].to_vec(); self.sets_out(i, best.2, best.0, best.1);
     }
@@ -325,7 +325,7 @@ impl World {
     pub fn hears(&mut self, i: u32, x: Lesson) { let h = &mut self.p[i as usize].head; if !h.knows(x.id) { h.learn_of(x.id, &x.x, x.felt, x.months / 12.0); } }
     /// Large enough now to do something: begins with what the one does whom it goes after, as small as it is, with the same things and at the same spots, and goes on going after them. The rest comes with living.
     pub fn starts(&mut self, k: u32) {
-        let g = self.p[k as usize].guide; self.p[k as usize].acts = true; self.p[k as usize].thinks = self.month + 1; if g == NOBODY || !self.p[g as usize].on { return; } let q = &self.p[g as usize]; let me = [Spot::Body(g), Spot::Body(k)];
+        let g = self.p[k as usize].guide; self.p[k as usize].acts = true; self.p[k as usize].thought = self.month; self.p[k as usize].thinks = self.month + 1; if g == NOBODY || !self.p[g as usize].on { return; } let q = &self.p[g as usize]; let me = [Spot::Body(g), Spot::Body(k)];
         let mut life = vec![Deed::new(Verb::Go, 0, Spot::None, Spot::Body(g), 0, 12, 1.0)]; life.extend(q.life.iter().filter(|d| (d.verb != Verb::Say && !d.after()) && !me.contains(&d.to) && !matches!(d.when.see, See::Asked(_)) && !matches!(d.whom.see, See::Asked(_))).map(|d| Deed { told: 0, ..*d })); life.truncate(DEEDS); let mut l = self.l.clone(); slips(&mut l, &mut life); self.l = l;
         let (hands, bred) = (self.p[g as usize].hands, self.p[g as usize].bred); let p = &mut self.p[k as usize]; p.hands = hands; p.bred = bred; p.was = life.clone(); let cell = p.cell; self.lives(k, life, cell, None);
     }

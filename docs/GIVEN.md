@@ -135,3 +135,16 @@ It feels good to count for something with the others here, and it hurts not to. 
 ## The stranger (only in the page, never in a world that counts)
 
 Whoever plays can show at one home what they saw at another (`World::carry`). No world of a round or a test has a stranger.
+
+# The people of `folk/`, since the large country
+
+This part holds for the crate `folk/`; what stands above belongs to the closed second world. Every number given to people stands with its reason in `folk/src/given.rs`. New on 28 December 2026, with the user's yes to the pull:
+
+- **The pull.** What one feels now (hunger, tiredness, being alone, fear) moves one's feet, up to 3 km, and one's own mouth. What one has learned goes before it. Its strengths are born and inherited.
+- **Eyes for food.** One sees roughly, off by about half, how much can be found within a day's walk.
+- **How much one thinks** is born: from one idea in 50 years to 40 a year at the start.
+- **Copying slips** by about 5 in 100, and 2 times in 100 a month is off or a deed is forgotten.
+- **150 people** begin where the leanest month is the least lean, each with their own fire. They gather, eat, and leave when hungry.
+- **Children begin** by following the one they cling to, with a slightly wrong copy of that one's deeds.
+
+**Rules of mine that still stand in it** and shouldn't: see the last table in `results/large/README.md`.
