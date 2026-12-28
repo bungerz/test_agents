@@ -264,3 +264,27 @@ Built as written above, lived on practice lands 1 to 20, 40 years, one luck. The
 **What I take from it, not tested:** here one try is a whole year with one's whole life. On Earth nobody learns like that. One tries something for a day, beside what feeds one, and stops when it hurts. A year has hundreds of such tries, this design has about one. What is missing is a general ability: **to try small, and stop.** Any next small calculation has to be one in which people can die.
 
 The table is counted from `practice.txt` (`python3 results/folk/first.py results/folk/practice.txt`). The three ways that failed before (`folk/examples/head.rs`) are in git at 124b2b9.
+
+# Third design: try small, and stop when it hurts
+
+28 December 2026. The user said to go on. Written before any code of it. The three marks of the first test above stay exactly as they are, and so do its lands.
+
+**Why no small calculation this time:** I had promised one in which people can die. The practice lands are that: a hundred of them take six seconds, and unlike anything I would make up they leave nothing out. Last time it was the leaving out that misled me.
+
+**The idea in one sentence:** *hopes choose what is tried, but only what came of it chooses what stays.*
+
+1. **One sees what comes of a deed.** An hour of this, at that spot, in this month, brought so much. So much was sown, so much stood there. Nobody is told; whoever hasn't done it or heard of it knows nothing about it, and nothing known counts as nothing coming.
+2. **One hears it from others.** Once a month one hears of one other what came of their deeds.
+3. **A new thing is tried small,** with a tenth of what it would take, beside the life that feeds one. One at a time. If a month gets worse than expected, one stops.
+4. **To judge a change one goes through the coming year in one's head,** month by month, as the last year went: what I would bring by what I have seen it bring, what would lie there, how hungry and how tired I would be. Things add up, what is eaten is gone, a part spoils as it did: that much is given to a mind. Nothing of nature is: every amount in it was seen by somebody.
+5. **And one remembers how years turned out against that.** The head that goes by likeness no longer learns how a year felt, it learns the surprise: how much better or worse it went than one had gone through it. There everything lands that can't be counted: blows, gifts, takers, others who go to the same spot.
+
+**How this differs from the planning head I threw out:** that one looked into nature and into other people's lives. This one can't: the files of the head still may not use nature or the world, and the test stays.
+
+**Given, new:** a try is a tenth. Out: how often one is curious no longer decides over a whole life, only over a try.
+
+**What would prove it wrong:** people with ideas still starve more often than people without, in practice. Then it isn't the size of a step, and I say so.
+
+**Order:** practice on lands 1 to 50, repairs only where the program does something else than this page says. If practice shows that the marks are within reach, freeze, the reader for hidden rules, then the fresh lands 1141 to 1170 once.
+
+**My guess:** ideas stop killing 65%, all three marks 25% (the third asks for 40 people where a careful life placed by hand feeds 40 in 8 lands of 20).
