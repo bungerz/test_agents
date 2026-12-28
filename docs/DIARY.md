@@ -373,3 +373,9 @@ It is dead by its own page: of 100 children 17 reach 17 (50 needed), one daughte
 Looking for the reason, something larger turned up. Who lives on is decided nearly alone by the land, and of the land by its leanest month. In land 53 people live on for 120 years with every luck, without one idea of their own. All six designs had been judged by the average over lands drawn by luck, where that can't be seen. Everything is in `results/folk/README.md`.
 
 Even there, ideas of their own cost lives: 108 people after 40 years without any, about 50 with ten or forty a year (one land, three lucks). In lean lands it is the other way round.
+
+## One large country, on paper (28 December 2026, late night)
+
+The user wanted the large world designed. Looking first, in a copy: a large country by itself is not enough, because people lose each other in it. Shared fires placed by hand, and gatherers who go where something grows, bring one daughter from 0.54 to 0.92 followers; 1 is needed. People with ideas of their own still become only about half as many.
+
+The design draws one thing from that: until now a feeling was only a mark given afterwards and never moved anybody. The new law is that what one feels moves one's feet, also without a thought. Marks, countries and guesses are fixed in `results/large/README.md`. Nothing is built. A fault of mine was found: children never took over the habit of leaving when hungry.

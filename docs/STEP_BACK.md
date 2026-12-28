@@ -399,3 +399,12 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **How it went on Earth:** people began where they could live, and went into lean country much later, with stores, clothes and each other.
 **What I missed until now:** `CLAUDE.md` says "look at the people, not at the averages". I looked at single people, but never at single lands. The user had also said it on 25 December: other terrain and other people. And "think big scale", with nearly every yes.
 **A brake on it:** in the good land too, people with ideas of their own become only half as many as people without. So it isn't only where they begin.
+
+## Fifteenth: feelings that move nobody (28 December 2026, late night)
+
+**Sign:** a large test had ended, and a new design was asked for.
+**Taken as given:** that a large country with good places is enough; that people who begin together stay together; that whatever a body does comes from a habit or an idea.
+**Guesses and checks:** (1) the large country alone does it: wrong, people become fewer in ten of twelve. (2) Too few people at the start: wrong, 400 crowd the good place. (3) They don't know enough about far places and people: no clear gain. (4) They lose each other: right, no man near in 57 of 100 months, and the walls of the small lands had hidden it. (5) Thinking harms because one tries too much: partly, a single idea a year already does nearly all the harm, because it drops a habit nothing stands behind.
+**One level up:** from three separate troubles to one. Feelings only gave marks afterwards; they never moved anybody. Every animal has that, and I had left it out since the first head.
+**What I missed until now:** I gave people all human feelings and never asked what a feeling is for.
+**Not proven:** the pull is untried. What it should bring was only placed by hand.

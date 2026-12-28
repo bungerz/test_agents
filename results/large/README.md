@@ -1,0 +1,103 @@
+# One large country
+
+28 December 2026. The user: "Yes design the large world, and think big scale". **This is a design. Nothing of it is built.** The marks below were written before any code of it and don't move afterwards.
+
+## In one sentence
+
+One large country with rich and lean parts side by side, people who begin where a body can live best, and one thing given to bodies that every animal has: **what one feels moves one's feet, also without a thought.**
+
+## What I looked at first
+
+Rough trials in a copy, not tests. What was changed for them is in `trial.patch`; the last one is in `eighty.txt`. A few countries and one luck each, so they show a direction and prove nothing.
+
+| Question | What came |
+|---|---|
+| Is there rich and lean country side by side by itself? | Yes. Half of 12 countries of 240 km have good parts, mostly like islands in middling land (`folk/examples/map.rs`) |
+| Is a large country enough? | **No.** Without ideas of their own, 60 years, 40 people at the start: 120 in the best country, 78 and 33 in two others, 21 or fewer in the other nine |
+| Why not? | **They lose each other.** In 57 of 100 months in which a woman could conceive, no man lives near (country 2); 38 in the best country; 2 in the small walled land 53. The walls had held them together |
+| More people at the start, 400? | No. The good place gets crowded, and children starve |
+| People who remember far places and people? | No clear gain: better in one country, worse in another |
+| If they begin round shared fires and stay? | No man near falls from 53 to 1 of 100 months, and one daughter is followed by **0.92 instead of 0.54** (8 countries, together with the next line) |
+| If somebody who gathers goes where something grows, not always to the same spot? | In small lands, together with the line above: 0.54 instead of 0.17. Each alone brings little (0.29 at most) |
+| And with ideas of their own? | **Still about half as many people:** 262 instead of 582 after 60 years in 8 countries, 640 at the start (those with ideas could also remember far places). A single idea a year already does nearly all of that harm (land 53) |
+
+**A fault of mine, found on the way:** children never took over the habit "go elsewhere when hungry" (`starts` in `folk/src/world.rs` leaves it out). It is repaired in the copy and will be in the program when this is built. The sixth design's result hardly changes with it (0.17 instead of 0.18 daughters without ideas).
+
+## What I think is missing
+
+The three troubles look like one.
+
+- People lose each other, although being alone hurts them.
+- They go to an empty spot, although food stands beside it.
+- Whoever thinks drops the habit of leaving when hungry, and starves, although hunger hurts.
+
+**In this world a feeling does nothing.** It is only a mark given afterwards. Everything a body does comes from a habit or an idea, so whoever loses the habit sits still and dies. No animal is like that. Even a worm moves to where it feels better, and nobody taught it. Thinking came on top of that and doesn't replace it.
+
+## The design: four changes
+
+**1. The pull (body).** A body moves toward what it senses would feel better now, and away from what feels worse.
+- One law for every feeling there is: hunger, cold, tiredness, fear, missing somebody.
+- Only what is sensed now, as far as one sees or hears. No looking ahead, no reckoning, and one can be wrong.
+- How strongly each feeling pulls is born, differs, and is inherited. The world settles it, not I.
+- What somebody has learned goes before the pull. The pull is what is left when nothing learned says otherwise.
+- It does *not* say: stay together, share, follow, store. If they live in camps, it is because they miss each other, and nobody told them.
+
+**2. The country (nature).** 240 by 240 km. Good and bad years for everything that grows, wild food too, partly shared and partly each valley's own; until now only fields had them. People begin at the place whose leanest month is the least lean.
+
+**3. How much one thinks is born (mind).** No number of ideas a year from me any more. From nearly none to very many, inherited with differences.
+
+**4. Copying is never exact (mind).** Amounts and months slip a little, now and then something is forgotten. The user's first message asked for that. So ways can also get better without anybody seeing why.
+
+**What goes out:** the number of ideas a year, one land after another drawn by luck, the fixed spot for gathering, the shared fires I placed in the trial.
+
+## Given, openly
+
+- **The pull.** Is it a rule for people? By the question in `CLAUDE.md`, "would this line still make sense if nobody had ever farmed, traded or ruled?", no: it would hold for a deer. But the user chose that feelings may be inborn, *never what to do about them*, and the pull is close to that line. **So it needs the user's word.**
+- **Where they begin**, chosen by nature's leanest month alone.
+- **150 people at the start**, all within a day's walk, each with their own fire. A calculation on foragers finds that about [150 people](https://consensus.app/papers/details/w:e66f0434-5272-4aaa-bcc3-61e394c732c8/?utm_source=claude_desktop) are enough not to die out by bad luck. No camps are placed. On Earth foragers lived in bands of about [28 grown people](https://consensus.app/papers/details/w:04fbc7d9-5534-4871-a260-1d6d7251a7c9/?utm_source=claude_desktop); whether anything like it comes here is told, not demanded.
+- **They gather, eat, and leave when hungry**, as before.
+
+## First test: what would prove it wrong
+
+Countries 1501 to 1520, 60 years, once, frozen. Each lived three times: with everything, without the pull, and with the pull but nobody ever having an idea.
+
+| Mark | Pass |
+|---|---|
+| **A. They hold** | at least 150 people after 60 years in 12 of 20 countries |
+| **B. It is the pull** | more people than without it in 15 of 20 (by luck 1 time in 50) |
+| **C. Thinking no longer kills** | all countries together, at least 0.9 times as many people as where nobody has ideas (now about 0.45) |
+
+And one check on myself: with the pull beginning ten times weaker and ten times stronger, the number of people at the end stays within a third. If not, it is a number of mine that decides, and I say so.
+
+Practice only on countries 1 to 20. The program is repaired only where it does something else than this page, never because people die. If a mark is missed: one search for such faults, one repeat on 1521 to 1540. Missed again, it is dead.
+
+## Large run, only if A, B and C hold
+
+Countries 1541 to 1560, 300 years, once. Three lives with everything, one without telling, one in which nobody has ideas.
+
+| Mark | Pass |
+|---|---|
+| **1. They live on** | at least 150 people after 300 years, in two of three lives, in 15 of 20 countries |
+| **2. What they learned is worth something** | lives from the year 300, given to new people in fresh countries (1561 to 1580), beside new people with the first lives: more people after 60 years in 15 of 20 |
+| **3. Thinking is worth something** | after 300 years more people live in lean country (leanest month under 1.5) than where nobody has ideas, in 15 of 20 |
+| **4. They do things together that outlive them** | as in `results/folk/README.md`, mark 2, counted the same way, in 10 of 20 |
+
+**How they organise is told, not marked:** how large camps are, whether camps belong together, who decides there, whether it differs between rich and lean country, and one place followed through its whole history. With the five yes or no of `results/folk/README.md`.
+
+The old marks and their lands (1101 to 1200) stay as they are: missed, or never lived.
+
+## Time
+
+Measured: a year of one person takes about 4 ms without ideas and about 44 ms with forty a year. A country of 2,000 people for 300 years then takes from 40 minutes to 7 hours on one core. The first test is small enough for one evening. The large run is not: before it, the program has to become faster with the same results. A first piece is found: people compare each new memory with all the old ones.
+
+## My guesses
+
+| | |
+|---|---|
+| A holds | 50% |
+| B holds | 65% |
+| C holds | 35% |
+| all three | 25% |
+| if so, all four marks of the large run | 10% |
+
+**Where it is weakest:** the pull itself is untried. The trial only placed by hand what I hope it brings, and its gatherers knew exactly what each spot would give, which is more than anybody can see. Even so it reached 0.92 daughters, and 1 is needed. Good and bad years are untried too and will cost lives first. And the world may settle that thinking doesn't pay, so that it dies out. Then that is the result.
