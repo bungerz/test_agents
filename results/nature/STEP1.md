@@ -40,8 +40,8 @@ Written before the fresh worlds were used. The first version had a family living
 | Life on Earth | By these laws, hours a day for each working person | Measured |
 |---|---|---|
 | Camp of 25, stone and hides, nobody sows | 6.0 | 45 to 55 hours a week with everything at home, in eight small societies [1], so 6.5 to 8 a day |
-| Family of 5, stone, pots, hoes | 5.5 | |
-| Village of 150, stone, pots, hoes | 4.0 | |
+| Family of 5, stone, pots, hoes | 5.5 | the same; I come out lower |
+| Village of 150, stone, pots, hoes | 4.0 | the same; I come out a good third lower |
 | Village of 500, iron, oxen, a mill | 2.1 | not measured for so simple a life; people there wanted and owed more |
 
 A planner that never errs has to come out somewhat below what was measured. Digging and weeding a hectare with a stick: 986 hours (West African maize and rice, all work by hand: 484 to 1,064 [2]).
@@ -62,6 +62,47 @@ How smoothly stuffs change was compared with Earth too, and nothing had to be tu
 **What I expect from the fresh worlds, after practice:** marks 1 and 2 on the edge, 3, 4, 5 and 6 missed.
 
 1. [Work time and market integration in the original affluent society](https://consensus.app/papers/details/w:43615e12-fa09-4230-ac1f-1d8471e0c50c/?utm_source=claude_desktop) (Bhui, Chudek and Henrich, 2019, PNAS)
-2. From a study in West Africa found by web search (UK government research archive, R5198); only the search summary was read
+2. Lawrence and Dijkman, 1997, *The introduction of animal traction into inland valley regions. 1. Manual labour and animal traction in the cultivation of rice and maize: a comparison*, Journal of Agricultural Science 129, 65-70 ([PDF](https://assets.publishing.service.gov.uk/media/57a08dac40f0b649740019b6/R5198o.pdf)). By hand 1,064 hours a hectare for rice, 484 for maize
 3. [Time Spent in Home Production in the 20th Century](https://consensus.app/papers/details/w:cc48378c-3028-4c4d-a4ef-d2f4aa247ab2/?utm_source=claude_desktop) (Ramey, 2008, NBER)
 4. [Matbench](https://matbench.materialsproject.org/), random forest against guessing; [the test set](https://consensus.app/papers/details/w:030ff624-d147-4da7-b2e2-6d4af1c369b0/?utm_source=claude_desktop) (Dunn and others, 2020)
+
+## Result: one mark of six. Step 1 is missed
+
+50 fresh worlds, 1001 to 1050, once, with the frozen version 79e9b08. All numbers: `step1-fresh.txt`.
+
+| Mark | Needed | Came out | |
+|---|---|---|---|
+| 1. Together pays | 1.5 times in 38 of 50 | 34 of 50 (mostly 1.4 to 1.6 times) | **missed** |
+| 2. No size is written in | 4 times | 4.0 times (128 and 512 people) | met, just |
+| 3. No single law carries it | none in more than 25 | *size* in 48 | **missed** |
+| 4. The ladder goes on | 38 of 50 | 0 of 50 | **missed** |
+| 5. What one has can be lost | 38 of 50 | 8 of 50. The large group keeps enough in 47, the family alone loses too little | **missed** |
+| 6. It can be learned | 38 of 50 | 11 of 50 | **missed** |
+
+One answer of nature takes 0.002 to 0.52 millionths of a second, so it is fast enough.
+
+**By the rule above I stop here.** No people are put into this nature.
+
+### Why
+
+**Whoever knows everything needs 1.3 hours a day for a simple life, and one of these hours is cooking and keeping house.** After 1,000 tries the rest is nearly done with. Then neither better things nor more hands can make life much easier. It is the wall this project has met every time: people soon have enough, and then nobody needs anybody.
+
+**Mark 6 asked for more than nature gives.** Even somebody who knows the whole make-up of every stuff would meet it in only 36 of 50 practice worlds, and in that my stuffs are as learnable as Earth's. I should have measured that before writing the mark. It stays missed.
+
+### What I had taken as given: one group in an empty land
+
+Nobody on Earth has lived so for a long time. When life is easy, children live, and people grow in number until the land is full. **Then what is scarce is not hours but ground.** So I asked the same nature another question: how many people does a square km carry, if nobody has to work more than eight hours a day? This is information from practice worlds, not a mark (`full-land.txt`).
+
+| Middle of 50 practice worlds | Family alone | Family, 20 takers nearby | 512 together, 20 takers nearby |
+|---|---|---|---|
+| Nobody sows | 0.45 | 0.31 | 0.84 |
+| Sows, after 1,000 tries | 100 | **0.42** | 109 |
+| Sows, after 10,000 tries | 195 | **0.49** | 217 |
+| Sows, after 100,000 tries | 195 | **0.48** | 217 |
+
+- **Where nobody takes, a family alone does nearly as well as 512 people.** Being many doesn't pay by itself.
+- **Where others take, a family can hold no field at all.** A field can't be hidden. It falls back to gathering, on land that carries several hundred times as many who hold together.
+- **How large a group has to be depends on how many come to take:** 32 people against 5, 128 against 20, 512 against 80, 2,048 against 320. A family alone keeps a fifth against five takers and almost nothing against more. So there is no fixed size, and each side has a reason to become more. Nothing of that is written anywhere.
+- **The ladder still ends after 10,000 tries.** One law of the design isn't built: *ground gets tired and recovers*. On Earth, feeding the ground is what made a square km carry many more.
+
+What this hangs on, and is mine: both sides reap a ripe field at the same pace, takers stay away from about 1.75 times as many, and the planner makes everybody hold together. **Whether people come to that by themselves is the question of the whole project, and nothing here answers it.**

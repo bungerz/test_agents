@@ -1,0 +1,13 @@
+Information, no mark. Practice worlds 1 to 50.
+people a square km carries at eight hours a day, middle of 50 worlds (a tenth below, a tenth above)
+                                   family of 4                family, takers nearby      512 together               512, takers nearby        
+nobody sows, 1,000 tries              0.45 (0.11 to 0.9)         0.31 (0.09 to 0.6)         0.84 (0.25 to 1.6)         0.84 (0.25 to 1.6)     
+sows, 1,000 tries                    99.64 (64.21 to 184.3)      0.42 (0.10 to 2.3)       108.79 (67.09 to 198.4)    108.79 (67.09 to 198.4)  
+sows, 10,000 tries                  195.47 (110.40 to 412.6)     0.49 (0.10 to 11.9)      216.57 (118.79 to 424.9)   216.57 (118.79 to 424.9) 
+sows, 100,000 tries                 195.47 (110.40 to 412.6)     0.48 (0.12 to 11.9)      216.57 (118.79 to 431.1)   216.57 (118.79 to 431.1) 
+
+Practice worlds 1 to 12, with 10,000 tries.
+   5 takers: a family keeps 0.203 (0.036 to 0.235) of what the land carries; smallest group that keeps half: 32 (16 to 32)
+  20 takers: a family keeps 0.003 (0.001 to 0.038) of what the land carries; smallest group that keeps half: 128 (128 to 128)
+  80 takers: a family keeps 0.001 (0.001 to 0.003) of what the land carries; smallest group that keeps half: 512 (512 to 512)
+ 320 takers: a family keeps 0.001 (0.001 to 0.003) of what the land carries; smallest group that keeps half: 2048 (2048 to 2048)

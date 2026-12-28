@@ -306,3 +306,11 @@ The engine can be built for the browser (`view/`). `docs/public/world` is a page
 - **A calculation before building,** 300 lands, no people: working together makes life at most 2.3 times as easy, and that saves only about 40 minutes a day. Three marks of four met; practice alone carries too much of it (67 lands of 100, 50 allowed).
 - **What makes others a must:** that what one has can be taken, and that alone nobody can protect it.
 - **Left lying:** a code review stopped halfway left its edits in `society/` (commit a7ae6fb), and one test of it fails since then. It is not used for anything.
+
+## 28 December 2026, evening: the new nature stands, and misses its marks
+
+- **Built:** the crate `earth/`, nature without people. 21 single measurements from Earth come out within the margin set for them (a factor of 2, or 3 where they differ), and so does a camp's whole day (6.0 hours, measured 6.5 to 8). Farm life comes out easier than measured (4.0 to 5.5). Every answer takes about half a millionth of a second or less. Eight faults were found on practice worlds and repaired before the fresh ones.
+- **Tested once on 50 fresh worlds: one mark of six.** By its own rule step 1 is missed, and no people are put into it (`results/nature/STEP1.md`).
+- **Why:** whoever knows everything needs 1.3 hours a day for a simple life, and one of them is cooking and keeping house. Nothing can be made much easier than that.
+- **Found after the test, information only:** I had always asked about one group in an empty land. In a full one, a family alone lives as well as 512 people, **as long as nobody takes**. With takers nearby it can hold no field and falls back from some 195 people a square km to 0.5, while those who hold together keep everything. The more come to take, the larger the group has to be.
+- **Not built yet:** ground that gets tired and can be fed. The ladder ends after 10,000 tries.

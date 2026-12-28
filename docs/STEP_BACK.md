@@ -326,3 +326,11 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 - **Guess 2, because of works that need many hands:** weak, the largest reason in only 8 of 100 lands.
 - **Guess 3, because what one has can be taken:** by far the strongest, and I had left it out of the marks. Alone one can't protect anything. History says much the same.
 - **Wrong on the way:** my first calculation made whoever knew more live worse. Kept as `results/nature/worth-first-faulty.txt`.
+
+**Sixth step back, 28 December 2026, after the new nature had missed five marks of six. Who saw it first:** I did, by the rule that a round had ended.
+- **What I took as given:** one group, in an empty land, and that what counts is how many hours a simple life takes.
+- **Guess 1, stuffs change too wildly to be learned:** wrong. With the whole make-up known they are as learnable as Earth's. What shows tells less, and mark 6 asked for more than even full knowledge gives.
+- **Guess 2, the marks measure something that is soon used up:** right. After 1,000 tries only cooking and keeping house are left.
+- **Guess 3, scarce is ground, not hours:** right, and by far the largest effect found so far. A family alone with takers nearby can live only about one four-hundredth as densely as those who hold together.
+- **On the way I had to take back something:** on the same morning I had written "the land is never full: true, and it doesn't matter". In a nature where nothing lies in one place and can be taken, it didn't.
+- **What I should have done first:** hold the marks against Earth before writing them. My guess is that Earth itself would miss some of them; that isn't calculated.
