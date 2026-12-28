@@ -104,3 +104,68 @@ Found by reading every line of `folk/src` for "would this still make sense if no
 | The first people store two months of food, and four in ten thoughts of moving lead to somebody close | Habits I handed out |
 
 Besides, `given.rs` says that every number given to people stands there. That isn't true: many still stand in `mind.rs`, `live.rs` and `world.rs`.
+
+# Second design: they learn only by living
+
+28 December 2026. The user agreed to the plan "People who learn only by living". Written before any code of it. Everything above stays as it was written, the marks too.
+
+**The change:** the planning head goes out. People know only years they lived, saw others live, or were told about by those they grew up with. They live something, are surprised, and learn from the surprise.
+
+## How a mind works now
+
+One way for everything, taken over from `results/meet/README.md`, where it passed its test:
+
+1. **See:** how it looks here (season, what lies there, how many people, how hungry I am), how I live, and what those around me do as far as it concerns me.
+2. **Foretell:** how would the coming year feel, if I lived like this? Learned from all such years so far: corrected by what one was wrong about. A life is mixed into numbers blindly, so that deeds that only work together can be learned. What a thing or a deed is good for stands nowhere.
+3. **Ideas:** so many come to mind when one thinks one's life over: once a year, and at once after a bad month. Each kind of idea comes equally often: drop a deed; change a number in one; do what somebody here does; live as somebody nearby does; go elsewhere; one to three deeds by luck, each going on with what the one before left; live again as I did before; do what I was asked; ask something.
+4. **Choose** what one foretells to feel best. What one isn't sure of counts as about as usual, not as wonderful.
+5. **Curiosity:** now and then one tries an idea for no reason, just one, however many came to mind. Who got burnt does it less.
+6. **Learn** when a year is over, or as soon as one changes one's life: how did it feel? One also sees how others lived and how it went for them, once a month one of them. When somebody dies, everybody in the place has seen how they lived.
+
+**The head cannot look into nature.** The files for the head and for ideas may not use the files for nature; a test checks it.
+
+**Faces:** how would I fare if all around me lived like this one? That is foretold like everything else, and shows in the face. The other feels a little of it.
+
+**Saying something** is a deed like any other: somebody is given an idea. "If you do that, I'll do this" and "if you don't" are not kinds of their own: any deed can depend on anything one can see, also on whether somebody did what they were asked.
+
+## What stands instead of the rules I had written
+
+| Out | In |
+|---|---|
+| Orphans go to whoever is closest | Nobody is given a child. A small child follows whoever it is closest to and eats what is there where it lives. Whoever wants keeps it off, or feeds it |
+| Equal parts in a short heap | Who comes first takes. Who comes first is luck |
+| Guards go by how much somebody put in | Anything one can see of somebody: how close, whether they put something in, whether they live here, whether they did what I asked. Which one, and how much, comes by luck and is learned |
+| No hand against somebody close | Gone. One feels a part of their hunger and pain |
+| A formula for when a fight is worth it | Going on or turning back is part of the deed |
+| Four kinds of deals | See "saying something" |
+| A store of two months, thoughts of moving that lead to those close | First people gather whatever there is each month until a month's food for two lies there, eat, and go somewhere else when hungry |
+| Eight years in which nobody can die | Everything is real from the first day, and the first people know nothing |
+| Sowing and reaping come to mind together, at the right time of year | Months come by luck |
+
+**Simplifications that stay, told openly:** the hours for the fire and for small children are spread evenly over those who eat there (who does the housework can't be seen in this world); whoever comes across a better stuff for digging, for the hand or for keeping things in notices at once that it is better; children take over a life and a head when they are grown.
+
+## How doubt is weighed: settled without people
+
+Every design so far broke at the same point: among many ideas, the one that somebody is most wrong about looks best. How the head weighs its doubt is therefore settled in a small calculation with **nameless deeds in laws drawn by luck** (`folk/examples/head.rs`), before anybody lives in a land. Tried in this order; the first one that holds is taken:
+
+1. as in `meet/`;
+2. the same, but how much one lesson counts follows from how well one has foretold so far;
+3. the same as 2, and people also learn how far their own hopes can be trusted: what came of the hopes I followed?
+
+**It holds if** in 40 laws drawn by luck, all together, people with 40 and with 160 ideas live at least as well as with 10, and those with 10 better than with none. If none of the three holds, I stop here and say so, without a land.
+
+## First test: marks
+
+30 fresh lands, 1141 to 1170, 40 years, two different lucks for the people, once, frozen. Each lived with 0, 10, 40 and 160 ideas. Also with 40 ideas and learning only from one's own life; told, without a mark.
+
+| Mark | Pass |
+|---|---|
+| **1. Thinking more never makes life worse** | All lands together, with 40 and with 160 ideas, each against 10: at most a tenth more starve, and at most a tenth fewer are alive at the end |
+| **2. Learning is worth something** | A year feels better with 40 ideas than with 0 in at least 20 of 30 lands (by luck: 1 time in 20) |
+| **3. They live on** | At least as many people after 40 years as the 40 at the start, with 40 ideas, in at least 20 of 30 lands |
+
+**How it is counted.** *Starve:* deaths of hunger for every 100 years that people lived, children included; more people also means more who can starve, so the bare number would punish growth. *Alive:* everybody, added up over all lands and both lucks. *Feels:* the average over all grown people and all months of the last 20 years, both lucks together; where one way has died out by then in both lucks, the other is better; where both have, neither is. *People at the end:* the average of the two lucks.
+
+**No tinkering.** I repair the program only where it does something else than this page says, never because people die. If a mark is missed: one search for such faults, one repeat on lands 1171 to 1200. If it is missed again, the design is dead and I say so. Only if all three hold does the large test above follow, on lands 1101 to 1140, with its marks unchanged.
+
+**My guess:** all three marks 45%.
