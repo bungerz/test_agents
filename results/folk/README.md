@@ -365,3 +365,11 @@ Mark 1 missed (with 160 ideas 1.4 times as many starve as with 10), mark 2 misse
 **Then** practice on lands 1 to 20 with the three marks. Repairs only where the program does something else than this page. No completion of the page this time.
 
 **My guess:** the first check holds 55%, marks 1 and 2 with it 35%, all three marks 12% (the third asks for 40 people where hardly any land holds 10 today).
+
+### Practice, and one check written down before it is run
+
+- **The check that could kill it** (`jam`, lands 1 to 100, years 6 to 15): grown people starve 0.77 times as often with 10 ideas, 0.75 with 40 and 0.81 with 160, as when nobody thinks. Before it was 2.3 times with 40. It holds.
+- **The three marks on practice lands 1 to 20** (`others-practice.txt`): 1 holds (starved 6.8, 7.0, 6.2, 7.0 in 100 years lived; alive 170, 146, 214, 188), 2 holds (14 of 20), 3 is missed (2 of 20).
+- Mark 3 is so far off that the test on lands 1141 to 1170 would surely fail. So it isn't run, and those lands stay fresh.
+
+**Check, once, with the program frozen as of this commit:** lands 1201 to 1230, which nothing here has used, 40 years, two lucks, 0, 10, 40 and 160 ideas. Only marks 1 and 2 as they are written above. Mark 3 is counted along and expected to be missed. This is not the first test; it only says whether what practice shows is true elsewhere.

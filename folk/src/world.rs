@@ -26,13 +26,15 @@ pub struct Person {
     pub skill: [f32; 3], pub hands: [u32; 3], pub bred: [f32; 14],
     pub head: Years, pub now: Lesson, pub last: Lesson, pub thinks: i32, pub hopes: f32, pub burnt: f32, pub upset: bool,
     /// what came of deeds, as far as this one saw it or heard of it; what is being tried; how the year was gone through beforehand, and since when
-    pub knows: Knows, pub tries: Vec<Deed>, pub goes: Goes, pub since: i32, pub base: f32, pub others: [f32; 12], pub usual: f32,
+    pub knows: Knows, pub tries: Vec<Deed>, pub goes: Goes, pub since: i32, pub usual: f32,
     pub feels: f32, pub pain: f32, pub hours: f32, pub felt: f32, pub worked: f32, pub ate: f32,
 }
 pub struct World {
     pub n: land::World, pub way: Way, pub cells: Vec<Cell>, pub fields: Vec<Field>, pub heaps: Vec<Heap>, pub p: Vec<Person>, pub told: Vec<Told>, pub made: Vec<Made>, pub l: Luck, pub month: i32, pub off: (f32, f32),
     /// what is being asked now, and who does it
     pub says: Vec<u32>, pub doers: HashMap<u32, Vec<u32>>, pub lessons: u32, pub count: Count, pub gone_fields: Vec<u32>, pub gone_heaps: Vec<u32>,
+    /// hours put in out there: by spot, by what is gathered, by month of the year
+    pub at_work: Vec<f32>,
 }
 /// Only for looking at from outside.
 #[derive(Clone, Copy, Default, Debug)]
@@ -58,7 +60,7 @@ impl World {
             let mut stuffs: Vec<Stuff> = (0..28).filter(|g| (0..9).any(|d| n.lies(*g, x + (d % 3) as f32 * 3.0 - 3.0, y + (d / 3) as f32 * 3.0 - 3.0))).map(|g| n.ground[g].stuff).collect(); stuffs.extend((0..40).filter(|i| n.lives(*i, &c, x, y) > 0.1).map(|i| n.kinds[i].rest));
             Cell { c, wild, level: c.level * 100.0, used: 0.0, rest: 160.0, people: vec![], heaps: vec![], fields: vec![], stuffs, seeds, grown: 0, sexes: [0.0; 2], ready: vec![] }
         }).collect();
-        let mut w = World { n, way, cells, fields: vec![], heaps: vec![], p: vec![], told: vec![Told { by: NOBODY, ask: Deed::new(Verb::Stay, 0, Spot::None, Spot::None, 0, 0, 0.0), to: Spot::None, gone: true }], made: vec![], l, month: 0, off, says: vec![], doers: HashMap::new(), lessons: 0, count: Count::default(), gone_fields: vec![], gone_heaps: vec![] };
+        let mut w = World { n, way, cells, fields: vec![], heaps: vec![], p: vec![], told: vec![Told { by: NOBODY, ask: Deed::new(Verb::Stay, 0, Spot::None, Spot::None, 0, 0, 0.0), to: Spot::None, gone: true }], made: vec![], l, month: 0, off, says: vec![], doers: HashMap::new(), lessons: 0, count: Count::default(), gone_fields: vec![], gone_heaps: vec![], at_work: vec![0.0; SIDE * SIDE * 64 * 12] };
         let stick = w.n.kinds[0].rest; let bare = Made { stuff: stick, digs: digs(&stick), arm: 1.0, keeps: w.keeps(&stick) }; w.made.push(bare);
         // a few people who gather what is there, eat it, and go somewhere else when they are hungry
         let mut good: Vec<usize> = (0..SIDE * SIDE).filter(|k| stretch_of(*k as u16) as usize == *k).collect(); let food = |c: &Cell| c.wild.iter().filter(|w| !w.large).map(|w| (0..12).map(|m| w.an_hour(500.0, m)).sum::<f32>()).sum::<f32>(); good.sort_by(|a, b| food(&w.cells[*b]).total_cmp(&food(&w.cells[*a])));
@@ -72,7 +74,7 @@ impl World {
     pub fn is_born(&mut self, from: u32, father: u32, cell: u16) -> u32 {
         let i = self.p.len() as u32; let l = &mut self.l;
         let heart = if from == NOBODY { let mid = [CLOSE, FACES, LIKED, CURIOUS]; std::array::from_fn(|k| mid[k] * (DIFFER * l.bell()).exp()) } else { let (h, g) = (self.p[from as usize].heart, self.p[father as usize].heart); std::array::from_fn(|k| if l.chance(0.5) { h[k] } else { g[k] } * (SHIFTS * l.bell()).exp()) }; let woman = l.chance(0.5); let none = Lesson { id: 0, x: [0.0; YEAR], felt: 0.0, months: 0.0 };
-        self.p.push(Person { born: self.month, from, father, woman, dear: vec![], cell, life: vec![], was: vec![], on: true, grown: false, bore: -1000, guide: from, follow: 0.0, heart, hungry: 0.0, hurt: 0.0, skill: [300.0, 0.0, 0.0], hands: [0; 3], bred: [0.0; 14], head: Years::default(), now: none, last: none, thinks: 0, hopes: 0.0, burnt: 0.0, upset: false, knows: Knows::default(), tries: vec![], goes: Goes { months: [0.0; 12], year: 0.0, known: false }, since: 0, base: 0.0, others: [0.0; 12], usual: 0.0, feels: 0.0, pain: 0.0, hours: 0.0, felt: 0.0, worked: 0.0, ate: 0.0 });
+        self.p.push(Person { born: self.month, from, father, woman, dear: vec![], cell, life: vec![], was: vec![], on: true, grown: false, bore: -1000, guide: from, follow: 0.0, heart, hungry: 0.0, hurt: 0.0, skill: [300.0, 0.0, 0.0], hands: [0; 3], bred: [0.0; 14], head: Years::default(), now: none, last: none, thinks: 0, hopes: 0.0, burnt: 0.0, upset: false, knows: Knows::default(), tries: vec![], goes: Goes { months: [0.0; 12], year: 0.0, known: false }, since: 0, usual: 0.0, feels: 0.0, pain: 0.0, hours: 0.0, felt: 0.0, worked: 0.0, ate: 0.0 });
         self.cells[cell as usize].people.push(i); if from != NOBODY { for (a, b) in [(from, i), (father, i), (from, father)] { self.grows_close(a, b, 1.0, 1.0); self.grows_close(b, a, 1.0, 1.0); } } i
     }
     pub fn age(&self, i: u32) -> i32 { self.month - self.p[i as usize].born }
@@ -113,7 +115,7 @@ impl World {
 
     /// From now on i lives like this, here. What is new in it begins to exist.
     pub fn lives(&mut self, i: u32, mut life: Vec<Deed>, cell: u16, ask: Option<(Deed, Spot)>) {
-        let was = self.p[i as usize].cell; let fire = self.fire(i);
+        let was = self.p[i as usize].cell;
         if was != cell { self.count.moved += 1.0; let mut go = vec![i]; go.extend(self.cells[was as usize].people.iter().copied().filter(|k| !self.p[*k as usize].grown && self.p[*k as usize].guide == i)); for g in go { self.moves(g, cell); } }
         let mut heap = None; let mut field: Vec<(u8, u32)> = vec![]; life.retain(|d| ![d.from, d.to].contains(&Spot::Field(NEW)) || SOWN.contains(&(d.what as usize)));
         let new = life.iter().any(|d| d.told == NEW).then_some(ask).flatten().map(|(ask, to)| { self.told.push(Told { by: i, ask, to, gone: false }); self.told.len() as u32 - 1 });
@@ -123,8 +125,12 @@ impl World {
                 if *s == Spot::Field(NEW) { let f = match field.iter().find(|f| f.0 == d.what) { Some(f) => f.1, None => { let ha = life.iter().filter(|x| x.to == Spot::Field(NEW) && x.what == d.what).map(|x| x.much).fold(SOWS.0, f32::max); let f = self.new_field(i, cell, d.what, ha); field.push((d.what, f)); f } }; *s = Spot::Field(f); }
             }
             if let Some(t) = new { if d.told == NEW { d.told = t; } for c in [&mut d.when, &mut d.whom] { if c.see == See::Asked(NEW) { c.see = See::Asked(t); } } } life[k] = d; }
-        self.p[i as usize].life = life; if self.fire(i) != fire { self.p[i as usize].others = [0.0; 12]; }
+        self.does(i, -1.0); self.p[i as usize].life = life; self.does(i, 1.0);
     }
+    /// What somebody does out in the wild is there to be seen.
+    fn does(&mut self, i: u32, sign: f32) { let p = &self.p[i as usize]; if !p.on || !p.grown { return; } for d in &p.life { let Spot::Wild(c) = d.from else { continue }; for m in 0..12 { if d.at(m) { self.at_work[(c as usize * 64 + d.what as usize) * 12 + m] += sign * d.much.min(DAY * 30.4); } } } }
+    /// How many hours others put in there in that month.
+    fn load(&self, i: u32, c: u16, what: u8, m: usize) -> f32 { let mine: f32 = self.p[i as usize].life.iter().filter(|d| d.from == Spot::Wild(c) && d.what == what && d.at(m)).map(|d| d.much.min(DAY * 30.4)).sum(); (self.at_work[(c as usize * 64 + what as usize) * 12 + m] - mine).max(0.0) }
     pub fn moves(&mut self, i: u32, cell: u16) { let was = self.p[i as usize].cell; if was == cell { return; } self.cells[was as usize].people.retain(|x| *x != i); self.cells[cell as usize].people.push(i); self.p[i as usize].cell = cell; }
     /// Where somebody eats: where they go to eat, there is their fire, and if that isn't enough, wherever else they bring something.
     pub fn meals(&self, i: u32, life: &[Deed]) -> Vec<u32> {
@@ -164,6 +170,7 @@ impl World {
     }
     /// Who lives where, who goes after whom, who eats where, who stands ready where, who asks and does what: as everybody can see.
     pub fn get_ready(&mut self) {
+        self.at_work.fill(0.0); for i in 0..self.p.len() as u32 { self.does(i, 1.0); }
         for c in &mut self.cells { c.ready.clear(); c.grown = 0; c.sexes = [0.0; 2]; } for h in &mut self.heaps { h.ready.clear(); h.fires = 0.0; h.mouths = 0.0; h.small = 0.0; } for f in &mut self.fields { f.ready.clear(); } self.says.clear(); self.doers.clear(); for p in &mut self.p { p.follow = 0.0; }
         for i in 0..self.p.len() { if self.p[i].on && !self.p[i].grown { let to = self.p[i].dear.iter().filter(|d| self.p[d.0 as usize].on && self.p[d.0 as usize].grown).max_by(|a, b| a.1.total_cmp(&b.1)).map_or(NOBODY, |d| d.0); self.p[i].guide = to; if to != NOBODY { let c = self.p[to as usize].cell; self.moves(i as u32, c); } } }
         for i in 0..self.p.len() as u32 { let p = &self.p[i as usize]; if !p.on { continue; } let small = !p.grown && self.age(i) < 8 * 12; let who = if p.grown { i } else { p.guide }; let mouth = self.mouth(i);
@@ -188,24 +195,34 @@ impl World {
         let p = &mut self.p[i as usize]; let n = p.now.months; if n < 1.0 { return; } let mut x = p.now; p.now.months = 0.0; let c = &mut self.count; c.hoped += p.hopes as f64; c.came += (x.felt / n * 12.0) as f64; c.hoped_n += 1.0; if !p.goes.known { return; }
         x.felt = (x.felt - p.goes.months.iter().take(n as usize).sum::<f32>()) / n * 12.0; p.head.learn_of(x.id, &x.x, x.felt, n / 12.0); p.last = x;
     }
-    fn begins(&mut self, i: u32) { let (life, cell) = (self.p[i as usize].life.clone(), self.p[i as usize].cell); let g = self.goes_through(i, cell, &life); let fire = self.meals(i, &life).first().map(|h| Spot::Heap(*h)); let near = self.near(i, cell, fire, None); let x = year(&self.as_life(i, cell, &life), &self.sees(i, cell, &life), &self.around(&near, i, cell, fire, &life)); self.sets_out(i, x, g, 0.0); }
+    fn begins(&mut self, i: u32) { let (life, cell) = (self.p[i as usize].life.clone(), self.p[i as usize].cell); let g = self.goes_through(i, cell, &life, &Supposes::new(&self.p[i as usize].knows), &mut vec![]); let fire = self.meals(i, &life).first().map(|h| Spot::Heap(*h)); let near = self.near(i, cell, fire, None); let x = year(&self.as_life(i, cell, &life), &self.sees(i, cell, &life), &self.around(&near, i, cell, fire, &life)); self.sets_out(i, x, g, 0.0); }
     fn sets_out(&mut self, i: u32, x: Year, goes: Goes, more: f32) { self.lessons += 1; let (id, month) = (self.lessons, self.month); let p = &mut self.p[i as usize]; p.now = Lesson { id, x, felt: 0.0, months: 0.0 }; p.goes = goes; p.since = month; p.hopes = goes.year + more; }
-    /// The coming year with this life, in this place, as far as i has seen or heard what comes of it.
-    pub fn goes_through(&self, i: u32, cell: u16, life: &[Deed]) -> Goes {
-        let p = &self.p[i as usize]; let small = |k: &u32| { let q = &self.p[*k as usize]; !q.grown && q.guide == i }; let kids: Vec<u32> = self.cells[p.cell as usize].people.iter().copied().filter(small).collect(); let mouths = 1.0 + kids.iter().map(|k| self.mouth(*k)).sum::<f32>();
-        // a heap that doesn't exist yet is one of its own; where one eats now one knows what others bring and take
-        let fire = life.iter().find(|d| matches!(d.from, Spot::Heap(_)) && d.to == Spot::Body(i)).map(|d| d.from).or_else(|| life.iter().find(|d| matches!(d.to, Spot::Heap(_))).map(|d| d.to)); let same = fire.is_some() && fire == self.fire(i);
-        let (lies, rots, eaters) = match fire { Some(Spot::Heap(h)) if h != NEW => { let x = &self.heaps[h as usize]; (x.much, x.rots, x.mouths + if same { 0.0 } else { mouths }) } _ => (0.0, self.fire(i).map_or(0.3, |s| if let Spot::Heap(h) = s { self.heaps[h as usize].rots } else { 0.3 }), mouths) };
-        let me = Me { i, month: self.month, mouths, kids: kids.iter().map(|k| self.close(i, *k)).sum(), hungry: p.hungry, strong: self.strong(i), base: if p.base > 0.0 { p.base } else { 30.4 * (ORDER + FIRE + MOUTH * mouths) }, fire, lies, rots, eaters, others: if same { p.others } else { [0.0; 12] }, alone: self.alone_at(i, cell) };
-        let mut plots: Vec<Plot> = vec![]; for s in life.iter().flat_map(|d| [d.from, d.to]) { let Spot::Field(f) = s else { continue }; if plots.iter().any(|q| q.f == s) { continue; } plots.push(if f == NEW { Plot { f: s, at: cell, stands: 0.0, sown: 0.0 } } else { let x = &self.fields[f as usize]; Plot { f: s, at: x.cell, stands: x.stands, sown: x.sown } }); }
-        relive(life, &me, &p.knows, &plots, |at| (1.0 - 2.0 * roams(at, cell) / WALKS / 8.0).max(0.0), apart, |d| self.now(i, d))
+    /// Somebody, as far as others can see them, with this life in this place, and how they have to do with that fire.
+    fn as_seen(&self, i: u32, life: Vec<Deed>, cell: u16, fire: Option<Spot>, eats: bool) -> One {
+        let p = &self.p[i as usize]; let small = |k: &&u32| { let q = &self.p[**k as usize]; !q.grown && q.guide == i }; let kids: f32 = self.cells[p.cell as usize].people.iter().filter(small).map(|k| self.mouth(*k)).sum(); let at = fire.map_or(cell, |f| if f == Spot::Heap(NEW) { cell } else { self.where_is(f) });
+        One { i, life, cell, eats, mouths: if eats { 1.0 + kids } else { 0.0 }, small: if eats { p.follow } else { 0.0 }, way: if eats { apart(at, cell) / WALKS } else { 0.0 }, hungry: p.hungry, strong: self.strong(i) }
+    }
+    /// The others who have to do with a fire: who eats there, brings something or takes something.
+    fn at_fire(&self, i: u32, h: u32) -> Vec<One> {
+        let at = self.heaps[h as usize].cell; let s = SIDE as i32; let (x, y) = (at as i32 % s, at as i32 / s); let f = Spot::Heap(h); let mut v = vec![];
+        for y in (y - KNOWS).max(0)..=(y + KNOWS).min(s - 1) { for x in (x - KNOWS).max(0)..=(x + KNOWS).min(s - 1) { for &o in &self.cells[(x + y * s) as usize].people { let p = &self.p[o as usize]; if o == i || !p.grown || !p.life.iter().any(|d| d.from == f || d.to == f) { continue; } v.push(self.as_seen(o, p.life.clone(), p.cell, Some(f), self.fire(o) == Some(f))); } } } v
+    }
+    /// The coming year with this life, in this place, as far as i has seen or heard what comes of it, with those in it who have to do with the same fire.
+    fn goes_through(&self, i: u32, cell: u16, life: &[Deed], s: &Supposes, fires: &mut Vec<(u32, Vec<One>)>) -> Goes {
+        let p = &self.p[i as usize]; let kids: f32 = self.cells[p.cell as usize].people.iter().filter(|k| { let q = &self.p[**k as usize]; !q.grown && q.guide == i }).map(|k| self.close(i, *k)).sum();
+        // where one would eat; a heap that doesn't exist yet is one of its own
+        let fire = life.iter().find(|d| matches!(d.from, Spot::Heap(_)) && d.to == Spot::Body(i)).map(|d| d.from).or_else(|| life.iter().find(|d| matches!(d.to, Spot::Heap(_))).map(|d| d.to));
+        let (lies, rots, k) = match fire { Some(Spot::Heap(h)) if h != NEW => { let k = match fires.iter().position(|f| f.0 == h) { Some(k) => k, None => { fires.push((h, self.at_fire(i, h))); fires.len() - 1 } }; let x = &self.heaps[h as usize]; (x.much, x.rots, Some(k)) } _ => (0.0, self.fire(i).map_or(0.3, |s| if let Spot::Heap(h) = s { self.heaps[h as usize].rots } else { 0.3 }), None) };
+        let me = self.as_seen(i, life.to_vec(), cell, fire, true); let mut all = vec![&me]; if let Some(k) = k { all.extend(fires[k].1.iter()); }
+        let mut plots: Vec<Plot> = vec![]; for d in all.iter().flat_map(|o| &o.life) { for f in [d.from, d.to] { let Spot::Field(x) = f else { continue }; if plots.iter().any(|q| q.f == f) { continue; } plots.push(if x == NEW { Plot { f, at: cell, what: d.what, stands: 0.0, sown: 0.0 } } else { let x = &self.fields[x as usize]; Plot { f, at: x.cell, what: x.kind, stands: x.stands, sown: x.sown } }); } }
+        let now = Now { month: self.month, fire, lies, rots, kids, alone: self.alone_at(i, cell) }; relive(&all, &now, s, &plots, |at, from| (1.0 - 2.0 * roams(at, from) / WALKS / 8.0).max(0.0), apart, |at, what, m| self.load(i, at, what, m), |i, d| self.now(i, d))
     }
     /// After a year what came of it is known first. After a bad month one thinks with what one knew before; the year goes on, unless one changes one's life now.
     fn thinks(&mut self, i: u32) {
         let over = self.month >= self.p[i as usize].thinks; if over { self.ends(i); self.p[i as usize].tries.clear(); } self.count.thinks += 1.0; let mut head = std::mem::take(&mut self.p[i as usize].head); head.settle(); let mut l = self.l.clone(); let p = &self.p[i as usize]; let (cell, life) = (p.cell, p.life.clone());
         let mut seen: Vec<((u16, Option<Spot>), crate::see::Near)> = vec![]; let w = &*self; let mut as_year = |cell: u16, life: &[Deed]| -> Year { let fire = w.meals(i, life).first().map(|h| Spot::Heap(*h)); let k = match seen.iter().position(|s| s.0 == (cell, fire)) { Some(k) => k, None => { seen.push(((cell, fire), w.near(i, cell, fire, None))); seen.len() - 1 } }; year(&w.as_life(i, cell, life), &w.sees(i, cell, life), &w.around(&seen[k].1, i, cell, fire, life)) };
         // how the year would go, and how much better or worse such years turned out than one had gone through them
-        let mut value = |cell: u16, life: &[Deed]| { let g = w.goes_through(i, cell, life); let x = as_year(cell, life); let more = head.say(&x); (g, more, x) };
+        let s = Supposes::new(&w.p[i as usize].knows); let mut fires = vec![]; let mut value = |cell: u16, life: &[Deed]| { let g = w.goes_through(i, cell, life, &s, &mut fires); let x = as_year(cell, life); let more = head.say(&x); (g, more, x) };
         let mut best = value(cell, &life); let stay = best.0.year + best.1; let (at, _) = think(w, &mut l, i, cell, &p.was, w.way.ideas, w.way.tells, stay, |x| { let v = value(x.cell, &x.life); v.0.year + v.1 }); let at = at.filter(|x| x.life != life || x.cell != cell); if let Some(x) = &at { best = value(x.cell, &x.life); }
         // once a year, perhaps, something new, small
         let mut new = None; if over && w.way.ideas > 0 && l.chance((p.heart[3] * (-p.burnt).exp()).min(1.0)) { let from = at.as_ref().map_or(&life, |x| &x.life); if at.as_ref().is_none_or(|x| x.cell == cell && x.ask.is_none()) { new = small(w, &mut l, i, cell, &p.was, w.way.tells).filter(|n| from.len() + n.0.len() <= DEEDS); } }
