@@ -380,3 +380,12 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **Taken as given:** that people are left with too few because they arrive with empty heads; because too few are born; because they are in each other's way.
 **Checks:** knowledge put in by hand: small part. Births more often than on Earth's foragers: small part, more are born and more starve. Being in each other's way: was right, and is now mostly gone.
 **One level up:** the wall moves outward each time, from the head to the crowd, and now to those who are close: nobody sees the hunger of anybody but themselves and their own following children coming.
+
+## Thirteenth: the children (28 December 2026, near midnight)
+
+**Sign:** a second look at the same thing brought nothing.
+**Taken as given:** that children starve because nobody sees their hunger coming; that the land is too full; that a child is a mouth.
+**Guesses and checks:** (1) their hunger isn't foreseen: wrong, foreseeing it brings more helpers and hardly fewer dead. (2) Too little room: wrong, nine times the land changes nothing. (3) Nature lacks something real: likely right. A child here can do nothing at all until 14, and there is no milk.
+**One level up:** from the head to the whole life of a body. Counting from birth to old age and holding it against Earth took ten minutes, and I should have done it before the first head.
+**What I missed until now:** five designs of a head in a row were judged by whether people live on, while bodies could hardly do so.
+**Corrected:** "men and women live apart, mostly wrong" is true only for lands with many people.

@@ -55,11 +55,12 @@ impl<'a> Supposes<'a> {
         self.hours.borrow_mut().insert(k, best.2); best.2
     }
 }
-/// Somebody who has to do with the fire where one would eat, and oneself: what they do is there to be seen. `mouths`: how much they and the small ones who go after them eat there, `small`: how many of those need looking after, `way`: hours a day to that fire.
+/// Somebody, as far as one can see them: what they do, where they live, where they eat (which of the fires one goes through), how much a mouth like theirs needs, whether they are grown and keep a fire, whether they need looking after, hours a day to that fire.
 #[derive(Clone)]
-pub struct One { pub i: u32, pub life: Vec<Deed>, pub cell: u16, pub eats: bool, pub mouths: f32, pub small: f32, pub way: f32, pub hungry: f32, pub strong: f32 }
-/// How things stand where one would eat: how much lies there, what part spoils in a year. And how close the small ones are to me, and how it feels to be among those who live there.
-pub struct Now { pub month: i32, pub fire: Option<Spot>, pub lies: f32, pub rots: f32, pub kids: f32, pub alone: f32 }
+pub struct One { pub i: u32, pub life: Vec<Deed>, pub cell: u16, pub fire: Option<Spot>, pub mouth: f32, pub grown: bool, pub small: bool, pub way: f32, pub hungry: f32 }
+/// A heap where people eat: how much lies there, what part spoils in a year.
+#[derive(Clone, Copy)]
+pub struct Fire { pub at: Spot, pub lies: f32, pub rots: f32 }
 /// A field one would work on: which, where, what grows there, what stands there, what was sown.
 #[derive(Clone, Copy)]
 pub struct Plot { pub f: Spot, pub at: u16, pub what: u8, pub stands: f32, pub sown: f32 }
@@ -67,31 +68,42 @@ pub struct Plot { pub f: Spot, pub at: u16, pub what: u8, pub stands: f32, pub s
 #[derive(Clone, Copy)]
 pub struct Goes { pub months: [f32; 12], pub year: f32, pub known: bool }
 
-/// `all`: oneself first, then the others at that fire. `far`: what part of a day is left out there after the way. `load`: hours the others put in there. `now`: whether things stand so that a deed is done, where that isn't about hunger or what lies there.
-pub fn relive(all: &[&One], n: &Now, s: &Supposes, plots: &[Plot], far: impl Fn(u16, u16) -> f32, away: impl Fn(u16, u16) -> f32, load: impl Fn(u16, u8, usize) -> f32, now: impl Fn(u32, &Deed) -> bool) -> Goes {
-    struct Grows { p: Plot, grew: f32, took: Vec<f32>, left: u8 } let k = all.len(); let cap = DAY * 30.4; let knows = s.knows;
+/// What one went through: how hungry everybody in it would be in each month to come, and how many hours the first of them would work.
+pub struct Through { pub hungry: Vec<(u32, [f32; 24])>, pub hours: [f32; 24], pub known: bool, pub gone: i32 }
+
+/// `moved`: the first of them, and the small ones who go after them, as they would live somewhere else, in the same order; they do once their life has it that they go. `gone` says when.
+/// `all`: everybody in it; whose deeds have to be known for the year to be known: the first. `far`: what part of a day is left out there after the way. `load`: hours put in there by those who aren't meant to be the first. `now`: whether things stand so that a deed is done, where that isn't about hunger or what lies there.
+pub fn relive(all: &[&One], moved: &[One], fires: &[Fire], month: i32, s: &Supposes, plots: &[Plot], far: impl Fn(u16, u16) -> f32, away: impl Fn(u16, u16) -> f32, load: impl Fn(u16, u8, usize) -> f32, now: impl Fn(u32, &Deed) -> bool) -> Through {
+    struct Grows { p: Plot, grew: f32, took: Vec<f32>, left: u8 } let mut all: Vec<&One> = all.to_vec(); let k = all.len(); let cap = DAY * 30.4; let knows = s.knows;
     let mut fields: Vec<Grows> = plots.iter().map(|p| { let best = (0..12).filter_map(|m| knows.sown(p.at, p.what, m, &away)).map(|x| x.0).fold(0.0, f32::max); Grows { p: Plot { sown: p.sown * best, ..*p }, grew: p.stands, took: vec![0.0; k], left: if p.stands > 0.0 { 1 } else { 0 } } }).collect();
-    let mouths: f32 = all.iter().map(|o| o.mouths).sum(); let fires = all.iter().filter(|o| o.eats).count().max(1) as f32; let small: f32 = all.iter().map(|o| o.small).sum(); let keeps = (FIRE + MOUTH * mouths + CHILD * small) / fires; let eaters = NEED * mouths.max(1.0); let spoils = (1.0 - n.rots.clamp(0.0, 0.9999)).powf(1.0 / 12.0);
-    let mut level = n.lies; let mut hungry: Vec<f32> = all.iter().map(|o| o.hungry).collect(); let (mut hours, mut had) = (vec![0.0f32; k], vec![0.0f32; k]); let mut known = true; let mut out = Goes { months: [0.0; 12], year: 0.0, known: true };
-    let mine = |at: u16, what: u8, m: usize| all[0].life.iter().filter(|d| d.from == Spot::Wild(at) && d.what == what && d.at(m)).map(|d| d.much.min(cap)).sum::<f32>();
-    for t in 0..24 { let m = (n.month + t).rem_euclid(12) as usize; for j in 0..k { hours[j] = (30.4 * (ORDER + if all[j].eats { keeps } else { FIRE + MOUTH } + all[j].way)).min(cap); had[j] = 0.0; }
-        // who comes first is luck: one month I, the other month they
-        let turn = |j: usize| if t % 2 == 0 { j } else { k - 1 - j };
-        let is_on = |j: usize, d: &Deed, hungry: &[f32], level: f32| d.at(m) && match d.when.see { See::Any => true, See::Hungry => d.when.holds(hungry[j]), See::Lies => d.when.holds(level / eaters), _ => now(all[j].i, d) };
+    let which = |s: Spot| fires.iter().position(|f| f.at == s); let mut eats: Vec<Option<usize>> = all.iter().map(|o| o.fire.and_then(which)).collect(); let mut here = vec![true; k];
+    // what a fire costs those who keep it, and for how many mouths it is
+    let costs = |all: &[&One], eats: &[Option<usize>]| -> Vec<(f32, f32)> { (0..fires.len()).map(|f| { let (mut mouths, mut keep, mut small) = (0.0, 0.0f32, 0.0); for (o, e) in all.iter().zip(eats) { if *e == Some(f) { mouths += o.mouth; keep += o.grown as u8 as f32; small += o.small as u8 as f32; } } (NEED * f32::max(mouths, 1.0), (FIRE + MOUTH * mouths + CHILD * small) / keep.max(1.0)) }).collect() }; let mut at = costs(&all, &eats);
+    let spoils: Vec<f32> = fires.iter().map(|f| (1.0 - f.rots.clamp(0.0, 0.9999)).powf(1.0 / 12.0)).collect(); let mut level: Vec<f32> = fires.iter().map(|f| f.lies).collect();
+    let mut hungry: Vec<f32> = all.iter().map(|o| o.hungry).collect(); let (mut hours, mut had) = (vec![0.0f32; k], vec![0.0f32; k]); let mut out = Through { hungry: all.iter().map(|o| (o.i, [o.hungry; 24])).collect(), hours: [0.0; 24], known: true, gone: 24 }; let mut known = true;
+    for t in 0..24 { let m = (month + t).rem_euclid(12) as usize;
+        // whoever would go now, goes: the first of them to where they live as they did here, the others out of sight
+        for j in 0..k { if !here[j] { continue; } let o = all[j]; let goes = o.life.iter().find(|d| d.verb == Verb::Go && d.at(m) && d.to != Spot::Place(o.cell) && match d.when.see { See::Any => true, See::Hungry => d.when.holds(hungry[j]), See::Lies => eats[j].map_or(now(o.i, d), |f| d.when.holds(level[f] / at[f].0)), _ => now(o.i, d) }); if goes.is_none() || j == 0 && moved.is_empty() { continue; }
+            if j == 0 { for (x, y) in all.iter_mut().zip(moved) { *x = y; } for x in 0..moved.len() { eats[x] = all[x].fire.and_then(which); if let Some(f) = eats[x] { level[f] = 0.0; } } out.gone = out.gone.min(t); }
+            else { here[j] = false; let from = eats[j].take(); for x in j + 1..k { if all[x].grown { break; } if from.is_some() { here[x] = false; eats[x] = None; } } } at = costs(&all, &eats); }
+        for j in 0..k { hours[j] = (30.4 * (ORDER + eats[j].map_or(FIRE + MOUTH, |f| at[f].1) + all[j].way)).min(cap); had[j] = 0.0; }
+        // who comes first is luck: one month from the front, the other month from the back
+        let turn = |j: usize| if t % 2 == 0 { j } else { k - 1 - j }; let mine = |at: u16, what: u8, m: usize| all[0].life.iter().filter(|d| d.from == Spot::Wild(at) && d.what == what && d.at(m)).map(|d| d.much.min(cap)).sum::<f32>();
+        let is_on = |j: usize, d: &Deed, hungry: &[f32], level: &[f32]| here[j] && d.at(m) && match d.when.see { See::Any => true, See::Hungry => d.when.holds(hungry[j]), See::Lies => match [d.from, d.to].into_iter().find(|s| matches!(s, Spot::Heap(_))).map_or(eats[j], which) { Some(f) => d.when.holds(level[f] / at[f].0), None => now(all[j].i, d) }, _ => now(all[j].i, d) };
         let body = |s: Spot| if let Spot::Body(b) = s { all.iter().position(|o| o.i == b) } else { None };
-        let lacks = |d: &Deed, level: f32, had: &[f32]| if Some(d.to) == n.fire { if d.till.is_finite() { (d.till * eaters - level).max(0.0) } else { f32::INFINITY } } else if let Some(b) = body(d.to) { (NEED - had[b]).max(0.0) } else { f32::INFINITY };
-        let arrives = |d: &Deed, much: f32, level: &mut f32, had: &mut [f32]| if Some(d.to) == n.fire { *level += much; } else if let Some(b) = body(d.to) { had[b] += much; };
-        for j in (0..k).map(turn) { for d in &all[j].life { if d.verb == Verb::Stay && is_on(j, d, &hungry, level) { hours[j] = (hours[j] + d.much * 30.4).min(cap); } }
-            for d in &all[j].life { let Spot::Wild(at) = d.from else { continue }; if !is_on(j, d, &hungry, level) { continue; } let want = lacks(d, level, &had); if want <= 0.0 { continue; } let go = d.much.min(cap - hours[j]);
+        let lacks = |d: &Deed, level: &[f32], had: &[f32]| if let Some(f) = which(d.to) { if d.till.is_finite() { (d.till * at[f].0 - level[f]).max(0.0) } else { f32::INFINITY } } else if let Some(b) = body(d.to) { (NEED * all[b].mouth - had[b]).max(0.0) } else { f32::INFINITY };
+        let arrives = |d: &Deed, much: f32, level: &mut [f32], had: &mut [f32]| if let Some(f) = which(d.to) { level[f] += much; } else if let Some(b) = body(d.to) { had[b] += much; };
+        for j in (0..k).map(turn) { if all[j].life.is_empty() { continue; } for d in &all[j].life { if d.verb == Verb::Stay && is_on(j, d, &hungry, &level) { hours[j] = (hours[j] + d.much * 30.4).min(cap); } }
+            for d in &all[j].life { let Spot::Wild(at) = d.from else { continue }; if !is_on(j, d, &hungry, &level) { continue; } let want = lacks(d, &level, &had); if want <= 0.0 { continue; } let go = d.much.min(cap - hours[j]);
                 let Some(c) = s.hour(at, d.what, m, load(at, d.what, m) + mine(at, d.what, m), &away) else { if j == 0 { known = false; } hours[j] += go; continue }; let came = c * far(at, all[j].cell); if came <= 0.0 { continue; } let much = (go * came).min(want); hours[j] += much / came; arrives(d, much, &mut level, &mut had); } }
         if !fields.is_empty() {
-            for j in (0..k).map(turn) { for d in &all[j].life { let Spot::Field(_) = d.to else { continue }; if !is_on(j, d, &hungry, level) { continue; } let Some(f) = fields.iter_mut().find(|f| f.p.f == d.to) else { continue }; let Some((came, g)) = knows.sown(f.p.at, d.what, m, &away) else { if j == 0 { known = false; } continue }; let ha = d.much / d.lasts.max(1) as f32; let done = ((cap - hours[j]) / (ha * g.sow).max(1e-3)).min(1.0); hours[j] += ha * g.sow * done; f.p.sown += ha * done * came; } }
+            for j in (0..k).map(turn) { for d in &all[j].life { let Spot::Field(_) = d.to else { continue }; if !is_on(j, d, &hungry, &level) { continue; } let Some(f) = fields.iter_mut().find(|f| f.p.f == d.to) else { continue }; let Some((came, g)) = knows.sown(f.p.at, d.what, m, &away) else { if j == 0 { known = false; } continue }; let ha = d.much / d.lasts.max(1) as f32; let done = ((cap - hours[j]) / (ha * g.sow).max(1e-3)).min(1.0); hours[j] += ha * g.sow * done; f.p.sown += ha * done * came; } }
             for f in &mut fields { let Some((_, g)) = knows.sown(f.p.at, f.p.what, m, &away).filter(|g| g.1.stays > 0) else { continue }; if g.ripe as usize == m { f.grew = f.p.sown; f.p.stands = f.p.sown; f.p.sown = 0.0; f.took.fill(0.0); f.left = g.stays; } else if f.left > 0 { f.left -= 1; if f.left == 0 { f.p.stands = 0.0; } } }
-            for j in (0..k).map(turn) { for d in &all[j].life { let Spot::Field(_) = d.from else { continue }; if !is_on(j, d, &hungry, level) { continue; } let Some(f) = fields.iter_mut().find(|f| f.p.f == d.from) else { continue }; let want = (d.much * f.grew - f.took[j]).min(f.p.stands).min(lacks(d, level, &had)); if want <= 0.0 { continue; } let each = knows.sown(f.p.at, f.p.what, m, &away).map_or(0.0, |g| g.1.reap); let much = want * ((cap - hours[j]) / (want * each).max(1e-3)).min(1.0); hours[j] += much * each; f.took[j] += much; f.p.stands -= much; arrives(d, much, &mut level, &mut had); } }
+            for j in (0..k).map(turn) { for d in &all[j].life { let Spot::Field(_) = d.from else { continue }; if !is_on(j, d, &hungry, &level) { continue; } let Some(f) = fields.iter_mut().find(|f| f.p.f == d.from) else { continue }; let want = (d.much * f.grew - f.took[j]).min(f.p.stands).min(lacks(d, &level, &had)); if want <= 0.0 { continue; } let each = knows.sown(f.p.at, f.p.what, m, &away).map_or(0.0, |g| g.1.reap); let much = want * ((cap - hours[j]) / (want * each).max(1e-3)).min(1.0); hours[j] += much * each; f.took[j] += much; f.p.stands -= much; arrives(d, much, &mut level, &mut had); } }
         }
-        for j in (0..k).map(turn) { for d in &all[j].life { let Spot::Heap(_) = d.from else { continue }; if d.to == Spot::Body(all[j].i) && Some(d.from) == n.fire || !is_on(j, d, &hungry, level) { continue; } let much = if let Spot::Body(_) = d.to { d.much * NEED } else { d.much }.min(lacks(d, level, &had)); if much <= 0.0 { continue; }
-            let much = if Some(d.from) == n.fire { let x = much.min(level); level -= x; x } else { match knows.heap(d.from, m) { Some(c) => much * c, None => { if j == 0 { known = false; } continue; } } }; hours[j] = (hours[j] + much / CARRIED * 0.2).min(cap); arrives(d, much, &mut level, &mut had); } }
-        for j in (0..k).map(turn) { if !all[j].eats && j > 0 { continue; } let need = NEED * all[j].mouths; let eats = (need - had[j]).max(0.0).min(level); level -= eats; hungry[j] = hungry[j] * MENDS + (1.0 - (had[j] + eats) / need).max(0.0); } level *= spoils;
-        let f = -(hurts(hungry[0], true) + n.kids * hurts(hungry[0], false) + tires(hours[0], all[0].strong) + n.alone); if t < 12 { out.months[t as usize] = f; if t == 11 { out.known = known; } } out.year += 0.5 * f; }
+        for j in (0..k).map(turn) { for d in &all[j].life { let Spot::Heap(_) = d.from else { continue }; if d.to == Spot::Body(all[j].i) && Some(d.from) == all[j].fire || !is_on(j, d, &hungry, &level) { continue; } let much = if let Spot::Body(_) = d.to { d.much * NEED * body(d.to).map_or(1.0, |b| all[b].mouth) } else { d.much }.min(lacks(d, &level, &had)); if much <= 0.0 { continue; }
+            let much = if let Some(f) = which(d.from) { let x = much.min(level[f]); level[f] -= x; x } else { match knows.heap(d.from, m) { Some(c) => much * c, None => { if j == 0 { known = false; } continue; } } }; hours[j] = (hours[j] + much / CARRIED * 0.2).min(cap); arrives(d, much, &mut level, &mut had); } }
+        for j in (0..k).map(turn) { let need = NEED * all[j].mouth; let Some(f) = eats[j] else { continue }; let eats = (need - had[j]).max(0.0).min(level[f]); level[f] -= eats; hungry[j] = hungry[j] * MENDS + (1.0 - (had[j] + eats) / need).max(0.0); } for (l, s) in level.iter_mut().zip(&spoils) { *l *= s; }
+        for (o, h) in out.hungry.iter_mut().zip(&hungry) { o.1[t as usize] = *h; } out.hours[t as usize] = hours[0]; if t == 11 { out.known = known; } }
     out
 }

@@ -357,3 +357,9 @@ Every memory of a spot now says how many hours all together were put in there, h
 For the first time thinking makes life better: grown people starve 0.75 times as often as when nobody thinks, before 2.3 times. On unused lands (1201 to 1230, once) mark 1 holds, mark 2 is missed (16 of 30, 20 needed), mark 3 is missed. Step 1 is not passed.
 
 By themselves people come to eat together, from 12 to 30 of 100 in a hundred years, and work an hour less for it. They still shrink, because small children starve where one feeds them alone. Everything is in `results/folk/README.md`.
+
+## 28 December 2026, near midnight: feeling ahead for those who are close
+
+What one feels when it happens and what one feels in going through the coming year is now one and the same piece of the program, for everybody one is close to, and nobody is made responsible. People bring food to other people's small children in 42 of 100 months instead of 23. But hardly fewer small children starve (11.5 instead of 12.4 in 100 years lived, 9.3 was needed) and grown people starve more often than when nobody thinks (1.14 times). So by its own page it is dead.
+
+Counted from birth to old age: 26 of 100 children reach 17, a life lasts 13 years, on Earth about 30. A child here can do nothing until its fourteenth birthday, and there is no milk. That is a gap in nature and not in heads. Everything is in `results/folk/README.md`.

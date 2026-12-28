@@ -1,0 +1,13 @@
+//! after <from> <to> <years without ideas> <years with> <ideas>: small children who are equally hungry: what becomes of them within three months, when the one they go after wanders off, changes by thinking, or goes on? Only looks.
+use folk::{deed::*, world::*};
+use rayon::prelude::*;
+fn main() {
+    let a: Vec<usize> = std::env::args().skip(1).filter_map(|v| v.parse().ok()).collect(); type R = [[[f64; 6]; 4]; 5];
+    let r: Vec<R> = (a[0] as u64..=a[1] as u64).into_par_iter().map(|s| { let mut w = World::new(s, 1, Way { ideas: 0, tells: true, others: true }); for _ in 0..a[2] { w.year(); } w.way.ideas = a[4]; let mut o: R = Default::default(); let mut wait: Vec<(usize, usize, usize, i32, f32)> = vec![];
+        for _ in 0..a[3] * 12 { let was: Vec<Option<(bool, i32, u32, f32, u16, u32)>> = w.p.iter().map(|p| if p.on { Some((p.grown, w.month - p.born, p.guide, p.hungry, p.cell, p.now.id)) } else { None }).collect(); let lives: Vec<Vec<Deed>> = w.p.iter().map(|p| p.life.clone()).collect(); let fires: Vec<Option<Spot>> = (0..w.p.len()).map(|i| w.fire(i as u32)).collect(); w.month_goes();
+            wait.retain(|x| { let p = &w.p[x.0]; let dead = !p.on; if dead || w.month - x.3 >= 3 { let c = &mut o[x.1][x.2]; c[0] += 1.0; if dead && p.hungry > 0.8 { c[1] += 1.0; } if p.on { c[2] += (p.hungry - x.4) as f64; c[3] += 1.0; } false } else { true } });
+            for (i, x) in was.iter().enumerate() { let Some((false, age, g, hungry, _, _)) = *x else { continue }; if age >= 60 || g == NOBODY || !w.p[i].on || !w.p[g as usize].on || wait.iter().any(|x| x.0 == i) { continue; } let g = g as usize; let Some(q) = was[g] else { continue }; let p = &w.p[g];
+                let k = if p.now.id != q.5 { if p.cell != q.4 { 1 } else if w.fire(g as u32) != fires[g] { 2 } else if p.life != lives[g] { 3 } else { 4 } } else if p.cell != q.4 { 0 } else { 4 }; let h = if hungry < 0.1 { 0 } else if hungry < 0.3 { 1 } else if hungry < 0.6 { 2 } else { 3 }; wait.push((i, k, h, w.month, hungry)); }
+            if w.people() == 0 { break; } } o }).collect();
+    println!("{:>34} | how hungry the child is at first: how many cases, part that starves within three months, how much hungrier the others are then", ""); for (k, n) in ["wanders off because of hunger", "thinks and moves", "thinks, other fire, same place", "thinks, changes something else", "goes on as before"].iter().enumerate() { print!("{n:>34} |"); for h in 0..4 { let t = |j: usize| r.iter().map(|x| x[k][h][j]).sum::<f64>(); print!("  {}: {:5.0} {:.3} {:+.2}", ["under 0.1", "to 0.3", "to 0.6", "more"][h], t(0), t(1) / t(0).max(1.0), t(2) / t(3).max(1.0)); } println!(); }
+}

@@ -421,3 +421,42 @@ So step 1 is not passed. Lands 1141 to 1200 and 1101 to 1140 stay fresh.
 **Then** practice with the three marks on lands 1 to 20. Repairs only where the program does something else than this page. If mark 3 comes to 10 of 20 or more, the test on fresh lands follows as planned (freeze, one helper reads for hidden rules, lands 1141 to 1170 once). If not, one check of marks 1 and 2 on unused lands 1231 to 1260, and a report.
 
 **My guess:** the first look holds 50%, mark 3 in reach 15%.
+
+### The first look, and a fault in the program
+
+First count (`small`, lands 1 to 50): 11.1 small children starve in 100 years lived with 40 ideas; 9.3 or less was needed. **Missed.** Grown people starve 0.89 times as often as when nobody thinks (held). Somebody besides the one they go after now brings food for the smallest in 37 of 100 of their months, before 23; nobody is told to.
+
+Then I looked at what they die of (`why`, `after`): not of a hungry season (6 to 15 the whole year round), not of too many mouths for each pair of hands. Of children who are not hungry yet, 5.1 in 100 starve within three months when the one they go after **wanders off because of hunger**, 1.0 when that one goes on as before, 1.0 to 1.8 when that one thinks and changes something. Of very hungry ones 15.6, 5.0 and 4.8 to 10.5.
+
+**The fault:** going through the year leaves out one kind of deed altogether, going somewhere else. The first life has it ("when hungry, somewhere else"), two thirds still have it, and nobody can see in their head that it leaves the store and the others behind. The page says that nothing but blows, faces and other people's changes of mind can be felt without being foreseen. So the program does something else than the page.
+
+**The repair:** in the head one also goes when one would go. To the place one meant, or to one drawn by luck nearby if one meant none; there one lives as here, with an empty heap of one's own and among those who live there now. Others at a fire who would go are gone. I looked for other deeds that are left out: guarding and asking are in; going at somebody brings blows, which the page excepts.
+
+**Then the same count once more, with the same line (9.3 and 1.0).** If it is missed again, this is dead.
+
+### The second look: missed, so it is dead by its own page
+
+| | needed | first look | with going somewhere else foreseen |
+|---|---|---|---|
+| small children under five who starve, in 100 years lived (`small`, before: 12.4) | 9.3 or less | 11.1 | **11.5** |
+| grown people starving, compared with nobody thinking (`jam`) | 1.0 or less | 0.89 | **1.14** |
+| of 100 months, those in which somebody else also brings food for the smallest (before: 23) | no mark | 37 | 42 |
+
+Both lines are missed. The three marks were not counted and no unused land was touched. The first look was better, but it was the program that did something else than the page, so it isn't put back because of its number. The last version in which thinking makes life better for grown people is commit 6930087.
+
+**What did come:** people bring food to other people's small children nearly twice as often, and nobody told them to. It is just not what decides whether the children live.
+
+### What decides it: a count from birth to old age
+
+All on practice lands, looked at after the test (`room`, `life`, `pairs`).
+
+- **Not the room.** With nine times the land they shrink just the same: from 37 to 3 people without ideas in 100 years, from 29 to 4 with 40 ideas (12 lands).
+- **Of 100 children born, 26 reach the age of 17** (lands 1 to 40, 60 years, 40 ideas). A life lasts 13 years on average, among foragers on Earth [about 30](https://consensus.app/papers/details/w:2865f257-211c-4194-b935-6ad3dcba26a9/?utm_source=claude_desktop). One daughter is followed by 0.29 daughters; 1 is needed.
+- **Most of the difference is hunger before 14.** If no child starved and all else stayed, 73 of 100 would reach 17 and one daughter would be followed by about 0.8. That is arithmetic, not a run.
+- **A land with few people falls faster.** Below 10 people, in about half of the months in which a woman could have a child no man is within reach; from 40 people on in 4 of 100. I had written that men and women living apart hardly matters. That holds for a land with many people and is wrong for one that is already shrinking.
+
+**What nature lacks, and I had overlooked it:** in this program a child is a mouth and nothing else until its fourteenth birthday, and then a whole grown person from one month to the next. It picks nothing, carries nothing, learns nothing. A baby eats from the store like everybody else; there is no milk. On Earth [even very young Hadza children collect a considerable amount of food](https://consensus.app/papers/details/w:c53822ea-860b-4d37-88c2-9327c62236e7/?utm_source=claude_desktop), and between 5 and 14 what they [bring in outweighs what the search costs them](https://consensus.app/papers/details/w:7786dc9a-2d4c-4b46-94f5-8dff91ae6b2f/?utm_source=claude_desktop).
+
+**Proposed, not built, no yes yet:** a body that grows. One law from birth to old age for strength, reach, hunger and learning, instead of a switch at 14; and milk, which a mother's body makes from what she has eaten. What a child does with its hands is not written.
+
+**My guesses:** the first look holds 50%: wrong. Mark 3 in reach 15%: not reached.

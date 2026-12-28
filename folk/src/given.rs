@@ -20,6 +20,8 @@ pub const DAY: f32 = 15.0;
 /// How bad a month of hunger is: the hunger itself, and the fear for one's life. And how a month of so many hours of work feels.
 pub fn hurts(hungry: f32, grown: bool) -> f32 { HUNGER * hungry * hungry + FEAR * STARVES.2 * (hungry - if grown { STARVES.0 } else { STARVES.1 }).max(0.0) }
 pub fn tires(hours: f32, strong: f32) -> f32 { (hours / 30.4 / strong / TIRED_AT).powi(2) }
+/// How a month feels, all in all: one and the same for what is and for what one goes through in one's head. One's own hunger and hours, being alone, what those close to one suffer as far as one feels with them, and how many go along with what one said, as far as one likes that.
+pub fn a_month(hungry: f32, hours: f32, strong: f32, alone: f32, with: f32, liked: f32) -> f32 { -(hurts(hungry, true) + tires(hours, strong) + alone + with - liked) }
 /// A hard blow hurts as much as this many tiring months, and one in so many dies of losing a fight (e).
 pub const HURTS: f32 = 3.0;
 pub const DIES: f32 = 0.03;
