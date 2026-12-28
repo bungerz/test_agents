@@ -10,17 +10,18 @@ struct Made { stuff: Stuff, raw: Vec<(usize, f32)>, heats: Vec<(f32, f32)>, step
 const GROUND: usize = 28;
 /// What a stuff can be good for. The best few for each are remembered.
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum For { Soil, Wood, Stalk, Grind, Store, Wall, Wear, Fuel, Pot, Kiln, Arm, HeatForce, HeatUnseen, UnseenForce, LightForce, LightUnseen }
-const FOR: [For; 16] = [For::Soil, For::Wood, For::Stalk, For::Grind, For::Store, For::Wall, For::Wear, For::Fuel, For::Pot, For::Kiln, For::Arm, For::HeatForce, For::HeatUnseen, For::UnseenForce, For::LightForce, For::LightUnseen];
+enum For { Soil, Wood, Stalk, Grind, Store, Wall, Wear, Fuel, Pot, Kiln, Arm, HeatForce, HeatUnseen, UnseenForce, LightForce, LightUnseen, Ground }
+const FOR: [For; 17] = [For::Soil, For::Wood, For::Stalk, For::Grind, For::Store, For::Wall, For::Wear, For::Fuel, For::Pot, For::Kiln, For::Arm, For::HeatForce, For::HeatUnseen, For::UnseenForce, For::LightForce, For::LightUnseen, For::Ground];
 const KEEP: usize = 4;
 type Best = Vec<Vec<(f32, Made)>>;
 /// What is known: the best stuffs for each use, and how far each kind that is sown has come (0 as it grows wild, 1 as far as it can).
 #[derive(Clone)]
-struct Known { best: Best, bred: Vec<f32> }
+struct Known { best: Best, bred: Vec<f32>, stone: Vec<(f32, Made)> }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Off { None, Size, Force, Practice, Presence, Luck, Way }
-const OFFS: [Off; 6] = [Off::Size, Off::Force, Off::Practice, Off::Presence, Off::Luck, Off::Way];
+#[allow(dead_code)]
+enum Off { None, Size, Force, Practice, Presence, Luck, Way, Feed, Breed, Water, Strong, Edge, Keep }
+const OFFS: [Off; 6] = [Off::Feed, Off::Breed, Off::Water, Off::Strong, Off::Edge, Off::Keep];
 fn alone(n: f32, off: bool) -> f32 { if off { 4.0 } else { n } }
 
 #[allow(dead_code)]
@@ -123,7 +124,7 @@ impl<'a> Shop<'a> {
         let mj_kg = 0.0036 * 3000.0 * 5.0;
         for (turn, cost, heat) in [(hf.0, hf.1, true), (hu.0 * uf.0, hu.1 + uf.1, true), (lf.0, lf.1, false), (lu.0 * uf.0, lu.1 + uf.1, false)] { if turn > 1e-5 {
             let through = if heat { 1000.0 } else { c.sun * 0.3 }; let kg = (need * 5.0 / (through * turn * mj_kg)).max(1.0); any = any.min((cost + 3.0) * kg / (need * 5.0) + self.mover(need / 0.0036 / 3000.0) / 10.0 / need + if heat { self.fuel / turn } else { 0.0 }); } }
-        self.force = any.min(HAND); self.still = still.min(any).min(HAND);
+        self.force = any.min(HAND); self.still = still.min(any).min(HAND); if self.off == Off::Strong { self.force = HAND; self.still = HAND; }
     }
     /// Hours to make something that moves with so many watts. Shaped with an edge, or in the heat in which it gives way.
     fn mover(&self, watts: f32) -> f32 {
@@ -145,6 +146,7 @@ impl<'a> Shop<'a> {
             For::Kiln => 1.0e4 / m.stuff.get(STANDS) + 0.05 * self.price(m, 20.0 * n).min(100.0) + 0.2 * m.stuff.get(WARMTH).sqrt(),
             For::Arm => (1.0 + 0.1 * self.price(m, 0.3 * n)) / armed(&m.stuff),
             For::HeatForce => self.turner(m, HEAT, FORCE), For::HeatUnseen => self.turner(m, HEAT, UNSEEN), For::UnseenForce => self.turner(m, UNSEEN, FORCE), For::LightForce => self.turner(m, LIGHT, FORCE), For::LightUnseen => self.turner(m, LIGHT, UNSEEN),
+            For::Ground => if m.stuff.get(HARMS) > 0.5 { f32::INFINITY } else { self.price(m, 20.0 * n / m.stuff.get(TENDS)) / m.stuff.get(TENDS) + 0.02 / m.stuff.get(TENDS) },
         }
     }
     fn turner(&self, m: &Made, a: usize, b: usize) -> f32 { (1.0 + 0.02 * self.price(m, 5.0)) / m.stuff.turns(a, b) }
@@ -201,8 +203,8 @@ fn search(h: &Home, stops: &[usize], l: &mut Luck) -> Vec<Known> {
         let pause = (done / 4).clamp(100, 4000); let until = stops.iter().copied().find(|s| *s > done).unwrap().min(done + pause);
         while done < until {
             done += 1;
-            // one season of keeping the best for seed: on Earth about a hundredth of the way
-            if l.chance(some) { let k = sown[l.below(sown.len())]; bred[k] += 0.01 * (1.0 - bred[k]); continue; }
+            // one season of keeping the best for seed: 0.35% more, as measured with wheat over a hundred years, without an end in sight there
+            if l.chance(some) { let k = sown[l.below(sown.len())]; bred[k] = (bred[k] + 0.0035 / h.w.kinds[k].shifts.ln()).min(1.0); continue; }
             let pick = |l: &mut Luck, next: &Best| -> Made { if l.chance(0.35) { start[l.below(start.len())].clone() } else { let f = &next[l.below(FOR.len())]; f[l.below(f.len())].1.clone() } };
             let a = pick(l, &next); let b = if l.chance(0.6) { Some((pick(l, &next), 0.02 * 25f32.powf(l.unit()))) } else { None };
             let (heat, wet, force) = if l.chance(0.85) { (60.0 * (top / 60.0).powf(l.unit()), 0.0, 0.0) } else { (15.0, 200.0 * l.unit(), 200.0 * l.unit()) }; let air = l.chance(0.5);
@@ -214,7 +216,7 @@ fn search(h: &Home, stops: &[usize], l: &mut Luck) -> Vec<Known> {
             if heat > 60.0 { heats.push((heat, 1.0 / left)); } if heats.len() > 24 || raw.len() > 12 { continue; }
             let m = Made { stuff, raw, heats, steps: 1 + a.steps.max(b.as_ref().map_or(0, |b| b.0.steps)) }; put(&mut next, &m, &mut tops);
         }
-        best = next; if stops.contains(&done) { out.push(Known { best: best.clone(), bred: bred.clone() }); }
+        best = next; if stops.contains(&done) { out.push(Known { best: best.clone(), bred: bred.clone(), stone: vec![(1.0, hard.clone())] }); }
     }
     out
 }
@@ -223,14 +225,7 @@ fn search(h: &Home, stops: &[usize], l: &mut Luck) -> Vec<Known> {
 #[derive(Clone, Debug, Default)]
 struct Life { hours: f32, tasks: Vec<(String, f32)>, eats: [f32; 4], stored: f32, power: f32, under: f32, how: &'static str }
 #[derive(Clone, Copy, PartialEq)]
-enum Taken { Nobody, Guard, Hide, Nothing }
-
-fn life(h: &Home, n: f32, known: &Known, off: Off, takers: bool) -> Life {
-    let shop = Shop::new(h, n, off, &known.best, &known.bred); let mut top = Life { hours: f32::INFINITY, ..Default::default() };
-    let ways: &[Taken] = if takers { &[Taken::Guard, Taken::Hide, Taken::Nothing] } else { &[Taken::Nobody] };
-    for way in ways { for herd in [0.0f32, 0.4, 0.8] { for ditch in [false, true] { for fields in [false, true] { if ditch && !fields { continue; } if let Some(l) = year(&shop, n, off, *way, herd, ditch, fields) { if l.hours < top.hours { top = l; } } } } } }
-    if top.hours > 14.0 { top.hours = top.hours.min(1000.0); } top
-}
+enum Taken { Nobody, Guard, Wall, Hide, Nothing }
 
 const SLOTS: usize = 12;
 fn add(task: &mut Vec<(String, f32)>, k: impl Into<String>, v: f32) { let k = k.into(); match task.iter_mut().find(|t| t.0 == k) { Some(t) => t.1 += v, None => task.push((k, v)) } }
@@ -241,7 +236,7 @@ fn year(s: &Shop, n: f32, off: Off, way: Taken, herd: f32, ditch: bool, fields: 
     let mut left = 1.0;
     if herd > 0.0 {
         let k = (33..40).filter(|k| w.kinds[*k].calm > 0.4 && h.lives[*k] > 0.1).max_by(|a, b| (w.kinds[*a].herd).total_cmp(&w.kinds[*b].herd))?; let a = &w.kinds[k];
-        let want = needs * herd / if way == Taken::Hide || way == Taken::Nothing { workers / (workers + h.foes) } else { 1.0 }; let area = want / (a.herd * c.grass.max(0.05)) / 100.0; let r = (area / 3.14).sqrt(); if r > 60.0 || s.tight.is_some_and(|t| area > t.area * (1.0 - t.sown)) { return None; }
+        let want = needs * herd / if way != Taken::Nobody && way != Taken::Guard { workers / (workers + h.foes) } else { 1.0 }; let area = want / (a.herd * c.grass.max(0.05)) / 100.0; let r = (area / 3.14).sqrt(); if r > 60.0 || s.tight.is_some_and(|t| area > t.area * (1.0 - t.sown)) { return None; }
         let beasts = want / (a.kg * 700.0); let herds = if off == Off::Presence { (n / 4.0) * (beasts / (n / 4.0) / 100.0).ceil() } else { (beasts / 100.0).ceil() };
         add(&mut task, "herding", herds * 3650.0 + want / 8000.0); left -= herd; eats[3] = herd;
     }
@@ -249,9 +244,12 @@ fn year(s: &Shop, n: f32, off: Off, way: Taken, herd: f32, ditch: bool, fields: 
     struct Src { k: usize, sown: bool, supply: f32, base: f32, trip: f32, open: Vec<usize>, used: f32, cap: f32, ha: f32 }
     let mut src: Vec<Src> = vec![]; let stick = press_on(&earth(3), 0.3, WATTS, 1.0); let faster = 1.0 / (s.edge_work(For::Soil, 0.3, 100.0, 1.0) / 100.0) / stick;
     let grind = |k: &Kind| if k.fine > 0.0 { let kg = 1000.0; s.edge_work(For::Grind, k.food.get(HARD), kg / k.food.get(HEAVY), k.fine) / (kg * k.food.get(FEEDS)) } else { 0.0 };
-    let dry = (c.rain / 0.9).min(1.0); let water = if ditch { 1.0 } else { dry };
+    let dry = (c.rain / 0.9).min(1.0); let water = if ditch && off != Off::Water { 1.0 } else { dry };
     let apart = if off == Off::Luck { 1.0 } else { (n / 4.0).max(1.0) }; let even = h.ups * (w.common + (1.0 - w.common) / apart).sqrt();
     let arm = s.best[For::Arm as usize].iter().map(|(_, m)| armed(&m.stuff)).fold(1.0, f32::max);
+    let reap_stalk = s.edge_work(For::Stalk, 5.0, 0.35 * 100.0, 1.0) / 100.0; let near = |k: &usize| w.kinds[*k].alone > 0.0 && h.km[GROUND + *k] < 100.0 && (c.warm - w.kinds[*k].warm).abs() < 14.0; let air = (0..40).filter(near).map(|k| w.kinds[k].brings).fold(0.0, f32::max);
+    // the cheapest stuff that feeds the ground: hours for a kg of what growing things need, and how much of it is in a kg
+    let tend = s.best[For::Ground as usize].iter().map(|(_, m)| { let t = m.stuff.get(TENDS); (s.price(m, 20.0 * n / t) / t, t) }).min_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
     for k in 0..40 {
         let a = &w.kinds[k]; if h.lives[k] < 0.03 && !(a.alone > 0.0 && h.km[GROUND + k] < 100.0) { continue; } let feeds = a.food.get(FEEDS) * (1.0 - 0.5 * a.food.get(HARMS)); if feeds < 50.0 { continue; }
         let open: Vec<usize> = (0..SLOTS).filter(|t| { let d = ((*t as f32 + 0.5) / SLOTS as f32 - a.ripe).rem_euclid(1.0); d < a.lasts.max(1.0 / SLOTS as f32) }).collect();
@@ -269,18 +267,27 @@ fn year(s: &Shop, n: f32, off: Off, way: Taken, herd: f32, ditch: bool, fields: 
             }
         }
         if fields && a.alone > 0.0 && h.km[GROUND + k] < 100.0 && (c.warm - a.warm).abs() < 14.0 {
-            let fit = (-0.5 * ((c.warm - a.warm) / 9.0).powi(2)).exp(); let gives = a.alone * a.shifts.powf(s.bred[k]) * c.soil * water * fit * (1.0 - a.seed); if gives < 5.0e4 { continue; }
-            let kg = gives / a.food.get(FEEDS); let bears = a.waits > 0.0;
-            let loosen = if bears { 30.0 } else { 400.0 }; let mut per = s.edge_work(For::Soil, 0.3, loosen * 100.0, 1.0) / 100.0 + 20.0;
-            let reap = if bears { gives / (a.hand * 3.0) } else if a.hard > 0.5 { s.edge_work(For::Soil, 0.3, 100.0 * 100.0, 1.0) / 100.0 + kg / 60.0 } else { s.edge_work(For::Stalk, 5.0, 0.35 * 100.0, 1.0) / 100.0 + 30.0 + kg / 60.0 }; per += reap;
-            src.push(Src { k, sown: true, supply: gives * 100.0 * 0.4, base: per / gives + g, trip: 12.0 * gives / per, open: vec![*open.first().unwrap_or(&0)], used: 0.0, cap: workers * 10.0 * days.max(15.0) / reap * gives, ha: gives });
+            let fit = (-0.5 * ((c.warm - a.warm) / 9.0).powi(2)).exp(); let light = (a.alone * a.shifts.powf(if off == Off::Breed { 0.0 } else { s.bred[k] })).min(3.5e7) * (0.5 + 0.5 * c.soil.min(1.0)) * water * fit; if light < 1.0e5 { continue; }
+            let bears = a.waits > 0.0; let feed = off != Off::Feed; let spare = s.tight.map_or(0.0, |t| t.spare); let dung = if feed && herd > 0.0 { s.tight.map_or(60.0, |t| (0.25 * c.gives * (1.0 - t.sown) / t.sown.max(0.05)).min(100.0)) } else { 0.0 };
+            let dig = s.edge_work(For::Soil, 0.3, 40000.0, 1.0) / 40000.0; let strong = 0.3 + 0.7 * s.force / HAND; let mut best: Option<(f32, Src)> = None;
+            // how often the ground rests, how much is brought to it, and whether something that takes from the air grows there every third year
+            for rest in [0.15f32, 0.4, 1.0] { for brought in [0.0f32, 40.0, 150.0, 400.0] { for turn in [false, true] { if (!feed && (brought > 0.0 || turn)) || (turn && air <= 0.0) || (bears && rest < 1.0) { continue; }
+                let saved = if rest < 1.0 { 0.8 * (c.gives / rest).min(160.0) } else { c.gives }; let own = saved + a.brings + 0.5 * (brought + dung) + if turn { 0.17 * air } else { 0.0 };
+                // what people leave behind goes back too, half of it is lost on the way
+                let mut gives = grows(light, own, a.takes); if feed { for _ in 0..3 { gives = grows(light, own + 0.4 * a.takes * gives / 1.0e6, a.takes); } }
+                let gives = gives * (1.0 - a.seed) * if turn { 0.8 } else { 1.0 }; let kg = gives / a.food.get(FEEDS); let carry = 2.0 * 0.5 / WALKS / CARRIES * s.haul();
+                let loosen = if bears { 30.0 } else { 400.0 }; let reap = if bears { gives / (a.hand * 3.0) } else if a.hard > 0.5 { 100.0 * dig + kg / 60.0 * strong } else { reap_stalk + 30.0 + kg / 60.0 * strong };
+                let per = loosen * dig + 20.0 + if rest < 0.2 { 100.0 } else { 0.0 } + reap + if brought > 0.0 { brought * (tend.0 + carry / tend.1) } else { 0.0 } + 200.0 * dung * carry + if feed { 620.0 * gives / 1.0e6 * carry } else { 0.0 };
+                let supply = gives * 100.0 * rest; let cost = per / gives + spare / supply; if gives > 5.0e4 && best.as_ref().is_none_or(|b| cost < b.0) { best = Some((cost, Src { k, sown: true, supply, base: per / gives + g, trip: 12.0 * gives / per, open: open.clone(), used: 0.0, cap: workers * 10.0 * days.max(15.0) / reap * gives, ha: gives })); }
+            } } }
+            if let Some((_, x)) = best { src.push(x); }
         }
     }
     if src.is_empty() { return None; }
     // fields and herds can't be hidden: whoever is nearby takes of what is ripe as fast as those who sowed it
-    let open_kept = if way == Taken::Hide || way == Taken::Nothing { workers / (workers + h.foes) } else { 1.0 };
+    let open_kept = if way != Taken::Nobody && way != Taken::Guard { workers / (workers + h.foes) } else { 1.0 };
     // the store: how much of each kind is lost in a year. How large it gets is only known afterwards, so once with a guess and once more
-    let can_store = way != Taken::Nothing; let mut kg_stored = 60.0 * n; let mut result = None;
+    let can_store = way != Taken::Nothing && off != Off::Keep; let mut kg_stored = 60.0 * n; let mut result = None;
     for _ in 0..2 {
         for x in src.iter_mut() { x.used = 0.0; } let mut ground = 0.0;
         let hull = s.best[For::Store as usize].iter().map(|(_, m)| (s.store(m, kg_stored.max(1.0), &w.kinds[s.grain()].food).1, m)).min_by(|a, b| a.0.total_cmp(&b.0))?.1;
@@ -323,16 +330,17 @@ fn year(s: &Shop, n: f32, off: Off, way: Taken, herd: f32, ditch: bool, fields: 
     // small children: carried along they slow one down, or somebody stays with them, with one as with eight
     let small = 0.12 * n; let carry = small * 0.4 * out / workers; let groups = if off == Off::Presence { n / 4.0 } else { 1.0 }; let stay = (groups * (small / groups / 8.0).ceil().max(1.0) * 12.0 * 365.0 - 0.7 * at_home).max(0.0); add(&mut task, "children", carry.min(stay));
     let mut how = "";
-    if way == Taken::Guard {
-        // twenty who are armed as well as anybody here. They are kept off when three times as many are there, or behind a wall that holds until all have come home.
-        let edge = 2.0 * (3.14 * n / 150.0 * 1.0e4f32).sqrt(); let watch = 24.0 * 365.0 * (edge / h.sight).max(1.0); if workers < 1.75 * h.foes { return None; }
-        let r = (n * 0.4 / 100.0f32 / 3.14).sqrt() + 0.5; let back = r / WALKS + 0.2; let mut wall = f32::INFINITY; let axe = s.edge[1];
+    if way == Taken::Guard || way == Taken::Wall {
+        // others who are armed as well as anybody here. In the open they stay away from 1.75 times as many; behind a wall each counts three times. Only those count who can be there in time: an hour's way.
+        let dense = s.tight.map_or(f32::INFINITY, |t| n / t.area); let there = workers.min(dense / 2.0 * 3.14 * 36.0); if there < 1.75 * h.foes / if way == Taken::Wall { 3.0 } else { 1.0 } { return None; }
+        let edge = 2.0 * (3.14 * n / 150.0 * 1.0e4f32).sqrt(); let watch = 24.0 * 365.0 * (edge / h.sight).max(1.0); let r = (n * 0.4 / 100.0f32 / 3.14).sqrt() + 0.5; let back = r / WALKS + 0.2; let axe = s.edge[1]; let mut wall = f32::INFINITY;
         for (_, m) in s.best[For::Store as usize].iter().chain(&s.best[For::Wall as usize]) { for t in [0.1f32, 0.3, 1.0, 2.0] { if 0.5 * t / (press(&axe, &m.stuff, WATTS, 0.3) * 4.0) > back { let kg = edge * 2.5 * t * m.stuff.get(HEAVY); let lasts = (0.3 / (365.0 * m.stuff.get(ROTS) + 0.01)).clamp(0.5, 20.0); wall = wall.min(kg * (s.price(m, kg / lasts) + 0.02) / lasts); } } }
-        let stay = (1.75 * h.foes * 10.0 * 365.0 - 0.7 * at_home).max(0.0); how = if wall < stay { "wall" } else { "many at home" }; add(&mut task, "watching", watch + wall.min(stay));
+        let stay = if way == Taken::Wall { f32::INFINITY } else { (1.75 * h.foes * 10.0 * 365.0 - 0.7 * at_home).max(0.0) }; if wall.min(stay).is_infinite() { return None; } how = if wall < stay { "wall" } else { "many at home" }; add(&mut task, "watching", watch + wall.min(stay));
     }
     if way == Taken::Hide { how = "hidden"; add(&mut task, "hiding", 0.02 * kg_stored); }
     // what lies in a house can be taken too, and has to be made again: clothes, pots, tools
-    if way == Taken::Hide || way == Taken::Nothing { let part = h.foes / (workers + h.foes); let c = task.iter().find(|t| t.0 == "clothes").map_or(0.0, |t| t.1); add(&mut task, "made again", part * (c + 10.0 * n)); } if way == Taken::Nothing { how = "nothing to take"; }
+    if way == Taken::Hide || way == Taken::Nothing { let part = h.foes / (workers + h.foes); let c = task.iter().find(|t| t.0 == "clothes").map_or(0.0, |t| t.1); add(&mut task, "made again", part * (c + 10.0 * n)); }
+    if way == Taken::Nothing { how = "nothing to take"; }
     // practice: with others each does few things and those often; alone everybody does everything
     let speed = |name: &str, yearly: f32| { let id = name.bytes().fold(0u64, |a, b| a.wrapping_mul(131).wrapping_add(b as u64)); let (hard, most) = (300.0 * 10f32.powf(fixed(w.seed, id, 7)), 1.5 + 2.5 * fixed(w.seed, id, 8)); if ["watching", "children"].contains(&name) { 1.0 } else { practised(yearly * 5.0, hard, most) } };
     let first = task.clone(); let mut per = first.iter().map(|t| t.1).sum::<f32>() / workers;
@@ -365,82 +373,72 @@ fn learned(w: &World, seen: usize, inside: bool) -> (f32, f32) {
 fn on_earth() {
     let mut w = World::new(1); for (i, g) in w.ground.iter_mut().enumerate() { *g = Ground { stuff: earth(match i { 0..=4 => 0, 5..=12 => 1, _ => 2 }), often: 0.1 }; }
     let class = |i: usize| match i { 0..=6 => 6, 7..=11 => 7, 12..=18 => 8, 19..=25 => 9, _ => 10 };
-    for (i, k) in w.kinds.iter_mut().enumerate() { let c = class(i); k.food = earth(c); k.rest = earth(match c { 6 | 7 => 3, 8 | 9 => 4, _ => 5 }); k.warm = 11.0; k.wet = 0.8; k.ripe = [0.5, 0.65, 0.7, 0.55, 0.3][c - 6]; k.lasts = [0.15, 0.12, 0.6, 0.1, 1.0][c - 6]; k.hand = [1500.0, 1800.0, 1100.0, 700.0, 1300.0][c - 6]; k.wild = [25000.0, 25000.0, 25000.0, 25000.0, 40000.0][c - 6]; k.alone = [6.0e5, 6.0e5, 9.0e5, 6.0e5, 0.0][c - 6]; k.shifts = 3.0; k.seed = 0.2; if i >= 33 { k.kg = [30.0, 60.0, 120.0, 250.0, 400.0, 600.0, 1500.0][i - 33]; k.calm = if i == 37 { 0.6 } else { 0.1 }; } }
+    for (i, k) in w.kinds.iter_mut().enumerate() { let c = class(i); k.food = earth(c); k.rest = earth(match c { 6 | 7 => 3, 8 | 9 => 4, _ => 5 }); k.warm = 11.0; k.wet = 0.8; k.ripe = [0.5, 0.65, 0.7, 0.55, 0.3][c - 6]; k.lasts = [0.15, 0.12, 0.6, 0.1, 1.0][c - 6]; k.hand = [1500.0, 1800.0, 1100.0, 700.0, 1300.0][c - 6]; k.wild = [25000.0, 25000.0, 25000.0, 25000.0, 40000.0][c - 6]; k.alone = [1.5e6, 1.5e6, 2.2e6, 1.7e6, 0.0][c - 6]; k.takes = [4.0, 7.0, 4.0, 7.0, 0.0][c - 6]; k.brings = if i == 20 { 80.0 } else { 0.0 }; k.shifts = 16.0; k.seed = 0.2; if i >= 33 { k.kg = [30.0, 60.0, 120.0, 250.0, 400.0, 600.0, 1500.0][i - 33]; k.calm = if i == 37 { 0.6 } else { 0.1 }; } }
     let made = |s: Stuff, raw: Vec<(usize, f32)>, heats: Vec<(f32, f32)>| Made { stuff: s, raw, heats, steps: 0 };
     let with = |s: Stuff, v: &[(usize, f32)]| { let mut s = s; for (k, v) in v { s.x[*k] = stretch(*k, *v); } s };
     let flint = made(with(earth(1), &[(HARD, 250.0), (TOUGH, 0.05)]), vec![(5, 1.0)], vec![]); let wood = made(earth(3), vec![(GROUND, 1.0)], vec![]); let hide = made(earth(5), vec![(GROUND + 33, 1.0)], vec![]); let clay = made(earth(0), vec![(0, 1.0)], vec![]);
     let pot = made(with(earth(1), &[(HARD, 25.0), (STANDS, 1000.0), (WARMTH, 0.8), (WATER, 1e-3)]), vec![(0, 1.2)], vec![(800.0, 1.2)]); let kiln = made(with(earth(1), &[(HARD, 25.0), (STANDS, 1500.0), (WARMTH, 0.9)]), vec![(0, 1.2)], vec![(1000.0, 1.2)]);
+    let salt = made(with(earth(2), &[(TENDS, 0.4)]), vec![(16, 1.0)], vec![(600.0, 5.0)]);
     let iron = made(with(earth(2), &[(HEAVY, 7800.0), (HARD, 1200.0), (TOUGH, 40.0), (STANDS, 1450.0)]), vec![(15, 4.0), (GROUND, 60.0)], vec![(300.0, 60.0), (1250.0, 4.0)]);
-    let mut c = Cell { warm: 10.0, swing: 8.0, rain: 0.8, soil: 0.9, wood: 0.6, grass: 0.6, river: 0.5, fast: 1.5, wind: 4.5, sun: 150.0 };
+    let mut c = Cell { warm: 10.0, swing: 8.0, rain: 0.8, soil: 0.9, wood: 0.6, grass: 0.6, river: 0.5, fast: 1.5, wind: 4.5, sun: 150.0, gives: 25.0, level: 0.4 };
     let mut km = vec![5.0; GROUND + 40]; km[0] = 0.3; km[5] = 4.0; km[15] = 10.0; km[GROUND] = 0.7; km[GROUND + 33] = 3.0;
     let mut h = Home { w: &w, x: 0.0, y: 0.0, c, km, lives: (0..40).map(|k| if k % 2 == 0 || k == 37 { 0.8 } else { 0.0 }).collect(), ups: 0.25, sight: 100.0, hides: 0.1, foes: 20.0 };
     println!("Earth, hours a day for each working person; measured in eight small societies: 6.5 to 8 with everything at home");
-    for (what, n, set, fields, own_wild) in [("camp of 25, stone and hides, nobody sows", 25.0, 0, false, 1.0f32), ("family of 5, stone, pots, hoes", 5.0, 1, true, 1.0), ("village of 150, stone, pots, hoes", 150.0, 1, true, 1.0), ("village of 500, iron, oxen, a mill", 500.0, 2, true, 0.3)] {
+    for (what, n, set, fields, own_wild) in [("camp of 25, stone and hides, nobody sows", 25.0, 0, false, 1.0f32), ("family of 5, stone, pots, hoes", 5.0, 1, true, 1.0), ("village of 150, stone, pots, hoes", 150.0, 1, true, 1.0), ("village of 500, iron, oxen, a mill", 500.0, 2, true, 0.3), ("the same, and saltpetre or ammonia made in great heat", 500.0, 3, true, 0.3)] {
         h.lives = (0..40).map(|k| if k % 2 == 0 || k == 37 { 0.8 * own_wild } else { 0.0 }).collect(); if set < 2 { c.fast = 0.0; c.wind = 0.0; } else { c.fast = 1.5; c.wind = 4.5; } h.c = c;
-        let edge = if set == 2 { &iron } else { &flint }; let list = |v: Vec<&Made>| v.into_iter().map(|m| (1.0, m.clone())).collect::<Vec<_>>(); let mut best: Best = FOR.iter().map(|f| match f { For::Soil => list(vec![&wood, edge]), For::Wood | For::Stalk | For::Arm => list(vec![edge]), For::Grind => list(vec![&flint]), For::Store => list(if set > 0 { vec![&clay, &pot, &wood] } else { vec![&wood] }), For::Wall => list(vec![&wood, &hide]), For::Wear => list(vec![&hide]), For::Fuel => list(vec![&wood]), For::Pot => list(vec![&pot]), For::Kiln => list(vec![&kiln]), _ => list(vec![&wood]) }).collect(); if set == 0 { for m in best[For::Pot as usize].iter_mut() { m.0 = f32::INFINITY; } }
-        if set < 2 { let mut v = w.clone(); for k in v.kinds.iter_mut() { k.calm = 0.0; } let h2 = Home { w: &v, km: h.km.clone(), lives: h.lives.clone(), ..h }; print_life(what, &earth_life(&h2, n, &best, fields), &Shop::new(&h2, n, Off::None, &best, &[])); } else { print_life(what, &earth_life(&h, n, &best, fields), &Shop::new(&h, n, Off::None, &best, &[])); }
+        let edge = if set >= 2 { &iron } else { &flint }; let list = |v: Vec<&Made>| v.into_iter().map(|m| (1.0, m.clone())).collect::<Vec<_>>(); let mut best: Best = FOR.iter().map(|f| match f { For::Ground => list(vec![if set == 3 { &salt } else { &wood }]), For::Soil => list(vec![&wood, edge]), For::Wood | For::Stalk | For::Arm => list(vec![edge]), For::Grind => list(vec![&flint]), For::Store => list(if set > 0 { vec![&clay, &pot, &wood] } else { vec![&wood] }), For::Wall => list(vec![&wood, &hide]), For::Wear => list(vec![&hide]), For::Fuel => list(vec![&wood]), For::Pot => list(vec![&pot]), For::Kiln => list(vec![&kiln]), _ => list(vec![&wood]) }).collect(); if set == 0 { for m in best[For::Pot as usize].iter_mut() { m.0 = f32::INFINITY; } }
+        if set < 2 { let mut v = w.clone(); for k in v.kinds.iter_mut() { k.calm = 0.0; } let h2 = Home { w: &v, km: h.km.clone(), lives: h.lives.clone(), ..h }; print_life(what, &earth_life(&h2, n, &best, fields), &Shop::new(&h2, n, Off::None, &best, &[])); land_carries(&h2, n, &best, fields, 0.2); } else { print_life(what, &earth_life(&h, n, &best, fields), &Shop::new(&h, n, Off::None, &best, &[])); land_carries(&h, n, &best, fields, if set == 3 { 1.0 } else { 0.35 }); }
     }
 }
-fn earth_life(h: &Home, n: f32, best: &Best, fields: bool) -> Life { let s = Shop::new(h, n, Off::None, best, &[0.7; 40]); let mut top = Life { hours: f32::INFINITY, ..Default::default() }; for f in if fields { vec![true] } else { vec![false] } { for herd in [0.0, 0.1] { if let Some(l) = year(&s, n, Off::None, Taken::Nobody, herd, false, f) { if l.hours < top.hours { top = l; } } } } top }
+fn land_carries(h: &Home, n: f32, best: &Best, fields: bool, bred: f32) { let k = Known { best: best.clone(), bred: vec![bred; 40], stone: vec![] }; println!("    the land carries {:.1} people a square km, {:.1} if nothing is brought to the ground", carries(h, n, &k, Off::None, fields, false), carries(h, n, &k, Off::Feed, fields, false)); }
+fn earth_life(h: &Home, n: f32, best: &Best, fields: bool) -> Life { let s = Shop::new(h, n, Off::None, best, &[0.4; 40]); let mut top = Life { hours: f32::INFINITY, ..Default::default() }; for f in if fields { vec![true] } else { vec![false] } { for herd in [0.0, 0.1] { if let Some(l) = year(&s, n, Off::None, Taken::Nobody, herd, false, f) { if l.hours < top.hours { top = l; } } } } top }
 fn print_life(what: &str, l: &Life, s: &Shop) {
     println!("{what}: {:.1} h; eats {:.2} gathered {:.2} hunted {:.2} sown {:.2} herds, {:.2} stored; {} under a roof\n    {}", l.hours, l.eats[0], l.eats[1], l.eats[2], l.eats[3], l.stored, l.under, l.tasks.iter().map(|t| format!("{} {:.2}", t.0, t.1)).collect::<Vec<_>>().join(", "));
     let ha = s.edge_work(For::Soil, 0.3, 400.0 * 100.0, 1.0) / 100.0; println!("    a hectare loosened and weeded {ha:.0} h; wood {:.3} h a kg; an MJ of heat {:.4} h, of strength {:.2} h (by hand {HAND:.2}), standing still {:.2}; a mill of 2 kW {:.0} h", s.price(&s.best[For::Fuel as usize][0].1, 1000.0), s.fuel, s.force, s.still, s.mover(2000.0));
 }
 
 fn sizes() -> Vec<f32> { (0..12).map(|k| 4.0 * 2f32.powi(k)).collect() }
-/// The same, where every group has only its share of a land that is full: so many people live on each square km.
-fn crowded(h: &Home, n: f32, known: &Known, dense: f32, sows: bool, takers: bool) -> f32 {
-    let mut s = Shop::new(h, n, Off::None, &known.best, &known.bred); let mut best = f32::INFINITY; let ways: &[Taken] = if takers { &[Taken::Guard, Taken::Hide, Taken::Nothing] } else { &[Taken::Nobody] };
-    for sown in if sows { vec![0.0f32, 0.1, 0.3, 0.6, 0.95] } else { vec![0.0] } { for spare in if sown > 0.0 { vec![0.0f32, 1e4, 1e5, 1e6] } else { vec![0.0] } { s.tight = Some(Tight { area: n / dense, sown, spare });
-        for way in ways { for herd in [0.0, 0.4] { for ditch in if sown > 0.0 { vec![false, true] } else { vec![false] } { if let Some(l) = year(&s, n, Off::None, *way, herd, ditch, sown > 0.0) { best = best.min(l.hours); } } } } } }
+/// Hours a day where every group has only its share of a land that is full: so many people live on each square km.
+fn crowded(s: &mut Shop, n: f32, dense: f32, sows: bool, takers: bool, enough: f32) -> (f32, Life) {
+    let mut best = (f32::INFINITY, Life::default()); let ways: &[Taken] = if takers { &[Taken::Guard, Taken::Wall, Taken::Hide, Taken::Nothing] } else { &[Taken::Nobody] };
+    for sown in if sows { [0.1f32, 0.3, 0.6, 1.0].iter().map(|p| p * s.h.c.level).chain([0.0]).collect() } else { vec![0.0] } { for spare in if sown > 0.0 { vec![0.0f32, 1e4, 1e5, 1e6, 1e7] } else { vec![0.0] } { s.tight = Some(Tight { area: n / dense, sown, spare });
+        for way in ways { for herd in [0.0, 0.03, 0.3] { for ditch in if sown > 0.0 { vec![false, true] } else { vec![false] } { if let Some(l) = year(s, n, s.off, *way, herd, ditch, sown > 0.0) { if l.hours < best.0 { best = (l.hours, l); if best.0 <= enough { return best; } } } } } } } }
     best
 }
 /// How many people a square km carries if nobody has to work more than eight hours a day.
-fn carries(h: &Home, n: f32, known: &Known, sows: bool, takers: bool) -> f32 { let (mut lo, mut hi) = (-7.0f32, 8.0f32); if crowded(h, n, known, lo.exp(), sows, takers) > 8.0 { return 0.0; } for _ in 0..10 { let m = 0.5 * (lo + hi); if crowded(h, n, known, m.exp(), sows, takers) <= 8.0 { lo = m } else { hi = m } } lo.exp() }
-/// Information, no mark: what the same worlds look like when the land is full.
-fn full_land(from: u64, to: u64) {
-    let rows: Vec<Vec<f32>> = (from..=to).into_par_iter().map(|w| { let world = World::new(w); let h = Home::new(&world); let k = search(&h, &[1000, 10000, 100000], &mut Luck(mix(w, 0x7281, 4)));
-        let mut r = vec![]; for (kn, sows) in [(&k[0], false), (&k[0], true), (&k[1], true), (&k[2], true)] { for n in [4.0, 512.0] { for t in [false, true] { r.push(carries(&h, n, kn, sows, t)); } } } r }).collect();
-    let mid = |i: usize| { let mut v: Vec<f32> = rows.iter().map(|r| r[i]).collect(); v.sort_by(|a, b| a.total_cmp(b)); format!("{:7.2} ({:.2} to {:.1})", v[v.len() / 2], v[v.len() / 10], v[v.len() * 9 / 10]) };
-    println!("people a square km carries at eight hours a day, middle of {} worlds (a tenth below, a tenth above)", rows.len()); println!("{:34} {:26} {:26} {:26} {:26}", "", "family of 4", "family, takers nearby", "512 together", "512, takers nearby");
-    for (i, what) in ["nobody sows, 1,000 tries", "sows, 1,000 tries", "sows, 10,000 tries", "sows, 100,000 tries"].iter().enumerate() { println!("{what:34} {:26} {:26} {:26} {:26}", mid(4 * i), mid(4 * i + 1), mid(4 * i + 2), mid(4 * i + 3)); }
+const DAY: f32 = 8.0;
+fn carries(h: &Home, n: f32, known: &Known, off: Off, sows: bool, takers: bool) -> f32 {
+    let raw = if off == Off::Edge { let mut b = known.best.clone(); for f in [For::Soil, For::Wood, For::Stalk, For::Grind, For::Arm] { b[f as usize] = known.stone.clone(); } Some(b) } else { None };
+    let mut s = Shop::new(h, n, off, raw.as_ref().unwrap_or(&known.best), &known.bred); let mut ok = |d: f32| crowded(&mut s, n, d.exp(), sows, takers, DAY).0 <= DAY;
+    let (mut lo, mut hi) = (-7.0f32, 10.0f32); if !ok(lo) { return 0.0; } for _ in 0..9 { let m = 0.5 * (lo + hi); if ok(m) { lo = m } else { hi = m } } lo.exp()
 }
-/// Information: does it hang on how many takers there are? The smallest group that keeps at least half of what the land carries where nobody takes, and what a family keeps.
-fn how_many_takers(from: u64, to: u64) {
-    let foes = [5.0f32, 20.0, 80.0, 320.0]; let rows: Vec<Vec<f32>> = (from..=to).into_par_iter().map(|w| { let world = World::new(w); let mut h = Home::new(&world); let k = search(&h, &[1000, 10000], &mut Luck(mix(w, 0x7281, 4))).pop().unwrap();
-        let mut r = vec![]; for f in foes { h.foes = f; let free = carries(&h, 2048.0, &k, true, false); r.push(carries(&h, 4.0, &k, true, true) / free); r.push(sizes().into_iter().find(|n| carries(&h, *n, &k, true, true) >= 0.5 * free).unwrap_or(99999.0)); } r }).collect();
-    let mid = |i: usize| { let mut v: Vec<f32> = rows.iter().map(|r| r[i]).collect(); v.sort_by(|a, b| a.total_cmp(b)); (v[v.len() / 10], v[v.len() / 2], v[v.len() * 9 / 10]) };
-    for (i, f) in foes.iter().enumerate() { let (a, b) = (mid(2 * i), mid(2 * i + 1)); println!("{f:4} takers: a family keeps {:.3} ({:.3} to {:.3}) of what the land carries; smallest group that keeps half: {} ({} to {})", a.1, a.0, a.2, b.1, b.0, b.2); }
-}
-struct Row { world: u64, alone: f32, best: f32, size: f32, largest: usize, loss: [f32; 6], ladder: [f32; 3], kept: (f32, f32, f32), learned: f32, how: &'static str, text: String }
-fn ease(h: f32) -> f32 { 1.0 / h }
-fn count(world: u64) -> Row {
-    let w = World::new(world); let h = Home::new(&w); let known = search(&h, &[1000, 10000, 100000], &mut Luck(mix(world, 0x7281, 4))); let b = &known[1];
-    let all = |off, takers| -> Vec<Life> { sizes().iter().map(|n| life(&h, *n, b, off, takers)).collect() }; let least = |v: &[Life]| v.iter().enumerate().min_by(|a, b| a.1.hours.total_cmp(&b.1.hours)).map(|(i, l)| (l.hours, i)).unwrap();
-    let plain = all(Off::None, false); let (best, at) = least(&plain); let one = plain[0].hours.min(24.0); let gain = (one / best).ln();
-    let mut loss = [0.0f32; 6]; for (i, o) in OFFS.iter().enumerate() { let v = all(*o, false); let (b, _) = least(&v); loss[i] = (1.0 - (v[0].hours.min(24.0) / b).ln() / gain.max(1e-3)).max(0.0); }
-    let largest = (0..6).max_by(|a, b| loss[*a].total_cmp(&loss[*b])).unwrap(); let taken = all(Off::None, true); let (tb, tat) = least(&taken); let kept = |a: f32, b: f32| if b > 14.0 { 0.0 } else { ease(b) / ease(a) };
-    let ladder = std::array::from_fn(|i| ease(life(&h, 128.0, &known[i], Off::None, false).hours));
-    let show = |n: f32, l: &Life| format!("  {n:>5} people: {:.2} h a day; eats {:.2} gathered {:.2} hunted {:.2} sown {:.2} herds; {:.2} stored; strength x{:.0}; {} under a roof {}\n      {}\n", l.hours, l.eats[0], l.eats[1], l.eats[2], l.eats[3], l.stored, l.power, l.under, l.how, l.tasks.iter().take(9).map(|t| format!("{} {:.2}", t.0, t.1)).collect::<Vec<_>>().join(", "));
-    let mut text = format!("world {world}: {:?}\n", h.c); for i in [0, 3, 5, at, 11] { text += &show(sizes()[i], &plain[i]); } text += " others take what they can\n"; for i in [0, 3, 5, tat, 11] { text += &show(sizes()[i], &taken[i]); }
-    for (k, b) in known.iter().enumerate() { text += &format!(" known after {} tries: ", [1000, 10000, 100000][k]); for f in [For::Soil, For::Wood, For::Store, For::Wall, For::Wear, For::Fuel, For::Kiln, For::HeatForce] { let m = &b.best[f as usize][0].1; text += &format!("{f:?} (steps {}, hard {:.0}, stands {:.0}, burns {:.0}, warmth {:.2}, turns {:.4}); ", m.steps, m.stuff.get(HARD), m.stuff.get(STANDS), m.stuff.get(BURNS), m.stuff.get(WARMTH), m.stuff.turns(HEAT, FORCE)); } text += "\n"; }
-    Row { world, alone: one, best, size: sizes()[at], largest, loss, ladder, kept: (kept(one, taken[0].hours), kept(best, tb), sizes()[tat]), learned: learned(&w, 200, false).0, how: taken[tat].how, text }
+/// The smallest group that lives on half of what the land carries where nobody takes.
+fn smallest(h: &Home, known: &Known, free: f32) -> f32 { sizes().into_iter().find(|n| { let mut s = Shop::new(h, *n, Off::None, &known.best, &known.bred); crowded(&mut s, *n, 0.5 * free, true, true, DAY).0 <= DAY }).unwrap_or(1.0e5) }
+
+struct Row { world: u64, wild: f32, ladder: [f32; 3], alone: (f32, f32), best: (f32, f32), size: f32, small: [f32; 3], loss: [f32; 6], largest: usize, learned: (f32, f32), text: String }
+fn count(world: u64, tell: bool) -> Row {
+    let w = World::new(world); let mut h = Home::new(&w); let known = search(&h, &[1000, 10000, 100000], &mut Luck(mix(world, 0x7281, 4))); let k = &known[1];
+    let wild = carries(&h, 512.0, &known[0], Off::None, false, false); let ladder: [f32; 3] = std::array::from_fn(|i| carries(&h, 512.0, &known[i], Off::None, true, false));
+    let alone = (carries(&h, 4.0, k, Off::None, true, false), carries(&h, 4.0, k, Off::None, true, true));
+    let mut best = (0.0f32, 0.0f32, 0.0f32); for n in [128.0, 512.0, 2048.0] { let d = carries(&h, n, k, Off::None, true, true); if d > best.1 { best = (0.0, d, n); } } best.0 = carries(&h, best.2.max(4.0), k, Off::None, true, false);
+    let small = [5.0f32, 20.0, 320.0].map(|f| { h.foes = f; smallest(&h, k, ladder[1]) }); h.foes = 20.0;
+    let loss = OFFS.map(|o| 1.0 - carries(&h, 512.0, &known[2], o, true, false) / ladder[2]); let largest = (0..6).max_by(|a, b| loss[*a].total_cmp(&loss[*b])).unwrap();
+    let mut text = String::new(); if tell { text += &format!("world {world}: {:?}\n", h.c); for (n, i, t) in [(4.0, 1, false), (4.0, 1, true), (512.0, 0, false), (512.0, 1, false), (512.0, 1, true), (512.0, 2, false)] { let b = &known[i]; let d = carries(&h, n, b, Off::None, true, t); let mut s = Shop::new(&h, n, Off::None, &b.best, &b.bred); let l = crowded(&mut s, n, d * 0.98, true, t, 0.0).1; let g = &b.best[For::Ground as usize][0].1;
+        text += &format!(" {n:>4} people, {} tries{}: {d:.1} a square km; {:.1} h; eats {:.2} gathered {:.2} hunted {:.2} sown {:.2} herds; strength x{:.0}; ground fed with {:.4} in a kg, {:.2} h a kg; bred {:.2} {}\n      {}\n", [1000, 10000, 100000][i], if t { ", takers" } else { "" }, l.hours, l.eats[0], l.eats[1], l.eats[2], l.eats[3], l.power, g.stuff.get(TENDS), s.price(g, 1000.0) / g.stuff.get(TENDS), b.bred.iter().cloned().fold(0.0, f32::max), l.how, l.tasks.iter().take(8).map(|t| format!("{} {:.2}", t.0, t.1)).collect::<Vec<_>>().join(", ")); } }
+    Row { world, wild, ladder, alone, best: (best.0, best.1), size: best.2, small, loss, largest, learned: (learned(&w, 200, false).0, learned(&w, 200, true).0), text }
 }
 
 fn main() {
     let a: Vec<u64> = std::env::args().skip(1).filter_map(|v| v.parse().ok()).collect(); if a.is_empty() { return on_earth(); }
-    if a.len() == 1 { // how well a usual learner foretells stuffs when their whole make-up is known; on Earth the mean error falls to 0.45 (312 steels) to 0.74 (636 thin crystals) of plain guessing
-        let v: Vec<_> = (1..=a[0]).into_par_iter().map(|s| { let w = World::new(s); (learned(&w, 300, true), learned(&w, 600, true).1, learned(&w, 200, false), learned(&w, 200, true).0) }).collect(); let mid = |f: &dyn Fn(&((f32, f32), f32, (f32, f32), f32)) -> f32| { let mut x: Vec<f32> = v.iter().map(f).collect(); x.sort_by(|a, b| a.total_cmp(b)); (x[x.len() / 10], x[x.len() / 2], x[x.len() * 9 / 10]) };
-        println!("error against guessing, whole make-up known, 300 seen {:.2?}, 600 seen {:.2?} (Earth 0.45 to 0.74); part foretold {:.2?}; by what shows, 200 seen {:.2?}", mid(&|r| r.0.1), mid(&|r| r.1), mid(&|r| r.0.0), mid(&|r| r.2.0)); println!("at least half foretold after 200, of {} worlds: by what shows {}, with the whole make-up known {}", v.len(), v.iter().filter(|r| r.2.0 >= 0.5).count(), v.iter().filter(|r| r.3 >= 0.5).count()); return; } let (from, to) = (a[0], a[1]); if a.len() == 5 { return how_many_takers(from, to); } if a.len() > 3 { return full_land(from, to); }
-    let rows: Vec<Row> = (from..=to).into_par_iter().map(count).collect(); if a.len() > 2 { for r in &rows { print!("{}", r.text); } }
-    println!("world | hours alone, best | times, size | loss without: {} | ease of 128 after 1k, 10k, 100k tries | kept alone, best (size, how) | learned", OFFS.iter().map(|o| format!("{o:?}")).collect::<Vec<_>>().join(" "));
-    for r in &rows { println!("{:5} | {:5.2} {:5.2} | {:5.2} {:5} | {} -> {:?} | {:.2} {:.2} {:.2} | {:.2} {:.2} ({}, {}) | {:.2}", r.world, r.alone, r.best, r.alone / r.best, r.size, r.loss.map(|l| format!("{l:.2}")).join(" "), OFFS[r.largest], r.ladder[0], r.ladder[1], r.ladder[2], r.kept.0, r.kept.1, r.kept.2, r.how, r.learned); }
-    let n = rows.len(); let need = (n as f32 * 0.76).ceil() as usize; let count = |f: &dyn Fn(&Row) -> bool| rows.iter().filter(|r| f(r)).count(); let mut s: Vec<f32> = rows.iter().map(|r| r.size).collect(); s.sort_by(|a, b| a.total_cmp(b)); let (lo, hi) = (s[(n / 5).min(n - 1)], s[(n * 4 / 5).max(1) - 1]);
+    let (from, to) = (a[0], a[1]); let rows: Vec<Row> = (from..=to).into_par_iter().map(|w| count(w, a.len() > 2)).collect(); for r in &rows { print!("{}", r.text); }
+    println!("world | people a square km: nobody sows; 512 together after 1k, 10k, 100k tries | family, with takers | best size with takers, without | smallest group against 5, 20, 320 | loss without {} | learned by what shows, by all", OFFS.map(|o| format!("{o:?}")).join(" "));
+    for r in &rows { println!("{:5} | {:6.2}; {:6.0} {:6.0} {:6.0} | {:6.0} {:6.1} | {:5}: {:6.0} {:6.0} | {:6} {:6} {:6} | {} -> {:?} | {:.2} {:.2}", r.world, r.wild, r.ladder[0], r.ladder[1], r.ladder[2], r.alone.0, r.alone.1, r.size, r.best.1, r.best.0, r.small[0], r.small[1], r.small[2], r.loss.map(|l| format!("{l:.2}")).join(" "), OFFS[r.largest], r.learned.0, r.learned.1); }
+    let n = rows.len(); let need = (n as f32 * 0.76).ceil() as usize; let count = |f: &dyn Fn(&Row) -> bool| rows.iter().filter(|r| f(r)).count(); let mut s: Vec<f32> = rows.iter().map(|r| r.small[1]).collect(); s.sort_by(|a, b| a.total_cmp(b)); let (lo, hi) = (s[(n / 5).min(n - 1)], s[(n * 4 / 5).max(1) - 1]);
     println!("\nmarks, {n} worlds, {need} needed");
-    println!("1 together pays, 1.5 times: {}", count(&|r| r.alone / r.best >= 1.5));
-    println!("2 best size, 11th and 40th of 50: {lo} and {hi}, {:.1} times (4 needed)", hi / lo);
-    println!("3 largest loss: {} (at most {})", OFFS.iter().enumerate().map(|(i, o)| format!("{o:?} {}", count(&|r| r.largest == i))).collect::<Vec<_>>().join(", "), n / 2);
-    println!("4 the ladder goes on, 1.3 times twice: {}", count(&|r| r.ladder[1] >= 1.3 * r.ladder[0] && r.ladder[2] >= 1.3 * r.ladder[1]));
-    println!("5 what one has can be lost: {} (alone at most half: {}, best at least three quarters: {})", count(&|r| r.kept.0 <= 0.5 && r.kept.1 >= 0.75), count(&|r| r.kept.0 <= 0.5), count(&|r| r.kept.1 >= 0.75));
-    println!("6 can be learned: {}", count(&|r| r.learned >= 0.5));
+    println!("1 the ladder goes on: {} (first step {}, second step {})", count(&|r| r.ladder[1] >= 1.3 * r.ladder[0] && r.ladder[2] >= 1.3 * r.ladder[1]), count(&|r| r.ladder[1] >= 1.3 * r.ladder[0]), count(&|r| r.ladder[2] >= 1.3 * r.ladder[1]));
+    println!("2 alone nobody can hold land: {} (family at most a quarter {}, best size at least three quarters {})", count(&|r| r.alone.1 <= 0.25 * r.alone.0 && r.best.1 >= 0.75 * r.best.0), count(&|r| r.alone.1 <= 0.25 * r.alone.0), count(&|r| r.best.1 >= 0.75 * r.best.0));
+    println!("3 smallest group against twenty, 11th and 40th of 50: {lo} and {hi}, {:.1} times (4 needed)", hi / lo);
+    println!("4 more takers, larger groups: {}", count(&|r| r.small[2] >= 4.0 * r.small[0]));
+    println!("5 largest loss: {} (at most {})", OFFS.iter().enumerate().map(|(i, o)| format!("{o:?} {}", count(&|r| r.largest == i))).collect::<Vec<_>>().join(", "), n / 2);
+    println!("6 can be learned: {}", count(&|r| r.learned.0 >= r.learned.1 * 2.0 / 3.0));
 }

@@ -64,5 +64,8 @@ pub fn edge_lasts(edge: &Stuff, hard: f32) -> f32 { 10.0 * (edge.get(HARD) / (3.
 /// Watts that a surface takes from a flow of air (1.2 kg) or water (1000 kg a cubic metre) that it is let to turn or to pull in.
 pub fn takes_from(heavy: f32, fast: f32, surface: f32) -> f32 { 0.5 * heavy * fast * fast * fast * surface * 0.25 }
 
+/// kcal a hectare gives in a year: never beyond what light allows, nor beyond what the ground gives. `gives`: kg of what growing things need; `takes`: kg of it for a million kcal.
+pub fn grows(light: f32, gives: f32, takes: f32) -> f32 { let ground = gives / takes * 1.0e6; light * ground / (light * light + ground * ground).sqrt() }
+
 /// Kilograms that are needed so that something can move with so many watts and not break. On Earth some 3 kg a watt for a mill of wood, 0.13 for an early engine of iron.
 pub fn bears(of: &Stuff, watts: f32) -> f32 { 37.0 * watts / (of.get(HARD) * of.get(TOUGH)).sqrt().max(0.05) }

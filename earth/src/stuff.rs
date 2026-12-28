@@ -2,7 +2,7 @@
 //! only the ways to join them never end.
 use crate::luck::*;
 
-/// What shows in how a stuff behaves. The first twelve, then how well it turns one flow into another.
+/// What shows in how a stuff behaves. The first thirteen, then how well it turns one flow into another.
 pub const HEAVY: usize = 0;   // kg in a cubic metre
 pub const HARD: usize = 1;    // what it withstands before it breaks, MPa; the same number is the work it takes to break up a cubic metre (MJ)
 pub const TOUGH: usize = 2;   // how much a crack costs, kJ on a square metre: whether a thin edge lasts
@@ -15,7 +15,8 @@ pub const ROTS: usize = 8;    // part of it lost in a day, dry and at 15 degrees
 pub const HARMS: usize = 9;   // how ill it makes
 pub const SHINES: usize = 10; // how much light it throws back
 pub const HUM: usize = 11;    // how easily the flow passes that nobody sees
-pub const MAIN: usize = 12;
+pub const TENDS: usize = 12;  // what growing things need out of the ground, kg in a kg
+pub const MAIN: usize = 13;
 /// Flows that can be turned into each other.
 pub const FORCE: usize = 0;
 pub const HEAT: usize = 1;
@@ -33,7 +34,7 @@ pub const SIGNS: usize = FELT.len() + LOOKS;
 
 /// Lowest and highest on Earth, and whether steps are times (true) or plus (false).
 const RANGE: [(f32, f32, bool); MAIN] = [(60.0, 20000.0, true), (0.01, 5000.0, true), (0.01, 200.0, true), (55.0, 3400.0, true), (0.0, 45.0, false), (0.025, 400.0, true),
-    (1e-7, 10.0, true), (0.0, 8900.0, false), (1e-6, 0.5, true), (0.0, 1.0, false), (0.0, 1.0, false), (1e-9, 1.0, true)];
+    (1e-7, 10.0, true), (0.0, 8900.0, false), (1e-6, 0.5, true), (0.0, 1.0, false), (0.0, 1.0, false), (1e-9, 1.0, true), (1e-5, 0.8, true)];
 /// The best that anything turns one flow into another, and the least.
 const TURNS: (f32, f32) = (1e-6, 0.6);
 fn squash(x: f32) -> f32 { 1.0 / (1.0 + (-x).exp()) }
@@ -109,7 +110,7 @@ impl Change {
         for d in 0..D {
             let mut new = 0.0; for w in 0..WAVES { new += self.out[d][w] * wave[w]; }
             // It takes after what it was, and the rest is new. Turning flows, feeding and burning are rare among all there could be.
-            let (keeps, usual, wide) = match d { FEEDS => (0.7, -4.0, 0.8), BURNS => (0.8, -2.5, 0.8), HARMS => (0.6, -1.5, 1.0), HUM => (0.6, 0.0, 2.0), d if d >= P => (0.6, 0.0, 0.8), d if d >= MAIN => (0.6, -4.0, 1.7), _ => (0.6, 0.0, 1.5) };
+            let (keeps, usual, wide) = match d { FEEDS => (0.7, -4.0, 0.8), BURNS => (0.8, -2.5, 0.8), HARMS => (0.6, -1.5, 1.0), HUM => (0.6, 0.0, 2.0), TENDS => (0.7, -0.5, 1.2), d if d >= P => (0.6, 0.0, 0.8), d if d >= MAIN => (0.6, -4.0, 1.7), _ => (0.6, 0.0, 1.5) };
             let to = usual + keeps * (m.x[d] - usual) + wide * new;
             y.x[d] = m.x[d] + strong * (to - m.x[d]);
         }

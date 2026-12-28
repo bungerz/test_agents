@@ -33,6 +33,19 @@ Numbers are fitted to Earth only: an unfed wheat field gives about 1 tonne a hec
 
 **My guess:** 1 45%, 2 85%, 3 15%, 4 85%, 5 60%, 6 65%. Marks 1, 2 and 6 together about 25 to 30%.
 
+## What practice corrected
+
+Written before the fresh worlds were run. All of it with practice worlds 1 to 50 or with Earth's own numbers:
+
+1. Digging was counted a hundred times over, roots could only be dug up on one day a year. Plain faults.
+2. Breeding was finished after a few hundred seasons. That speed was my guess. Measured with wheat: 0.30 to 0.39% more a year over a hundred years, without an end in sight [4]. Taken over as 0.35%, once, with no second try.
+3. Nearly all land could be sown. Now a share of it, different from place to place (on Earth a tenth is sown, perhaps a third could be; from memory).
+
+Repairs 2 and 3 changed mark 1 in practice from 0 to 3 of 50 worlds; the others hardly moved. Practice says: 1 missed, 2 met, 3 missed, 4 met, 5 missed, 6 missed (23 of 50). I turn nothing to change that.
+
+Against Earth, people a square km: camp of 25 without sowing 0.5; village with hoes 105; with iron, oxen and a mill 162; the same with ammonia 909. That is at the upper edge of what I remember for each stage (up to 1, 10 to 60, 30 to 100, about 1,000), as it should be if everybody does everything right.
+
 1. [Gradients of soil health in the supracentennial "Classical" experiments at Rothamsted, UK](https://consensus.app/papers/details/w:818c6ac6-87db-4998-a399-e9c00dde44f8/?utm_source=claude_desktop) (Gregory and others). The 1 tonne for unfed wheat is from memory, not looked up
 2. [Using the long-term experiments at Rothamsted to address current agricultural and environmental issues](https://consensus.app/papers/details/w:e8f00e08-eee3-40e8-a00f-3708662bdfaf/?utm_source=claude_desktop) (Powlson and Poulton, 1998)
 3. [Constraining the population size estimates of the pre-Columbian Casarabe Culture of Amazonian Bolivia](https://consensus.app/papers/details/w:ef80554b-40eb-40cd-b27d-8f5ef538dcc0/?utm_source=claude_desktop) (Hirst and others)
+4. [Genetic yield gains of winter wheat in Germany over more than 100 years (1895–2007) under contrasting fertilizer applications](https://consensus.app/papers/details/w:15a8c402-2400-455d-947b-72d34d2eb9b7/?utm_source=claude_desktop) (Ahrends and others, 2018)

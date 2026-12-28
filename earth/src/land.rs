@@ -12,7 +12,8 @@ pub struct Kind {
     pub fine: f32,                          // how small it must be broken before it feeds
     pub ripe: f32, pub lasts: f32,          // when in the year there is something to eat, and for what part of the year
     pub wild: f32,                          // kcal a square km and year where it feels well, taken for ever
-    pub alone: f32,                         // kcal a hectare and year where nothing else takes its light and the ground is loose
+    pub alone: f32,                         // the most a hectare gives in a year as it grows wild, if nothing else takes its light and the ground is loose and well fed
+    pub takes: f32, pub brings: f32,        // kg it takes out of the ground for a million kcal; kg a hectare and year it takes from the air and leaves in the ground
     pub seed: f32, pub waits: f32,          // part that has to go back into the ground; years until it bears
     pub kg: f32, pub calm: f32, pub herd: f32, // of one animal; how near it lets others come; kcal a hectare and year from its young and milk, on good grass
     pub heat: bool,                         // feeds only once it has been through heat
@@ -29,24 +30,24 @@ pub struct Ill { pub needs: f32, pub takes: f32 }
 pub struct World { pub seed: u64, pub change: Change, pub kinds: Vec<Kind>, pub ground: Vec<Ground>, pub ills: Vec<Ill>, warm: f32, rain: f32, pub common: f32 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct Cell { pub warm: f32, pub swing: f32, pub rain: f32, pub soil: f32, pub wood: f32, pub grass: f32, pub river: f32, pub fast: f32, pub wind: f32, pub sun: f32 }
+pub struct Cell { pub warm: f32, pub swing: f32, pub rain: f32, pub soil: f32, pub wood: f32, pub grass: f32, pub river: f32, pub fast: f32, pub wind: f32, pub sun: f32, pub gives: f32, pub level: f32 }
 
 fn ln(l: &mut Luck, m: f32, s: f32) -> f32 { m * (l.bell() * s).exp() }
 fn from_to(l: &mut Luck, a: f32, b: f32) -> f32 { a + (b - a) * l.unit() }
 
-/// Raw stuffs of Earth, class by class: usual values of the twelve main properties. Spread around them by luck; what they are deep inside is all luck.
+/// Raw stuffs of Earth, class by class: usual values of the main properties. Spread around them by luck; what they are deep inside is all luck.
 const EARTH: [[f32; MAIN]; 11] = [
-    [1700.0, 0.3, 0.1, 480.0, 0.0, 0.9, 1e-2, 0.0, 1e-6, 0.0, 0.05, 1e-3],      // 0 what lies loose: clays, loams
-    [2600.0, 110.0, 0.08, 1100.0, 0.0, 2.3, 1e-5, 0.0, 1e-6, 0.0, 0.1, 1e-7],   // 1 stones
-    [3800.0, 90.0, 0.1, 850.0, 0.5, 3.0, 1e-5, 0.0, 1e-6, 0.1, 0.4, 1e-3],      // 2 what is rare in the ground
-    [650.0, 15.0, 10.0, 240.0, 16.0, 0.15, 5e-3, 5.0, 3e-4, 0.0, 0.08, 1e-7],   // 3 wood
-    [180.0, 5.0, 4.0, 200.0, 15.0, 0.06, 2.0, 20.0, 2e-3, 0.0, 0.08, 1e-7],     // 4 stalks, leaves
-    [950.0, 12.0, 15.0, 110.0, 18.0, 0.045, 2e-3, 5.0, 2e-3, 0.0, 0.08, 1e-7],   // 5 hides with their hair
-    [1000.0, 0.2, 0.2, 62.0, 2.0, 0.5, 0.1, 550.0, 0.05, 0.03, 0.1, 1e-3],      // 6 fruit
-    [850.0, 3.0, 0.5, 85.0, 25.0, 0.2, 0.1, 5000.0, 5e-4, 0.05, 0.08, 1e-7],    // 7 nuts
-    [1100.0, 0.6, 0.3, 65.0, 3.0, 0.5, 0.1, 1000.0, 0.006, 0.05, 0.05, 1e-3],   // 8 roots
-    [800.0, 1.5, 0.3, 80.0, 15.0, 0.15, 0.3, 3400.0, 1e-4, 0.02, 0.08, 1e-7],   // 9 seeds
-    [1050.0, 0.4, 1.0, 62.0, 5.0, 0.5, 0.1, 1500.0, 0.15, 0.05, 0.05, 1e-3],    // 10 flesh
+    [1700.0, 0.3, 0.1, 480.0, 0.0, 0.9, 1e-2, 0.0, 1e-6, 0.0, 0.05, 1e-3, 1e-3],      // 0 what lies loose: clays, loams
+    [2600.0, 110.0, 0.08, 1100.0, 0.0, 2.3, 1e-5, 0.0, 1e-6, 0.0, 0.1, 1e-7, 1e-4],   // 1 stones
+    [3800.0, 90.0, 0.1, 850.0, 0.5, 3.0, 1e-5, 0.0, 1e-6, 0.1, 0.4, 1e-3, 3e-3],      // 2 what is rare in the ground
+    [650.0, 15.0, 10.0, 240.0, 16.0, 0.15, 5e-3, 5.0, 3e-4, 0.0, 0.08, 1e-7, 1.5e-3],   // 3 wood
+    [180.0, 5.0, 4.0, 200.0, 15.0, 0.06, 2.0, 20.0, 2e-3, 0.0, 0.08, 1e-7, 6e-3],     // 4 stalks, leaves
+    [950.0, 12.0, 15.0, 110.0, 18.0, 0.045, 2e-3, 5.0, 2e-3, 0.0, 0.08, 1e-7, 0.03],   // 5 hides with their hair
+    [1000.0, 0.2, 0.2, 62.0, 2.0, 0.5, 0.1, 550.0, 0.05, 0.03, 0.1, 1e-3, 1.5e-3],      // 6 fruit
+    [850.0, 3.0, 0.5, 85.0, 25.0, 0.2, 0.1, 5000.0, 5e-4, 0.05, 0.08, 1e-7, 0.02],    // 7 nuts
+    [1100.0, 0.6, 0.3, 65.0, 3.0, 0.5, 0.1, 1000.0, 0.006, 0.05, 0.05, 1e-3, 3e-3],   // 8 roots
+    [800.0, 1.5, 0.3, 80.0, 15.0, 0.15, 0.3, 3400.0, 1e-4, 0.02, 0.08, 1e-7, 0.02],   // 9 seeds
+    [1050.0, 0.4, 1.0, 62.0, 5.0, 0.5, 0.1, 1500.0, 0.15, 0.05, 0.05, 1e-3, 0.03],    // 10 flesh
 ];
 /// Turning flows into each other is next to nothing in nearly everything.
 fn raw(l: &mut Luck, class: usize, wide: f32) -> Stuff {
@@ -74,12 +75,13 @@ impl World {
                 ripe: l.unit(), lasts: match class { 6 => from_to(&mut l, 0.05, 0.25), 7 => from_to(&mut l, 0.08, 0.2), 8 => from_to(&mut l, 0.4, 1.0), 9 => from_to(&mut l, 0.05, 0.15), _ if water => from_to(&mut l, 0.2, 1.0), _ => 1.0 },
                 // all together 0.01 to 1 person live from a square km where nobody sows; some eight kinds share that
                 wild: if large { ln(&mut l, 60000.0, 1.0) } else if small { ln(&mut l, 15000.0, 1.0) } else { ln(&mut l, 25000.0, 1.3) },
-                // about 1.7 million a hectare for what people have sown for thousands of years, a third of that for the wild one
-                alone: match class { 6 => ln(&mut l, 6.0e5, 0.6), 7 => ln(&mut l, 6.0e5, 0.6), 8 => ln(&mut l, 9.0e5, 0.6), 9 => ln(&mut l, 6.0e5, 0.6), _ => 0.0 },
+                // dense wild wheat gives half a tonne; kept for seed and well fed its offspring give 6 to 10
+                alone: match class { 6 => ln(&mut l, 1.5e6, 0.5), 7 => ln(&mut l, 1.5e6, 0.5), 8 => ln(&mut l, 2.2e6, 0.5), 9 => ln(&mut l, 1.7e6, 0.5), _ => 0.0 },
+                takes: match class { 6 | 8 => ln(&mut l, 4.0, 0.3), 7 | 9 => ln(&mut l, 7.0, 0.3), _ => 0.0 }, brings: if class < 10 && l.chance(0.15) { ln(&mut l, 80.0, 0.4) } else { 0.0 },
                 seed: match class { 9 => from_to(&mut l, 0.03, 0.2), 8 => from_to(&mut l, 0.05, 0.2), _ => 0.02 }, waits: match class { 6 => from_to(&mut l, 1.0, 6.0), 7 => from_to(&mut l, 5.0, 20.0), _ => 0.0 },
                 // few large animals let anybody come near
                 kg, calm: if large || small { l.unit().powi(2) } else { 0.0 }, herd: if large { ln(&mut l, 2.0e4, 0.7) } else { 0.0 },
-                heat: match class { 6 | 7 => false, _ => true }, shifts: from_to(&mut l, 1.5, 6.0) });
+                heat: match class { 6 | 7 => false, _ => true }, shifts: 4.0 * 4f32.powf(l.unit()) });
         }
         let mut ground = Vec::new();
         for i in 0..28 { let (class, often) = match i { 0..=4 => (0, from_to(&mut l, 0.05, 0.5)), 5..=12 => (1, 0.02 * (20f32).powf(l.unit())), _ => (2, 0.0003 * (60f32).powf(l.unit())) };
@@ -106,7 +108,10 @@ impl World {
         let soil = (0.35 + 0.9 * self.wave(5, x, y, 9.0) + if river < 1.5 { 0.35 } else { 0.0 }).min(1.5);
         let grows = (water.min(1.0) * ((warm + 4.0) / 16.0).clamp(0.05, 1.0)).max(0.02);
         Cell { warm, swing: 4.0 + 12.0 * self.wave(6, x, y, 1500.0) + (10.0 - self.warm * 0.3).max(0.0), rain, soil, wood: grows * (0.3 + self.wave(7, x, y, 15.0)), grass: grows * (1.2 - 0.6 * self.wave(7, x, y, 15.0)),
-            river, fast: 0.4 + 2.2 * high * self.wave(8, x, y, 12.0), wind: 2.0 + 6.0 * self.wave(9, x, y, 50.0) * (0.5 + high), sun: 120.0 + 130.0 * (warm / 30.0).clamp(0.0, 1.0) }
+            river, fast: 0.4 + 2.2 * high * self.wave(8, x, y, 12.0), wind: 2.0 + 6.0 * self.wave(9, x, y, 50.0) * (0.5 + high), sun: 120.0 + 130.0 * (warm / 30.0).clamp(0.0, 1.0),
+            gives: 12.0 + 12.0 * soil + if river < 1.0 { 15.0 * rain.min(2.0) } else { 0.0 },
+            // how much of the land can be sown at all: not too steep, stony or wet. On Earth about a tenth is, about a third could be
+            level: (0.05 + 0.6 * self.wave(11, x, y, 9.0)).min(1.0) }
     }
     /// How well a kind lives here, 0 to 1 and a little above where it is at home.
     pub fn lives(&self, kind: usize, c: &Cell, x: f32, y: f32) -> f32 {

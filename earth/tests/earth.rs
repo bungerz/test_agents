@@ -33,6 +33,8 @@ fn what_was_measured_on_earth() {
         ("reaping stalks for a hectare of grain with flint, hours (10 t of green stalks)", 0.35 / press(&flint, &stalk, WATTS, 1.0), 20.0, 80.0, 2.0),
         ("what turns with the strength of a mill, of wood, kg a watt", bears(&wood, 1.0), 2.0, 5.0, 3.0),
         ("the same of iron: engines of the 19th century, kg a watt", bears(&steel, 1.0), 0.05, 1.0, 1.0),
+        ("wheat on ground that is never fed, tonnes a hectare", grows(1.7e6 * 5.0, 25.0, 7.0) / 3.4e6, 0.8, 1.3, 2.0),
+        ("bred wheat on ground that is well fed, tonnes a hectare", grows(1.7e6 * 16.0, 25.0 + 200.0, 7.0) / 3.4e6, 5.0, 10.0, 1.5),
         ("a beginner against somebody practised, times as slow", 1.0 / practised(0.0, 1000.0, 2.5), 1.5, 4.0, 1.0),
     ];
     let mut bad = 0;
