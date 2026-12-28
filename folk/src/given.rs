@@ -11,10 +11,15 @@ pub const TIRED_AT: f32 = 8.0;
 pub const MENDS: f32 = 0.8;
 pub const HUNGER: f32 = 9.0;
 pub const STARVES: (f32, f32, f32) = (1.0, 0.8, 0.3);
+/// What one can carry in one go, thousand kcal (25 kg of food).
+pub const CARRIED: f32 = 85.0;
 /// Fear: a danger to one's life feels as bad as its chance times this many tiring months, whatever the danger comes from; and the same for somebody close, as far as one feels with them (e: what a life has left).
 pub const FEAR: f32 = 300.0;
 /// Longer than this nobody can work in a day.
 pub const DAY: f32 = 15.0;
+/// How bad a month of hunger is: the hunger itself, and the fear for one's life. And how a month of so many hours of work feels.
+pub fn hurts(hungry: f32, grown: bool) -> f32 { HUNGER * hungry * hungry + FEAR * STARVES.2 * (hungry - if grown { STARVES.0 } else { STARVES.1 }).max(0.0) }
+pub fn tires(hours: f32, strong: f32) -> f32 { (hours / 30.4 / strong / TIRED_AT).powi(2) }
 /// A hard blow hurts as much as this many tiring months, and one in so many dies of losing a fight (e).
 pub const HURTS: f32 = 3.0;
 pub const DIES: f32 = 0.03;
@@ -75,6 +80,9 @@ pub const TILL: (f32, f32) = (0.5, 24.0);
 pub const LIES: (f32, f32) = (0.1, 12.0);
 pub const CROWD: (f32, f32) = (1.0, 50.0);
 pub const PUTS: (f32, f32) = (0.1, 10.0);
+
+/// A new thing is tried with this part of what it would take, beside the life that feeds one (e).
+pub const TRY: f32 = 0.1;
 
 // ---- the head (years.rs): remembers whole years and goes by likeness ----
 /// So many years back one remembers what usually comes of new things; so many years one keeps in mind; how unlike two years must be to have little to do with each other, in parts of how unlike such

@@ -341,3 +341,11 @@ On the way: breeding had gone several times too fast by a guess of mine; now it 
 - **Why:** here a wrong try kills, in the small calculation it only cost a bad year. A try is a whole year with one's whole life, and that is not how anybody learns.
 - **What did get better:** more ideas are no longer steadily worse, and 100 lands take six seconds.
 - **Next, only with the user's yes:** trying small, beside what feeds one, and stopping when it hurts. First in a small calculation in which people can die.
+
+## 28 December 2026, night: trying small, and what really kills
+
+Written down first, then built: people see what comes of each deed, tell each other, go through the coming year in their heads with what they have seen, and try new things with a tenth, beside what feeds them. One completion of the page during practice: what one hasn't seen is supposed to be like the most alike thing one has seen, and one also foresees being alone.
+
+Starved in 100 years lived, with no, 10, 40 and 160 ideas: 6.8, 8.3, 8.7, 11.6 (before: 6.8, 12.3, 14.1, 13.7). Better, but all three marks are missed in practice, so by the page it is dead and the fresh lands stay untouched.
+
+Found out why: one person who thinks among people who don't starves no more often than they do. When everybody thinks, more than twice as many starve: all run for the same spot. The wall is between people. Everything is in `results/folk/README.md`.

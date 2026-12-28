@@ -95,3 +95,10 @@ pub fn idea(w: &impl Around, l: &mut Luck, i: u32, cell: u16, was: &[Deed], tell
 pub fn think(w: &impl Around, l: &mut Luck, i: u32, cell: u16, was: &[Deed], ideas: usize, tells: bool, stay: f32, mut say: impl FnMut(&Idea) -> f32) -> (Option<Idea>, f32) {
     let (mut best, mut at) = (stay, None); for _ in 0..ideas { let Some(x) = idea(w, l, i, cell, was, tells) else { continue }; if x.life.len() > DEEDS { continue; } let g = say(&x); if g > best { best = g; at = Some(x); } } (at, best)
 }
+/// Something new, small: the deeds of some idea that one doesn't do yet, with a tenth of what they would take, beside the life one has. Out there also where one doesn't live; what it brings goes where one eats.
+pub fn small(w: &impl Around, l: &mut Luck, i: u32, cell: u16, was: &[Deed], tells: bool) -> Option<(Vec<Deed>, Option<(Deed, Spot)>)> {
+    let x = idea(w, l, i, cell, was, tells)?; let life = w.life(i); let fire = w.eats(i); let mut v = vec![];
+    for d in x.life { let mut d = d; if x.cell != cell && !matches!(d.from, Spot::Wild(_)) { continue; } if let Some(f) = fire { for s in [&mut d.from, &mut d.to] { if *s == Spot::Heap(NEW) { *s = f; } } } if life.contains(&d) || d.from == d.to && d.from != Spot::None { continue; }
+        match (d.verb, d.from, d.to) { (Verb::Move, Spot::Field(_), _) => {} (Verb::Move | Verb::Stay, ..) => d.much *= TRY, _ => {} } if d.verb == Verb::Move && matches!(d.from, Spot::Wild(_) | Spot::Field(_)) { d.till = f32::INFINITY; } v.push(d); }
+    if v.is_empty() || v.len() > 3 { None } else { Some((v, x.ask)) }
+}

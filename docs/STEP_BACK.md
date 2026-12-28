@@ -365,3 +365,11 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 - **Guesses:** the land is too full (mostly wrong), the first life is too poor (true, but not the cause), panic (a small part), absurd lives (wrong), changing itself kills (right). The numbers are in `results/folk/README.md`.
 - **How it went on Earth:** the first people came from a very long line of lives that worked, and nobody bets a whole year on an idea. One tries for a day and stops when it hurts.
 - **Which sign I missed:** the small calculation passed on all four marks, and I didn't ask what it left out. It left out the one thing every design before had failed on: starving.
+
+## Eleventh: trying small (28 December 2026, night)
+
+**Sign:** a second try at the same thing brought much, but not enough, and my own page forbade a third.
+**Taken as given:** that the fault is inside the head; that the beginning is a fair beginning; that they shrink because men and women live apart.
+**Guesses and checks:** (1) only strangers die: wrong, people who know their land die too once all begin to think. (2) Men and women live too far apart: mostly wrong, for 63 to 79 of 100 women a man lives near enough; about half of the small children starve. (3) One level up, from one mind to many: right. With one in ten thinking, thinkers starve no more than the others; with all thinking, more than twice as many.
+**What I missed until now:** in eleven versions of a head I always asked what one person lacks. I never let one person think among people who don't. It took ten minutes.
+**Who saw it:** I did, by the list in `CLAUDE.md` ("from one mind to many").

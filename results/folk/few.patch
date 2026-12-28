@@ -1,0 +1,40 @@
+diff --git a/folk/src/world.rs bfolk/src/world.rs
+index 4dc1bbd..0d99c6e 100644
+--- a/folk/src/world.rs
++++ bfolk/src/world.rs
+@@ -5,6 +5,7 @@ use std::collections::HashMap;
+ 
+ /// Seeds and roots: kinds that come up again where one puts some into the ground.
+ pub const SOWN: std::ops::Range<usize> = 12..26;
++pub static ONLY: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(100);
+ pub const NOBODY: u32 = u32::MAX;
+ /// How people live in this world: so many ideas each time they think their life over; do they tell each other things; do they learn from others, or only from their own life?
+ #[derive(Clone, Copy)]
+@@ -202,13 +203,13 @@ impl World {
+     }
+     /// After a year what came of it is known first. After a bad month one thinks with what one knew before; the year goes on, unless one changes one's life now.
+     fn thinks(&mut self, i: u32) {
+-        let over = self.month >= self.p[i as usize].thinks; if over { self.ends(i); self.p[i as usize].tries.clear(); } self.count.thinks += 1.0; let mut head = std::mem::take(&mut self.p[i as usize].head); head.settle(); let mut l = self.l.clone(); let p = &self.p[i as usize]; let (cell, life) = (p.cell, p.life.clone());
++        let over = self.month >= self.p[i as usize].thinks; if over { self.ends(i); self.p[i as usize].tries.clear(); } self.count.thinks += 1.0; let mut head = std::mem::take(&mut self.p[i as usize].head); head.settle(); let mut l = self.l.clone(); let p = &self.p[i as usize]; let (cell, life) = (p.cell, p.life.clone()); let ideas = if (i as usize * 7919 + 13) % 100 < ONLY.load(std::sync::atomic::Ordering::Relaxed) { self.way.ideas } else { 0 };
+         let mut seen: Vec<((u16, Option<Spot>), crate::see::Near)> = vec![]; let w = &*self; let mut as_year = |cell: u16, life: &[Deed]| -> Year { let fire = w.meals(i, life).first().map(|h| Spot::Heap(*h)); let k = match seen.iter().position(|s| s.0 == (cell, fire)) { Some(k) => k, None => { seen.push(((cell, fire), w.near(i, cell, fire, None))); seen.len() - 1 } }; year(&w.as_life(i, cell, life), &w.sees(i, cell, life), &w.around(&seen[k].1, i, cell, fire, life)) };
+         // how the year would go, and how much better or worse such years turned out than one had gone through them
+         let mut value = |cell: u16, life: &[Deed]| { let g = w.goes_through(i, cell, life); let x = as_year(cell, life); let more = head.say(&x); (g, more, x) };
+-        let mut best = value(cell, &life); let stay = best.0.year + best.1; let (at, _) = think(w, &mut l, i, cell, &p.was, w.way.ideas, w.way.tells, stay, |x| { let v = value(x.cell, &x.life); v.0.year + v.1 }); let at = at.filter(|x| x.life != life || x.cell != cell); if let Some(x) = &at { best = value(x.cell, &x.life); }
++        let mut best = value(cell, &life); let stay = best.0.year + best.1; let (at, _) = think(w, &mut l, i, cell, &p.was, ideas, w.way.tells, stay, |x| { let v = value(x.cell, &x.life); v.0.year + v.1 }); let at = at.filter(|x| x.life != life || x.cell != cell); if let Some(x) = &at { best = value(x.cell, &x.life); }
+         // once a year, perhaps, something new, small
+-        let mut new = None; if over && w.way.ideas > 0 && l.chance((p.heart[3] * (-p.burnt).exp()).min(1.0)) { let from = at.as_ref().map_or(&life, |x| &x.life); if at.as_ref().is_none_or(|x| x.cell == cell && x.ask.is_none()) { new = small(w, &mut l, i, cell, &p.was, w.way.tells).filter(|n| from.len() + n.0.len() <= DEEDS); } }
++        let mut new = None; if over && ideas > 0 && l.chance((p.heart[3] * (-p.burnt).exp()).min(1.0)) { let from = at.as_ref().map_or(&life, |x| &x.life); if at.as_ref().is_none_or(|x| x.cell == cell && x.ask.is_none()) { new = small(w, &mut l, i, cell, &p.was, w.way.tells).filter(|n| from.len() + n.0.len() <= DEEDS); } }
+         self.l = l; let p = &mut self.p[i as usize]; p.head = head; p.upset = false; if at.is_none() && new.is_none() && !over { return; } if !over { self.ends(i); } self.p[i as usize].thinks = self.month + 12;
+         if at.is_some() { self.count.changes += 1.0; self.p[i as usize].was = life.clone(); } let (mut life, cell, mut ask) = at.map_or((life, cell, None), |x| (x.life, x.cell, x.ask)); let n = new.as_ref().map_or(0, |n| n.0.len()); if let Some((deeds, a)) = new { self.count.tries += 1.0; life.splice(0..0, deeds); ask = ask.or(a); }
+         self.lives(i, life, cell, ask); let p = &mut self.p[i as usize]; p.tries = p.life[..n.min(p.life.len())].to_vec(); self.sets_out(i, best.2, best.0, best.1);
+diff --git afolk/examples/few.rs bfolk/examples/few.rs
+new file mode 100644
+index 0000000..cfac3bf
+--- /dev/null
++++ bfolk/examples/few.rs
+@@ -0,0 +1,4 @@
++use folk::world::*; use rayon::prelude::*; use std::sync::atomic::Ordering::Relaxed;
++fn main() { let a: Vec<usize> = std::env::args().skip(1).filter_map(|v| v.parse().ok()).collect(); for part in [0usize, 10, 50, 100] { ONLY.store(part, Relaxed);
++  let r: Vec<[[f64; 3]; 2]> = (a[0] as u64..=a[1] as u64).into_par_iter().map(|s| { let mut w = World::new(s, 1 + part as u64 * 0, Way { ideas: 0, tells: true, others: true }); for _ in 0..a[2] { w.year(); } w.way.ideas = a[4]; let mut o = [[0.0; 3]; 2]; for _ in 0..a[3] * 12 { let was: Vec<bool> = w.p.iter().map(|p| p.on && p.grown).collect(); w.month_goes(); for (i, x) in was.iter().enumerate() { if !x { continue; } let k = ((i * 7919 + 13) % 100 < part) as usize; let p = &w.p[i]; o[k][0] += 1.0; if !p.on && p.hungry > 1.0 { o[k][1] += 1.0; } if p.on { o[k][2] += p.hungry as f64; } } if w.people() == 0 { break; } } o }).collect();
++  let t = |k: usize, j: usize| r.iter().map(|x| x[k][j]).sum::<f64>(); for k in 0..2 { if t(k, 0) > 0.0 { println!("{part:3} of 100 think, {}: {:.0} years lived, {:.0} starved, {:.2} in 100 years, hungry {:.3}", if k == 1 { "those who think" } else { "the others     " }, t(k, 0) / 12.0, t(k, 1), 1200.0 * t(k, 1) / t(k, 0), t(k, 2) / t(k, 0)); } } } }
+\ No newline at end of file

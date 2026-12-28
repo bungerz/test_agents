@@ -288,3 +288,57 @@ The table is counted from `practice.txt` (`python3 results/folk/first.py results
 **Order:** practice on lands 1 to 50, repairs only where the program does something else than this page says. If practice shows that the marks are within reach, freeze, the reader for hidden rules, then the fresh lands 1141 to 1170 once.
 
 **My guess:** ideas stop killing 65%, all three marks 25% (the third asks for 40 people where a careful life placed by hand feeds 40 in 8 lands of 20).
+
+### What practice showed, and one completion of the page
+
+Practice lands 1 to 20, 40 years, one luck, first version: starved per 100 years lived 6.8 (no ideas), 8.5 (10), 9.8 (40), 11.6 (160); alive 170, 144, 111, 78. Before it was 6.8, 12.3, 14.1, 13.7 and 170, 39, 30, 39. Better, and still not good.
+
+- **Who starves:** whoever has seen everything their life rests on hardly starves (0.05 to 0.4 in 100 months, about like people who never change). Of those whose life rests on something nobody has seen, 2.5 in 100 starve.
+- **When:** nearly all in the first two years, when everybody is a stranger in this land. From the third year on people with ideas starve no more often than people without (years 10 to 20: 0.13 and 0.14 against 0.11 in 100 months).
+- **Later they shrink all the same,** because about half of the small children starve. I first thought it was because men and women don't live in the same place; counted properly that is a small part, for 63 to 79 of 100 women a man lives near enough.
+
+**The hole is in this page, not in the program:** "nothing known counts as nothing coming" makes a stranger see famine in every month they haven't lived here yet, whatever they do. So every other life looks like a rescue, and they move until they starve. And going through a year had only hunger and tiredness in it, although being alone is about half of what a usual month feels like.
+
+**The completion, one law:** *one goes through the year with everything one has: what one hasn't seen one supposes to be like the most alike thing one has seen, and one feels everything in it that one feels.*
+
+- Most alike: the same deed, nearest in month and in place; a month apart is as unlike as a kilometre apart (e). Never seen anything like it: nothing comes of it, as before.
+- Everything one feels: hunger, tiredness, and being with those who live there now, or alone.
+
+This is the only change to the page. If the practice then shows that ideas still kill, it goes to the fresh lands anyway or is called dead here; no second completion.
+
+### What came of it: called dead here, by the line above. The fresh lands stay untouched
+
+Practice lands 1 to 20, 40 years, one luck, with the completion (`small-2.txt`; before it: `small-1.txt`):
+
+| Ideas each time | Starved in 100 years lived | Alive at the end |
+|---|---|---|
+| None | 6.8 | 170 |
+| 10 | 8.3 | 134 |
+| 40 | 8.7 | 140 |
+| 160 | 11.6 | 101 |
+| 40, only one's own life | 8.4 | 117 |
+
+Mark 1 missed (with 160 ideas 1.4 times as many starve as with 10), mark 2 missed (7 lands of 20), mark 3 missed (0 of 20). It is far better than before trying small (12.3, 14.1, 13.7 and 39, 30, 39 alive), and still ideas kill.
+
+**What works now:** what people foresee is what they then feel (gone through as -3.9 a month, felt -4.1, for those who went on as before; the page before had -1.9 against -4.1).
+
+**Is it only the beginning, when all are strangers?** No (`later`, lands 1 to 50, five years without ideas first, then each way goes on from the same history). In the first three years of thinking 7.9 / 10.7 / 12.8 / 14.7 starve in 100 years lived. After 100 years more people are left with 40 ideas (66 against 25) and a month feels better (-4.6 against -6.3), but both come from very few lands.
+
+**Is it the person who thinks, or all of them at once?** All at once. In a copy (`few.patch`) only a part of the people think, the others live on as they do; lands 1 to 100, years 6 to 15:
+
+| How many think | 40 ideas: those who think | 40 ideas: the others | 160 ideas: those who think | 160 ideas: the others |
+|---|---|---|---|---|
+| Nobody | | 2.6 | | 2.6 |
+| 10 of 100 | 2.4 | 2.8 | 3.7 | 2.7 |
+| 50 of 100 | 4.2 | 2.9 | 5.1 | 3.5 |
+| Everybody | 6.0 | | 8.2 | |
+
+(Grown people starved in 100 years lived. The 2.4 rests on 27 deaths, the 3.7 on 42, so they are rough; the 6.0 and 8.2 rest on 626 and 788.)
+
+**How I read it:** one person who thinks judges about well enough. When everybody thinks, all go for the same good spot, because what one saw there was seen with few people around, and everybody supposes the others stand still. This is a wall between people, not inside a head. On Earth it is one of the places where people had to come to terms with each other.
+
+**What is missing then, as a general ability (not built, no yes yet):** *to reckon with others.* What one saw counts for how it was then, also for how many were there; and one can see or be told what others are about to do before one does it oneself. What people make of that isn't written anywhere.
+
+**Two more things this shows:** without any ideas they die out too (844 people in year 5, 25 in year 105), because about half of the small children starve; and my small calculation with nameless deeds could not have shown any of this, since nobody was in anybody's way there.
+
+**My guesses:** ideas stop killing 65%: wrong. All three marks 25%: wrong. Men and women living apart as the cause of shrinking: mostly wrong. Strangers in the land as the whole cause: wrong.
