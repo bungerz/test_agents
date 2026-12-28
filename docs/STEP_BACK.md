@@ -313,3 +313,9 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 - **They need no more** (a body needs three times as much): helps most, 1.93, and still not enough.
 - One level up: they rest 84% of their time and want little. On Earth, too, people gathered for some 300,000 years. What is missing is perhaps not in how they think, but in what they feel once they have enough. Not tested.
 - Which sign I missed: the agents of 26 December had written "they soon have enough", and I went on looking at the head.
+
+**Fourth step back, 28 December 2026. Who saw it first:** the user. "We already talked about what drove humans to shape societies and to always push forward." The sign I missed: I asked for something that was already agreed, and had looked at the single person for a whole day although the goal is people together.
+- **The land is never full in my tests:** true, and it doesn't matter. On full land they go hungry and don't invent.
+- **Wants wear off and never end:** changes nothing.
+- **They have only their own things to build on:** right. The user's guess of 25 December about meeting others.
+- **They can have only one idea a month:** my own limit, taken as given.

@@ -289,3 +289,11 @@ The engine can be built for the browser (`view/`). `docs/public/world` is a page
 - **What it did do:** 389 people a world instead of 6, no world died out, life feels better in every world that can be compared.
 - **I was wrong earlier today** (`results/society/ASSESSMENT.md`): judgement is not what holds growth back. Three quick checks (more ideas, remembering what one made, needing more) each help a little and none is enough.
 - **What I read out of it, not tested:** people who have enough rest 84% of their time. Little is wanted here once one is fed, warm and not alone: only things that please, and children.
+
+## 28 December 2026, morning: what pushes people on
+
+- **The user:** we already talked about what drove humans on. True, and I had asked again. All of it was now checked side by side on practice worlds (`results/together/README.md`; checks, no test).
+- **No:** a land that fills up, and wants that never end.
+- **Yes, but only among others:** curiosity and time to think bring nothing to somebody alone (1.9 times bare hands). Where everybody may use what the others have, they bring 4.3.
+- **A limit of mine:** people could have only one idea a month, and had to sit idle after it.
+- **Next, on paper with fixed marks:** the using of others' things was handed to them. Do they come to it themselves, and how do they settle who may use what?
