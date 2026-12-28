@@ -294,6 +294,15 @@ The engine can be built for the browser (`view/`). `docs/public/world` is a page
 
 - **The user:** we already talked about what drove humans on. True, and I had asked again. All of it was now checked side by side on practice worlds (`results/together/README.md`; checks, no test).
 - **No:** a land that fills up, and wants that never end.
-- **Yes, but only among others:** curiosity and time to think bring nothing to somebody alone (1.9 times bare hands). Where everybody may use what the others have, they bring 4.3.
+- **Yes, but only among others:** curiosity and time to think bring nothing to somebody alone (1.9 times bare hands). Where everybody may use what the others have, they bring 4.3. **(Wrong, see the next entry: mostly luck.)**
 - **A limit of mine:** people could have only one idea a month, and had to sit idle after it.
 - **Next, on paper with fixed marks:** the using of others' things was handed to them. Do they come to it themselves, and how do they settle who may use what?
+
+## 28 December 2026, later: that was luck, and nature is the problem
+
+- **The 4.3 didn't hold.** With other luck it is 2.7. In the version then built, with people who can tell, give, take and break their word, living together brings 2.14 against 2.03 alone, and 2.20 even if everything is open to everybody. The test on fresh worlds is not run. I had reported the 4.3 too early.
+- **An outside review the user brought** saw it first, and more: things there improve without limit, people read each other's minds, and I had written down the deals they could propose. That last one breaks the first rule.
+- **So nature comes first now.** A design on paper, `results/nature/README.md`: one law of inside and outside, limits, and things that stay in one place. Marks fixed, nothing built.
+- **A calculation before building,** 300 lands, no people: working together makes life at most 2.3 times as easy, and that saves only about 40 minutes a day. Three marks of four met; practice alone carries too much of it (67 lands of 100, 50 allowed).
+- **What makes others a must:** that what one has can be taken, and that alone nobody can protect it.
+- **Left lying:** a code review stopped halfway left its edits in `society/` (commit a7ae6fb), and one test of it fails since then. It is not used for anything.

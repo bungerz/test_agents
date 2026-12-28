@@ -1,0 +1,26 @@
+kinds of work | hours a day, family alone, best size | times better: median, lower and upper fifth | best size: lower fifth, median, upper fifth | food then: gathered hunted sown | kinds used alone, best size
+   5 |  1.64  1.35 |  1.05  1.00  1.43 |      4      8     16 | 0.39 0.61 0.00 | 5.0 5.0
+  20 |  1.28  0.77 |  1.72  1.28  2.24 |     16    128    256 | 0.08 0.32 0.60 | 20.0 20.0
+ 100 |  1.26  0.54 |  2.32  1.72  3.26 |     32    128    512 | 0.05 0.23 0.71 | 20.0 100.0
+ 500 |  1.17  0.40 |  2.98  2.01  4.10 |    256    512    512 | 0.04 0.16 0.81 | 20.0 500.0
+
+without one of the laws: how much of the gain (in logarithms, median) is lost; and in how many of 100 lands it is the largest loss
+   5 | size 0.13 (12), rot 0.96 (47), practice 0.01 (0), works 0.00 (0), luck 0.00 (0)
+  20 | size 0.39 (27), rot 0.16 (34), practice 0.37 (26), works 0.04 (12), luck 0.06 (0)
+ 100 | size 0.28 (6), rot 0.10 (18), practice 0.62 (67), works 0.12 (8), luck 0.05 (0)
+ 500 | size 0.27 (4), rot 0.08 (13), practice 0.70 (78), works 0.17 (4), luck 0.05 (0)
+
+marks: 1: 267 of 300 lands (225 needed); 2: 32 to 512 ; 4: 1.05 1.72 2.32 2.99
+
+where others take what they find: best size, lower fifth, median, upper fifth; hours alone, best size
+   5 |    128    256    512 | 15.53  4.38
+  20 |   4096   4096   8192 | 13.75  1.36
+ 100 |   4096   4096   8192 | 13.74  0.92
+ 500 |   4096   4096   8192 | 13.59  0.65
+
+hours a day by size, median land
+kinds      4      8     16     32     64    128    256    512   1024   2048   4096   8192  16384
+    5   1.49   1.52   1.51   1.64   1.87   2.21   2.69   3.34   4.21   5.58   7.50  10.15  13.83
+   20   1.24   1.09   0.96   0.99   0.99   1.01   0.97   1.00   1.05   1.08   1.15   1.26   1.43
+  100   1.23   1.08   0.84   0.73   0.69   0.68   0.66   0.67   0.71   0.74   0.79   0.87   0.97
+  500   1.19   1.03   0.82   0.72   0.63   0.53   0.47   0.45   0.48   0.51   0.55   0.60   0.68

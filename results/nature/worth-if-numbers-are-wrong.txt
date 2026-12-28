@@ -1,0 +1,13 @@
+others take, a watcher every 5 m           alone 126.87 best  2.11 size 16384 16384 16384 
+others take, a watcher every 50 m          alone  13.79 best  0.98 size  4096  4096  8192 
+others take, a watcher every 500 m         alone  12.07 best  0.69 size   256   512  1024 
+others take, a watcher every 5000 m        alone  12.07 best  0.67 size   512  1024  1024 
+others take, 15 people live on a hectare   alone  41.11 best  1.30 size 16384 16384 16384 
+others take, 1500 people live on a hectare alone  12.07 best  0.80 size  1024  2048  2048 
+practice makes 1.5 times as fast           alone   2.01 best  1.11 size    16   128   256 {'size': 28, 'rot': 27, 'practice': 29, 'works': 15, 'luck': 0}
+practice makes 2.0 times as fast           alone   1.72 best  0.86 size    32   128   256 {'size': 10, 'rot': 19, 'practice': 57, 'works': 13, 'luck': 0}
+practice makes 3.0 times as fast           alone   1.23 best  0.58 size    32   128   256 {'size': 4, 'rot': 20, 'practice': 69, 'works': 6, 'luck': 0}
+practice makes 6.0 times as fast           alone   0.64 best  0.29 size    32   128   256 {'size': 4, 'rot': 18, 'practice': 71, 'works': 5, 'luck': 0}
+practice makes 21.0 times as fast          alone   0.18 best  0.08 size    64   128   256 {'size': 4, 'rot': 18, 'practice': 72, 'works': 5, 'luck': 0}
+practice needs 100 hours                   alone   0.79 best  0.53 size     8   128   256 {'size': 49, 'rot': 33, 'practice': 3, 'works': 14, 'luck': 0}
+practice needs 10000 hours                 alone   2.04 best  0.76 size   256   256   256 {'size': 5, 'rot': 10, 'practice': 80, 'works': 4, 'luck': 0}

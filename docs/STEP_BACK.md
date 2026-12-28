@@ -319,3 +319,10 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 - **Wants wear off and never end:** changes nothing.
 - **They have only their own things to build on:** right. The user's guess of 25 December about meeting others.
 - **They can have only one idea a month:** my own limit, taken as given.
+
+**Fifth step back, 28 December 2026. Who saw it first:** an outside review that the user brought. The signs I missed: a result far better than all before it, measured with a single luck, and my marks counted how good tools are although the goal is how people organise.
+- **What I took as given:** that nature is good enough and only the people lack something. For two days every change was made to minds.
+- **Guess 1, people come together because work goes faster together:** only a little. At best it saves about 40 minutes a day.
+- **Guess 2, because of works that need many hands:** weak, the largest reason in only 8 of 100 lands.
+- **Guess 3, because what one has can be taken:** by far the strongest, and I had left it out of the marks. Alone one can't protect anything. History says much the same.
+- **Wrong on the way:** my first calculation made whoever knew more live worse. Kept as `results/nature/worth-first-faulty.txt`.

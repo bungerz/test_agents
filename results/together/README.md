@@ -1,5 +1,9 @@
 # Curious people who need each other
 
+> **Correction, 28 December 2026, later the same day.** The 4.28 below was mostly luck. With other luck the same check gave 2.66 and 2.77, against 2.10 and 1.96 alone. In the version that was then built (`society/src/others.rs`), on practice worlds 1 to 20 for 30 years: alone 2.03, together 2.14, everything open to everybody 2.20. That is far from mark 0 (1.5 times as high as alone).
+>
+> **So the test on fresh worlds is not run**, and worlds 4041 to 4080 are untouched. What also was wrong, seen first by an outside review the user brought: things there get better without limit; people could look into each other's heads; the deals they could propose were written by me, which breaks the first rule; and "times bare hands" doesn't measure how people organise. It goes on in `results/nature/README.md`.
+
 28 December 2026. A design on paper, with its marks. Nothing of it is built. The user: "we already talked about what drove humans to shape societies and to always push forward". So this begins with all we have talked about, not with something new.
 
 ## What we talked about, and what each part brings
