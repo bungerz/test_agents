@@ -1,6 +1,6 @@
 # One large country
 
-28 December 2026. The user: "Yes design the large world, and think big scale". **This is a design. Nothing of it is built.** The marks below were written before any code of it and don't move afterwards.
+28 December 2026. The user: "Yes design the large world, and think big scale", and then "Yes build the pull". The marks below were written before any code of it and don't move afterwards. What the design left open is at the end, also written before the code.
 
 ## In one sentence
 
@@ -101,3 +101,29 @@ Measured: a year of one person takes about 4 ms without ideas and about 44 ms wi
 | if so, all four marks of the large run | 10% |
 
 **Where it is weakest:** the pull itself is untried. The trial only placed by hand what I hope it brings, and its gatherers knew exactly what each spot would give, which is more than anybody can see. Even so it reached 0.92 daughters, and 1 is needed. Good and bad years are untried too and will cost lives first. And the world may settle that thinking doesn't pay, so that it dies out. Then that is the result.
+
+# How it is built
+
+28 December 2026, late night. The user: "Yes build the pull". Written before any code of it. Marks, countries and years above stay as they are.
+
+**The pull uses the one sum of feelings that is already there** (`a_month`: hunger, tiredness, being alone) and the fear of being hit where somebody stands ready against one. It asks only about now, and it moves feet and one's own mouth, never what one gives or puts anywhere.
+
+1. **Where one lives.** Each month a body senses the places around, up to 3 km, as far as it knew until now: how much can be found there and how picked over it is, and who lives there. The food it sees only roughly (off by about half). The better the best of them would feel now against here, the likelier it goes.
+2. **Where one goes for food by day.** "Go out for this" no longer has to name a spot. Then the eyes find one, week by week, only roughly.
+3. **Who is still hungry at the end** goes on looking and eats what it finds, as long as the hunger is worse than the tiredness.
+
+**What one learned goes before it:** whoever stays somewhere, goes to a certain place, follows somebody, or has a field where they live, isn't pulled away. A deed that names a spot goes to that spot. "Elsewhere, when hungry" says that one goes, the pull says where.
+
+**Born strengths:** one each for hunger, tiredness, being alone and fear, in the middle 1, with the same spread and the same way to children as all other feelings.
+
+**Not in it, on purpose:** the hunger of those close to one doesn't pull. It is felt, but bringing them something is a deed, and deeds are theirs to find. Nor does a shared fire pull: everybody begins with their own, and sharing one saves two hours a day for whoever finds that out.
+
+**Without the pull** (the twin): one goes nowhere by oneself, "elsewhere" is any place around by luck, and going out without a spot means the spot at home, as until now.
+
+**Good and bad years** for wild food: the law and the swing fields have, for each stretch of 3 by 3 km. In a year half as good there is half as much.
+
+**Ideas:** from one in 50 years to 40 a year at the start, every size equally likely. "Nobody ever has an idea" also means that nobody tries anything small. Copying slips there too.
+
+**Copying slips** whenever a child begins or somebody takes over what another does: amounts by about 5 in 100, and 2 times in 100 a month is one off or a deed is forgotten.
+
+**One written line stays, said openly:** children begin by following the one they cling to and go on until they think of something else. The pull might make that needless, but this test changes four things and no more.
