@@ -4,10 +4,12 @@
 pub mod deed;
 pub mod given;
 pub mod live;
+pub mod lived;
 pub mod mind;
 pub mod place;
 pub mod watch;
 pub mod world;
+pub mod years;
 
 #[cfg(test)]
 mod tests {

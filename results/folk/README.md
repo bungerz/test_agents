@@ -169,3 +169,38 @@ Every design so far broke at the same point: among many ideas, the one that some
 **No tinkering.** I repair the program only where it does something else than this page says, never because people die. If a mark is missed: one search for such faults, one repeat on lands 1171 to 1200. If it is missed again, the design is dead and I say so. Only if all three hold does the large test above follow, on lands 1101 to 1140, with its marks unchanged.
 
 **My guess:** all three marks 45%.
+
+## Result of the small calculation, 28 December 2026: none of the three ways holds
+
+40 laws, one luck each, how life feels in the last half of 60 years (whoever knows the law gets about 21):
+
+| Way to weigh doubt | 0 ideas | 10 | 40 | 160 |
+|---|---|---|---|---|
+| 1. as in `meet/` | -0.66 | -0.18 | -0.86 | -1.90 |
+| 2. counts by how well one foretold so far | -0.66 | -0.27 | -0.81 | -1.22 |
+| 3. also learns how far to trust one's hopes | -0.66 | -2.34 | -3.10 | -5.07 |
+
+The calculation had a fault: one idea was built on the next inside the head, which this page never says. Counted again without it (20 laws): -0.33, -0.42, -0.42 for the first, -0.14, -0.56, -0.16 for the second, -1.67, -2.33, -1.51 for the third. **Still none holds. So no land, as written above, until the user has heard of it.**
+
+**What it showed all the same,** in seconds and without land, hunger or people: more thinking makes life worse. So the wall of all designs so far is not in nature. It is in how a mind chooses.
+
+**Two causes, both found here:**
+- *Such a head draws straight lines.* It has seen that a little more was better, so ten times as much must be wonderful. It promises things nobody has ever lived.
+- *Imagination built on imagination.* When one idea goes on from the next inside the head, a change brings less than was hoped, and the more ideas, the less (0.13, 0.30 and 0.52 less, with 10, 40 and 160). When every idea is one step from a life somebody really lives, that is gone (0.06 more than hoped, 0.08 more, 0.07 more).
+
+## A fourth way, found afterwards: years like that
+
+**Remember whole years,** one's own and others', and ask: how did years like that go? The more alike, the more it counts. What is like nothing one knows counts as what usually came of new things. **And think only one step from a life somebody lives;** the next step comes after that one has been lived. `folk/src/years.rs`.
+
+On the practice laws 1 to 40, which are harder (it also matters where one is and what the others do): -0.6, 0.3, 1.1 and 1.5 with 0, 10, 40 and 160 ideas.
+
+**Tested once on fresh laws 101 to 180, two lucks each, program frozen with the commit that adds these lines:**
+
+| Mark | Pass |
+|---|---|
+| A. More ideas never harm | On average over all laws: 10 better than 0, 40 at least as good as 10, 160 at least as good as 40 |
+| B. Ideas are worth something | 40 better than 0 in at least 60 of 80 laws |
+| C. Others are worth something | 40 ideas with others better than alone, in at least 50 of 80 |
+| D. My hands off | With each of the three numbers of this head four times smaller and four times larger (laws 101 to 140, one luck): 160 ideas on average at least as good as 10, all six times |
+
+Told, without a mark: how much a change brings against what was hoped.

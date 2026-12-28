@@ -82,3 +82,15 @@ pub const BEFORE: (f32, f32) = (0.05, 0.5);
 /// Before one has seen anything of somebody: do they do what they say, do others go along with them?
 pub const KEEPS: f32 = 0.5;
 pub const GOES: f32 = 0.2;
+
+// ---- the head (lived.rs), taken over from meet/ ----
+/// So many years back one remembers; how open a head is that knows nothing yet; how much less sure a child is of what it was told than who told it.
+pub const BACK: f32 = 50.0;
+pub const OPEN: f32 = 10.0;
+pub const TOLD: f32 = 4.0;
+/// A head that goes by likeness (years.rs): so many years one keeps in mind; how unlike two years must be to have little to do with each other, in parts of how unlike such years usually are;
+/// how long one deed is; how much years differ that were lived alike, in parts of how much all differ.
+pub const KEEPS_IN_MIND: usize = 120;
+pub const ALIKE_BY: f32 = 1.0;
+pub const ONE_DEED: f32 = 11.0;
+pub const NOISE: f32 = 0.1;
