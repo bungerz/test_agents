@@ -1,0 +1,20 @@
+10 ideas: 0.80 (better than the line before in 0 of 10); a change brings -0.02 less than hoped, 0.86 changes a year, 0.16 of those around live exactly alike
+  each|10 ideas|-1.276 2.359 -0.308 -1.496 -0.645 3.567 3.659 1.891 0.937 -0.702
+160 ideas: 1.57 (better than the line before in 7 of 10); a change brings 0.05 less than hoped, 0.92 changes a year, 0.17 of those around live exactly alike
+  each|160 ideas|-0.454 4.531 0.488 0.233 -1.429 7.159 3.287 0.693 1.722 -0.563
+whoever knows the law: 16.64
+10 ideas: 0.68 (better than the line before in 0 of 10); a change brings -0.06 less than hoped, 0.86 changes a year, 0.16 of those around live exactly alike
+  each|10 ideas|0.167 0.291 -0.241 5.397 1.483 -0.700 -0.350 0.798 -1.107 1.101
+160 ideas: 1.94 (better than the line before in 7 of 10); a change brings -0.08 less than hoped, 0.91 changes a year, 0.17 of those around live exactly alike
+  each|160 ideas|-0.156 0.782 0.699 6.828 6.916 -0.287 3.248 0.337 0.144 0.934
+whoever knows the law: 15.34
+10 ideas: -0.55 (better than the line before in 0 of 10); a change brings -0.06 less than hoped, 0.86 changes a year, 0.15 of those around live exactly alike
+  each|10 ideas|-0.081 1.028 0.230 -1.334 -1.668 0.155 1.553 -2.270 -2.174 -0.949
+160 ideas: 0.31 (better than the line before in 7 of 10); a change brings 0.03 less than hoped, 0.94 changes a year, 0.17 of those around live exactly alike
+  each|160 ideas|-0.314 0.545 3.912 0.580 -0.257 0.604 1.110 -1.033 -1.184 -0.879
+whoever knows the law: 12.60
+10 ideas: -0.15 (better than the line before in 0 of 10); a change brings 0.07 less than hoped, 0.87 changes a year, 0.16 of those around live exactly alike
+  each|10 ideas|0.457 -1.034 2.405 -0.872 0.088 -0.472 -1.724 -0.065 -1.006 0.692
+160 ideas: 0.79 (better than the line before in 8 of 10); a change brings 0.03 less than hoped, 0.92 changes a year, 0.17 of those around live exactly alike
+  each|160 ideas|-0.237 -0.213 5.566 0.423 1.206 0.788 -1.147 -0.685 -0.121 2.336
+whoever knows the law: 14.28

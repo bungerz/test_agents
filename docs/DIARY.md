@@ -324,3 +324,12 @@ With the user's yes the last missing law was built: what grows takes something o
 What it says: sowing lifts the land from 0.7 to 74 people a square km, breeding and feeding to about 410, then light sets the limit. **Food carries a people up two large steps and no further.** After that nature gives no reason to go on. What stays for ever is the neighbour: a family alone keeps a twentieth of its land when twenty others take, a large group all of it.
 
 On the way: breeding had gone several times too fast by a guess of mine; now it goes as fast as measured with wheat. `results/nature/STEP1B.md`.
+
+## 28 December 2026, late: people in the new nature die out, and why thinking hurt
+
+- **People were put into the finished nature** (`folk/`) and died out in practice. The user asked whether this wasn't tinkering again. It was: about ten repairs in a row. Measured then: the more people think, the more of them starve, because they plan with a copy of the world that I had written into their heads.
+- **New plan, agreed:** people learn only by living. Design and marks in `results/folk/README.md`.
+- **Before any land, a small calculation** with nameless deeds in laws drawn by luck. The head taken over from `meet/` shows the same wall there: more ideas, worse life. Three ways to weigh doubt, none holds.
+- **The cause:** imagination built on imagination, in a head that draws straight lines far beyond anything lived.
+- **A fourth way holds on 80 fresh laws, all four marks:** remember whole years, one's own and others', go by likeness, and think only one step from a life somebody really lives. More ideas help, a change brings what was hoped, others matter in 80 of 80 laws, and my numbers may be four times off.
+- **Not good:** they climb slowly, and it isn't a land yet. No land was used; that needs the user's yes.

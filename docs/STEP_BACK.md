@@ -350,3 +350,12 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 - **Guess 3, deeds need an aim:** a real gap, now filled. They still died out.
 - **Guess 4, after the user's question: their head is wrong, however well I repair it.** Right. The more they think, the more of them starve (table in `results/folk/README.md`). Their head holds a copy of the world that I wrote. Whoever searches it longest finds the lives that look best only in there.
 - **One level up:** they don't learn by living. I had put my own knowledge of the world into them and then repaired it by hand, whenever it didn't fit. The world isn't doing the work, I am.
+
+**Ninth step back, 28 December 2026, evening, before a single person learned on land.** I reached for it early this time: the first small calculation, six seconds long, showed the same wall as every design before.
+- **What I took as given:** that the head that passed in `meet/` can be carried over. That more thinking means going further in one's head. That the wall is somewhere in nature, or in how people weigh their doubt.
+- **Guess 1, doubt is weighed wrongly:** only a small part of it. Three ways to weigh it, none holds.
+- **Guess 2, the head draws straight lines:** right. It promised things far beyond anything anybody had lived. Going by likeness (*how did years like that go?*) can't do that.
+- **Guess 3, people end up all doing the same, so nobody finds anything new:** wrong, only one in eight around somebody lives exactly alike.
+- **Guess 4, imagination built on imagination:** right, and the simplest of all. One idea went on from the next inside the head. The more ideas, the further from anything lived, and the larger the disappointment. With every idea one step from a life somebody really lives, it is gone.
+- **One level up:** the planning head of `folk/`, the playing-through of `society/`, my chain of ideas here: each time I let people go far in their heads, where it costs nothing. Going far has to happen in the world, one lived step after the other, and with many people. That is what a civilisation is for.
+- **Which sign I missed:** the plan I had written the same afternoon said it already, "a change to their own life, or something they saw somebody do". I had built something else.

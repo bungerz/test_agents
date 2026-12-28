@@ -1,0 +1,11 @@
+0 ideas: -0.92 (better than the line before in 0 of 20); a change brings 0.00 less than hoped, 0.00 changes a year, 1.00 of those around live exactly alike
+  each|0 ideas|-1.343 -1.508 -1.126 -1.338 0.297 -0.968 -0.923 -1.605 -1.992 -1.710 -0.281 -0.721 -0.340 1.511 -1.236 -1.505 -1.046 -0.823 -1.535 -0.150
+10 ideas: -0.17 (better than the line before in 12 of 20); a change brings -0.06 less than hoped, 0.86 changes a year, 0.16 of those around live exactly alike
+  each|10 ideas|0.077 -1.694 -1.324 -0.727 0.044 -0.135 0.764 0.942 -1.931 1.398 0.125 -1.357 -0.630 0.604 -1.346 -1.397 0.752 0.668 2.100 -0.341
+40 ideas: 0.24 (better than the line before in 14 of 20); a change brings -0.04 less than hoped, 0.93 changes a year, 0.17 of those around live exactly alike
+  each|40 ideas|1.078 -0.053 -1.685 -0.697 0.284 -0.650 2.453 -0.126 0.191 0.240 0.159 -0.479 0.474 1.086 -0.499 -0.305 0.164 1.512 2.247 -0.675
+160 ideas: 0.67 (better than the line before in 17 of 20); a change brings -0.05 less than hoped, 0.93 changes a year, 0.17 of those around live exactly alike
+  each|160 ideas|1.540 0.411 0.032 -0.334 0.825 -0.249 1.172 0.154 0.768 1.040 0.614 0.653 1.096 1.851 0.028 -0.889 0.671 1.912 2.039 -0.010
+40 ideas, alone: -1.53 (better than the line before in 0 of 20); a change brings -0.14 less than hoped, 0.85 changes a year, 0.13 of those around live exactly alike
+  each|40 ideas, alone|-1.823 -2.861 -1.964 -2.704 -1.365 -1.604 -0.766 -1.402 -2.779 -0.948 -0.250 -1.273 -1.530 -0.599 -1.354 -3.196 -1.106 -1.471 -0.518 -1.135
+whoever knows the law: 15.46

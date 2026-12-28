@@ -204,3 +204,24 @@ On the practice laws 1 to 40, which are harder (it also matters where one is and
 | D. My hands off | With each of the three numbers of this head four times smaller and four times larger (laws 101 to 140, one luck): 160 ideas on average at least as good as 10, all six times |
 
 Told, without a mark: how much a change brings against what was hoped.
+
+### Result on fresh laws, 28 December 2026: all four marks hold
+
+Laws 101 to 180, two lucks, once. Files in `years/`, counted by `years.py`. Average over all 80:
+
+| | 0 ideas | 10 | 40 | 160 | 40, but alone |
+|---|---|---|---|---|---|
+| How life feels | -0.80 | -0.08 | 0.44 | 0.64 | -1.47 |
+| A change brings, against what was hoped | | 0.03 more | 0.04 more | 0.03 more | 0.15 more |
+
+- **A holds.** One by one: 10 better than 0 in 56 laws of 80, 40 better than 10 in 62, 160 better than 40 in 49.
+- **B holds,** 70 of 80 (60 needed). **C holds,** 80 of 80 (50 needed).
+- **D holds,** all six times (10 and 160 ideas): likeness -0.70 and 0.27, 0.07 and 0.80; noise 0.01 and 0.83, 0.00 and 0.72; memory -0.40 and 0.81, 0.19 and 1.15.
+
+**What is not good, plainly:**
+- **They climb slowly.** Whoever knows the law gets about 15. After 60 years these people have gone from -0.8 to 0.6. On twelve practice laws it was 1.1 after 60 years and 3.5 after 240, so it goes on, but far from fast.
+- **Alone, learning is worse than not learning** (-1.47 against -0.80). Curiosity costs, and one life is too short to earn it back.
+- **More people bring little so far:** 1.7 with 160 people against 1.1 with 40 (twelve practice laws). They hear of twelve others a year either way.
+- **Nameless deeds are not a land.** Nobody dies here, a year has no months, and nobody can take anything from anybody. That these people live on in nature is not shown.
+
+**Next, only with the user's yes:** the fourth way goes into the people of `folk/`, and the first test above is lived on lands 1141 to 1170 with its marks unchanged. In "How a mind works now", point 2 then reads: *foretell by remembering whole years, the more alike the more they count*, and point 3: *every idea is one step from a life somebody lives.*

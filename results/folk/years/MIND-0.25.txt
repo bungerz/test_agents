@@ -1,0 +1,5 @@
+10 ideas: -0.40 (better than the line before in 0 of 40); a change brings -0.04 less than hoped, 0.87 changes a year, 0.16 of those around live exactly alike
+  each|10 ideas|-1.336 0.699 -1.859 -1.296 -4.240 0.481 -0.525 -0.268 1.369 -0.455 0.113 -0.332 -0.729 5.456 1.055 -0.337 -0.771 -0.122 -1.693 -0.601 -1.850 -1.022 0.457 -3.794 -0.890 -0.570 0.377 -1.949 -0.897 -0.189 -0.891 -1.151 2.558 -1.019 1.020 -0.936 -0.349 0.229 -1.075 1.213
+160 ideas: 0.81 (better than the line before in 33 of 40); a change brings -0.04 less than hoped, 0.92 changes a year, 0.17 of those around live exactly alike
+  each|160 ideas|0.314 2.567 0.341 0.095 -0.565 6.780 2.855 0.529 1.377 -0.038 0.488 0.596 0.162 4.762 4.303 0.972 0.386 -0.419 -1.703 0.439 -0.028 -1.061 1.573 -0.489 0.806 0.008 1.550 -1.053 -0.854 -1.111 2.426 -0.133 3.508 0.489 1.820 0.693 -0.457 -0.731 -0.449 1.733
+whoever knows the law: 14.88
