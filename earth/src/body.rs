@@ -9,8 +9,9 @@ pub const EATS: f32 = 2200.0;
 /// watts of warmth a body gives off
 pub const WARM: f32 = 100.0;
 
-/// How much faster somebody is who has done it for so many hours. Quick at first, then hardly any more. `hard`: hours until two thirds of it is learned.
-pub fn practised(hours: f32, hard: f32, most: f32) -> f32 { 1.0 + (most - 1.0) * (1.0 - (-hours / hard).exp()) }
+/// How fast somebody is who has done it for so many hours: 1 is somebody who has done it all their life, which is what was measured on Earth; a beginner needs `most` times as long.
+/// Quick to learn at first, then hardly any more. `hard`: hours until two thirds of it is learned.
+pub fn practised(hours: f32, hard: f32, most: f32) -> f32 { (1.0 + (most - 1.0) * (1.0 - (-hours / hard).exp())) / most }
 /// How much of the practice is left after so many years without it.
 pub fn forgets(years: f32) -> f32 { (-years / 5.0).exp() }
 

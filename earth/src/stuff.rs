@@ -26,7 +26,10 @@ pub const P: usize = MAIN + FLOWS * (FLOWS - 1);
 /// What a stuff is made of deep inside. It doesn't show in how it behaves, only in what it becomes; colour and smell give it away a little.
 pub const DEEP: usize = 8;
 pub const D: usize = P + DEEP;
-pub const SIGNS: usize = 8;
+/// What a body can tell of a thing at once: six things a hand and an eye feel, and four looks.
+pub const FELT: [usize; 6] = [HEAVY, HARD, TOUGH, WARMTH, WATER, SHINES];
+pub const LOOKS: usize = 4;
+pub const SIGNS: usize = FELT.len() + LOOKS;
 
 /// Lowest and highest on Earth, and whether steps are times (true) or plus (false).
 const RANGE: [(f32, f32, bool); MAIN] = [(60.0, 20000.0, true), (0.01, 5000.0, true), (0.01, 200.0, true), (55.0, 3400.0, true), (0.0, 45.0, false), (0.025, 400.0, true),
@@ -70,13 +73,13 @@ const WAVES: usize = 24;
 const IN: usize = DEEP + 6;
 /// How stuffs become other stuffs in this world. Smooth, so like becomes like and one can learn it; drawn by luck, so nobody knows it beforehand.
 #[derive(Clone)]
-pub struct Change { slope: [[f32; IN]; WAVES], shift: [f32; WAVES], out: [[f32; WAVES]; D], looks: [[f32; DEEP]; SIGNS / 2] }
+pub struct Change { slope: [[f32; IN]; WAVES], shift: [f32; WAVES], out: [[f32; WAVES]; D], looks: [[f32; DEEP]; LOOKS] }
 
 impl Change {
     pub fn new(l: &mut Luck) -> Change {
         // How alike things have to be to become alike: nobody has measured that, so it is drawn wide, from nearly straight to rather wavy.
         let bend = 0.25 * (4.0f32).powf(l.unit());
-        let mut c = Change { slope: [[0.0; IN]; WAVES], shift: [0.0; WAVES], out: [[0.0; WAVES]; D], looks: [[0.0; DEEP]; SIGNS / 2] };
+        let mut c = Change { slope: [[0.0; IN]; WAVES], shift: [0.0; WAVES], out: [[0.0; WAVES]; D], looks: [[0.0; DEEP]; LOOKS] };
         for w in 0..WAVES { for i in 0..IN { c.slope[w][i] = l.bell() * bend; } c.shift[w] = l.unit() * std::f32::consts::TAU; }
         for d in 0..D { for w in 0..WAVES { c.out[d][w] = l.bell() / (WAVES as f32 / 2.0).sqrt(); } }
         for s in c.looks.iter_mut() { for v in s.iter_mut() { *v = l.bell() / (DEEP as f32).sqrt(); } }
@@ -119,11 +122,9 @@ impl Change {
         y
     }
 
-    /// What one sees and feels of it: weight, hardness, whether it is wet through, shine, and four looks.
+    /// What one sees and feels of it: weight, hardness, whether it bends or breaks, cold or warm to the touch, whether it is wet through, shine, and four looks.
     pub fn signs(&self, a: &Stuff) -> [f32; SIGNS] {
-        let mut s = [squash(a.x[HEAVY]), squash(a.x[HARD]), squash(a.x[WATER]), squash(a.x[SHINES]), 0.0, 0.0, 0.0, 0.0];
-        for (k, look) in self.looks.iter().enumerate() { s[SIGNS / 2 + k] = squash(1.5 * look.iter().zip(&a.x[P..]).map(|(l, x)| l * x).sum::<f32>()); }
-        s
+        std::array::from_fn(|k| if k < FELT.len() { squash(a.x[FELT[k]]) } else { squash(1.5 * self.looks[k - FELT.len()].iter().zip(&a.x[P..]).map(|(l, x)| l * x).sum::<f32>()) })
     }
 }
 /// The main properties, each between 0 and 1, as one would compare them.

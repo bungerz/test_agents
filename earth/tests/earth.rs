@@ -31,6 +31,9 @@ fn what_was_measured_on_earth() {
         ("a windmill with 200 m2 of sail in wind of 6 m, kW", takes_from(1.2, 6.0, 200.0) / 1000.0, 4.0, 15.0, 2.0),
         ("clay turns to pot at, degrees (a pot fired at 800 stands)", { let l = &mut earth::luck::Luck(5); let c = Change::new(l); c.become_(&clay, None, Done { heat: 800.0, air: true, wet: 0.0, press: 0.0 }).get(STANDS) }, 600.0, 1200.0, 1.3),
         ("reaping stalks for a hectare of grain with flint, hours (10 t of green stalks)", 0.35 / press(&flint, &stalk, WATTS, 1.0), 20.0, 80.0, 2.0),
+        ("what turns with the strength of a mill, of wood, kg a watt", bears(&wood, 1.0), 2.0, 5.0, 3.0),
+        ("the same of iron: engines of the 19th century, kg a watt", bears(&steel, 1.0), 0.05, 1.0, 1.0),
+        ("a beginner against somebody practised, times as slow", 1.0 / practised(0.0, 1000.0, 2.5), 1.5, 4.0, 1.0),
     ];
     let mut bad = 0;
     for (what, got, lo, hi, off) in &rows { let ok = *got >= lo / off && *got <= hi * off; let inside = *got >= *lo && *got <= *hi; bad += !ok as usize; println!("{} {what}: {got:.2} (Earth {lo} to {hi})", if inside { "in " } else if ok { "ok " } else { "OFF" }); }
@@ -45,3 +48,15 @@ fn nothing_leaves_its_range() {
 }
 #[test]
 fn the_same_land_every_time() { let (a, b) = (earth::land::World::new(3), earth::land::World::new(3)); assert_eq!(format!("{:?}", a.cell(12.0, -7.0)), format!("{:?}", b.cell(12.0, -7.0))); }
+
+/// People will ask nature billions of times: each answer has to take less than a millionth of a second. Prints it.
+#[test]
+fn how_fast() {
+    let w = earth::land::World::new(9); let (a, b) = (earth(1), earth(3)); let n = 400_000; let mut sum = 0.0f32;
+    let mut time = |what: &str, f: &mut dyn FnMut(usize) -> f32| { let t = std::time::Instant::now(); for i in 0..n { sum += f(std::hint::black_box(i)); } println!("{what}: {:.3} millionths of a second", t.elapsed().as_secs_f64() * 1e6 / n as f64); };
+    time("what comes of two stuffs in the fire", &mut |i| w.change.become_(&a, Some((&b, 0.2)), Done { heat: 700.0 + (i % 600) as f32, air: true, wet: 0.0, press: 0.0 }).x[1]);
+    time("how the land is at some place", &mut |i| w.cell(i as f32 * 0.37, 5.0).warm);
+    time("one hour of pressing", &mut |i| press(&a, &b, 50.0 + (i % 50) as f32, 1.0));
+    time("a year in a store", &mut |i| lost_in_a_year(&Hull { volume: 1.0 + (i % 9) as f32, thick: 0.1, open: 0.0 }, &a, &b, 0.8, 15.0, 1.0));
+    time("how hot a fire gets", &mut |i| fire(&b, 0.1 + (i % 9) as f32, Some((&a, 0.2, 0.05)), 0.0)); assert!(sum.is_finite());
+}

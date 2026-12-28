@@ -32,3 +32,36 @@ A planner that knows all laws, acts for all, and has everybody do what it says. 
 If 1 or 6 is missed: stop. If 2, 3, 4 or 5 is missed: look for a law that nature lacks, once, and say so.
 
 Besides: one answer of nature has to take less than a millionth of a second, since people will ask it billions of times.
+
+## What the practice worlds corrected, before the fresh ones
+
+Written before the fresh worlds were used. The first version had a family living on 25 minutes of work a day, because it built itself a water wheel in 36 hours. So besides the single laws, **whole lives** are now checked against Earth: `cargo run --release -p earth --example knows` without anything behind it.
+
+| Life on Earth | By these laws, hours a day for each working person | Measured |
+|---|---|---|
+| Camp of 25, stone and hides, nobody sows | 6.0 | 45 to 55 hours a week with everything at home, in eight small societies [1], so 6.5 to 8 a day |
+| Family of 5, stone, pots, hoes | 5.5 | |
+| Village of 150, stone, pots, hoes | 4.0 | |
+| Village of 500, iron, oxen, a mill | 2.1 | not measured for so simple a life; people there wanted and owed more |
+
+A planner that never errs has to come out somewhat below what was measured. Digging and weeding a hectare with a stick: 986 hours (West African maize and rice, all work by hand: 484 to 1,064 [2]).
+
+What was wrong and is repaired, each with its reason:
+
+1. **A mill cost 36 hours.** Now whatever moves has to be as heavy as its strength asks for: some 3 kg a watt of wood, 0.13 of iron. A village mill of wood takes some 6,000 hours. That is my own estimate, I found no good measurement.
+2. **Practice counted twice.** What was measured on Earth was measured on practised people. Now nobody is faster than that, and beginners are 1.5 to 4 times slower.
+3. **Cooking and keeping house were nearly free.** Housewives around 1917 spent 56 hours a week on it [3]. Half of it is strength that something else can give, half is hands and eyes: machines have roughly halved it on Earth.
+4. **Nobody had to learn how to make things.** Now each step of making is a skill of its own.
+5. **What is sown came fully bred, for nothing.** Now the best has to be kept for seed, season after season, and each season is one of the tries.
+6. **No house held more than 64 people,** because I had set that limit. It's gone.
+7. **Fields, herds and what lies in a house could not be taken from people who hide.** Now they can.
+8. **A hand could not feel whether something bends or is cold.** The design said "size, colour, feel". That lifts what can be foretold by what shows from 0.32 to 0.41 in the middle world.
+
+How smoothly stuffs change was compared with Earth too, and nothing had to be turned. With the whole make-up known and 300 examples, a usual learner gets its mean error down to 0.47 to 0.64 of plain guessing in my worlds. On Earth: 0.45 for 312 steels, 0.74 for 636 thin crystals [4].
+
+**What I expect from the fresh worlds, after practice:** marks 1 and 2 on the edge, 3, 4, 5 and 6 missed.
+
+1. [Work time and market integration in the original affluent society](https://consensus.app/papers/details/w:43615e12-fa09-4230-ac1f-1d8471e0c50c/?utm_source=claude_desktop) (Bhui, Chudek and Henrich, 2019, PNAS)
+2. From a study in West Africa found by web search (UK government research archive, R5198); only the search summary was read
+3. [Time Spent in Home Production in the 20th Century](https://consensus.app/papers/details/w:cc48378c-3028-4c4d-a4ef-d2f4aa247ab2/?utm_source=claude_desktop) (Ramey, 2008, NBER)
+4. [Matbench](https://matbench.materialsproject.org/), random forest against guessing; [the test set](https://consensus.app/papers/details/w:030ff624-d147-4da7-b2e2-6d4af1c369b0/?utm_source=claude_desktop) (Dunn and others, 2020)
