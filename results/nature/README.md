@@ -3,6 +3,7 @@
 28 December 2026. A design on paper, nothing of it is built. The user: "Yes start the nature design, and think big scale".
 
 > **Built and tested, 28 December 2026, later: step 1 is missed, one mark of six.** By the rule below nothing is built on it. What came out, why, and what a full land shows: [`STEP1.md`](STEP1.md).
+> **Finished and tested again in a full land, 28 December 2026, night: two marks of six, again missed.** Food carries people up two large steps, then light sets the limit; but alone nobody can hold land: [`STEP1B.md`](STEP1B.md).
 
 ## In short
 

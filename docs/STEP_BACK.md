@@ -334,3 +334,11 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 - **Guess 3, scarce is ground, not hours:** right, and by far the largest effect found so far. A family alone with takers nearby can live only about one four-hundredth as densely as those who hold together.
 - **On the way I had to take back something:** on the same morning I had written "the land is never full: true, and it doesn't matter". In a nature where nothing lies in one place and can be taken, it didn't.
 - **What I should have done first:** hold the marks against Earth before writing them. My guess is that Earth itself would miss some of them; that isn't calculated.
+
+**Seventh step back, 28 December 2026, after the finished nature stood still at its second step. Who saw it first:** I did, by the rule that a number stands still.
+- **What I took as given:** that nature has to give an endless ladder, or a civilisation can't grow. That a better nature is the way to people who organise. That work is scarce.
+- **Guess 1, my own numbers stop it** (breeding too fast, all land sown): both were wrong, repaired from measurements; mark 1 went from 0 to 3 of 50. Not the reason.
+- **Guess 2, light is the limit:** right. Earth met the same limit, and its growth since isn't in food per square km.
+- **Guess 3, I wrote the result about takers in myself:** half right. That one needs others holds with my number eight times apart; how many it takes doesn't.
+- **To take back:** I wrote that a family alone with takers lives a four-hundredth as densely. In the finished nature it is a twentieth. The direction holds, the size didn't.
+- **One level up:** the goal is to see how people organise. For that, nature needs to be true and to make others matter. It does. An endless ladder was my demand, not the goal's.

@@ -314,3 +314,13 @@ The engine can be built for the browser (`view/`). `docs/public/world` is a page
 - **Why:** whoever knows everything needs 1.3 hours a day for a simple life, and one of them is cooking and keeping house. Nothing can be made much easier than that.
 - **Found after the test, information only:** I had always asked about one group in an empty land. In a full one, a family alone lives as well as 512 people, **as long as nobody takes**. With takers nearby it can hold no field and falls back from some 195 people a square km to 0.5, while those who hold together keep everything. The more come to take, the larger the group has to be.
 - **Not built yet:** ground that gets tired and can be fed. The ladder ends after 10,000 tries.
+
+## 28 December 2026, night: the nature is finished, and it isn't a ladder
+
+With the user's yes the last missing law was built: what grows takes something out of the ground, ground that rests recovers, and it can be fed (dung, what people leave, plants that take it from the air, any stuff that has it). New marks were written before any code, for a land that is full. Fresh worlds 1051 to 1100, once, version `6e37ce0`.
+
+**Two marks of six are met, four missed.** Met: alone nobody can hold land (50 of 50), and more takers need larger groups (50 of 50). Missed: the ladder goes on (4 of 50, 38 needed), sizes differ from world to world (all 64), no single law carries everything (breeding does in 37), and it can be learned (30, 38 needed). By my own rule no people are put into it.
+
+What it says: sowing lifts the land from 0.7 to 74 people a square km, breeding and feeding to about 410, then light sets the limit. **Food carries a people up two large steps and no further.** After that nature gives no reason to go on. What stays for ever is the neighbour: a family alone keeps a twentieth of its land when twenty others take, a large group all of it.
+
+On the way: breeding had gone several times too fast by a guess of mine; now it goes as fast as measured with wheat. `results/nature/STEP1B.md`.

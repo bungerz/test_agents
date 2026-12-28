@@ -45,6 +45,33 @@ Repairs 2 and 3 changed mark 1 in practice from 0 to 3 of 50 worlds; the others 
 
 Against Earth, people a square km: camp of 25 without sowing 0.5; village with hoes 105; with iron, oxen and a mill 162; the same with ammonia 909. That is at the upper edge of what I remember for each stage (up to 1, 10 to 60, 30 to 100, about 1,000), as it should be if everybody does everything right.
 
+## Result
+
+Fresh worlds 1051 to 1100, once, version `6e37ce0`. All numbers: `step1b-fresh.txt`.
+
+| Mark | Needed | Came | |
+|---|---|---|---|
+| 1. The ladder goes on | 38 | 4 (first step 50, second step 4) | **missed** |
+| 2. Alone nobody can hold land | 38 | 50 | met |
+| 3. No size is written in | 4 times | 1.0 times (64 in every world) | **missed** |
+| 4. Whoever is many makes others become many | 38 | 50 | met |
+| 5. No single law carries it | none above 25 | breeding 37, storing 13 | **missed** |
+| 6. It can be learned | 38 | 30 | **missed** |
+
+**1 and 6 are missed, so by my own rule no people are put into this nature.** Two of six; the one search for a missing law is used up.
+
+### What it says
+
+People a square km, the usual world: **0.7** if nobody sows, **74** after 1,000 tries, **410** after 10,000, **455** after 100,000.
+
+- **Food carries people up two large steps, and then it is over.** Not because nothing is left to find out: light sets the limit. Ammonia did the same for Earth, about a thousand people a square km. What is built on Earth after that is not built for food.
+- Better edges and strength that isn't people's bring nothing here (0 of 50): with eight hours a day, work is never what is scarce. The same thing as in step 1, seen from the other side.
+- **A family alone falls from 390 to 20 people a square km when twenty others take. Large groups keep all of it, in 50 of 50 worlds.**
+
+### How much of that did I write in myself?
+
+Marks 2 and 4 I expected, and partly put in: that there are takers, how many, and that they act together, are my assumptions. Checked on 20 practice worlds: how many defenders it takes to keep takers away, set eight times apart (0.6 and 5 instead of 1.75). Marks 2 and 4 hold in 20 of 20 both times; the size needed goes from 32 to 64 or 128. So **that** one needs others doesn't hang on my number, **how many** does. Mark 3 says the same: the size is not in nature, it is in the neighbours. Only people who can take, themselves, can show the rest.
+
 1. [Gradients of soil health in the supracentennial "Classical" experiments at Rothamsted, UK](https://consensus.app/papers/details/w:818c6ac6-87db-4998-a399-e9c00dde44f8/?utm_source=claude_desktop) (Gregory and others). The 1 tonne for unfed wheat is from memory, not looked up
 2. [Using the long-term experiments at Rothamsted to address current agricultural and environmental issues](https://consensus.app/papers/details/w:e8f00e08-eee3-40e8-a00f-3708662bdfaf/?utm_source=claude_desktop) (Powlson and Poulton, 1998)
 3. [Constraining the population size estimates of the pre-Columbian Casarabe Culture of Amazonian Bolivia](https://consensus.app/papers/details/w:ef80554b-40eb-40cd-b27d-8f5ef538dcc0/?utm_source=claude_desktop) (Hirst and others)
