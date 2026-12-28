@@ -359,3 +359,9 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 - **Guess 4, imagination built on imagination:** right, and the simplest of all. One idea went on from the next inside the head. The more ideas, the further from anything lived, and the larger the disappointment. With every idea one step from a life somebody really lives, it is gone.
 - **One level up:** the planning head of `folk/`, the playing-through of `society/`, my chain of ideas here: each time I let people go far in their heads, where it costs nothing. Going far has to happen in the world, one lived step after the other, and with many people. That is what a civilisation is for.
 - **Which sign I missed:** the plan I had written the same afternoon said it already, "a change to their own life, or something they saw somebody do". I had built something else.
+
+**Tenth step back, 28 December 2026, night, when people with the new head starved in the land.**
+- **What I took as given:** that a calculation without death says something about a land with it. That a try is a year. That people begin with a life that carries them.
+- **Guesses:** the land is too full (mostly wrong), the first life is too poor (true, but not the cause), panic (a small part), absurd lives (wrong), changing itself kills (right). The numbers are in `results/folk/README.md`.
+- **How it went on Earth:** the first people came from a very long line of lives that worked, and nobody bets a whole year on an idea. One tries for a day and stops when it hurts.
+- **Which sign I missed:** the small calculation passed on all four marks, and I didn't ask what it left out. It left out the one thing every design before had failed on: starving.

@@ -1,12 +1,13 @@
-//! People in the nature of `earth/`. What is given to them, why, and what counts as success: results/folk/README.md.
-//! A life is a list of deeds. There is one form of deed (deed.rs), one way to judge (mind.rs: live the last year again with one change in it),
-//! and one way to foretell what others do (mind.rs: what came of it when it was like this). watch.rs only looks and changes nothing.
+//! People in the nature of `earth/`, who learn only by living. What is given to them, why, and what counts as success: results/folk/README.md.
+//! A life is a list of deeds of one form (deed.rs). Ideas come by luck (mind.rs), are judged by remembering whole years that somebody lived (years.rs), from what one can see (see.rs, lived.rs).
+//! world.rs is how a month goes round, live.rs what really happens in it. watch.rs only looks and changes nothing.
 pub mod deed;
 pub mod given;
 pub mod live;
 pub mod lived;
 pub mod mind;
 pub mod place;
+pub mod see;
 pub mod watch;
 pub mod world;
 pub mod years;
@@ -16,10 +17,19 @@ mod tests {
     /// The people's code must not know what only people can make. (A word list catches only the clumsy breaches; the rest needs a reader.)
     #[test]
     fn no_word_for_what_people_make() {
-        for (name, text) in [("deed", include_str!("deed.rs")), ("given", include_str!("given.rs")), ("live", include_str!("live.rs")), ("mind", include_str!("mind.rs")), ("place", include_str!("place.rs")), ("world", include_str!("world.rs"))] {
+        for (name, text) in [("deed", include_str!("deed.rs")), ("given", include_str!("given.rs")), ("live", include_str!("live.rs")), ("mind", include_str!("mind.rs")), ("place", include_str!("place.rs")), ("see", include_str!("see.rs")), ("lived", include_str!("lived.rs")), ("years", include_str!("years.rs")), ("world", include_str!("world.rs"))] {
             for word in ["chief", "leader", "ruler", "king", "tribute", "tax", "steal", "thief", "rob", "owner", "owns", "property", "trade", "price", "money", "vote", "law ", "fair", "punish", "army", "soldier", "inherit", "member", "council", "wage"] {
                 let low = text.to_lowercase(); let hit = low.lines().find(|l| l.split(|c: char| !c.is_alphabetic()).any(|w| w == word.trim())); assert!(hit.is_none(), "{name}: {word}: {hit:?}");
             }
         }
     }
+    /// The head and the ideas can't look into nature or into the world. Luck is all they may use of the crate `earth`.
+    #[test]
+    fn heads_do_not_know_nature() {
+        for (name, text) in [("mind", include_str!("mind.rs")), ("lived", include_str!("lived.rs")), ("years", include_str!("years.rs"))] { for line in text.lines().filter(|l| !l.trim_start().starts_with("//")) {
+            assert!(!line.replace("earth::luck", "").contains("earth::"), "{name}: {line}"); for word in ["crate::world", "world::", "place::", "live::"] { assert!(!line.contains(word), "{name}: {line}"); } } }
+    }
+    /// The same luck gives the same history.
+    #[test]
+    fn same_luck_same_history() { let go = || { let mut w = crate::world::World::new(3, 1, crate::world::Way { ideas: 10, tells: true, others: true }); for _ in 0..12 { w.year(); } w.line() }; assert_eq!(go(), go()); }
 }

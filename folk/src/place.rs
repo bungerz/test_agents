@@ -1,4 +1,5 @@
 //! What lies where: square kilometres with what grows wild, fields, heaps. Nature only.
+use crate::deed::If;
 use earth::{body::*, flow::*, land, stuff::*};
 
 pub const SIDE: usize = 12;
@@ -23,26 +24,21 @@ impl Wild {
     /// Thousand kcal an hour when everybody together spends so many hours on it in a month: the more is taken, the longer one looks.
     pub fn an_hour(&self, hours: f32, m: usize) -> f32 { let c = &self.curve[m]; let j = (hours / FROM).max(1.0).ln() / BY.ln(); if j <= 0.0 { return c[0] / FROM; } let k = (j as usize).min(22); let f = (j - k as f32).min(1.0); (c[k] * (1.0 - f) + c[k + 1] * f) / hours }
 }
-/// What was seen: in a spot like this so much was taken by those who had put nothing in, and so often somebody tried.
-#[derive(Clone, Copy)]
-pub struct Seen { pub x: [f32; 4], pub gone: f32, pub tries: f32 }
 #[derive(Clone)]
-pub struct Cell { pub c: land::Cell, pub wild: Vec<Wild>, pub level: f32, pub used: f32, pub rest: f32, pub people: Vec<u32>, pub heaps: Vec<u32>, pub fields: Vec<u32>, pub seen: Vec<Seen>, pub at: usize, pub stuffs: Vec<Stuff>, pub seeds: Vec<u8>, pub grown: usize, pub sexes: [f32; 2], pub ready: Ready }
+pub struct Cell { pub c: land::Cell, pub wild: Vec<Wild>, pub level: f32, pub used: f32, pub rest: f32, pub people: Vec<u32>, pub heaps: Vec<u32>, pub fields: Vec<u32>, pub stuffs: Vec<Stuff>, pub seeds: Vec<u8>, pub grown: usize, pub sexes: [f32; 2], pub ready: Ready }
 /// (who, how much they put in, how much they took)
 pub type Who = Vec<(u32, f32, f32)>;
 pub fn of(w: &Who, i: u32) -> (f32, f32) { w.iter().find(|x| x.0 == i).map_or((0.0, 0.0), |x| (x.1, x.2)) }
 pub fn add(w: &mut Who, i: u32, put: f32, took: f32) { match w.iter_mut().find(|x| x.0 == i) { Some(x) => { x.1 += put; x.2 += took; } None => w.push((i, put, took)) } }
-/// Those who press if something is touched there: who, on whom (see Deed::much), and what part of the day they are there.
-pub type Ready = Vec<(u32, f32, f32)>;
+/// Those who press if something is touched there: who, against whom, and what part of the day they are there.
+pub type Ready = Vec<(u32, If, f32)>;
 
 #[derive(Clone)]
-pub struct Field { pub cell: u16, pub kind: u8, pub ha: f32, pub rich: f32, pub bred: f32, pub sown: f32, pub stands: f32, pub who: Who, pub was: Who, pub idle: u8, pub on: bool, pub ready: Ready, pub tries: f32, pub grew: f32, pub first: u32,
-    /// as everybody can see: hectares that all together put into it in a year, parts of the harvest that all together want, hectares sown when it is next ripe, and what it will give then
-    pub plan: (f32, f32, f32), pub who_does: Who, pub grows: f32 }
+pub struct Field { pub cell: u16, pub kind: u8, pub ha: f32, pub rich: f32, pub bred: f32, pub sown: f32, pub stands: f32, pub grew: f32, pub who: Who, pub was: Who, pub idle: u8, pub on: bool, pub first: u32, pub ready: Ready }
 #[derive(Clone)]
-pub struct Heap { pub cell: u16, pub much: f32, pub rots: f32, pub first: u32, pub hull: Stuff, pub inn: [f32; 12], pub out: [f32; 12], pub late: [f32; 12], pub level: [f32; 12], pub who: Who, pub was: Who, pub on: bool, pub idle: u8, pub ready: Ready, pub tries: f32, pub mouths: f32, pub fires: f32, pub worth: f32, pub eats: Vec<u32>,
-    /// as everybody can see: who will bring how much in the coming year, and who will take how much
-    pub who_does: Who }
+pub struct Heap { pub cell: u16, pub much: f32, pub rots: f32, pub first: u32, pub hull: Stuff, pub who: Who, pub was: Who, pub on: bool, pub idle: u8, pub ready: Ready,
+    /// who eats there: grown ones, months of food all of them need in a month, and small children
+    pub fires: f32, pub mouths: f32, pub small: f32 }
 
 /// Part of a heap that rots or is gnawed in a year. The larger, the smaller the part.
 pub fn lost(c: &land::Cell, hull: &Stuff, food: &Stuff, mcal: f32) -> f32 {

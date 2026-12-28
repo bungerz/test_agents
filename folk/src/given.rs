@@ -18,10 +18,6 @@ pub const DAY: f32 = 15.0;
 /// A hard blow hurts as much as this many tiring months, and one in so many dies of losing a fight (e).
 pub const HURTS: f32 = 3.0;
 pub const DIES: f32 = 0.03;
-/// What a lost fight is like, looked at beforehand.
-pub const BEATEN: f32 = HURTS + DIES * FEAR;
-/// Sending somebody off comes to blows this often: what that costs, for each time (e).
-pub const SEEN_OFF: f32 = 0.3 * HURTS;
 /// Hours a day: somebody has to stay with the fire; each mouth adds something; keeping oneself and what one has in order; each small child (e, after eight small societies).
 pub const FIRE: f32 = 2.0;
 pub const MOUTH: f32 = 0.4;
@@ -44,13 +40,12 @@ pub const AT_FIELD: f32 = 0.15;
 pub const NEXT: f32 = 0.2;
 pub const GROWS: f32 = 0.4;
 pub const FADES: f32 = 0.1;
-/// How many one can be close to; and from how close one doesn't raise a hand against somebody.
+/// How many one can be close to.
 pub const FRIENDS: usize = 40;
-pub const DEAR: f32 = 0.5;
 /// Being alone is as bad as half a month's food missing. Half of it is having nobody around, half is having nobody to love; a stranger is this much of what somebody close is (e).
 pub const ALONE: f32 = 0.25 * HUNGER;
 pub const STRANGER: f32 = 0.3;
-/// Of what a close one feels, one feels this part oneself; of what is seen in anybody's face, this part.
+/// Of the hunger and pain of a close one, one feels this part oneself; of what is seen in anybody's face, this part.
 pub const CLOSE: f32 = 0.5;
 pub const FACES: f32 = 0.05;
 /// Somebody goes along with what I said: as good as so much less tiredness, for a month (e).
@@ -64,33 +59,35 @@ pub const SHIFTS: f32 = 0.15;
 // ---- mind ----
 /// One thinks one's life over once a year, and at once when a month feels worse than expected by as much as this (e).
 pub const UPSET: f32 = 1.0;
-/// One goes on thinking as long as something better comes: until this many ideas in a row brought nothing. Things one thinks of telling, how many can hear one at once, how many deeds one keeps in a life.
-pub const IDEAS: usize = 40;
-pub const TELLS: usize = 4;
-pub const EARS: usize = 12;
+/// How many deeds one keeps in a life.
 pub const DEEDS: usize = 14;
-/// Giving up what one knows costs as much as so many tiring months; and what isn't better by this much isn't noticed (e).
-pub const LEAVES: f32 = 1.0;
-pub const NOTICE: f32 = 0.02;
-/// Every deed one has to think of costs a little, a year (e); so what is good for nothing is dropped.
-pub const MINDS: f32 = 0.04;
-/// Kilometres one knows around one's place.
+/// Kilometres one knows around one's place; and how often one hears of somebody from there instead of somebody at home (e).
 pub const KNOWS: i32 = 3;
-/// How alike a moment must be to count (one step of a doubling or so), and how much one expects before one has seen anything: a little (e).
-pub const ALIKE: f32 = 0.8;
-pub const BEFORE: (f32, f32) = (0.05, 0.5);
-/// Before one has seen anything of somebody: do they do what they say, do others go along with them?
-pub const KEEPS: f32 = 0.5;
-pub const GOES: f32 = 0.2;
+pub const AFAR: f32 = 0.2;
+/// How far ideas reach that come by luck, smallest and largest. Hours a month out there, hours a day somewhere, hectares sown, parts of a harvest or of what a mouth needs, thousand kcal carried in a month,
+/// months of food until one stops, months of food and people one waits for, how much somebody put in for each part they took. As wide as a life can be, not as wide as is good.
+pub const OUT: (f32, f32) = (10.0, 400.0);
+pub const STAYS: (f32, f32) = (0.5, 12.0);
+pub const SOWS: (f32, f32) = (0.05, 3.0);
+pub const PART: (f32, f32) = (0.05, 1.0);
+pub const CARRY: (f32, f32) = (5.0, 500.0);
+pub const TILL: (f32, f32) = (0.5, 24.0);
+pub const LIES: (f32, f32) = (0.1, 12.0);
+pub const CROWD: (f32, f32) = (1.0, 50.0);
+pub const PUTS: (f32, f32) = (0.1, 10.0);
 
-// ---- the head (lived.rs), taken over from meet/ ----
-/// So many years back one remembers; how open a head is that knows nothing yet; how much less sure a child is of what it was told than who told it.
+// ---- the head (years.rs): remembers whole years and goes by likeness ----
+/// So many years back one remembers what usually comes of new things; so many years one keeps in mind; how unlike two years must be to have little to do with each other, in parts of how unlike such
+/// years usually are; how long one deed is; how much years differ that were lived alike, in parts of how much all differ.
 pub const BACK: f32 = 50.0;
-pub const OPEN: f32 = 10.0;
-pub const TOLD: f32 = 4.0;
-/// A head that goes by likeness (years.rs): so many years one keeps in mind; how unlike two years must be to have little to do with each other, in parts of how unlike such years usually are;
-/// how long one deed is; how much years differ that were lived alike, in parts of how much all differ.
 pub const KEEPS_IN_MIND: usize = 120;
 pub const ALIKE_BY: f32 = 1.0;
 pub const ONE_DEED: f32 = 11.0;
 pub const NOISE: f32 = 0.1;
+
+// ---- the first people: they gather whatever there is until some food lies there, eat, and go somewhere else when they are hungry ----
+/// How many, how many of them in one place, hours a month for each of the two sorts of small things that grow wild, until so many months of food lie there, and gone when so many months of food are missing.
+pub const FIRST: (usize, usize) = (40, 4);
+pub const FIRST_OUT: f32 = 200.0;
+pub const FIRST_TILL: f32 = 1.0;
+pub const FIRST_GOES: f32 = 0.25;

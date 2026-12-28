@@ -225,3 +225,42 @@ Laws 101 to 180, two lucks, once. Files in `years/`, counted by `years.py`. Aver
 - **Nameless deeds are not a land.** Nobody dies here, a year has no months, and nobody can take anything from anybody. That these people live on in nature is not shown.
 
 **Next, only with the user's yes:** the fourth way goes into the people of `folk/`, and the first test above is lived on lands 1141 to 1170 with its marks unchanged. In "How a mind works now", point 2 then reads: *foretell by remembering whole years, the more alike the more they count*, and point 3: *every idea is one step from a life somebody lives.*
+
+## Into the land, 28 December 2026
+
+The user said yes. Written before the code of the people and before any land is lived. The three marks stay as they are. What the page left open:
+
+- **Head:** the fourth way, as tested. `years.rs`, its numbers unchanged.
+- **A year:** it begins when one thinks one's life over, and is over after twelve months, when one changes one's life, or dies. A part of a year counts as that part.
+- **Hearing:** once a month, of one other's last year; the same year counts only once. One time in five of somebody from up to 3 km away, else of somebody in the same place.
+- **"Until so much lies there"** is counted in months of food for all who eat from that heap. First people: until one month's food lies there (the page above says "for two"; changed here because a heap is eaten from by however many there are).
+- **Sowing at the wrong time** is possible: the work is done and nothing comes of it.
+- **Whoever goes away** leaves behind what lies there. They can fetch it, like anything else.
+- **In the head only what one can see goes in** (`see.rs`): how it looks here, deeds, and how somebody stands to me. The files `mind.rs`, `lived.rs`, `years.rs` may not use nature or the world; a test checks it.
+
+## Practice in the land, 28 December 2026: it doesn't hold. Stopped before the fresh lands
+
+Built as written above, lived on practice lands 1 to 20, 40 years, one luck. The fresh lands 1141 to 1200 are untouched, because marks 2 and 3 are far out of reach already.
+
+| | 0 ideas | 10 | 40 | 160 | 40, but alone |
+|---|---|---|---|---|---|
+| Starved, in 100 years lived | 6.8 | 12.3 | 14.1 | 13.7 | 13.0 |
+| Alive at the end (800 at the start) | 170 | 39 | 30 | 39 | 48 |
+
+- **Mark 1** just missed (40 ideas against 10: 30 alive, 35 needed; it changes with every small repair). **Mark 2** in 2 lands of 20. **Mark 3** in none.
+- **The old wall is lower, not gone:** more ideas are no longer steadily worse. But any ideas at all are much worse than none.
+
+**Repaired, each because the program did something else than this page says:** a year ended whenever somebody thought; "as I lived before" was offered to people without a before, and meant an empty life; one heard of a random spot nearby instead of a person; the same for living as somebody nearby does. None of it changed the picture.
+
+**Guesses, each checked** (`folk/examples/can.rs`, `last.rs`, `one.rs`):
+1. *The land is too full.* 12 by 12 km feed about 40 gatherers. With nine times the room about half as many starve, but ideas still triple starvation (3.1 and 9.0). **Mostly wrong.**
+2. *The first life can't carry anybody, so nobody has time to learn.* It is true that it can't: without ideas it dies out in every land within 150 to 400 years, because most lands have a month or two in which almost nothing grows and little keeps. But with better lives placed by hand (a store, hunting, one fire for four) ideas still double or triple starvation (1.8 and 5.9 for the best of them). **Wrong as the cause.** The run with 160 ideas there wasn't finished.
+3. *They think in panic after a bad month.* Thinking only once a year: 10.8 instead of 14.1, against 6.8 without ideas. **A small part.**
+4. *They live absurd lives.* 96 of 100 who starve still gather and bring it to where they eat. **Wrong.**
+5. *Changing itself kills.* In the first three months after thinking their life over 1.6 of 100 starve a month, after nine months 0.5. Without ideas 0.5 and 0.3. And they often change for a hope of nearly nothing (-3.3 instead of -3.3). **Right, as far as I can see.**
+
+**What my small calculation left out:** nobody could die in it. There a wrong try costs a bad year. Here it costs a life, and what that life had learned. Most ways to change a life that just carries one make it worse.
+
+**What I take from it, not tested:** here one try is a whole year with one's whole life. On Earth nobody learns like that. One tries something for a day, beside what feeds one, and stops when it hurts. A year has hundreds of such tries, this design has about one. What is missing is a general ability: **to try small, and stop.** Any next small calculation has to be one in which people can die.
+
+The table is counted from `practice.txt` (`python3 results/folk/first.py results/folk/practice.txt`). The three ways that failed before (`folk/examples/head.rs`) are in git at 124b2b9.

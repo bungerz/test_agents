@@ -333,3 +333,11 @@ On the way: breeding had gone several times too fast by a guess of mine; now it 
 - **The cause:** imagination built on imagination, in a head that draws straight lines far beyond anything lived.
 - **A fourth way holds on 80 fresh laws, all four marks:** remember whole years, one's own and others', go by likeness, and think only one step from a life somebody really lives. More ideas help, a change brings what was hoped, others matter in 80 of 80 laws, and my numbers may be four times off.
 - **Not good:** they climb slowly, and it isn't a land yet. No land was used; that needs the user's yes.
+
+## 28 December 2026, night: they learn by living, and starve of it
+
+- **With the user's yes the new head went into the people,** and the rules I had written went out: who gets the orphans, equal parts, who is guarded against, when to fight, the four deals, the years without death.
+- **It doesn't hold in practice.** On 20 practice lands people with ideas starve about twice as often as people without. Fresh lands untouched, no helper used.
+- **Why:** here a wrong try kills, in the small calculation it only cost a bad year. A try is a whole year with one's whole life, and that is not how anybody learns.
+- **What did get better:** more ideas are no longer steadily worse, and 100 lands take six seconds.
+- **Next, only with the user's yes:** trying small, beside what feeds one, and stopping when it hurts. First in a small calculation in which people can die.
