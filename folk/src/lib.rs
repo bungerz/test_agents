@@ -37,7 +37,7 @@ mod tests {
     /// The pull does what its page says, and no more: hunger moves one's own mouth, being alone moves one's feet, what one learned goes before it, and without it nothing moves.
     #[test]
     fn what_one_feels_moves_ones_feet() {
-        use crate::{deed::*, place::AROUND, world::*}; let land = Country::new(3); let go = |pull: f32, life: &dyn Fn(u32) -> Vec<Deed>| { let mut w = World::on(&land, 1, Way { thinks: false, pull, ..Way::default() });
+        use crate::{deed::*, world::*}; let land = Country::new(3); let go = |pull: f32, life: &dyn Fn(u32) -> Vec<Deed>| { let mut w = World::on(&land, 1, Way { thinks: false, pull, ..Way::default() });
             // one person without anything to do, three kilometres from where many live; nobody else moves
             let cell = land.best; for i in 0..w.p.len() as u32 { w.lives(i, vec![Deed::new(Verb::Stay, 0, Spot::None, Spot::Place(cell), 0, 12, 0.0), Deed::new(Verb::Move, crate::place::SOON, Spot::Wild(AROUND), Spot::Body(i), 0, 12, 100.0)], cell, None); } let there = cell + 3; let l = life(0); w.lives(0, l, there, None); let mut ate = 0.0; let mut went = false; for _ in 0..12 { w.month_goes(); ate += w.p[0].ate; w.p[0].ate = 0.0; went |= w.p[0].cell != there; if !w.p[0].on { break; } } (ate, went, w.count.looked) };
         let (ate, went, looked) = go(1.0, &|_| vec![]); assert!(ate > 0.0 && looked > 0.0 && went, "{ate} {went} {looked}"); let (ate, went, looked) = go(0.0, &|_| vec![]); assert!(ate == 0.0 && looked == 0.0 && !went, "{ate} {went} {looked}");
