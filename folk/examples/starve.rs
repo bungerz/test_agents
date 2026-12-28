@@ -1,0 +1,10 @@
+//! starve <land> <luck> <years>: the last year of those who starved, in full.
+use folk::{deed::*, world::*};
+fn main() {
+    let a: Vec<u64> = std::env::args().skip(1).filter_map(|v| v.parse().ok()).collect(); let mut w = World::new(a[0], a[1], Way { tells: true, takes: true }); let mut n = 0;
+    for _ in 0..a[2] * 12 { let was: Vec<Option<Person>> = w.p.iter().map(|p| if p.on && p.grown { Some(p.clone()) } else { None }).collect(); let told = w.told.clone(); let m = (w.month % 12) as usize; let died = w.count.died[1]; w.get_ready(); w.think_now(); let thought: Vec<Option<Person>> = w.p.iter().map(|p| if p.on && p.grown { Some(p.clone()) } else { None }).collect(); w.get_ready(); w.live_month(m); w.month += 1; if w.month % 12 == 0 { w.year_ends(); }
+        if w.count.died[1] > died { for (i, p) in was.iter().enumerate() { if let Some(p) = p { if !w.p[i].on && p.hungry > 0.8 { n += 1; if n > a[3] { return; } let q = thought[i].as_ref().unwrap(); println!("\n{i} dies in month {} at {} in {} with hungry {:.2} mouths {:.1} hopes {:.0} -> {:.0}; flows {:?}", w.month, (w.month - p.born) / 12, p.cell, p.hungry, w.mouths(i as u32), p.hopes, q.hopes, p.flow.iter().map(|f| (f.0, f.1.map(|x| x as i32), f.2.map(|x| x as i32))).collect::<Vec<_>>());
+            for d in &q.life { let h = |s: Spot| if let Spot::Heap(h) = s { let x = &w.heaps[h as usize]; format!("{} by {} eat {} ready {:?}", if x.on { "on" } else { "off" }, x.first, x.fires, x.ready) } else { String::new() }; println!("    {:?} {} {:?} {:?} m{} l{} {:.1} {:?} {} {}", d.verb, d.what, d.from, d.to, d.month, d.lasts, d.much, d.when, if d.told > 0 && (d.told as usize) < told.len() { format!("told by {}", told[d.told as usize].by) } else { String::new() }, h(d.from)); }
+            if let Some(Spot::Heap(h)) = w.eats(i as u32).or(q.life.iter().find(|d| d.to == Spot::Body(i as u32)).map(|d| d.from)) { let x = &w.heaps[h as usize]; println!("    heap {h}: much {:.0} level {:?} in {:?} out {:?}", x.much, x.level.map(|x| x as i32), x.inn.map(|x| x as i32), x.out.map(|x| x as i32)); } } } } }
+    }
+}

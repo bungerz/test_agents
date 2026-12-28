@@ -1,0 +1,8 @@
+//! pays <land>: what an hour brings: in the wild, and from the ground.
+use folk::{place::*, world::*};
+fn main() {
+    for seed in std::env::args().skip(1).filter_map(|v| v.parse().ok()) { let w = World::new(seed, 1, Way { tells: true, takes: true }); println!("land {seed}");
+        let mut c: Vec<usize> = (0..144).filter(|c| stretch_of(*c as u16) as usize == *c).collect(); c.sort_by(|a, b| w.cells[*b].wild.iter().map(|x| x.had).sum::<f32>().total_cmp(&w.cells[*a].wild.iter().map(|x| x.had).sum::<f32>()));
+        for c in [c[0], c[8]] { for x in &w.cells[c].wild { let k = x.kind; print!("  {k}: had {:.0} an hour at 100: {:?} rots {:.2};", x.had, (0..12).step_by(3).map(|m| if x.large { (hunts(&w.n.kinds[k as usize], x.had, 1.0, 4.0) * 100.0) as i32 } else { (x.an_hour(100.0, m) * 100.0) as i32 }).collect::<Vec<_>>(), lost(&w.cells[c].c, &w.made[0].stuff, &x.food, 800.0)); } println!();
+            let mut v: Vec<(f32, String)> = SOWN.map(|k| { let h = harvest(&w.n, &w.cells[c].c, k, 0.0, 160.0); let h1 = harvest(&w.n, &w.cells[c].c, k, 1.0, 160.0); let d = w.made[0].digs; let hours = 400.0 * d + 20.0 + h * (reaps(&w.n, k, &w.made[0].stuff) + grinds(&w.n, k)); (h / hours, format!("kind {k} here {} : {h:.0} Mcal/ha ({h1:.0} bred), {hours:.0} h, {:.2} Mcal/h, digs {d:.2}, rots {:.2}, takes {:.1}", w.cells[c].seeds.contains(&(k as u8)), h / hours, lost(&w.cells[c].c, &w.made[0].stuff, &w.n.kinds[k].food, 800.0), w.n.kinds[k].takes)) }).collect(); v.sort_by(|a, b| b.0.total_cmp(&a.0)); for x in v.iter().take(4) { println!("     {}", x.1); } println!("     soil {:.2} warm {:.0} rain {:.2} gives {:.0} level {:.0} ha", w.cells[c].c.soil, w.cells[c].c.warm, w.cells[c].c.rain, w.cells[c].c.gives, w.cells[c].level); } }
+}

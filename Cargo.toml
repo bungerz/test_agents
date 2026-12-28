@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["nature", "people", "run", "ways", "groups", "meet", "society", "earth"]
+members = ["nature", "people", "run", "ways", "groups", "meet", "society", "earth", "folk"]
 exclude = ["first-world", "view"]
 
 [workspace.package]

@@ -1,0 +1,11 @@
+[package]
+name = "folk"
+version.workspace = true
+edition.workspace = true
+
+# People in the new nature. On purpose without any of the older crates.
+[dependencies]
+earth = { path = "../earth" }
+
+[dev-dependencies]
+rayon = "1"
