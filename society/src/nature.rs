@@ -31,7 +31,8 @@ pub const SOIL: f32 = 40.0;
 
 pub type V = [f32; K];
 #[derive(Clone)]
-pub struct Thing { pub v: V, pub much: f32, /// what was on the mind of whoever made it
+pub struct Thing { pub v: V, pub much: f32, /// only for looking from outside: who left it lying here
+    pub by: u32, /// what was on the mind of whoever made it
     pub drawn: Option<Rc<Moment>>, /// longest chain of steps it took to make it (only to look at from outside)
     pub steps: u16 }
 #[derive(Clone, Copy, Debug)]

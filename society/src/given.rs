@@ -10,6 +10,8 @@ pub const GRIEF: f32 = 2.0;
 /// Something that pleases the senses, and one's children: a little, and each more a little less.
 pub const PLEASED: f32 = 0.5;
 pub const CHILDREN_PLEASE: f32 = 0.3;
+/// Something new, unlike all one has seen: as strongly as being half hungry, for as long as one is busy with it.
+pub const NEW_PLEASES: f32 = 1.0;
 /// So much of what those feel whom one looks at, one feels too.
 pub const WITH: f32 = 0.2;
 /// So strongly one minds the faces others make at one, against what the thing itself does to them.

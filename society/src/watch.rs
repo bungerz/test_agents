@@ -8,7 +8,9 @@ pub const SPAN: u32 = 100;
 #[derive(Clone, Default)]
 pub struct Watch {
     pub did: [f32; DEEDS], /// time spent on each kind of deed
-    pub took: [f32; DEEDS], pub got: f32, pub bare: f32, pub goes: f32, pub together: f32, pub looked: f32, pub ideas: f32, pub read: f32, pub read_old: f32, pub given: f32, pub felt: f32, pub lives: f32, /// what the feelings are made of; the best things people have (warm, heal, hurt, please)
+    pub took: [f32; DEEDS], pub got: f32, /// days.rs: how often somebody fetched or made something, and with something given or lent, left lying, taken; days told and agreed on, lived to the end, broken; things taken
+    pub uses: f32, pub via: [f32; 4], pub agreed: f32, pub kept: f32, pub broken: f32, /// why: gone away, hasn't got it (any more), doesn't want to any more, kept the other waiting
+    pub why: [f32; 4], pub taken: f32, pub bare: f32, pub goes: f32, pub together: f32, pub looked: f32, pub ideas: f32, pub read: f32, pub read_old: f32, pub given: f32, pub felt: f32, pub lives: f32, /// what the feelings are made of; the best things people have (warm, heal, hurt, please)
     pub parts: [f32; 10], pub best: [f32; 4], pub born: u32, pub died: [u32; 3],
     /// foretelling: how much one gets, what a thing becomes. Off, spread, sum, number
     told: [[f64; 4]; 3],
