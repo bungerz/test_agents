@@ -11,7 +11,7 @@ impl World {
     pub fn sees(&self, i: u32, cell: u16, life: &[Deed]) -> [f32; SEES] {
         let p = &self.p[i as usize]; let c = &self.cells[cell as usize]; let m = self.month as usize % 12; let a = m as f32 / 12.0 * std::f32::consts::TAU; let food = self.meals(i, life).first().map_or(0.0, |h| self.lies(Spot::Heap(*h)));
         let stands: f32 = { let mut f: Vec<u32> = life.iter().flat_map(|d| [d.from, d.to]).filter_map(|s| if let Spot::Field(f) = s { Some(f) } else { None }).filter(|f| *f != NEW).collect(); f.sort(); f.dedup(); f.iter().map(|f| self.fields[*f as usize].stands / NEED + self.fields[*f as usize].sown).sum() };
-        let wild: f32 = self.cells[stretch_of(cell) as usize].wild.iter().filter(|w| w.open[m]).map(|w| w.had / NEED).sum();
+        let near = &self.cells[stretch_of(cell) as usize]; let wild: f32 = near.wild.iter().filter(|w| w.open[m]).map(|w| near.year * w.had / NEED).sum();
         [a.sin(), a.cos(), some(food), p.hungry, some(p.hurt), 0.5 * some(c.people.len() as f32), 0.5 * p.follow, self.strong(i), self.skilled(i, 1), some(self.arm(i)), some(p.dear.iter().filter(|d| self.p[d.0 as usize].on && self.p[d.0 as usize].cell == cell).map(|d| d.1).sum::<f32>()), some(stands), 0.3 * some(wild), some(self.made[p.hands[0] as usize].digs), self.made[p.hands[2] as usize].keeps]
     }
     /// One deed of `o`, as `i` sees it, who lives in `cell`, eats at `fire` and would live like this.

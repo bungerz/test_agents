@@ -1,6 +1,8 @@
 //! The one form of deed: move something from one spot to another, stay somewhere, press, go, say. When, how much, and if one likes only if one sees something.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Spot { None, Wild(u16), Field(u32), Heap(u32), Place(u16), Body(u32) }
+/// Out into the wild without naming a spot: wherever the eyes find something that day, around where one lives.
+pub const AROUND: u16 = u16::MAX;
 /// Something that doesn't exist yet: it begins when somebody begins to live like this.
 pub const NEW: u32 = u32::MAX;
 #[derive(Clone, Copy, PartialEq, Debug)]

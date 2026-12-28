@@ -2,9 +2,19 @@
 use crate::deed::If;
 use earth::{body::*, flow::*, land, stuff::*};
 
-pub const SIDE: usize = 12;
+/// The country: so many kilometres each way.
+pub const SIDE: usize = 240;
+/// How far good and bad years go up and down, for all that grows, wild or sown.
+pub const UPS: f32 = 0.25;
 /// Whoever gathers roams: what grows wild is counted for stretches of three by three kilometres, and kept with the square kilometre in the middle.
 pub fn stretch_of(cell: u16) -> u16 { let (x, y) = (cell % SIDE as u16, cell / SIDE as u16); (x / 3 * 3 + 1) + (y / 3 * 3 + 1) * SIDE as u16 }
+/// Stretches one after the other.
+pub const STRETCHES: usize = (SIDE / 3) * (SIDE / 3);
+pub fn number(stretch: u16) -> usize { let (x, y) = (stretch as usize % SIDE / 3, stretch as usize / SIDE / 3); x + y * (SIDE / 3) }
+/// The stretch somebody lives in, and those next to it: where one gets to and back in a day.
+pub fn near_stretches(cell: u16) -> impl Iterator<Item = u16> { let s = stretch_of(cell); let (x, y) = (s as i32 % SIDE as i32, s as i32 / SIDE as i32); (0..9).filter_map(move |k| { let (a, b) = (x + 3 * (k % 3) - 3, y + 3 * (k / 3) - 3); (a >= 0 && b >= 0 && a < SIDE as i32 && b < SIDE as i32).then_some((a + b * SIDE as i32) as u16) }) }
+/// All square kilometres not further away than that to each side.
+pub fn cells_near(cell: u16, far: i32) -> impl Iterator<Item = u16> { let s = SIDE as i32; let (x, y) = (cell as i32 % s, cell as i32 / s); ((y - far).max(0)..=(y + far).min(s - 1)).flat_map(move |y| ((x - far).max(0)..=(x + far).min(s - 1)).map(move |x| (x + y * s) as u16)) }
 /// How far one walks on average to gather there.
 pub fn roams(stretch: u16, cell: u16) -> f32 { let d = apart(stretch, cell); (d * d + 1.5).sqrt() }
 /// What can be had in the wild on such a stretch: small things that don't keep, small things that do, or one kind of large animal. Whoever goes out for small things takes of all of them what is
@@ -24,8 +34,9 @@ impl Wild {
     /// Thousand kcal an hour when everybody together spends so many hours on it in a month: the more is taken, the longer one looks.
     pub fn an_hour(&self, hours: f32, m: usize) -> f32 { let c = &self.curve[m]; let j = (hours / FROM).max(1.0).ln() / BY.ln(); if j <= 0.0 { return c[0] / FROM; } let k = (j as usize).min(22); let f = (j - k as f32).min(1.0); (c[k] * (1.0 - f) + c[k + 1] * f) / hours }
 }
+/// `year`: how good this year is here for what grows wild, 1 is usual.
 #[derive(Clone)]
-pub struct Cell { pub c: land::Cell, pub wild: Vec<Wild>, pub level: f32, pub used: f32, pub rest: f32, pub people: Vec<u32>, pub heaps: Vec<u32>, pub fields: Vec<u32>, pub stuffs: Vec<Stuff>, pub seeds: Vec<u8>, pub acts: usize, pub sexes: [f32; 2], pub ready: Ready }
+pub struct Cell { pub c: land::Cell, pub wild: Vec<Wild>, pub year: f32, pub level: f32, pub used: f32, pub rest: f32, pub people: Vec<u32>, pub heaps: Vec<u32>, pub fields: Vec<u32>, pub seeds: Vec<u8>, pub acts: usize, pub sexes: [f32; 2], pub ready: Ready }
 /// (who, how much they put in, how much they took)
 pub type Who = Vec<(u32, f32, f32)>;
 pub fn of(w: &Who, i: u32) -> (f32, f32) { w.iter().find(|x| x.0 == i).map_or((0.0, 0.0), |x| (x.1, x.2)) }
@@ -65,3 +76,16 @@ pub fn thins(had: f32, rate: f32, hours: f32) -> f32 { let x = rate * hours / ha
 pub fn hunts(k: &land::Kind, had: f32, many: f32, arm: f32) -> f32 {
     let one = k.kg * 0.5 * k.food.get(FEEDS) / 1000.0; let there = had * 12.0 / 9.0 / (0.15 * one); let meet = 0.4 * there * 0.1 * (0.3 + k.calm); one * meet * struggle(many, arm, k.kg / 70.0, 1.0) / (many * (1.0 + 3.0 * meet))
 }
+
+/// The same small things as in `Country::new`, for a camp of five grown ones that roams the 7 by 7 km around, sharing out its hours as well as it can.
+pub fn year_at(n: &land::World, x: f32, y: f32) -> [f64; 12] {
+    let mut there: Vec<(f32, f32, f32, [bool; 12])> = vec![]; // had, hand, far, open
+    for dy in [-3.0f32, 0.0, 3.0] { for dx in [-3.0f32, 0.0, 3.0] { let far = (1.0 - 2.0 * (dx * dx + dy * dy + 1.5).sqrt() / earth::body::WALKS / 8.0).max(0.0);
+        for (i, k) in n.kinds.iter().enumerate() { if k.kg > 0.0 { continue; } let lives: f32 = (0..9).map(|d| { let (a, b) = (x + dx + (d % 3) as f32 - 1.0, y + dy + (d / 3) as f32 - 1.0); n.lives(i, &n.cell(a, b), a, b) }).sum(); if lives < 0.1 { continue; }
+            let open: [bool; 12] = std::array::from_fn(|m| ((m as f32 + 0.5) / 12.0 - k.ripe).rem_euclid(1.0) < k.lasts.max(1.0 / 12.0)); let months = open.iter().filter(|o| **o).count().max(1) as f32; let f = (1.0 - 0.5 * k.food.get(HARMS) / k.food.get(FEEDS)).max(0.0);
+            there.push((k.wild * lives * f / 1000.0 / months, k.hand * f / 1000.0 / (1.0 + grinds(n, i) * k.hand / 1000.0), far, open)); } } }
+    std::array::from_fn(|m| { let of: Vec<_> = there.iter().filter(|t| t.3[m] && t.0 > 0.0 && t.1 > 0.0).collect(); let mut left = 5.0f32 * 6.0 * 30.4; let step = left / 40.0; let mut spent = vec![0.0f32; of.len()]; let mut got = 0.0; let gives = |t: &(f32, f32, f32, [bool; 12]), h: f32| t.0 * (1.0 - (-t.1 * h / t.0).exp()) * t.2;
+        while left > 1e-3 && !of.is_empty() { let (j, g) = of.iter().enumerate().map(|(j, t)| (j, gives(t, spent[j] + step) - gives(t, spent[j]))).max_by(|a, b| a.1.total_cmp(&b.1)).unwrap(); if g <= 0.0 { break; } got += g; spent[j] += step; left -= step; } got as f64 / 5.0 / 30.4 })
+}
+/// Thousand kcal a day each of them brings in the leanest month of a usual year.
+pub fn leanest(n: &land::World, x: f32, y: f32) -> f64 { year_at(n, x, y).into_iter().fold(f64::MAX, f64::min) }

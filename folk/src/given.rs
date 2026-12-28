@@ -117,9 +117,25 @@ pub const ALIKE_BY: f32 = 1.0;
 pub const ONE_DEED: f32 = 11.0;
 pub const NOISE: f32 = 0.1;
 
+// ---- the pull: what one feels moves one's feet and one's own mouth, also without a thought (pull.rs) ----
+/// How strongly hunger, tiredness, being alone and fear pull: in the middle of all people. They differ and are born like all other feelings.
+pub const PULL: f32 = 1.0;
+/// How roughly one sees how much there is to eat somewhere (spread of the logarithm, e).
+pub const ROUGHLY: f32 = 0.5;
+
+// ---- copying ----
+/// Whoever copies doesn't get it quite right: amounts are off by about so much; so often a month is one off, or a deed is forgotten (e).
+pub const COPIES: (f32, f32) = (0.05, 0.02);
+
+// ---- how much one thinks ----
+/// How many ideas come to somebody when they think their life over: the first people from least to most, every size as likely. Born like the feelings.
+pub const THINKS: (f32, f32) = (0.02, 40.0);
+
 // ---- the first people: they gather whatever there is until some food lies there, eat, and go somewhere else when they are hungry ----
-/// How many, how many of them in one place, hours a month for each of the two sorts of small things that grow wild, until so many months of food lie there, and gone when so many months of food are missing.
-pub const FIRST: (usize, usize) = (40, 4);
+/// How many (about 150 foragers don't die out by bad luck alone, after White 2017), and within how many kilometres of the place where the leanest month is the least lean: a day's walk there and back.
+pub const FIRST: usize = 150;
+pub const FIRST_NEAR: f32 = 9.0;
+/// Hours a month for each of the two sorts of small things that grow wild, until so many months of food lie there, and gone when so many months of food are missing.
 pub const FIRST_OUT: f32 = 200.0;
 pub const FIRST_TILL: f32 = 1.0;
 pub const FIRST_GOES: f32 = 0.25;
