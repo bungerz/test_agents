@@ -349,3 +349,11 @@ Written down first, then built: people see what comes of each deed, tell each ot
 Starved in 100 years lived, with no, 10, 40 and 160 ideas: 6.8, 8.3, 8.7, 11.6 (before: 6.8, 12.3, 14.1, 13.7). Better, but all three marks are missed in practice, so by the page it is dead and the fresh lands stay untouched.
 
 Found out why: one person who thinks among people who don't starves no more often than they do. When everybody thinks, more than twice as many starve: all run for the same spot. The wall is between people. Everything is in `results/folk/README.md`.
+
+## 28 December 2026, late night: people reckon with others
+
+Every memory of a spot now says how many hours all together were put in there, how much alike two memories are is learned by each person, and whoever thinks of eating at a fire goes through the year of the others there too.
+
+For the first time thinking makes life better: grown people starve 0.75 times as often as when nobody thinks, before 2.3 times. On unused lands (1201 to 1230, once) mark 1 holds, mark 2 is missed (16 of 30, 20 needed), mark 3 is missed. Step 1 is not passed.
+
+By themselves people come to eat together, from 12 to 30 of 100 in a hundred years, and work an hour less for it. They still shrink, because small children starve where one feeds them alone. Everything is in `results/folk/README.md`.

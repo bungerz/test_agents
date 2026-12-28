@@ -373,3 +373,30 @@ Mark 1 missed (with 160 ideas 1.4 times as many starve as with 10), mark 2 misse
 - Mark 3 is so far off that the test on lands 1141 to 1170 would surely fail. So it isn't run, and those lands stay fresh.
 
 **Check, once, with the program frozen as of this commit:** lands 1201 to 1230, which nothing here has used, 40 years, two lucks, 0, 10, 40 and 160 ideas. Only marks 1 and 2 as they are written above. Mark 3 is counted along and expected to be missed. This is not the first test; it only says whether what practice shows is true elsewhere.
+
+### What the check on unused lands said (1201 to 1230, once, `others-check.txt`)
+
+| Ideas each time | Starved in 100 years lived | Alive after 40 years (of 2400) |
+|---|---|---|
+| None | 8.8 | 310 |
+| 10 | 7.4 | 498 |
+| 40 | 7.1 | 546 |
+| 160 | 7.4 | 508 |
+
+- **Mark 1 holds:** thinking more doesn't make life worse. It was missed by every version before this one.
+- **Mark 2 is missed:** a month feels better with 40 ideas than with none in 16 of 30 lands, 20 were needed.
+- **Mark 3 is missed,** as expected: 40 or more people in 1 of 30 lands.
+
+So step 1 is not passed. Lands 1141 to 1200 and 1101 to 1140 stay fresh.
+
+**What came by itself, on practice lands 1 to 50 with 40 ideas** (`fires`): the first people all keep a fire of their own. In the first 20 years 12 of 100 eat where others eat, after 80 to 100 years 30 of 100; the largest fire has 13 grown people. Whoever eats with others works 6.2 hours a day, whoever eats alone 7.4. Before this design whoever ate with many was the hungriest. (By then only 117 grown people are left in 50 lands, so this is a first sign, no more.) On lands 1 to 20, 108 people are left after 100 years with ideas and 26 without.
+
+**Why they still shrink** (all on practice lands, no test):
+
+- Empty heads at the beginning are a small part: with a knowledge of the land put in by hand, 40 or more are left in 3 lands of 20 instead of 2 (`native`).
+- Too few births are a small part: in this program a well-fed woman has a child about every five years at most, among the !Kung it was about [every four](https://consensus.app/papers/details/w:62a8608f-69d2-41b8-9e2f-a5040a13022f/?utm_source=claude_desktop) (Blurton Jones 1986). With more births (chance 0.08 a month, scratch copy) more are born and more small children starve; after 100 years 219 are left instead of 108, 40 or more in 3 lands of 20 instead of 1. The number in the program is unchanged.
+- Small children starve where a mother feeds them alone: she works 12 to 13 hours a day and is hungry herself.
+
+**What I see missing in the head, not built, no yes yet:** in going through the year one foresees one's own hunger, and that of the small ones who go after oneself. **Of everybody else who is close, one only feels the hunger when it is there.** A father whose child eats at its mother's fire doesn't see its hunger coming. The feeling itself was agreed long ago; it only isn't foreseen.
+
+**My guesses:** the first check holds 55%: right. Marks 1 and 2 with it 35%: half right. All three 12%: missed.

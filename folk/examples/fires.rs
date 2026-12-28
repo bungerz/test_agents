@@ -1,0 +1,11 @@
+//! fires <from> <to> <years> <ideas>: do people come to eat together, and do small children live better there? Only looks.
+use folk::{deed::*, world::*};
+use rayon::prelude::*;
+fn main() {
+    let a: Vec<usize> = std::env::args().skip(1).filter_map(|v| v.parse().ok()).collect(); let n = a[2] / 20;
+    let r: Vec<Vec<[f64; 14]>> = (a[0] as u64..=a[1] as u64).into_par_iter().map(|s| { let mut w = World::new(s, 1, Way { ideas: a[3], tells: true, others: true }); let mut o = vec![[0.0; 14]; n];
+        for m in 0..n * 240 { let was: Vec<Option<(bool, bool)>> = w.p.iter().enumerate().map(|(i, p)| { if !p.on { return None; } let who = if p.grown { i as u32 } else if w.month - p.born < 60 && p.guide != NOBODY { p.guide } else { return None }; let Some(Spot::Heap(h)) = w.fire(who) else { return Some((p.grown, false)) }; Some((p.grown, w.heaps[h as usize].fires >= 2.0)) }).collect(); w.month_goes(); let o = &mut o[m / 240];
+            for (i, x) in was.iter().enumerate() { let Some((grown, with)) = x else { continue }; let p = &w.p[i]; let k = *with as usize; if *grown { o[k] += 1.0; if p.on { o[2 + k] += p.hours as f64 / 30.4; o[10] += p.life.iter().any(|d| matches!(d.to, Spot::Field(_))) as u8 as f64; o[11] += p.life.iter().any(|d| d.verb == Verb::Press) as u8 as f64; o[12] += p.life.iter().any(|d| d.verb == Verb::Say) as u8 as f64; } if let (true, Some(Spot::Heap(h))) = (p.on, w.fire(i as u32)) { o[13] = f64::max(o[13], w.heaps[h as usize].fires as f64); } } else { o[4 + k] += 1.0; if !p.on && p.hungry > 0.8 { o[6 + k] += 1.0; } } }
+            if w.people() == 0 { break; } } o }).collect();
+    for y in 0..n { let t = |k: usize| r.iter().map(|x| x[y][k]).sum::<f64>(); let g = t(0) + t(1); if g == 0.0 { break; } println!("years {:3} to {:3}: {:4.0} grown, eat with others {:.2}, largest fire {:.0} | hours a day alone {:.1}, with others {:.1} | under five starve in 100 years: alone {:.0} (of {:.0}), with others {:.0} (of {:.0}) | sow {:.2} guard or push {:.2} ask {:.2}", y * 20, y * 20 + 20, g / 240.0, t(1) / g, r.iter().map(|x| x[y][13]).fold(0.0, f64::max), t(2) / t(0), t(3) / t(1), 1200.0 * t(6) / t(4), t(6), 1200.0 * t(7) / t(5), t(7), t(10) / g, t(11) / g, t(12) / g); }
+}

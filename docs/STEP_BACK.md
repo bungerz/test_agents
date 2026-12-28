@@ -373,3 +373,10 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **Guesses and checks:** (1) only strangers die: wrong, people who know their land die too once all begin to think. (2) Men and women live too far apart: mostly wrong, for 63 to 79 of 100 women a man lives near enough; about half of the small children starve. (3) One level up, from one mind to many: right. With one in ten thinking, thinkers starve no more than the others; with all thinking, more than twice as many.
 **What I missed until now:** in eleven versions of a head I always asked what one person lacks. I never let one person think among people who don't. It took ten minutes.
 **Who saw it:** I did, by the list in `CLAUDE.md` ("from one mind to many").
+
+## Twelfth: reckoning with others (28 December 2026, late night)
+
+**Sign:** a large test ended, and it went well for once.
+**Taken as given:** that people are left with too few because they arrive with empty heads; because too few are born; because they are in each other's way.
+**Checks:** knowledge put in by hand: small part. Births more often than on Earth's foragers: small part, more are born and more starve. Being in each other's way: was right, and is now mostly gone.
+**One level up:** the wall moves outward each time, from the head to the crowd, and now to those who are close: nobody sees the hunger of anybody but themselves and their own following children coming.
