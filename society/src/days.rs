@@ -100,9 +100,9 @@ fn worn(much: f32, feeds: f32, part: f32) -> f32 { if feeds > 0.0 { much - 0.1 *
 
 impl World {
     /// With what in the hand does one get most of this, and how much in one go?
-    fn best_tool(&self, c: usize, b: usize, have: &[Item], w: &Wild, season: u32, strong: f32) -> (Option<usize>, f32, Option<V>) {
+    fn best_tool(&self, i: u32, c: usize, b: usize, have: &[Item], w: &Wild, season: u32, strong: f32) -> (Option<usize>, f32, Option<V>) {
         let mut m = (None, self.n.takes(None, w, season)); let mut open = None; for (k, h) in have.iter().enumerate() { let y = self.n.takes(Some(&h.v), w, season); if y > m.1 { m = (Some(k), y); } }
-        if self.way.among > 0 { if let Some(v) = &self.finest[c][b] { let y = self.n.takes(Some(v), w, season); if y > m.1 { m = (None, y); open = Some(*v); } } }
+        if self.way.among > 0 { let mine = |v: &V| self.way.among == 3 && self.p[i as usize].place == c && !have.iter().any(|h| h.v == *v) && self.p[i as usize].hold.iter().any(|h| h.t.v == *v); let finest = match self.finest[c][b] { Some(v) if mine(&v) => self.finest_but(i, c, w), f => f }; if let Some(v) = &finest { let y = self.n.takes(Some(v), w, season); if y > m.1 { m = (None, y); open = Some(*v); } } }
         (m.0, m.1 * self.n.hands(w.kind, strong), open)
     }
     fn as_i_am(&self, i: u32) -> Life { let mut l = self.hands(i); if self.way.among > 0 { let u = &self.p[i as usize].used; l.news = std::array::from_fn(|k| newness(&self.n.raw[k], u)); } l }
@@ -149,7 +149,7 @@ impl World {
                 if let First::Give(v) = a.what { if l.find(&v).is_none() { l.rested[r] = true; l.over[r] = true; l.faces -= p.glad.clamp(0.0, 3.0); break; } l.faces += p.thanks().clamp(-3.0, 3.0); }
                 l.cur[r] = a.what;
             }
-            let mut x = l.cur[r]; let did = self.one(l, &mut x, season, least); l.cur[r] = x; if let First::None = x { l.next[r] += 1; } if did { return true; }
+            let mut x = l.cur[r]; let did = self.one(l, &mut x, season, least); l.cur[r] = x; if let First::None = x { l.next[r] += 1; if l.next[r] >= p.row.n { l.rested[r] = true; } } if did { return true; }
         } }
         for f in 0..FETCH { if l.todo[f].want > 1e-3 { let mut a = l.todo[f]; if self.fetch_in_head(l, &mut a, season, least) { a.want = 0.0; } l.todo[f] = a; return true; } }
         false
@@ -165,12 +165,12 @@ impl World {
                 let much = l.hold[kb].much; let t = work_on(much) / l.b.strength(); l.free -= t; l.tires(t, true);
                 let new = self.n.use_on(&a.unwrap_or([0.0; K]), &b, (much / 4.0).max(1.0)); if new.is_some() { l.hold[kb].much = 0.0; } if let Some(k) = ka { l.wear(k, 1.0); } let mut k = 0; while k < l.n { if l.hold[k].much > 0.0 { k += 1; } else { l.drop(k); } }
                 if let Some(v) = new { l.made = Some(v); l.sure = true; if among && !l.old { l.fun += t * newness(&v, &self.p[l.who as usize].used); } l.get(&self.n, &v, much, least); } true }
-            First::Go(c) => { *first = First::None; let t = way(l.have().iter().map(|h| h.much).sum()) / l.b.strength(); l.free -= t; l.tires(t, true); l.place = c; true }
+            First::Go(c) => { *first = First::None; let t = way(l.have().iter().map(|h| h.much).sum()) / l.b.strength(); l.free -= t; l.tires(t, true); l.place = c; /* whoever goes away leaves all rows, as in do_it */ l.over = [true; ROWS]; l.rested = [true; ROWS]; true }
             First::Give(v) => { *first = First::None; let Some(k) = l.find(&v) else { return false }; let t = SHORT / l.b.strength(); l.free -= t; l.tires(t, true); let m = l.hold[k].much; l.gone = Some(v); if m > HANDFUL + 0.05 { l.hold[k].much -= HANDFUL; } else { l.drop(k); } true }
         }
     }
     fn fetch_in_head(&self, l: &mut Life, a: &mut Fetch, season: u32, least: &V) -> bool {
-        let p = &self.places[l.place]; let b = most_like(&self.n, p, a.kind as usize); let mut w = p.wild[b]; if let Some(m) = l.month { w.stock = self.was[l.place][m][b]; } let w = &w; let s = l.b.strength(); let (k, rate, _) = self.best_tool(l.place, b, l.have(), w, season, s); if rate < 1e-3 { return true; }
+        let p = &self.places[l.place]; let b = most_like(&self.n, p, a.kind as usize); let mut w = p.wild[b]; if let Some(m) = l.month { w.stock = self.was[l.place][m][b]; } let w = &w; let s = l.b.strength(); let (k, rate, _) = self.best_tool(l.who, l.place, b, l.have(), w, season, s); if rate < 1e-3 { return true; }
         let part = (a.want / rate).min(1.0); l.free -= part / s; l.tires(part / s, true); l.fun += part / s * std::mem::take(&mut l.news[w.kind]); let y = (part * rate).min(w.stock * 0.2); a.want -= part * rate; if let Some(k) = k { l.wear(k, part); } if y > 0.01 { l.get(&self.n, &self.n.raw[w.kind], y, least); } a.want < 1e-3
     }
 
@@ -213,13 +213,15 @@ impl World {
         if self.way.among == 2 && !busy { self.think_of_others(i, &mut l, &life, &as_now, &least, (now, &half, &end), &mut best, &mut said, &mut ends); }
         let (_, c, hoped) = best; self.l = l; let d = &mut self.p[i as usize].days; let todo = if d.begun { d.todo } else { c.year[month] }; *d = Days { year: c.year, first: c.first, todo, least, hoped, rows: std::mem::take(&mut d.rows), begun: d.begun, thoughts: d.thoughts };
         if let Some((j, row, glad)) = said { self.agree(i, j, row, glad); }
-        if let Some((id, felt)) = ends { let t = &self.told[id]; let o = if t.a == i { t.b } else { t.a }; self.face(i, o, felt); self.close(id); }
+        if let Some((id, felt)) = ends { let t = &self.told[id]; let o = if t.a == i { t.b } else { t.a }; let had = !t.rested && t.row.acts[..t.next as usize].iter().any(|a| a.teller != (t.a == i)); self.face(i, o, felt); /* they have done their part of this round, I have not */ if had { self.fails(id, i, 2); } else { self.close(id); } }
     }
     /// A month of everybody: change what is worth changing, then live it.
     pub(super) fn a_month(&mut self) {
         let month = (self.now % SEASONS) as usize * TURNS + self.month; for c in 0..PLACES { self.was[c][month] = self.places[c].wild.map(|w| w.stock); }
         if self.way.among > 0 { self.look_round(); }
-        for c in 0..PLACES { for i in self.places[c].who.clone() { { let d = &mut self.p[i as usize].days; d.begun = false; d.thoughts = 0; } self.imagine(i); self.p[i as usize].days.begun = self.way.among > 0; } }
+        // (a new month for everybody before the first one thinks: they put themselves in the place of others who have not thought yet)
+        for p in &mut self.p { p.days.begun = false; p.days.thoughts = 0; }
+        for c in 0..PLACES { for i in self.places[c].who.clone() { self.imagine(i); self.p[i as usize].days.begun = self.way.among > 0; } }
         self.live_month();
     }
     fn live_month(&mut self) {
@@ -242,7 +244,7 @@ impl World {
             let a = t.row.acts[t.next as usize]; if a.teller != (t.a == i) { if self.p[o as usize].free > 0.0 { *waits = true; } break; }
             let mut x = if let First::None = t.cur { a.what } else { t.cur };
             let did = if let First::Give(v) = x { x = First::None; self.hand_over(i, o, id, &v) } else { self.do_it(i, &mut x) };
-            let t = &mut self.told[id]; t.waits = 0; t.cur = x; if let First::None = x { t.next += 1; } if did { return true; }
+            let t = &mut self.told[id]; t.waits = 0; t.cur = x; if let First::None = x { t.next += 1; } if t.on && t.next >= t.row.n { self.lived(id); } if did { return true; }
         } }
         for f in 0..FETCH { let mut a = self.p[i as usize].days.todo[f]; if a.want > 1e-3 { if self.fetch(i, &mut a) { a.want = 0.0; } self.p[i as usize].days.todo[f] = a; return true; } }
         false
@@ -263,12 +265,12 @@ impl World {
             First::Go(to) => { *first = First::None; for id in self.p[i as usize].days.rows.clone() { self.fails(id, i, 0); } let load = self.p[i as usize].hold.iter().map(|h| h.t.much).sum(); self.spend(i, GO, way(load)); self.places[c].who.retain(|&x| x != i); self.places[to].who.push(i); self.p[i as usize].place = to; self.out_of_sight(i, c); true }
             First::Take(v, o) => { *first = First::None; if self.p[o as usize].place != c || !self.p[o as usize].alive { return false; } let Some(k) = self.p[o as usize].hold.iter().position(|h| far(&h.t.v, &v) < SAME_THING) else { return false };
                 self.spend(i, TAKE, SHORT); let (win, mine, theirs) = self.fight(i, o); let won = self.l.chance(win); let (mine, theirs) = if won { (mine[0], theirs[0]) } else { (mine[1], theirs[1]) }; self.p[i as usize].pain += mine; self.p[o as usize].pain += theirs;
-                let mut felt = -theirs; if won { felt -= self.misses(o, &v); let t = self.part_with(o, k); self.receive(i, t, 3); self.w.taken += 1.0; } self.face(i, o, felt); self.seen_doing(i, o, false); true }
+                let mut felt = -theirs; if won { felt -= self.misses(o, &v); let t = self.part_with(o, k); self.gets_used(i, &t.v); self.receive(i, t, 3); self.w.taken += 1.0; } self.face(i, o, felt); self.seen_doing(i, o, false); true }
         }
     }
     fn fetch(&mut self, i: u32, a: &mut Fetch) -> bool {
-        let life = self.hands(i); let c = life.place; let b = most_like(&self.n, &self.places[c], a.kind as usize); let w = self.places[c].wild[b]; let s = self.p[i as usize].body(0.0).strength(); let (mut k, mut rate, mut open) = self.best_tool(c, b, life.have(), &w, self.now, s);
-        if let Some(v) = open { if !self.is_open(c, &v) { let keep = self.finest[c][b].take(); (k, rate, open) = self.best_tool(c, b, life.have(), &w, self.now, s); let _ = keep; } } if rate < 1e-3 { return true; }
+        let life = self.hands(i); let c = life.place; let b = most_like(&self.n, &self.places[c], a.kind as usize); let w = self.places[c].wild[b]; let s = self.p[i as usize].body(0.0).strength(); let (mut k, mut rate, mut open) = self.best_tool(i, c, b, life.have(), &w, self.now, s);
+        if let Some(v) = open { if !self.is_open(c, &v) { self.finest[c][b] = self.finest_for(&self.places[c].wild[b], &self.lies_open(c)); (k, rate, open) = self.best_tool(i, c, b, life.have(), &w, self.now, s); } } if rate < 1e-3 { return true; }
         let part = (a.want / rate).min(1.0); let y = (part * rate).min(w.stock * 0.2); let time = self.spend(i, WILD, part); if self.way.among > 0 { let v = self.n.raw[w.kind]; let n = self.gets_used(i, &v); self.p[i as usize].fun += time * n; } self.places[c].wild[b].stock -= y; a.want -= part * rate; let feeds = self.kinds[w.kind][FEEDS];
         let from = if let Some(v) = &open { self.whose(i, c, v) } else { k.map_or(0, |k| self.p[i as usize].hold[k].from) }; self.used(&[from]);
         if feeds > 0.2 { let bare = self.places[c].wild.iter().filter(|w| self.n.force[w.kind] <= 1.0).map(|w| self.kinds[w.kind][FEEDS].max(0.0) * self.n.takes(None, w, self.now)).fold(0.0, f32::max); self.w.gather(feeds * y, part * bare, false); }
@@ -277,7 +279,7 @@ impl World {
     }
     fn receive(&mut self, i: u32, t: Thing, from: u8) {
         let c = self.p[i as usize].place; let d = self.n.does(&t.v); let me = &mut self.p[i as usize]; let least = me.days.least;
-        if let Some(h) = me.hold.iter_mut().find(|h| far(&h.t.v, &t.v) < SAME_THING) { h.t.much += t.much; } else { me.hold.push(Held { t, d, from }); }
+        if let Some(h) = me.hold.iter_mut().find(|h| far(&h.t.v, &t.v) < SAME_THING) { if t.much > h.t.much { h.from = from; } h.t.much += t.much; } else { me.hold.push(Held { t, d, from }); }
         if me.hold.len() > HOLD { let k = me.hold.iter().position(|h| far(&h.t.v, &least) < SAME_THING).unwrap_or_else(|| (0..HOLD).min_by(|&x, &y| me.hold[x].t.much.total_cmp(&me.hold[y].t.much)).unwrap()); let x = me.hold.swap_remove(k); self.lay(c, x.t, i); }
         let me = &mut self.p[i as usize]; let all: f32 = me.hold.iter().map(|h| h.t.much).sum();
         if all > CARRY { let k = (0..me.hold.len()).max_by(|&x, &y| me.hold[x].t.much.total_cmp(&me.hold[y].t.much)).unwrap(); let over = (all - CARRY).min(me.hold[k].t.much * 0.9); let mut x = me.hold[k].t.clone(); me.hold[k].t.much -= over; x.much = over; self.lay(c, x, i); }

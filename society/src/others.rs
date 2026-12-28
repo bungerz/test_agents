@@ -11,12 +11,15 @@ impl World {
     pub(super) fn look_round(&mut self) {
         for c in 0..PLACES {
             let p = &self.places[c]; if p.who.is_empty() && p.lying.is_empty() { self.open[c].clear(); self.finest[c] = [None; GROWS]; continue; }
-            let mut o: Vec<V> = p.lying.iter().map(|t| t.v).collect(); if self.way.among == 3 { for &i in &p.who { for h in &self.p[i as usize].hold { o.push(h.t.v); } } }
-            self.finest[c] = std::array::from_fn(|b| { let w = &p.wild[b]; let mut m = (self.n.takes(None, w, 0), None); for v in &o { let y = self.n.takes(Some(v), w, 0); if y > m.0 { m = (y, Some(*v)); } } m.1 }); self.open[c] = o;
+            let o = self.lies_open(c); self.finest[c] = std::array::from_fn(|b| self.finest_for(&p.wild[b], &o)); self.open[c] = o;
             if self.month == 0 { let who = p.who.clone(); for &i in &who { for _ in 0..LOOKS { let o = who[self.l.below(who.len())] as usize; let h = self.p[o].hold.len(); if h > 0 { let v = self.p[o].hold[self.l.below(h)].t.v; self.gets_used(i, &v); } } } }
         }
         self.rows_again();
     }
+    pub(super) fn lies_open(&self, c: usize) -> Vec<V> { let p = &self.places[c]; let mut o: Vec<V> = p.lying.iter().map(|t| t.v).collect(); if self.way.among == 3 { for &i in &p.who { for h in &self.p[i as usize].hold { o.push(h.t.v); } } } o }
+    pub(super) fn finest_for(&self, w: &Wild, open: &[V]) -> Option<V> { let mut m = (self.n.takes(None, w, 0), None); for v in open { let y = self.n.takes(Some(v), w, 0); if y > m.0 { m = (y, Some(*v)); } } m.1 }
+    /// The same without what i holds: when that is used up in the head, it is not open to anybody any more.
+    pub(super) fn finest_but(&self, i: u32, c: usize, w: &Wild) -> Option<V> { let mut o = self.open[c].clone(); for h in &self.p[i as usize].hold { if let Some(k) = o.iter().position(|v| *v == h.t.v) { o.swap_remove(k); } } self.finest_for(w, &o) }
     /// A new month for the rows; whoever keeps the other waiting for more than two has not done what they said.
     fn rows_again(&mut self) {
         for id in 0..self.told.len() { let t = &mut self.told[id]; if !t.on { continue; } if t.rested { t.rested = false; t.next = 0; t.cur = First::None; t.waits = 0; continue; } t.waits += 1; if t.waits > 2 { let by = if t.next < t.row.n && !t.row.acts[t.next as usize].teller { t.b } else { t.a }; self.fails(id, by, 3); } }
@@ -40,14 +43,14 @@ impl World {
         let now = self.now; for x in see { let k = self.p[x as usize].knows(i, now); k.told += 1.0; if well { k.kept += 1.0; } }
     }
     pub(super) fn parts(&self, i: u32) -> Parts {
-        let mut p: Parts = Default::default(); for (r, &id) in self.p[i as usize].days.rows.iter().enumerate() { let t = &self.told[id]; let teller = t.a == i; p[r] = Some(Part { id, row: t.row, teller, other: if teller { t.b } else { t.a }, next: t.next, cur: t.cur, rested: t.rested, they: true, comes: self.walk(t.a, t.b, &t.row, t.next, t.cur), glad: t.glad[teller as usize] }); } p
+        let mut p: Parts = Default::default(); for (r, &id) in self.p[i as usize].days.rows.iter().enumerate() { let t = &self.told[id]; let teller = t.a == i; p[r] = Some(Part { id, row: t.row, teller, other: if teller { t.b } else { t.a }, next: t.next, /* (what the other has begun is not mine to finish) */ cur: if t.next < t.row.n && t.row.acts[t.next as usize].teller == teller { t.cur } else { First::None }, rested: t.rested, they: true, comes: self.walk(t.a, t.b, &t.row, t.next, t.cur), glad: t.glad[teller as usize] }); } p
     }
     /// Both go through the row step by step, with what they have in their hands now and what grows here.
     pub(super) fn walk(&self, a: u32, b: u32, row: &Row, next: u8, cur: First) -> Comes {
         let mut out = Comes::default(); let least = [self.p[a as usize].days.least, self.p[b as usize].days.least]; let mut two = [self.hands(a), self.hands(b)]; let (mut from, mut cur) = (next as usize, cur);
         for round in 0..if row.again { 3 } else { 1 } { for k in from..row.n as usize { let x = if row.acts[k].teller { 0 } else { 1 }; let what = if let First::None = cur { row.acts[k].what } else { std::mem::replace(&mut cur, First::None) };
             match what {
-                First::Fetch(f) => { let l = &mut two[x]; let p = &self.places[l.place]; let g = most_like(&self.n, p, f.kind as usize); let w = &p.wild[g]; let rate = self.best_tool(l.place, g, l.have(), w, self.now, l.b.strength()).1; if rate >= 1e-3 { let y = f.want.min((f.want / rate).ceil() * w.stock * 0.2); if y > 0.01 { l.get(&self.n, &self.n.raw[w.kind], y, &least[x]); } } }
+                First::Fetch(f) => { let l = &mut two[x]; let p = &self.places[l.place]; let g = most_like(&self.n, p, f.kind as usize); let w = &p.wild[g]; let rate = self.best_tool(l.who, l.place, g, l.have(), w, self.now, l.b.strength()).1; if rate >= 1e-3 { let y = f.want.min((f.want / rate).ceil() * w.stock * 0.2); if y > 0.01 { l.get(&self.n, &self.n.raw[w.kind], y, &least[x]); } } }
                 First::Work(a, b) => { let l = &mut two[x]; let Some(kb) = l.find(&b) else { continue }; let much = l.hold[kb].much; if let Some(v) = self.n.use_on(&a.unwrap_or([0.0; K]), &b, (much / 4.0).max(1.0)) { l.drop(kb); l.get(&self.n, &v, much, &least[x]); } }
                 First::Give(v) => { let Some(h) = two[x].find(&v) else { return out }; let much = two[x].hold[h].much; let m = if much > HANDFUL + 0.05 { two[x].hold[h].much -= HANDFUL; HANDFUL } else { two[x].drop(h); much }; two[1 - x].get(&self.n, &v, m, &least[1 - x]); out[round][k] = m; }
                 _ => {}
@@ -62,7 +65,7 @@ impl World {
     /// lived to the end: both did what they had said
     pub(super) fn lived(&mut self, id: usize) { let t = &mut self.told[id]; t.times += 1; t.rested = true; let (a, b, again) = (t.a, t.b, t.row.again); self.w.kept += 1.0; self.seen_doing(a, b, true); self.seen_doing(b, a, true); if !again { self.close(id); } }
     pub(super) fn fails(&mut self, id: usize, by: u32, why: usize) { let t = &self.told[id]; if !t.on { return; } self.w.why[why] += 1.0; let o = if t.a == by { t.b } else { t.a }; self.w.broken += 1.0; self.seen_doing(by, o, false); self.close(id); }
-    pub(crate) fn forget_told(&mut self, i: u32) { for id in self.p[i as usize].days.rows.clone() { self.close(id); } }
+    pub(crate) fn forget_told(&mut self, i: u32) { for id in self.p[i as usize].days.rows.clone() { self.close(id); } for q in &mut self.p { for f in &mut q.days.first { if matches!(f, First::Take(_, o) if *o == i) { *f = First::None; } } } }
 
     /// What would one's life be with this row in it, against without? They may do their part or not, as often as one has seen them do it.
     /// Second: how the coming year would feel if they do. base: the life without the row.
@@ -70,7 +73,7 @@ impl World {
         let slot = without.rows.iter().position(|r| r.is_none()).unwrap(); let of = |f: [f32; 2], half: &Life, end: &Life, again: bool| { let y = f[1] - base.0[1]; if y == 0.0 { return f[0] - base.0[0]; }
             let lasts = if again || half.made.is_none() && half.gone.is_none() { f32::INFINITY } else { half.made.map_or(0.0, |v| Self::lasts(&v, half, end)).max(half.gone.map_or(0.0, |v| Self::lasts(&v, base.1, base.2))) }; f[0] - base.0[0] + self.span(i, lasts) * y };
         let mut c = Change { first: without.first, year: *year, rows: without.rows }; c.rows[slot] = Some(part); let (f, h, e) = self.relive(life, &c, least); let all = of(f, &h, &e, part.row.again && !h.over[slot]); let q = self.believes(i, part.other); if q * all < worth_it { return (f32::MIN, f[0] - base.0[0]); }
-        let gets = part.row.acts[part.next as usize..part.row.n as usize].iter().any(|a| a.teller != part.teller); if !gets { return (all, f[0] - base.0[0]); }
+        let gets = part.row.acts[if part.row.again { 0 } else { part.next as usize }..part.row.n as usize].iter().any(|a| a.teller != part.teller); if !gets { return (all, f[0] - base.0[0]); }
         let mut alone = part; alone.they = false; alone.row.again = false; c.rows[slot] = Some(alone); let (g, h, e) = self.relive(life, &c, least); (q * all + (1.0 - q) * of(g, &h, &e, false), f[0] - base.0[0])
     }
     /// Some rows of deeds with some of those who are here; ending one; taking something. The best one goes on if it beats what I thought of for myself.
@@ -142,7 +145,7 @@ mod tests {
     #[test]
     fn what_two_agree_on_comes() {
         let (mut kept, mut near, mut all) = (0, 0, 0);
-        for seed in 1..=20 {
+        for seed in 1..=60 {
             let mut w = World::new(seed, 1, Way { knows: true, relive: true, among: 2, ..Default::default() }); for _ in 0..8 { w.season(); }
             let Some(c) = (0..PLACES).find(|&c| w.places[c].who.iter().filter(|&&i| w.p[i as usize].kids.is_empty()).count() >= 2) else { continue }; let two: Vec<u32> = w.places[c].who.iter().copied().filter(|&i| w.p[i as usize].kids.is_empty()).take(2).collect(); let (i, j) = (two[0], two[1]);
             for id in 0..w.told.len() { w.close(id); } for q in &mut w.places { q.who.clear(); } w.places[c].who = two; w.places[c].lying.clear(); let stock = w.places[c].wild; w.was[c] = [stock.map(|w| w.stock); MONTHS]; w.look_round();
