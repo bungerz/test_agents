@@ -400,3 +400,24 @@ So step 1 is not passed. Lands 1141 to 1200 and 1101 to 1140 stay fresh.
 **What I see missing in the head, not built, no yes yet:** in going through the year one foresees one's own hunger, and that of the small ones who go after oneself. **Of everybody else who is close, one only feels the hunger when it is there.** A father whose child eats at its mother's fire doesn't see its hunger coming. The feeling itself was agreed long ago; it only isn't foreseen.
 
 **My guesses:** the first check holds 55%: right. Marks 1 and 2 with it 35%: half right. All three 12%: missed.
+
+# Fifth design: one law of feeling, used twice
+
+28 December 2026, night. The user, on foreseeing the hunger of those close: "Those who are responsible yes but it should come to them by design you see". Written before any code of it. The three marks of the first test and its lands stay exactly as they are.
+
+**The idea in one sentence:** *what one feels when it happens and what one feels when one goes through the year ahead is the same law, in one place in the program.*
+
+- Until now there were two: life counted hunger, tiredness, being alone, the pain of those close and joy at being heard; the head counted the first three, and of others only the small ones who go after oneself. The second list was mine, and what it left out nobody could care for in time.
+- Now there is one function. The head gives it what it supposes, life gives it what is. So nothing can be felt that isn't foreseen, except what one can't suppose: blows, faces, other people's changes of mind.
+- **Nobody is made responsible.** No father, no mother, no kin, no child is named in it. How much somebody's hunger weighs is how close one is to them, the same number that weighs it when it is there. Closeness comes from birth and from days shared (that was given before and isn't changed). Who takes care of whom, or nobody, has to come out of how they live.
+- To suppose somebody's hunger one goes through the year at the fire where they eat: every body for itself, also the small ones. A fire my idea doesn't touch goes as it goes without me. Whoever is too far away to be seen stays as hungry as they are.
+
+**Goes out:** the special count of one's own following children.
+
+**Measured before** (`small`, lands 1 to 50, five years without ideas, then 35 years): of small children under five 26.7 starve in 100 years lived without ideas, 12.4 with 40 ideas; somebody besides the one they go after brings food for them in 2 and 23 of 100 of their months; 286 and 414 people are alive at the end.
+
+**What would prove it wrong, looked at first:** the same count. If with 40 ideas fewer than a quarter less small children starve (more than 9.3), or if grown people starve more often than when nobody thinks (`jam`, more than 1.0 times), then not foreseeing wasn't what they die of, and I say so.
+
+**Then** practice with the three marks on lands 1 to 20. Repairs only where the program does something else than this page. If mark 3 comes to 10 of 20 or more, the test on fresh lands follows as planned (freeze, one helper reads for hidden rules, lands 1141 to 1170 once). If not, one check of marks 1 and 2 on unused lands 1231 to 1260, and a report.
+
+**My guess:** the first look holds 50%, mark 3 in reach 15%.
