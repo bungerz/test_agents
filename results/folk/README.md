@@ -342,3 +342,26 @@ Mark 1 missed (with 160 ideas 1.4 times as many starve as with 10), mark 2 misse
 **Two more things this shows:** without any ideas they die out too (844 people in year 5, 25 in year 105), because about half of the small children starve; and my small calculation with nameless deeds could not have shown any of this, since nobody was in anybody's way there.
 
 **My guesses:** ideas stop killing 65%: wrong. All three marks 25%: wrong. Men and women living apart as the cause of shrinking: mostly wrong. Strangers in the land as the whole cause: wrong.
+
+# Fourth design: reckon with others
+
+28 December 2026, night. The user said yes. Written before any code of it. The three marks of the first test and its lands (1141 to 1170, repeat 1171 to 1200) stay exactly as they are.
+
+**Measured first** (`crowd`, lands 1 to 60, years 6 to 15, 160 ideas): where 9 to 16 people gather the same thing at the same spot an hour brings 0.26 thousand kcal, and they had last seen 0.58 there; where one alone does, 0.59. And whoever eats where 5 to 8 eat is twice as hungry as whoever eats alone. So they crowd at the berries and at the fires alike. Mothers whose small child starves work 13 hours a day and are hungry themselves: in the first life everybody keeps a fire of their own.
+
+**The idea in one sentence:** *one sees what others do, and goes through the year with them in it.*
+
+1. **What one saw counts for how it was then.** To every memory of an hour out there belongs how many hours all together were there that month, one's own included. Whoever thinks of going looks at who else goes there now, and takes the memory that is most alike.
+2. **How much alike is learned, not given.** How different is it usually a month later, a kilometre further, with twice as many hours put in? Each person learns these three from what they saw. (The estimate "a month is as unlike as a kilometre" goes out.)
+3. **One puts oneself in the others' place.** For a fire where others eat, one goes through their year too: what they do is there to be seen, what comes of it one supposes from what one knows oneself, they eat as one eats oneself. So one foresees a common store running empty, and that a fire kept together costs each less.
+4. **One after another.** What somebody has just begun to do, the next one who thinks already sees.
+
+**Not in it:** what one should do about a crowd. Staying away, coming to terms, pushing others out: nothing is written. Also not in it: foreseeing who will push one away; that stays with surprise.
+
+**Goes out:** the count of what others brought and took last year at one's own fire (point 3 does that, for every fire).
+
+**What would prove it wrong, looked at first:** lands 1 to 100, five years without ideas, then ten years in which everybody thinks with 40 ideas. Until now 2.3 times as many grown people starve as when nobody thinks (6.0 against 2.6). If it is still more than 1.25 times, the wall is something else and this is dead before any fresh land.
+
+**Then** practice on lands 1 to 20 with the three marks. Repairs only where the program does something else than this page. No completion of the page this time.
+
+**My guess:** the first check holds 55%, marks 1 and 2 with it 35%, all three marks 12% (the third asks for 40 people where hardly any land holds 10 today).
