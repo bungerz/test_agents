@@ -32,7 +32,7 @@ impl World {
     /// What those in this place do, for i who eats at this fire. `only`: as if everybody there lived like this one.
     pub fn near(&self, i: u32, cell: u16, fire: Option<Spot>, only: Option<u32>) -> Near {
         let mut x = Near { mine: [0.0; OTHERS], n: 0.0, rest: [0.0; OTHERS], m: 0.0, waits: vec![] }; let life = &self.p[i as usize].life; let people = &self.cells[cell as usize].people; let mut each = 1.0; let one; let who: &[u32] = match only { Some(o) => { one = [o]; each = people.len().saturating_sub(1).max(1) as f32; &one } None => people };
-        for &o in who { if o == i || !self.p[o as usize].grown { continue; } for d in &self.p[o as usize].life {
+        for &o in who { if o == i || !self.p[o as usize].acts { continue; } for d in &self.p[o as usize].life {
             let mine = [d.from, d.to].iter().any(|s| *s == Spot::Body(i) || *s != Spot::None && Some(*s) == fire || matches!(s, Spot::Heap(_) | Spot::Field(_)) && life.iter().any(|x| x.from == *s || x.to == *s)) || d.verb == Verb::Press && [d.from, d.to].contains(&Spot::Place(cell)) || d.told != 0 && self.told[d.told as usize].by == i;
             if matches!(d.when.see, See::Asked(_)) || matches!(d.whom.see, See::Asked(_)) { x.waits.push((o, *d, mine)); continue; } let u = self.seen(i, o, d, cell, fire, life); if mine { into_others(&mut x.mine, &u, each); x.n += each; } else { into_others(&mut x.rest, &u, each); x.m += each; } } } x
     }
@@ -45,9 +45,8 @@ impl World {
 
 impl Around for World {
     fn people(&self, cell: u16) -> &[u32] { &self.cells[cell as usize].people }
-    fn somebody(&self, l: &mut Luck, who: u32, cell: u16, far: i32) -> Option<u32> { let s = SIDE as i32; let (x, y) = (cell as i32 % s, cell as i32 / s); let mut there: Vec<u32> = vec![]; for y in (y - far).max(0)..=(y + far).min(s - 1) { for x in (x - far).max(0)..=(x + far).min(s - 1) { there.extend(self.cells[(x + y * s) as usize].people.iter().filter(|o| **o != who && self.p[**o as usize].grown)); } } if there.is_empty() { None } else { Some(there[l.below(there.len())]) } }
+    fn somebody(&self, l: &mut Luck, who: u32, cell: u16, far: i32) -> Option<u32> { let s = SIDE as i32; let (x, y) = (cell as i32 % s, cell as i32 / s); let mut there: Vec<u32> = vec![]; for y in (y - far).max(0)..=(y + far).min(s - 1) { for x in (x - far).max(0)..=(x + far).min(s - 1) { there.extend(self.cells[(x + y * s) as usize].people.iter().filter(|o| **o != who && self.p[**o as usize].acts)); } } if there.is_empty() { None } else { Some(there[l.below(there.len())]) } }
     fn lives_in(&self, who: u32) -> u16 { self.p[who as usize].cell }
-    fn grown(&self, who: u32) -> bool { self.p[who as usize].grown }
     fn life(&self, who: u32) -> &[Deed] { &self.p[who as usize].life }
     fn wild(&self, cell: u16) -> (u16, Vec<u8>) { let s = stretch_of(cell); (s, self.cells[s as usize].wild.iter().map(|w| w.kind).collect()) }
     fn seeds(&self, cell: u16) -> &[u8] { &self.cells[stretch_of(cell) as usize].seeds }

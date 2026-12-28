@@ -13,6 +13,8 @@ pub enum See { Any, Hungry, Lies, People, Close, PutIn, Here, Asked(u32) }
 pub struct If { pub see: See, pub above: bool, pub x: f32 }
 pub const ALWAYS: If = If { see: See::Any, above: true, x: 0.0 };
 impl If { pub fn holds(&self, seen: f32) -> bool { self.see == See::Any || (seen > self.x) == self.above } }
+/// Go: to a place, somewhere nearby, or after somebody: live where they live, eat where they eat, as long as one does this.
+/// All amounts of work are those of a grown body; a smaller one does as much less as it is smaller.
 /// `much`. Move: out of the wild, hours a month; onto a field, hectares; off a field, the part of the harvest one wants; into somebody's mouth, the part of what they need; from heap to heap, thousand kcal.
 /// Stay: hours a day. `till`: one goes on until so many months of food for all who eat there lie there.
 /// `when`: only if things stand like this. `whom`: only against those of whom one sees this. `dares`: goes on when somebody stands in the way. `told`: which asking it answers, or what is said.
@@ -20,6 +22,7 @@ impl If { pub fn holds(&self, seen: f32) -> bool { self.see == See::Any || (seen
 pub struct Deed { pub verb: Verb, pub what: u8, pub from: Spot, pub to: Spot, pub month: u8, pub lasts: u8, pub much: f32, pub till: f32, pub when: If, pub whom: If, pub dares: bool, pub told: u32 }
 impl Deed {
     pub fn new(verb: Verb, what: u8, from: Spot, to: Spot, month: usize, lasts: usize, much: f32) -> Deed { Deed { verb, what, from, to, month: month as u8, lasts: lasts as u8, much, till: f32::INFINITY, when: ALWAYS, whom: ALWAYS, dares: false, told: 0 } }
+    pub fn after(&self) -> bool { self.verb == Verb::Go && matches!(self.to, Spot::Body(_)) }
     pub fn at(&self, m: usize) -> bool { (m + 12 - self.month as usize) % 12 < self.lasts as usize }
 }
 /// Somebody gave others an idea: one of them, or everybody in the place.

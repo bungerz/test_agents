@@ -33,4 +33,14 @@ mod tests {
     /// The same luck gives the same history.
     #[test]
     fn same_luck_same_history() { let go = || { let mut w = crate::world::World::new(3, 1, crate::world::Way { ideas: 10, tells: true, others: true }); for _ in 0..12 { w.year(); } w.line() }; assert_eq!(go(), go()); }
+    /// The body against Earth, without any land: how children follow each other, and what a small body can do.
+    #[test]
+    fn a_body_goes_as_on_earth() {
+        use crate::given::*; let mut l = earth::luck::Luck(7); let mut between = vec![]; let mut all = 0.0;
+        for _ in 0..4000 { let (mut bore, mut due, mut n) = (-1000i32, -1i32, 0); for age in GROWN..46 * 12 { if due == age { if bore > 0 { between.push((age - bore) as f32 / 12.0); } bore = age; n += 1; } else if due < age && age - bore > 2 && l.chance(CONCEIVES * bears(age) * (1.0 - milk(age - bore))) { due = age + BEFORE.0; } } all += n as f32; }
+        let mean = between.iter().sum::<f32>() / between.len() as f32; println!("years between two births {mean:.2}, children of a woman who lives until 46 {:.1}", all / 4000.0); assert!((3.0..4.0).contains(&mean), "{mean}");
+        for y in [0, 1, 5, 10, 14, 18, 30] { let s = grows_to(y * 12); println!("{y:2} years: size {s:.2} needs {:.2} can go without {:.2} months", needs(s), lasts(s)); }
+        // eight hours of a grown one feed two mouths like theirs, say: what part of their own need does a body bring that does the same as far as its size goes?
+        let brings = |y: i32, skill: f32| { let s = grows_to(y * 12); s * s * earth::body::practised(skill, PRACTICE.0, PRACTICE.1) * 2.0 / needs(s) }; println!("brings of its own need: at 5 {:.2}, at 10 {:.2}, at 14 {:.2}", brings(5, 500.0), brings(10, 3000.0), brings(14, 5000.0)); assert!(brings(5, 500.0) < 0.5 && (0.3..0.9).contains(&brings(10, 3000.0)));
+    }
 }

@@ -1,0 +1,65 @@
+# life 1 40 60 40 (the count that decides), life 1 40 60 0
+12 km, 40 ideas
+  age  0 to  1: of 100 born 100 reach it, 72 are left at the end; deaths in 100 years: hunger 20.7, else 11.7
+  age  1 to  5: of 100 born 72 reach it, 42 are left at the end; deaths in 100 years: hunger 11.6, else 1.9
+  age  5 to 14: of 100 born 42 reach it, 19 are left at the end; deaths in 100 years: hunger 7.2, else 1.4
+  age 14 to 17: of 100 born 19 reach it, 17 are left at the end; deaths in 100 years: hunger 2.4, else 1.1
+  age 17 to 46: of 100 born 17 reach it, 6 are left at the end; deaths in 100 years: hunger 2.0, else 1.5
+  age 46 to 60: of 100 born 6 reach it, 3 are left at the end; deaths in 100 years: hunger 1.0, else 3.2
+  age 60 to 89: of 100 born 3 reach it, 0 are left at the end; deaths in 100 years: hunger 1.4, else 8.0
+  a life lasts 10 years on average; children a year for each woman of the age 0.226, so 6.3 if she lives through it; daughters who follow one daughter: 0.35
+  of a woman's months at that age: carries or nurses 0.52, no man near 0.25, too hungry 0.06, could 0.18
+12 km, 0 ideas
+  age  0 to  1: of 100 born 100 reach it, 63 are left at the end; deaths in 100 years: hunger 32.8, else 13.1
+  age  1 to  5: of 100 born 63 reach it, 26 are left at the end; deaths in 100 years: hunger 21.2, else 1.3
+  age  5 to 14: of 100 born 26 reach it, 9 are left at the end; deaths in 100 years: hunger 10.7, else 0.9
+  age 14 to 17: of 100 born 9 reach it, 9 are left at the end; deaths in 100 years: hunger 1.7, else 0.3
+  age 17 to 46: of 100 born 9 reach it, 3 are left at the end; deaths in 100 years: hunger 2.7, else 1.2
+  age 46 to 60: of 100 born 3 reach it, 2 are left at the end; deaths in 100 years: hunger 0.4, else 2.8
+  age 60 to 89: of 100 born 2 reach it, 0 are left at the end; deaths in 100 years: hunger 0.0, else 7.5
+  a life lasts 6 years on average; children a year for each woman of the age 0.254, so 7.1 if she lives through it; daughters who follow one daughter: 0.18
+  of a woman's months at that age: carries or nurses 0.53, no man near 0.16, too hungry 0.12, could 0.20
+
+# grow 1 60 120 0 4
+0 ideas, 120 years, 60 lands with 4 lucks: 2.0 people at the end; grown past 40: 4 of 240; at least 20: 8; of how much lands differ at the end, the land itself explains 0.98 (pure luck would give 0.25)
+  land 53:
+     [50, 87, 94, 103, 115, 104, 92, 102, 97, 96, 89, 83, 87]
+     [52, 76, 77, 86, 102, 88, 87, 105, 102, 97, 87, 85, 84]
+     [52, 92, 93, 101, 98, 97, 97, 108, 104, 97, 82, 83, 80]
+     [47, 78, 94, 103, 106, 90, 78, 81, 76, 77, 81, 78, 72]
+
+# rich 1 100 60 0 2
+0 ideas, 60 years. How well does it go together with the people at the end (1 = fully): the usual month 0.54, the leanest month 0.75, how much of it keeps 0.28
+  land  53:  93.0 people at the end | usual month 7.25, leanest 4.01, keeps 1.77 | by month 7.3 10.2 10.2 6.5 6.7 4.0 5.7 7.3 7.3 7.3 7.3 7.3
+  land  10:  43.0 people at the end | usual month 5.48, leanest 3.58, keeps 0.67 | by month 6.6 4.6 5.0 4.9 9.8 3.6 3.8 6.1 6.1 4.3 4.4 6.5
+  land  56:  21.0 people at the end | usual month 4.63, leanest 3.07, keeps 1.77 | by month 4.6 4.8 5.0 4.1 5.0 5.0 3.9 3.1 4.0 6.8 4.6 4.7
+  land   3:  19.5 people at the end | usual month 6.20, leanest 4.54, keeps 3.77 | by month 11.3 6.1 6.1 6.0 5.3 5.3 5.4 6.4 6.8 5.2 4.5 6.0
+  land   6:  13.0 people at the end | usual month 8.23, leanest 4.00, keeps 6.95 | by month 10.0 10.0 10.0 6.8 4.0 4.3 6.1 5.3 9.6 11.4 11.4 10.0
+  land  85:   8.5 people at the end | usual month 4.59, leanest 3.74, keeps 2.13 | by month 4.5 3.9 4.7 3.8 5.8 5.7 3.7 3.7 5.1 5.3 4.1 4.6
+  land  30:   7.0 people at the end | usual month 4.67, leanest 2.71, keeps 0.96 | by month 6.9 4.2 4.9 4.2 4.2 3.2 3.1 2.7 6.1 6.9 4.3 5.3
+  land  95:   0.0 people at the end | usual month 3.89, leanest 1.89, keeps 0.39 | by month 1.9 2.3 3.6 3.6 3.0 3.5 8.1 7.7 3.1 3.1 3.1 3.4
+  land  96:   0.0 people at the end | usual month 2.04, leanest 1.38, keeps 0.01 | by month 1.4 3.2 2.0 2.1 1.7 1.8 1.8 1.8 1.9 2.1 2.3 2.4
+  land  97:   0.0 people at the end | usual month 3.91, leanest 0.62, keeps 0.63 | by month 4.6 0.6 4.2 4.3 2.8 3.8 3.8 4.0 4.8 4.7 4.7 4.6
+
+# best 1 40
+grows wild that can be gathered: 794.0 thousand kcal a square km and year; people at the start 40 on 144 square km
+camp of  1: stays in the best place 6.93 | moves to the best each month 7.05 (poorest quarter of the lands 6.27, best quarter 7.69)
+camp of  3: stays in the best place 5.05 | moves to the best each month 5.15 (poorest quarter of the lands 4.41, best quarter 5.78)
+camp of  6: stays in the best place 3.90 | moves to the best each month 3.97 (poorest quarter of the lands 3.34, best quarter 4.39)
+camp of 13: stays in the best place 2.72 | moves to the best each month 2.77 (poorest quarter of the lands 2.30, best quarter 3.09)
+camp of 26: stays in the best place 1.82 | moves to the best each month 1.86 (poorest quarter of the lands 1.47, best quarter 2.07)
+0 ideas, 80 years, 1 lands with 3 lucks: 102.3 people at the end; grown past 40: 3 of 3; at least 20: 3; of how much lands differ at the end, the land itself explains 0.00 (pure luck would give 0.33)
+  land 53:
+     [50, 87, 94, 103, 115, 104, 92, 102, 95]
+     [52, 76, 77, 86, 102, 88, 87, 105, 104]
+     [52, 92, 93, 101, 98, 97, 97, 108, 108]
+10 ideas, 80 years, 1 lands with 3 lucks: 48.3 people at the end; grown past 40: 2 of 3; at least 20: 3; of how much lands differ at the end, the land itself explains 0.00 (pure luck would give 0.33)
+  land 53:
+     [47, 63, 49, 50, 33, 35, 43, 57, 64]
+     [47, 73, 56, 54, 64, 59, 49, 45, 46]
+     [45, 62, 55, 60, 58, 39, 25, 33, 35]
+40 ideas, 40 years, 1 lands with 3 lucks: 47.3 people at the end; grown past 40: 1 of 3; at least 20: 3; of how much lands differ at the end, the land itself explains 0.00 (pure luck would give 0.33)
+  land 53:
+     [48, 75, 69, 59, 32]
+     [47, 51, 40, 45, 34]
+     [49, 71, 76, 87, 76]

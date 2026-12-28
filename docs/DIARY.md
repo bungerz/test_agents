@@ -363,3 +363,13 @@ By themselves people come to eat together, from 12 to 30 of 100 in a hundred yea
 What one feels when it happens and what one feels in going through the coming year is now one and the same piece of the program, for everybody one is close to, and nobody is made responsible. People bring food to other people's small children in 42 of 100 months instead of 23. But hardly fewer small children starve (11.5 instead of 12.4 in 100 years lived, 9.3 was needed) and grown people starve more often than when nobody thinks (1.14 times). So by its own page it is dead.
 
 Counted from birth to old age: 26 of 100 children reach 17, a life lasts 13 years, on Earth about 30. A child here can do nothing until its fourteenth birthday, and there is no milk. That is a gap in nature and not in heads. Everything is in `results/folk/README.md`.
+
+## 28 December 2026, night: a body that grows, and the leanest month
+
+There are no children and grown people in the program any more, only bodies of a size, with milk, months in the womb and a life that begins small. Going after somebody became a deed that everybody can do or drop. Two of my numbers about babies were wrong in the first version (how much milk a body can give, how much a baby needs); they were corrected once, openly, from measurements.
+
+It is dead by its own page: of 100 children 17 reach 17 (50 needed), one daughter is followed by 0.35 (1 needed).
+
+Looking for the reason, something larger turned up. Who lives on is decided nearly alone by the land, and of the land by its leanest month. In land 53 people live on for 120 years with every luck, without one idea of their own. All six designs had been judged by the average over lands drawn by luck, where that can't be seen. Everything is in `results/folk/README.md`.
+
+Even there, ideas of their own cost lives: 108 people after 40 years without any, about 50 with ten or forty a year (one land, three lucks). In lean lands it is the other way round.

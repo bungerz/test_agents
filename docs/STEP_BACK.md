@@ -389,3 +389,13 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **One level up:** from the head to the whole life of a body. Counting from birth to old age and holding it against Earth took ten minutes, and I should have done it before the first head.
 **What I missed until now:** five designs of a head in a row were judged by whether people live on, while bodies could hardly do so.
 **Corrected:** "men and women live apart, mostly wrong" is true only for lands with many people.
+
+## Fourteenth: the leanest month (28 December 2026, night)
+
+**Sign:** the sixth design of the same kind ended at the same place, hunger; four times the ideas brought nothing.
+**Taken as given:** that people have to live on in lands drawn by luck; that the wall is in heads or bodies; that a land's average says whether one can live in it.
+**Guesses and checks:** (1) nature is too poor: wrong on average, a small camp living well could bring more than twice its own need. (2) What they bring rots: wrong, nearly nothing is ever put aside. (3) Too few thoughts: wrong, four times as many change nothing. (4) They crowd at the same spots: partly, an hour brings half of what it could. (5) It is the land: right, the land explains 98 of 100 parts of who is left, and of the land it is the leanest month.
+**One level up:** from the people to where they begin. In a few lands they have lived on all along, even without a single idea, and I had only looked at averages over all lands, in which those disappear.
+**How it went on Earth:** people began where they could live, and went into lean country much later, with stores, clothes and each other.
+**What I missed until now:** `CLAUDE.md` says "look at the people, not at the averages". I looked at single people, but never at single lands. The user had also said it on 25 December: other terrain and other people. And "think big scale", with nearly every yes.
+**A brake on it:** in the good land too, people with ideas of their own become only half as many as people without. So it isn't only where they begin.

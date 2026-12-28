@@ -495,9 +495,46 @@ Until now nobody could *go with* anybody: each one moved alone. With going after
 
 ## What would prove it wrong, looked at first
 
-1. **The body against Earth, without any land** (a test in the program): a well-fed woman bears a child every three to four years; a body half as large as a grown one brings in part of what it needs, not all. [Hadza children above five gather up to half of what they need](https://consensus.app/papers/details/w:ad4fee2a-adbd-43e8-9aa5-2853ca60d896/?utm_source=claude_desktop).
+1. **The body against Earth, without any land** (a test in the program): a well-fed woman bears a child every three to four years; a body half as large as a grown one brings in part of what it needs, not all. [Hadza children above five gather up to half of what they need](https://consensus.app/papers/details/w:f9e27420-7394-445b-afd6-0ad31b86dd45/?utm_source=claude_desktop).
 2. **The count from birth to old age** (`life`, lands 1 to 40, 60 years, 40 ideas). Before: 26 of 100 reach 17, one daughter is followed by 0.29. **Holds if at least 50 of 100 reach 17 and one daughter is followed by at least 1.** Below 0.6 it is dead: then it wasn't the body. In between I say "half", and nothing is turned.
 
 **Then** practice with the three marks on lands 1 to 20. If mark 3 comes to 10 of 20 or more: freeze, one helper reads for hidden rules, and the test on lands 1141 to 1170, once, as planned. If not, one check on unused lands 1231 to 1260 and a report. Repairs only where the program does something else than this page.
 
 **My guess:** the count holds 35%, mark 3 in reach 30%.
+
+### A mistake on this page, found in the first count, and corrected once
+
+First count (`life`, 40 ideas): of 100 children 8 reach 17 and one daughter is followed by 0.20. Worse than before. Half of the babies starve in their first half year **although they are with their mother and she is hardly hungry** (`babies`): the milk covers only two thirds of what they need. On Earth babies do well on it, so I looked at the numbers again. Two of them on this page are wrong, both mine:
+
+- *"At most about 530 kcal a day."* I had taken what one baby drinks on average for the most a body can give. Measured: [the yield goes with the demand; women gave 1.5 to 3 litres a day when so much was sucked](https://consensus.app/papers/details/w:726b07b2-9485-4d20-9fcd-dffff08353f5/?utm_source=claude_desktop). Now: a small one drinks what it needs until its first birthday and then a smaller and smaller part, until three and a half years. The mother's body gives it as long as it is less than a litre and a half (1000 kcal).
+- What a body needs was drawn as a smooth curve, fitted at one, five and ten years. For babies it lies about a third above what was measured ([energy used by babies: 89 kcal for each kilogram, less 100](https://consensus.app/papers/details/w:b34edd18-3654-4e73-8150-ad36687249e0/?utm_source=claude_desktop), and what growing takes). Now the measured values stand there.
+
+This is a repair of facts about the body and not of what people do. Neither number was chosen by how many live on, and there will be no second one: from here on the count decides.
+
+### Result: dead by its own page, and what turned up instead
+
+The count, once, after the correction (raw numbers: `body.txt`):
+
+| lands 1 to 40, 60 years, 40 ideas | Before | Needed | Now |
+|---|---|---|---|
+| of 100 children reach 17 | 26 | 50 | **17** |
+| daughters who follow one daughter | 0.29 | 1 (dead below 0.6) | **0.35** |
+
+So it wasn't the body. The three marks were not practised, no unused land was touched, neither agreed helper was used, nothing was turned after the count. The body itself does what it does on Earth (test `a_body_goes_as_on_earth`: 3.3 years between two births; a five-year-old could bring a fifth of its own food, a ten-year-old about six tenths). It stays in the program, because it is truer than the switch at 14.
+
+**What hunger is made of** (only looks, no test):
+
+- Without hunger, the other deaths would let about 70 of 100 reach 17 and one daughter be followed by about 1.8. Hunger is everything.
+- Nature could feed them on average: three grown ones living as well as possible would bring 5.1 thousand kcal a day each in six hours, thirteen 2.7. People are out for 7 hours and bring 2.8.
+- They eat 95 of 100 parts of what they need, and nearly nothing is put aside. In 7 of 100 months somebody gets less than 0.7 of their food, and that kills. In 4 of 10 such months it was the same month a year before.
+- Four times as many ideas change nothing about that (7.4 and 7.0 of 100 months).
+
+**The land decides nearly everything.** The same lands with other luck (`grow`): the land alone explains 98 of 100 parts of who is left after 120 years without ideas, 73 of 100 after 80 years with ten. In **land 53** people live on for 120 years, 72 to 87 of them at the end, with all four lucks, without one idea of their own. What such lands have (`rich`, 100 lands): it goes together with the **leanest month** of the year (0.75; with ten ideas 0.82) far more than with the usual month (0.54; 0.57), and hardly with how much grows there that would keep (0.28; 0.26).
+
+In plain words: people here live on where no month is lean. Where one month is lean they die out, also when plenty that keeps grows in the other eleven.
+
+**What that means for the first test.** Its third mark asks that a newly made people live on in 20 of 30 lands drawn by luck. That stays as it is and stays missed. But no living thing begins in a land drawn by luck: it lives where it can live and spreads from there. Six designs in a row were judged by something that nature decides, not heads.
+
+**Thinking, seen this way, has two faces** (one land and three lucks only, so a hint and no result). In land 53 there are 108 people after 40 years if nobody has ideas of their own, 52 with ten ideas a year, 47 with forty. Over all lands it is the other way round: one daughter is followed by 0.18 without ideas and 0.35 with forty. So where life is good, trying other things costs lives; where it is lean, it saves some. A good place to begin would therefore not solve everything: the heads still change what works.
+
+**Proposed next, no yes yet:** one large world instead of many small lands drawn by luck. Rich and lean country lie beside each other in it, and people begin where a body can live best, chosen by nature alone (the leanest month) and said openly. Then one can see whether they ever learn to live in lean country, and whether they need each other for it.

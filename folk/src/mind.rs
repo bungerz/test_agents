@@ -6,10 +6,9 @@ use earth::luck::Luck;
 /// What somebody can see around: who and what is there. Nothing about what it is good for.
 pub trait Around {
     fn people(&self, cell: u16) -> &[u32];
-    /// Somebody grown who lives here, or somebody within so many kilometres.
+    /// Somebody who does something and lives here, or somebody within so many kilometres.
     fn somebody(&self, l: &mut Luck, who: u32, cell: u16, far: i32) -> Option<u32>;
     fn lives_in(&self, who: u32) -> u16;
-    fn grown(&self, who: u32) -> bool;
     fn life(&self, who: u32) -> &[Deed];
     fn wild(&self, cell: u16) -> (u16, Vec<u8>);
     fn seeds(&self, cell: u16) -> &[u8];
@@ -48,10 +47,10 @@ pub fn any_deed(w: &impl Around, l: &mut Luck, i: u32, cell: u16, from: Option<S
         3 | 4 => { let h = from.unwrap_or_else(|| heap(w, l, i, cell)); let t = if form == 4 { whose(l) } else { to(l) }; let much = if let Spot::Body(_) = t { between(l, PART) } else { between(l, CARRY) }; Deed::new(Verb::Move, 0, h, t, m, n, much) }
         5 => Deed::new(Verb::Stay, 0, Spot::None, spot(w, l, i, cell), m, n, between(l, STAYS)),
         6 => { let asked: Vec<u32> = w.life(i).iter().filter(|d| d.verb == Verb::Say).map(|d| d.told).collect(); let mut d = if l.chance(0.5) { Deed::new(Verb::Press, 0, spot(w, l, i, cell), Spot::None, m, n, 1.0) } else { Deed::new(Verb::Press, 0, Spot::None, if l.chance(0.5) { Spot::Place(cell) } else { any_of(l, w.people(cell)).filter(|o| *o != i).map(Spot::Body)? }, m, n, 1.0) }; d.whom = whom(l, &asked); d }
-        _ => Deed::new(Verb::Go, 0, Spot::None, if l.chance(0.5) { Spot::None } else { Spot::Place(w.nearby(l, cell, KNOWS)) }, m, n, 1.0),
+        _ => match l.below(3) { 0 => Deed::new(Verb::Go, 0, Spot::None, Spot::None, m, n, 1.0), 1 => Deed::new(Verb::Go, 0, Spot::None, Spot::Place(w.nearby(l, cell, KNOWS)), m, n, 1.0), _ => Deed::new(Verb::Go, 0, Spot::None, any_of(l, w.people(cell)).filter(|o| *o != i).map(Spot::Body)?, 0, 12, 1.0) },
     };
     if d.from == d.to { return None; }
-    if d.verb == Verb::Move && matches!(d.to, Spot::Heap(_)) && l.chance(0.5) { d.till = between(l, TILL); } if d.verb == Verb::Go || l.chance(0.2) { d.when = when(l); } d.dares = l.chance(0.5); Some(d)
+    if d.verb == Verb::Move && matches!(d.to, Spot::Heap(_)) && l.chance(0.5) { d.till = between(l, TILL); } if d.verb == Verb::Go && !d.after() || l.chance(0.2) { d.when = when(l); } d.dares = l.chance(0.5); Some(d)
 }
 fn spot(w: &impl Around, l: &mut Luck, i: u32, cell: u16) -> Spot { match l.below(4) { 0 => Spot::Place(cell), 1 => any_of(l, w.fields(cell)).map_or(Spot::Place(cell), Spot::Field), 2 => any_of(l, w.heaps(cell)).map_or(Spot::Place(cell), Spot::Heap), _ => w.eats(i).unwrap_or(Spot::Place(cell)) } }
 /// Up to three deeds by luck, each going on with what the one before left.
@@ -78,7 +77,7 @@ pub fn idea(w: &impl Around, l: &mut Luck, i: u32, cell: u16, was: &[Deed], tell
             // and what they do with what it leaves, or not
             if l.chance(0.5) && d.to != Spot::None { if let Some(x) = theirs.iter().find(|x| x.from == d.to && **x != d) { life.push(*x); } } same(life) }
         3 => { let far = if l.chance(0.5) { 0 } else { KNOWS }; let o = w.somebody(l, i, cell, far)?; let at = w.lives_in(o); Some(Idea { life: as_mine(w, l, i, o, w.life(o), at, at), cell: at, ask: None }) }
-        4 => { let at = w.nearby(l, cell, KNOWS); if at == cell { return None; } Some(Idea { life: as_mine(w, l, i, i, &life, cell, at), cell: at, ask: None }) }
+        4 => { let at = w.nearby(l, cell, KNOWS); if at == cell { return None; } life.retain(|d| !d.after()); Some(Idea { life: as_mine(w, l, i, i, &life, cell, at), cell: at, ask: None }) }
         5 => { life.extend(chain(w, l, i, cell)); same(life) }
         6 if !was.is_empty() => same(was.to_vec()),
         7 => { let (t, d) = any_of(l, &w.asked(i, cell))?; if life.iter().any(|x| x.told == t) { return None; } life.push(Deed { told: t, ..d }); same(life) }

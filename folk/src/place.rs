@@ -25,7 +25,7 @@ impl Wild {
     pub fn an_hour(&self, hours: f32, m: usize) -> f32 { let c = &self.curve[m]; let j = (hours / FROM).max(1.0).ln() / BY.ln(); if j <= 0.0 { return c[0] / FROM; } let k = (j as usize).min(22); let f = (j - k as f32).min(1.0); (c[k] * (1.0 - f) + c[k + 1] * f) / hours }
 }
 #[derive(Clone)]
-pub struct Cell { pub c: land::Cell, pub wild: Vec<Wild>, pub level: f32, pub used: f32, pub rest: f32, pub people: Vec<u32>, pub heaps: Vec<u32>, pub fields: Vec<u32>, pub stuffs: Vec<Stuff>, pub seeds: Vec<u8>, pub grown: usize, pub sexes: [f32; 2], pub ready: Ready }
+pub struct Cell { pub c: land::Cell, pub wild: Vec<Wild>, pub level: f32, pub used: f32, pub rest: f32, pub people: Vec<u32>, pub heaps: Vec<u32>, pub fields: Vec<u32>, pub stuffs: Vec<Stuff>, pub seeds: Vec<u8>, pub acts: usize, pub sexes: [f32; 2], pub ready: Ready }
 /// (who, how much they put in, how much they took)
 pub type Who = Vec<(u32, f32, f32)>;
 pub fn of(w: &Who, i: u32) -> (f32, f32) { w.iter().find(|x| x.0 == i).map_or((0.0, 0.0), |x| (x.1, x.2)) }
@@ -37,7 +37,7 @@ pub type Ready = Vec<(u32, If, f32)>;
 pub struct Field { pub cell: u16, pub kind: u8, pub ha: f32, pub rich: f32, pub bred: f32, pub sown: f32, pub stands: f32, pub grew: f32, pub who: Who, pub was: Who, pub idle: u8, pub on: bool, pub first: u32, pub ready: Ready }
 #[derive(Clone)]
 pub struct Heap { pub cell: u16, pub much: f32, pub rots: f32, pub first: u32, pub hull: Stuff, pub who: Who, pub was: Who, pub on: bool, pub idle: u8, pub ready: Ready,
-    /// who eats there: grown ones, months of food all of them need in a month, and small children
+    /// who eats there: how large those are together who keep it (squares), months of food all of them need in a month, and how much looking after they need
     pub fires: f32, pub mouths: f32, pub small: f32 }
 
 /// Part of a heap that rots or is gnawed in a year. The larger, the smaller the part.
