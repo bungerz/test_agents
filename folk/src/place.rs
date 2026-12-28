@@ -27,7 +27,7 @@ impl Wild {
 #[derive(Clone, Copy)]
 pub struct Seen { pub x: [f32; 4], pub gone: f32, pub tries: f32 }
 #[derive(Clone)]
-pub struct Cell { pub c: land::Cell, pub wild: Vec<Wild>, pub level: f32, pub used: f32, pub rest: f32, pub people: Vec<u32>, pub heaps: Vec<u32>, pub fields: Vec<u32>, pub seen: Vec<Seen>, pub at: usize, pub stuffs: Vec<Stuff>, pub seeds: Vec<u8>, pub grown: usize, pub ready: Ready }
+pub struct Cell { pub c: land::Cell, pub wild: Vec<Wild>, pub level: f32, pub used: f32, pub rest: f32, pub people: Vec<u32>, pub heaps: Vec<u32>, pub fields: Vec<u32>, pub seen: Vec<Seen>, pub at: usize, pub stuffs: Vec<Stuff>, pub seeds: Vec<u8>, pub grown: usize, pub sexes: [f32; 2], pub ready: Ready }
 /// (who, how much they put in, how much they took)
 pub type Who = Vec<(u32, f32, f32)>;
 pub fn of(w: &Who, i: u32) -> (f32, f32) { w.iter().find(|x| x.0 == i).map_or((0.0, 0.0), |x| (x.1, x.2)) }
@@ -40,7 +40,7 @@ pub struct Field { pub cell: u16, pub kind: u8, pub ha: f32, pub rich: f32, pub 
     /// as everybody can see: hectares that all together put into it in a year, parts of the harvest that all together want, hectares sown when it is next ripe, and what it will give then
     pub plan: (f32, f32, f32), pub who_does: Who, pub grows: f32 }
 #[derive(Clone)]
-pub struct Heap { pub cell: u16, pub much: f32, pub rots: f32, pub first: u32, pub hull: Stuff, pub inn: [f32; 12], pub out: [f32; 12], pub level: [f32; 12], pub who: Who, pub was: Who, pub on: bool, pub idle: u8, pub ready: Ready, pub tries: f32, pub mouths: f32, pub fires: f32, pub worth: f32,
+pub struct Heap { pub cell: u16, pub much: f32, pub rots: f32, pub first: u32, pub hull: Stuff, pub inn: [f32; 12], pub out: [f32; 12], pub late: [f32; 12], pub level: [f32; 12], pub who: Who, pub was: Who, pub on: bool, pub idle: u8, pub ready: Ready, pub tries: f32, pub mouths: f32, pub fires: f32, pub worth: f32, pub eats: Vec<u32>,
     /// as everybody can see: who will bring how much in the coming year, and who will take how much
     pub who_does: Who }
 

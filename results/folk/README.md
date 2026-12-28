@@ -71,3 +71,36 @@ Only places with at least 10 grown people. *Family*: parent, child, brothers and
 **Looked at, without a mark:** who decides (one, few, all), whether that differs where nothing can be taken, and one place followed through its whole history.
 
 **My guess:** 1 70%, 2 30%, 3 30%, 4 25%. All four about 5%.
+
+## Practice, 28 December 2026: stopped before the fresh lands
+
+**People die out in practice, and the design is at fault.** The fresh lands 1101 to 1140 have not been touched. The marks above stand as they were written.
+
+About twenty faults were found and repaired on lands 1 to 4. The last ten or so were all of one kind: what people foresaw didn't fit what came. So I measured that itself, on lands 1 to 8, over 12 years, with two different lucks. Every world starts with the same settling years; after that people have so many ideas each time they think their life over:
+
+| Ideas | Year hoped for | Year that came | Starved | Alive after 12 years |
+|---|---|---|---|---|
+| 0, they never think again | -43 / -43 | -39 / -38 | 125 / 136 | 331 / 329 |
+| 10 | -37 / -30 | -39 / -35 | 167 / 128 | 310 / 351 |
+| 40 | -35 / -29 | -43 / -38 | 170 / 169 | 281 / 315 |
+| 160 | -34 / -30 | -64 / -64 | 304 / 334 | 89 / 39 |
+
+(Two numbers are the two lucks. How a year feels: nearer to 0 is better. Only those who lived through the year are counted. "Alive" is everybody in all eight lands, children too.)
+
+**The more people think, the more of them starve.** They work out two years ahead with a copy of the world that I wrote into their heads. The longer they search in it, the surer they find a life that is good only in there. Repairing the copy doesn't end this.
+
+### What in this program breaks the first rule, or comes close
+
+Found by reading every line of `folk/src` for "would this still make sense if nobody had ever farmed, traded or ruled?"
+
+| What I had written | Why it doesn't pass |
+|---|---|
+| Orphans go to whoever is closest to them | People should decide who takes them in |
+| When there is too little in a heap, all get the same part | That is a way of sharing, and I chose it |
+| Whoever guards something can only go by how much somebody has put in | One idea of who has a right to it, and I chose it |
+| Nobody raises a hand against somebody close | The feeling may be given, what they do about it not |
+| A fight is begun when a formula says it is worth it | Deciding belongs to the mind, like every other deed |
+| What one can offer for a deed: nothing, the same, something else, or a blow | A list of deals, written by me |
+| The first people store two months of food, and four in ten thoughts of moving lead to somebody close | Habits I handed out |
+
+Besides, `given.rs` says that every number given to people stands there. That isn't true: many still stand in `mind.rs`, `live.rs` and `world.rs`.

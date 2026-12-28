@@ -342,3 +342,11 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 - **Guess 3, I wrote the result about takers in myself:** half right. That one needs others holds with my number eight times apart; how many it takes doesn't.
 - **To take back:** I wrote that a family alone with takers lives a four-hundredth as densely. In the finished nature it is a twentieth. The direction holds, the size didn't.
 - **One level up:** the goal is to see how people organise. For that, nature needs to be true and to make others matter. It does. An endless ladder was my demand, not the goal's.
+
+**Eighth step back, 28 December 2026, while people were being put into the finished nature. Who saw it first:** I saw that something stood still and looked in the wrong place. The user asked the right question: "Still without tinkering? It's still about building things and letting the simulation do the rest?" The sign I missed: about ten repairs in a row, each made because people were dying out. That is "helping a world along", also when no number is turned.
+- **What I took as given:** that one person alone feeds the children; that a deed is a fixed number of hours; and above all, that people should work out the coming two years in their heads.
+- **Guess 1, they have too few ideas:** wrong. Five times as many brought no more people.
+- **Guess 2, one parent, and nobody minds being alone:** right about living together (places of up to 29, twelve eating from one heap), but they still died out.
+- **Guess 3, deeds need an aim:** a real gap, now filled. They still died out.
+- **Guess 4, after the user's question: their head is wrong, however well I repair it.** Right. The more they think, the more of them starve (table in `results/folk/README.md`). Their head holds a copy of the world that I wrote. Whoever searches it longest finds the lives that look best only in there.
+- **One level up:** they don't learn by living. I had put my own knowledge of the world into them and then repaired it by hand, whenever it didn't fit. The world isn't doing the work, I am.
