@@ -1,0 +1,30 @@
+// many.rs: the same small calculation as slow.rs, learning along things, with people who see what others do to their things, what came of it and how it felt. rustc -O many.rs && ./many
+// Everybody has 30 things of their own and a head of their own. People are born knowing nothing and die after 20,000 moments, not all at the same time. `alone`: they see nobody. `watch`: they see the others of their camp, and what they
+// see counts half of what they live. `sure`: the more often one has met something, the less a single new time changes it (one over the number of times, to the power 0.7, never under 1 in 200); without it every time changes it by a tenth. `break`: they watch, but everybody dies on the same day and new ones who know nothing begin.
+struct Luck(u64);
+impl Luck { fn next(&mut self) -> u64 { self.0 = self.0.wrapping_add(0x9E3779B97F4A7C15); let mut z = self.0; z = (z ^ (z >> 30)).wrapping_mul(0xBF58476D1CE4E5B9); z = (z ^ (z >> 27)).wrapping_mul(0x94D049BB133111EB); z ^ (z >> 31) } fn unit(&mut self) -> f64 { (self.next() >> 11) as f64 / (1u64 << 53) as f64 } fn below(&mut self, n: usize) -> usize { (self.unit() * n as f64) as usize } fn bell(&mut self) -> f64 { (-2.0 * (1.0 - self.unit()).ln()).sqrt() * (6.283185 * self.unit()).cos() } }
+const N: usize = 30; const KINDS: usize = 5; const DEEDS: usize = 8; const SEES: usize = 8; const GOOD: f64 = 30.0; const TIRES: f64 = 0.2;
+fn looks(steps: usize) -> usize { KINDS + 2 * steps }
+const LIFE: usize = 20_000;
+struct One { q: Vec<f64>, met: Vec<f64>, usual: f64, done: [usize; N], ready: [usize; N], last: [(usize, usize, f64); N], dies: usize }
+/// How a usual moment feels in each life-long stretch of time, over everybody. `how`: 0 only now, 1 along the things, 2 knows everything.
+fn camp(seed: u64, how: u8, people: usize, watch: bool, breaks: bool, sure: bool, steps: usize, wait: usize, lives: usize) -> Vec<f64> {
+    let mut w = Luck(seed * 7919 + 1); let special = w.below(KINDS); let right: Vec<usize> = (0..steps + 1).map(|_| w.below(DEEDS)).collect(); let n = looks(steps); let feels: Vec<f64> = (0..n * DEEDS).map(|_| if w.unit() < 0.5 { 0.0 } else { 0.5 * w.bell() }).collect();
+    let mut l = Luck(seed * 104729 + 5); let new = |dies: usize| One { q: vec![0.0; n * DEEDS], met: vec![0.0; n * DEEDS], usual: 0.0, done: [0; N], ready: [0; N], last: [(usize::MAX, 0, 0.0); N], dies }; let mut p: Vec<One> = (0..people).map(|k| new(if breaks { LIFE } else { LIFE * (k + 1) / people })).collect(); let mut out = vec![0.0; lives];
+    for t in 0..LIFE * lives { for k in 0..people {
+        if t >= p[k].dies { let d = p[k].dies + LIFE; p[k] = new(d); } let o = &p[k]; let look = |i: usize| if o.done[i] == 0 { i % KINDS } else { KINDS + 2 * (o.done[i] - 1) + (t >= o.ready[i]) as usize };
+        let seen: [usize; SEES] = std::array::from_fn(|_| l.below(N)); let mut best = (f64::NEG_INFINITY, 0, 0);
+        if l.unit() < 0.1 { best = (0.0, seen[0], l.below(DEEDS)); } else { for &i in &seen { let v = look(i) * DEEDS; for d in 0..DEEDS { let x = if how == 2 { feels[v + d] + if i % KINDS == special && t >= o.ready[i] && d == right[o.done[i]] { GOOD * (o.done[i] + 1) as f64 } else { 0.0 } } else { o.q[v + d] + 1e-6 * l.unit() }; if x > best.0 { best = (x, i, d); } } } }
+        let (_, i, d) = best; let v = look(i) * DEEDS; let b = v + d; let was = o.last[i]; let felt = feels[b] + 0.5 * l.bell() - TIRES; let mut felt = felt; { let o = &mut p[k]; if i % KINDS == special && t >= o.ready[i] && d == right[o.done[i]] { if o.done[i] == steps { felt += GOOD; o.done[i] = 0; } else { o.done[i] += 1; o.ready[i] = t + wait; } } o.usual += 0.002 * (felt - o.usual); o.last[i] = (b, t, felt); }
+        out[t / LIFE] += felt / (LIFE * people) as f64; if how == 2 { continue; }
+        // what came of the deed before this one on the same thing: felt then, and how the thing draws whoever looks at it now
+        for j in 0..people { if j != k && !watch { continue; } let o = &mut p[j]; let part = if j == k { 1.0 } else { 0.5 }; let by = |met: &mut f64| if sure { *met += part; part * met.max(1.0).powf(-0.7).max(0.005) } else { 0.1 * part }; if how == 0 { let a = by(&mut o.met[b]); o.q[b] += a * (felt - o.usual - o.q[b]); } else if was.0 != usize::MAX { let pull = (0..DEEDS).map(|d| o.q[v + d]).fold(0.0, f64::max); let a = by(&mut o.met[was.0]); o.q[was.0] += a * (was.2 - o.usual + 0.999f64.powf((t - was.1) as f64) * pull - o.q[was.0]); } }
+    } } out
+}
+fn main() {
+    let sure = std::env::args().nth(1).as_deref() == Some("sure"); let worlds = 16u64; let lives = 5; println!("{worlds} worlds each, half a year of waiting (180 moments) after every step. 0: what only learning `now` brings, 1: what knowing everything brings. One column for each length of a life.\nsteps  people           | life 1     2     3     4     5");
+    let mut jobs = vec![]; for steps in [3usize, 5, 1] { for (people, watch, breaks, name) in [(10usize, false, false, "10, alone"), (3, true, false, "3, watch"), (10, true, false, "10, watch"), (10, true, true, "10, watch, break"), (30, true, false, "30, watch")] { jobs.push((steps, people, watch, breaks, name)); } }
+    let next = std::sync::atomic::AtomicUsize::new(0); let done = std::sync::Mutex::new(vec![String::new(); jobs.len()]);
+    std::thread::scope(|s| for _ in 0..4 { s.spawn(|| loop { let j = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed); if j >= jobs.len() { break; } let (steps, people, watch, breaks, name) = jobs[j]; let mean = |how: u8, people: usize, watch: bool, breaks: bool| { let mut m = vec![0.0; lives]; for x in 1..=worlds { for (a, b) in m.iter_mut().zip(camp(x, how, people, watch, breaks, sure && how == 1, steps, 180, lives)) { *a += b / worlds as f64; } } m };
+        let (it, now, all) = (mean(1, people, watch, breaks), mean(0, 2, false, false), mean(2, 2, false, false)); let line = format!("{steps:5}  {name:16} | {}", (0..lives).map(|y| format!("{:6.2}", (it[y] - now[lives - 1]) / (all[lives - 1] - now[lives - 1]))).collect::<String>()); done.lock().unwrap()[j] = line; }); }); for l in done.into_inner().unwrap() { println!("{l}"); }
+}

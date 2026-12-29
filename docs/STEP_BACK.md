@@ -425,3 +425,11 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **Wrong, checked:** that nobody can say "if you do this, I do that" (a deed can wait for whether others do what was asked; but nobody can say it beforehand and hear an answer). That practice makes somebody 5 to 10 times better (here at most 2.5 times).
 **Not to be taken over:** marks such as "dividing work must beat being alone by 30 in 100" or "every land has to thrive". They name what should come out, and lead to turning numbers until it does.
 **One level up:** the learned part and the felt part are two separate machines here, and they work against each other. In a living being they are one.
+
+## Eighteenth: blame the food, not the clock (29 December 2026)
+
+**Sign:** a new design was asked for, after the seventh head had missed.
+**Taken as given:** that what one feels has to travel back through time; that learning about nature and learning about people are two things; that one good head is enough.
+**Guesses and checks:** (1) Praise that travels through the thing finds late results: my first version was wrong, the corrected one gets half the way at half a year of waiting, the usual way a tenth. (2) One person can find long chains that way: wrong. (3) Ten who watch each other can: yes for three steps, partly for five. (4) More people find more: wrong, 30 are no better than 10.
+**One level up:** from a head that plans to things that carry their own story. A person is such a thing too, and that is where living together could begin.
+**What it doesn't show:** nobody can die in the calculation, and it doesn't snowball.
