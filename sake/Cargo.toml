@@ -1,0 +1,12 @@
+[package]
+name = "sake"
+version.workspace = true
+edition.workspace = true
+
+# People who do one thing for the sake of another. Nature from `earth`; of `folk` only the country, how a body goes, and how fields grow.
+[dependencies]
+earth = { path = "../earth" }
+folk = { path = "../folk" }
+
+[dev-dependencies]
+rayon = "1"

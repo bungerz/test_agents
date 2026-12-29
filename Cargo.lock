@@ -180,6 +180,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake"
+version = "0.2.0"
+dependencies = [
+ "earth",
+ "folk",
+ "rayon",
+]
+
+[[package]]
 name = "serde"
 version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"

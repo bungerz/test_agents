@@ -75,3 +75,15 @@ Facts about people. How much of my harvest I'm the one to bring in, and how much
 - I look for faults only in countries 6 to 8. I repair only what does something else than this page says, never because people die or don't sow.
 - Then countries 1 to 5, 30 years, once, with the marks above.
 - Told beside it, without a mark: only one in ten knows the facts; waiting halves the pull in half a year or in two years; what people do besides sowing.
+
+## What practice in countries 6 to 8 changed (all before the test)
+
+Six places where the program did something else than this page says:
+1. Food lying at another place pulled, food lying here didn't: people ran back and forth between their own stores. Now a place pulls by what one could do there in this turn, the same for here and there.
+2. People knew from afar what lies at other places. Now they only remember how it was when they last saw it.
+3. Only the last eight who worked a field were counted when somebody asked what came of their hopes. Now everybody who put something in.
+4. How much is taken out of one's hands can now be found out by living too, like what is taken from a heap.
+5. People with empty pots made more pots without end.
+6. Losing food hurt only as far as one was hungry today. Now also as far as it was meant for later.
+
+**Seen in practice, not repaired, because it is no fault:** as soon as food is worth more than the next meal, people snatch it from each other, 100 to 150 times a year, and many die of blows. They know everything about things and nothing about each other.
