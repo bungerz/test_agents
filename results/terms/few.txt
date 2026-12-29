@@ -1,0 +1,12 @@
+ridge 3.0 stories    800: more badness from going when fed +0.0612 (makes life worse in 1.00), when hungry +0.0209 (worse in 0.67); foreseen against what came 0.58
+ridge 3.0 stories   2400: more badness from going when fed +0.0413 (makes life worse in 1.00), when hungry -0.0072 (worse in 0.42); foreseen against what came 0.67
+ridge 3.0 stories   8000: more badness from going when fed +0.0366 (makes life worse in 1.00), when hungry -0.0069 (worse in 0.17); foreseen against what came 0.71
+ridge 3.0 stories  24000: more badness from going when fed +0.0310 (makes life worse in 1.00), when hungry -0.0121 (worse in 0.08); foreseen against what came 0.73
+ridge 3.0 stories  80000: more badness from going when fed +0.0310 (makes life worse in 1.00), when hungry -0.0091 (worse in 0.17); foreseen against what came 0.76
+ridge 3.0 stories 400000: more badness from going when fed +0.0320 (makes life worse in 1.00), when hungry -0.0057 (worse in 0.25); foreseen against what came 0.76
+ridge 30.0 stories    800: more badness from going when fed +0.0495 (makes life worse in 1.00), when hungry +0.0118 (worse in 0.58); foreseen against what came 0.41
+ridge 30.0 stories   2400: more badness from going when fed +0.0565 (makes life worse in 1.00), when hungry +0.0148 (worse in 0.50); foreseen against what came 0.44
+ridge 30.0 stories   8000: more badness from going when fed +0.0504 (makes life worse in 1.00), when hungry +0.0110 (worse in 0.50); foreseen against what came 0.59
+ridge 30.0 stories  24000: more badness from going when fed +0.0397 (makes life worse in 1.00), when hungry -0.0079 (worse in 0.42); foreseen against what came 0.67
+ridge 30.0 stories  80000: more badness from going when fed +0.0328 (makes life worse in 1.00), when hungry -0.0120 (worse in 0.17); foreseen against what came 0.71
+ridge 30.0 stories 400000: more badness from going when fed +0.0302 (makes life worse in 1.00), when hungry -0.0088 (worse in 0.08); foreseen against what came 0.74

@@ -1,0 +1,18 @@
+hunger -1 0.5
+  lived   0, rest from pieces: going better by -0.0285 (-11.9), comparisons 455  n 8004
+  lived   1, rest from pieces: going better by -0.0270 (-11.3), comparisons 500  n 8004
+  lived   2, rest from pieces: going better by -0.0349 (-12.9), comparisons 388  n 8004
+  lived   4, rest from pieces: going better by -0.0412 (-12.0), comparisons 446  n 8004
+  lived   8, rest from pieces: going better by -0.0420 (-9.5), comparisons 715  n 8004
+  lived  16, rest from pieces: going better by -0.0495 (-9.0), comparisons 798  n 8004
+  lived  32, rest from pieces: going better by -0.0246 (-3.4), comparisons 5621  n 8004
+  lived 128, rest from pieces: going better by -0.0273 (-2.1), comparisons 14354  n 8004
+hunger 0.5 9
+  lived   0, rest from pieces: going better by +0.0030 (+0.5), comparisons 53997  n 1865
+  lived   1, rest from pieces: going better by +0.0029 (+0.5), comparisons 56567  n 1865
+  lived   2, rest from pieces: going better by -0.0142 (-2.3), comparisons 2846  n 1865
+  lived   4, rest from pieces: going better by -0.0288 (-3.7), comparisons 1072  n 1865
+  lived   8, rest from pieces: going better by -0.0326 (-3.4), comparisons 1326  n 1865
+  lived  16, rest from pieces: going better by -0.0377 (-3.3), comparisons 1371  n 1865
+  lived  32, rest from pieces: going better by -0.0328 (-2.4), comparisons 2546  n 1865
+  lived 128, rest from pieces: going better by -0.0181 (-0.9), comparisons 20040  n 1865

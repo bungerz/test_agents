@@ -88,6 +88,8 @@ impl World {
     }
     // ---- how things look, each number between about -1 and 1 ----
     fn me(&self, i: u32) -> [f32; 8] { let p = &self.p[i as usize]; let y = self.month_of_year() as f32 / 12.0 * std::f32::consts::TAU; [p.hungry.min(1.5), p.hours / (folk::given::DAY * DAYS), (self.alone_now(i) / folk::given::ALONE).min(1.0), soft(0.3 * p.hurt), soft(self.holds_food(i) / NEED * 4.0), 0.5 * y.sin(), 0.5 * y.cos(), p.size] }
+    /// How things stand with me and around me: how I feel, how rich it is here, how many are here, how long I have been here.
+    pub fn stands(&self, i: u32) -> [f32; 12] { let p = &self.p[i as usize]; let n = self.cells[p.cell as usize].people.len() as f32; let mut k = [0.0; 12]; k[..8].copy_from_slice(&self.me(i)); k[8] = soft(p.rich); k[9] = n / (n + 5.0); k[10] = soft((self.t - p.since) as f32 / (3 * MOMENTS) as f32); k[11] = 1.0; k }
     fn alone_now(&self, i: u32) -> f32 { self.alone_at(i, self.p[i as usize].cell) }
     /// How many others are busy with it, or said they will be.
     fn others_at(&self, i: u32, b: Busy) -> f32 { let n = self.cells[self.p[i as usize].cell as usize].people.iter().take(60).filter(|q| { let x = &self.p[**q as usize].busy; **q != i && x.0 == b && self.t - x.1 <= 1 }).count() as f32; n / (n + 2.0) }
@@ -142,13 +144,13 @@ impl World {
 
     // ---- a turn ----
     pub fn turn(&mut self, i: u32) {
-        self.now = (self.me(i), self.alone_now(i)); let mut l = self.l.clone(); let raw = self.raw(self.p[i as usize].cell).len(); let mut ideas = self.comes_to_mind(&mut l, i, raw); let slot = self.slot(i); ideas.retain(|x| x.hours <= slot + 1e-3);
+        self.now = (self.me(i), self.alone_now(i)); let mut l = self.l.clone(); let raw = self.raw(self.p[i as usize].cell).len(); let mut ideas = self.comes_to_mind(&mut l, i, raw); self.p[i as usize].rich = ideas.iter().filter(|x| matches!(x.to, To::Wild(..))).map(|x| x.seen).fold(0.0, f32::max); let slot = self.slot(i); ideas.retain(|x| x.hours <= slot + 1e-3);
         let ways = self.how.ways; let seen: Vec<(Key, f32, f32, Option<(usize, f32)>)> = ideas.iter().map(|x| { let (key, looked) = self.looks(i, x); let (d, most) = if ways { draw(&self.p[i as usize].ways, x.deed(), &key) } else { (0.0, None) }; (key, looked, looked + d, most) }).collect();
         // what feelings alone would have me do, and what I do; doing nothing draws with 0
         let top = |by: &dyn Fn(usize) -> f32, not: Option<usize>| { let mut best: (Option<usize>, f32) = (None, 0.0); for k in 0..ideas.len() { if Some(k) != not && by(k) > best.1 { best = (Some(k), by(k)); } } best };
         let felt = top(&|k| seen[k].1, None); let mut does = top(&|k| seen[k].2, None).0; let mut by: Option<(usize, Key)> = None;
         if self.how.coin > 0.0 { if let Some(k) = felt.0 { let d = ideas[k].deed(); if self.held.get(&(i, d)).is_some_and(|t| *t >= self.t) { let held = &self.held; let t = self.t; let mut best = (None, 0.0); for n in 0..ideas.len() { if !held.get(&(i, ideas[n].deed())).is_some_and(|x| *x >= t) && seen[n].1 > best.1 { best = (Some(n), seen[n].1); } } does = best.0; }
-            else { *self.tops.entry(d).or_default() += 1.0; let often = if d / 16 == GO as u8 { 10.0 } else { 1.0 }; if l.chance(self.how.coin * often) { let heads = l.chance(0.5); self.coins.push((self.t, i, d, heads)); if !heads { self.held.insert((i, d), self.t + self.how.holds - 1); does = top(&|n| if ideas[n].deed() == d { -1.0 } else { seen[n].1 }, None).0; } } } } }
+            else { *self.tops.entry(d).or_default() += 1.0; let often = if d / 16 == GO as u8 { 10.0 } else { 1.0 }; if l.chance(self.how.coin * often) { let heads = l.chance(0.5); self.coins.push((self.t, i, d, heads, seen[k].0)); if !heads { self.held.insert((i, d), self.t + self.how.holds - 1); does = top(&|n| if ideas[n].deed() == d { -1.0 } else { seen[n].1 }, None).0; } } } } }
         // a whim: when nothing hurts, something else than what draws, or not what draws; or one lets one of one's ways be for a while
         let p = &self.p[i as usize]; let free = (1.0 - p.heart[4] * hurts(p.hungry, p.size) - p.heart[7] * p.hurt).max(0.0); if ways && !ideas.is_empty() && !on_trial(&p.ways) && l.chance(p.heart[3] * free) { self.count.whims += 1.0;
             let n = p.ways.len(); if n > 0 && l.chance(n as f32 / (n as f32 + LETS_BE)) { let k = l.below(n); let now = self.bad(i, i); let w = &mut self.p[i as usize].ways[k]; w.off = true; w.trial = true; w.firm = 0.5; w.then = now; } else {

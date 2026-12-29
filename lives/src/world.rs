@@ -34,7 +34,9 @@ pub struct Person {
     /// how it has lived for the last year, for all to see: hunger, weariness, being alone, pain. How often others go along with what it says.
     pub year: [f32; 4], pub heeded: f32,
     /// how others live, as far as I know
-    pub lives: Vec<Life> }
+    pub lives: Vec<Life>,
+    /// how much an hour of gathering seems to bring here, as last seen
+    pub rich: f32 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Busy { Nothing, Thing(u32), Field(u32), Person(u32), Wild(u16, u8), Place(u16) }
 
@@ -52,7 +54,7 @@ pub struct Count { pub lived: f64, pub died: [f64; 4], pub born: f64, pub deeds:
 
 pub struct World {
     /// Only for measuring: what the coins decided: when, who, which deed, whether they did it.
-    pub coins: Vec<(i32, u32, u8, bool)>, pub held: HashMap<(u32, u8), i32>, pub tops: HashMap<u8, f64>,
+    pub coins: Vec<(i32, u32, u8, bool, Key)>, pub held: HashMap<(u32, u8), i32>, pub tops: HashMap<u8, f64>,
     pub n: land::World, pub cells: Vec<Cell>, pub things: Vec<Thing>, pub fields: Vec<Field>, pub p: Vec<Person>, pub l: Luck, pub t: i32, pub how: How, pub best: u16, pub count: Count,
     pub free_things: Vec<u32>, pub free_fields: Vec<u32>, picked: Vec<u16>, small: HashMap<u16, Vec<(u8, f32, [bool; 12], bool)>>, raw: HashMap<u16, Vec<Stuff>>, pub chasing: HashMap<(u16, u8), (i32, f32)>, pub stick: Stuff,
     /// what is being done just now: by whom, which deed, in what moment; how many ways there have been; who struck whom of late
@@ -85,7 +87,7 @@ impl World {
         let l = &mut self.l;
         let heart: [f32; HEARTS] = if from == NONE { std::array::from_fn(|k| MIDDLE[k] * (folk::given::DIFFER * l.bell()).exp()) } else { let (a, b) = (self.p[from as usize].heart, self.p[father as usize].heart); std::array::from_fn(|k| if l.chance(0.5) { a[k] } else { b[k] } * (folk::given::SHIFTS * l.bell()).exp()) };
         let looks = if from == NONE { std::array::from_fn(|_| l.unit()) } else { let (a, b) = (self.p[from as usize].looks, self.p[father as usize].looks); std::array::from_fn(|k| (if l.chance(0.5) { a[k] } else { b[k] } + 0.1 * l.bell()).clamp(0.0, 1.0)) }; let woman = l.chance(0.5);
-        let i = self.p.len() as u32; self.p.push(Person { on: true, born: self.t, from, father, woman, cell, since: self.t, size: grows_to(0), bore: -100_000, due: i32::MIN, by: NONE, carried: from, gets: 0.0, gives: 0.0, heart, looks, hungry: 0.0, hurt: 0.0, skill: [0.0; 3], ate: 0.0, hours: 0.0, hands: vec![], knows: vec![], faces: vec![], ways: vec![], wishes: vec![], busy: (Busy::Nothing, 0), year: if from == NONE { [0.0; 4] } else { self.p[from as usize].year }, heeded: 0.1, lives: vec![] });
+        let i = self.p.len() as u32; self.p.push(Person { on: true, born: self.t, from, father, woman, cell, since: self.t, size: grows_to(0), bore: -100_000, due: i32::MIN, by: NONE, carried: from, gets: 0.0, gives: 0.0, heart, looks, hungry: 0.0, hurt: 0.0, skill: [0.0; 3], ate: 0.0, hours: 0.0, hands: vec![], knows: vec![], faces: vec![], ways: vec![], wishes: vec![], busy: (Busy::Nothing, 0), year: if from == NONE { [0.0; 4] } else { self.p[from as usize].year }, heeded: 0.1, rich: 0.0, lives: vec![] });
         self.cells[cell as usize].people.push(i); if from != NONE { for (a, b) in [(from, i), (i, from)] { if self.p[a as usize].on { let k = self.known(a, b); k.dear = 1.0; k.grew = true; } } } i
     }
     /// Who is this to me? Known from now on.

@@ -1,0 +1,41 @@
+# Short, middle and long term
+
+29 December 2026. The user: *"The design of this thinking by year seems wrong"*, *"there should be short term mid term and long term thinking"*, and *"I just want the project to advance"*.
+
+## What was measured before building
+
+A coin decides now and then whether somebody goes where they feel like going (`results/whole/README.md`, "The clock was mine"). Then one looks at how life went on for eight months.
+
+- **Going away when well fed does harm in the long term**, going away when hungry doesn't. In the first month both look good (`results/whole/clock/a-month-by-hunger.txt`).
+- **By waiting and comparing** one needs about 14,000 comparisons to see that harm.
+- **Put together out of short pieces** about 450, already one moment after leaving. The size comes out the same (-0.028 and -0.027). `pieces.txt`
+- **One head needs little for it:** 800 short stories were enough to see the harm in 12 of 12 tries, tested on other lives than those learned from. `few.txt`
+
+## The design
+
+Seven minds failed because they judged deeds by one span that I had chosen. This one has no such span.
+
+1. **How things stand.** Everybody senses how they are and what is around them: hunger, tiredness, being alone, how rich it is here, how many people, how long I've been here, what lies here.
+2. **How life goes on from there.** From stories ("so it stood, and so it stood and had felt a while later") everybody learns how life usually goes on. The next moment first. Two moments are one moment and what follows from there. Four are two and two. So up to almost three years, each span built out of the shorter one. **Nobody ever has to wait three years to learn something about three years.**
+3. **What a deed does to how things stand** shows at once. That is all one has to learn about a deed.
+4. **A deed draws** by what one feels now (inborn, as before) plus how much better or worse life goes on from where it leads.
+5. **Each span counts as far as it has come true.** Whoever keeps being wrong about the long term gives it little weight. Whoever knows nothing yet follows their feelings.
+6. **Stories pass on.** Those who are together hear what the others have lived, also what those had been told. So knowledge can live longer than people. How somebody died is a story too.
+
+**Openly given:** the list of what one senses; that one hears stories when together; that one tries something else now and then when nothing hurts; how many looks something new needs before it counts (inborn, so it can change over generations). **Not given:** which span counts, what is good, what to do.
+
+**Is it new?** Learning how things go on from one's own foresight is old in machine learning (Sutton), so is building long spans from short ones. What I haven't seen, and didn't search for: people who each weigh every span by how often their own foresight came true, over inborn feelings, and who pass the pieces on as stories.
+
+## Marks, fixed before the program exists
+
+Countries 1701 to 1720 (unused until now), 150 people, 45 by 45 km, 150 years, once, frozen. Four lives each: **everything**; **feelings only**; **short** (nobody foresees further than a month); **alone** (nobody hears stories).
+
+| Mark | Pass |
+|---|---|
+| **A. Learning helps at last** | with everything, people starve less often than with feelings only, and at least as many people live at the end, both in 15 of 20 |
+| **B. The long term is worth something** | with everything, people starve less often than with short, in 15 of 20 |
+| **C. Stories are worth something** | with everything, people starve less often than alone, in 15 of 20 |
+
+If A is missed, it is dead. If A holds, speaking comes next: asking others for something, and with that, groups that decide.
+
+**My guesses:** A 55%, B 60%, C 50%.
