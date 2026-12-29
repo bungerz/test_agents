@@ -19,7 +19,8 @@ const LOOKS_FOR: f32 = 1.5;
 /// Where the parts of a moment stand in a key: how I feel, what it is done to, what with, and which way.
 const ME: usize = 0; const IT: usize = 8; const HAND: usize = 26; const WAY: usize = 34;
 /// How much one is out in what one sees.
-fn rough(l: &mut Luck) -> f32 { (ROUGHLY * l.bell()).exp() }
+/// (One draw of luck in four parts added up is nearly a bell, and much quicker.)
+fn rough(l: &mut Luck) -> f32 { let r = l.next(); let sum: u32 = (0..4).map(|k| (r >> (16 * k)) as u32 & 0xffff).sum(); (ROUGHLY * (sum as f32 / 65536.0 - 2.0) * 1.732).exp() }
 fn soft(x: f32) -> f32 { x / (1.0 + x.abs()) }
 /// From nothing over a gram to a tonne, 0 to 1.
 fn much(x: f32) -> f32 { ((x.max(1e-3) / 1e-3).ln() / 14.0).min(1.0) }
@@ -49,7 +50,7 @@ impl World {
         for x in few(l, &lies, 2) { v.push(idea(TAKE, To::Thing(x), None)); } if let Some(x) = some(l, &mine) { v.push(idea(PUT, To::Here, Some(x))); }
         if let (Some(h), Some(x)) = (some(l, &hollow), some(l, &all)) { if x != h && self.things[x as usize].holds <= 0.0 && self.things[x as usize].at != At::In(h) { v.push(idea(PUT, To::Thing(h), Some(x))); } }
         let near: Vec<u32> = cells_near(p.cell, 1).flat_map(|c| self.cells[c as usize].fields.iter().copied()).collect();
-        if let Some(x) = some(l, if l.0 & 8 == 0 { &food } else { &all }) { let to = some(l, &near).filter(|_| l.chance(0.5)).map_or(To::Ground, To::Field); let hours = slot * l.unit().powi(2).max(0.01); v.push(Idea { and: some(l, &sharp), hours, ..idea(PUT, to, Some(x)) }); }
+        if let Some(x) = some(l, &all) { let to = some(l, &near).filter(|_| l.chance(0.5)).map_or(To::Ground, To::Field); let hours = slot * l.unit().powi(2).max(0.01); v.push(Idea { and: some(l, &sharp), hours, ..idea(PUT, to, Some(x)) }); }
         if let Some(x) = some(l, &others) { let to = some(l, &hollow).filter(|h| *h != x).map_or(To::Fire, |h| if l.chance(0.5) { To::Oven(h) } else { To::Fire }); if to != To::Oven(x) { v.push(Idea { and: if l.chance(0.5) { some(l, &others).filter(|y| *y != x && to != To::Oven(*y)) } else { None }, hours: 2.0, ..idea(PUT, to, Some(x)) }); } }
         // one thing against another: an edge, or a hollow
         if let Some(y) = some(l, &others) { let with = some(l, &others).filter(|x| *x != y); let how = l.below(2) as u8; v.push(Idea { how, hours: self.shapes(with, y, how).0, ..idea(PRESS, To::Thing(y), with) }); }
@@ -61,7 +62,7 @@ impl World {
         for f in few(l, &near.iter().copied().filter(|f| self.fields[*f as usize].stands > 0.0).collect::<Vec<_>>(), 2) { v.push(Idea { hours: slot, ..idea(TAKE, To::Field(f), some(l, &sharp)) }); }
         // people: a few by luck, whoever one carries, and the one whose hunger one feels most
         let there: Vec<u32> = self.cells[p.cell as usize].people.iter().copied().filter(|q| *q != i).collect(); let mut who = few(l, &there, NOTICES); if let Some(q) = there.iter().copied().max_by(|a, b| (self.close(i, *a) * self.p[*a as usize].hungry).total_cmp(&(self.close(i, *b) * self.p[*b as usize].hungry))) { if !who.contains(&q) { who.push(q); } } for q in &there { if self.p[*q as usize].carried == i && !who.contains(q) { who.push(*q); } }
-        for (k, q) in who.iter().copied().enumerate() { let from = if l.chance(0.8) && !food.is_empty() { &food } else { &mine }; if let Some(x) = some(l, from) { v.push(Idea { how: l.below(2) as u8, ..idea(PUT, To::Person(q), Some(x)) }); }
+        for (k, q) in who.iter().copied().enumerate() { if let Some(x) = some(l, &mine) { v.push(Idea { how: l.below(2) as u8, ..idea(PUT, To::Person(q), Some(x)) }); }
             if self.small_one(q) && self.p[q as usize].carried == NONE { v.push(idea(TAKE, To::Person(q), None)); } if let Some(x) = some(l, &self.p[q as usize].hands) { v.push(idea(TAKE, To::Thing(x), None)); }
             if k == 0 { v.push(idea(PRESS, To::Person(q), some(l, &sharp))); if self.p[q as usize].carried == i { v.push(idea(PUT, To::Here, None)); let x = v.last_mut().unwrap(); x.and = Some(q); } } }
         if self.way.speaks && !there.is_empty() { for _ in 0..2 { let to = if l.chance(0.5) { To::Everybody } else { To::Person(there[l.below(there.len())]) }; if let Some(w) = self.words(l, i) { v.push(Idea { words: Some(Box::new(w)), ..idea(SAY, to, None) }); } } if !v.is_empty() { let to = v[l.below(v.len())].to; if !matches!(to, To::Everybody | To::Mouth | To::Here | To::Fire | To::Oven(_) | To::Raw(_) | To::Ground) { v.push(Idea { and: Some(v.len() as u32), how: 1, ..idea(SAY, To::Everybody, None) }); let k = v.len() - 1; v[k].and = v.iter().position(|x| x.to == to).map(|x| x as u32); } } }
@@ -69,7 +70,7 @@ impl World {
         let mut places: Vec<(u16, u32)> = vec![]; let gone: Vec<(u16, u32)> = p.knows.iter().filter(|k| { let q = &self.p[k.who as usize]; q.on && q.cell != p.cell && apart(q.cell, p.cell) <= 9.0 }).map(|k| (self.p[k.who as usize].cell, k.who)).collect(); for _ in 0..2 { if !gone.is_empty() { places.push(gone[l.below(gone.len())]); } }
         let c: Vec<u16> = near_stretches(p.cell).collect(); let c = c[l.below(c.len())]; let full: Vec<u16> = cells_near(c, 1).filter(|c| !self.cells[*c as usize].people.is_empty()).collect(); if !full.is_empty() { places.push((full[l.below(full.len())], NONE)); } if let Some(w) = wild.first() { places.push((w.1, NONE)); } places.push((c, NONE)); places.retain(|x| x.0 != p.cell);
         // a place draws by what one would take there, against what one would take here: the same look, and the same one learned about it, only that the way costs hours
-        let draws = |from: u16, x: &Idea| { let (k, looked) = self.looks_from(i, from, x); looked + if self.learns(i) { p.head.recall(TAKE, &k).more } else { 0.0 } };
+        let draws = |from: u16, x: &Idea| { let (k, looked) = self.looks_from(i, from, x); looked + if self.way.learns { p.head.recall(TAKE, &k).more } else { 0.0 } };
         let sees = |l: &mut Luck, c: u16| -> Option<(f32, u16, u8)> { let mut best: Option<(f32, u16, u8)> = None; for s in near_stretches(c) { let far = (1.0 - 2.0 * roams(s, c) / WALKS / 8.0).max(0.0); if self.sight[s as usize].0 != self.t { continue; } for (w, r) in self.sight[s as usize].1.iter().enumerate() { if *r >= 0.0 { let r = r * far * able * rough(l); if best.is_none_or(|b| r > b.0) { best = Some((r, s, w as u8)); } } } } best };
         let pull = |l: &mut Luck, c: u16, hours: f32| sees(l, c).filter(|_| hours > 0.0).map_or(0.0, |b| draws(c, &Idea { hours, seen: b.0, how: 1, ..idea(TAKE, To::Wild(b.1, b.2), None) }).max(0.0)); let here = pull(l, p.cell, slot);
         for (c, q) in places { let walk = (apart(p.cell, c) / WALKS).max(0.2); let there = pull(l, c, slot - walk); v.push(Idea { hours: walk, seen: there - here, ..idea(GO, To::Place(c, q), None) }); }
@@ -78,7 +79,7 @@ impl World {
     /// What one could say: a moment one remembers, or one made up from such a moment: done to somebody or something else, or with something else coming of it.
     fn words(&self, l: &mut Luck, i: u32) -> Option<(usize, Moment)> {
         let h = &self.p[i as usize].head; let v = l.below(4); let of = &h.of[v]; if of.is_empty() { return None; } let mut m = of[l.below(of.len())].clone(); if l.chance(0.5) { return Some((v, m)); }
-        let other = &of[l.below(of.len())]; match l.below(3) { 0 => m.more = other.more, 1 => { m.key.0[IT..IT + 18].copy_from_slice(&other.key.0[IT..IT + 18]); } _ => { let me = self.body(i, i); m.key.0[IT..IT + 18].copy_from_slice(&me); } } m.times = 0.0; Some((v, m))
+        let other = &of[l.below(of.len())]; match l.below(3) { 0 => m.more = other.more, 1 => { m.key.0[IT..IT + 18].copy_from_slice(&other.key.0[IT..IT + 18]); } _ => { let me = self.body(i, i); let mut k = [0.0; K]; k[..18].copy_from_slice(&me); m.key.0[IT..IT + 18].copy_from_slice(&Key::of(&k).0[..18]); } } m.times = 0.0; Some((v, m))
     }
 
     // ---- how things look, each number between about -1 and 1 ----
@@ -101,7 +102,7 @@ impl World {
     pub fn looks(&self, i: u32, x: &Idea) -> (Key, f32) { self.looks_from(i, self.p[i as usize].cell, x) }
     /// As it would look if one stood there.
     fn looks_from(&self, i: u32, from: u16, x: &Idea) -> (Key, f32) {
-        let mut k = Key::NOTHING; k.0[ME..ME + 8].copy_from_slice(&self.me(i)); k.0[HAND..HAND + 8].copy_from_slice(&self.hand(x.with)); k.0[WAY] = 0.5 * x.how as f32; k.0[WAY + 1] = if x.and.is_some() { 0.5 } else { 0.0 }; k.0[WAY + 2] = soft(x.hours / 4.0);
+        let mut k = [0.0f32; K]; k[ME..ME + 8].copy_from_slice(&self.now.0); k[HAND..HAND + 8].copy_from_slice(&self.hand(x.with)); k[WAY] = 0.5 * x.how as f32; k[WAY + 1] = if x.and.is_some() { 0.5 } else { 0.0 }; k[WAY + 2] = soft(x.hours / 4.0);
         let p = &self.p[i as usize]; let have = self.holds_food(i); let tired = -self.tiring(i, x.hours); let gets = |g: f32| self.relief(i, have + g) - self.relief(i, have); let loses = |g: f32| self.relief(i, have) - self.relief(i, have - g); let mut it = [0.0f32; 18];
         let looked = tired + match (x.verb, x.to) {
             (PUT, To::Mouth) => { it[0] = 1.0; it[14] = 1.0; let g = self.feeds(x.with.unwrap()).min(self.belly(i)); self.relief(i, g) }
@@ -119,10 +120,10 @@ impl World {
             (PUT, To::Person(q)) => { it = self.body(i, q); let x0 = x.with.unwrap(); let g = self.given(q, x0, x.how); self.close(i, q) * self.relief(q, g) - loses(if self.holder(x0) == i { g } else { 0.0 }) }
             (PRESS, To::Person(q)) => { it = self.body(i, q); let lose = struggle(1.0, self.arm(q, None), 1.0, self.arm(i, x.with)); -p.heart[7] * (lose + 0.2 * (1.0 - lose)) * HURTS - self.close(i, q) * (1.0 - lose) * HURTS }
             (_, To::Person(q)) => { it = self.body(i, q); 0.0 }
-            (_, To::Place(c, q)) => { if q != NONE { it = self.body(i, q); it[0] = 0.5; } let n = self.cells[c as usize].people.len() as f32; it[1] = soft(x.seen * 2.0); it[13] = apart(c, p.cell) / 9.0; it[16] = n / (n + 5.0); x.seen + p.heart[6] * (self.alone_now(i) - self.alone_at(i, c)) }
+            (_, To::Place(c, q)) => { if q != NONE { it = self.body(i, q); it[0] = 0.5; } let n = self.cells[c as usize].people.len() as f32; it[1] = soft(x.seen * 2.0); it[13] = apart(c, p.cell) / 9.0; it[16] = n / (n + 5.0); x.seen + p.heart[6] * (self.now.1 - self.alone_at(i, c)) }
             (_, To::Everybody) => { it[0] = 0.5; let n = self.cells[p.cell as usize].people.len() as f32; it[16] = n / (n + 5.0); 0.0 }
             _ => 0.0 };
-        k.0[IT..IT + 18].copy_from_slice(&it); if let Some(w) = &x.words { k.0[WAY + 3] = 0.25 * w.0 as f32; k.0[WAY + 4] = soft(4.0 * w.1.more); k.0[WAY + 5] = if w.1.times > 0.0 { 0.5 } else { 0.0 }; k.0[40..44].copy_from_slice(&[0.5 * w.1.key.0[IT], 0.5 * w.1.key.0[IT + 3], 0.5 * w.1.key.0[IT + 12], 0.5 * w.1.key.0[HAND]]); } (k, looked)
+        k[IT..IT + 18].copy_from_slice(&it); if let Some(w) = &x.words { k[WAY + 3] = 0.25 * w.0 as f32; k[WAY + 4] = soft(4.0 * w.1.more); k[WAY + 5] = if w.1.times > 0.0 { 0.5 } else { 0.0 }; k[40..44].copy_from_slice(&[0.5 * w.1.key.at(IT), 0.5 * w.1.key.at(IT + 3), 0.5 * w.1.key.at(IT + 12), 0.5 * w.1.key.at(HAND)]); } (Key::of(&k), looked)
     }
     fn raw_seen(&self, cell: u16, r: u8) -> Option<Stuff> { self.raw_there(cell).and_then(|v| v.get(r as usize)).copied() }
     /// Hours a thousand kcal takes from that field into one's hand.
@@ -136,12 +137,10 @@ impl World {
         if how == 0 { let h = 5.0e-5 / press_on(&e, hard, WATTS, 1.0).max(1e-9); (h.max(0.3), edge_lasts(&z.stuff, 1.0)) } else { let thick = 0.01; let v = (vol / (5.5 * thick)).max(0.0).powf(1.5); let h = 0.5 * vol / press_on(&e, hard, WATTS, 1.0).max(1e-9); (h.max(1.0), v * 1000.0) }
     }
 
-    fn not_mine(&self, i: u32, x: &Idea) -> bool { let t = match (x.verb, x.to, x.with) { (TAKE, To::Thing(t), _) => t, (PUT, _, Some(t)) => t, _ => return false }; let q = self.holder(t); q != i && (q != NONE || (self.things[t as usize].kind != 255 && !self.things[t as usize].story.iter().any(|d| self.deeds[*d as usize].who == i))) }
     // ---- a turn ----
-    pub fn turn(&mut self, i: u32) { let mut n = 0; loop { let was = self.p[i as usize].hours; self.one(i); n += 1; let took = self.p[i as usize].hours - was; if !self.way.short || took <= 0.0 || took >= 0.5 || n >= 8 || !self.p[i as usize].on { return; } } }
-    fn one(&mut self, i: u32) {
-        let mut l = self.l.clone(); let raw = self.raw(self.p[i as usize].cell).len(); let ideas = self.comes_to_mind(&mut l, i, raw); let learns = self.learns(i); let curious = self.p[i as usize].heart[3]; let mut best: Option<(f32, usize, Key, f32, Recall)> = None;
-        for (n, x) in ideas.iter().enumerate() { if x.hours > self.slot(i) + 1e-3 { continue; } if self.way.safe && self.not_mine(i, x) { continue; } let (key, looked) = self.looks(i, x); let r = if learns { self.p[i as usize].head.recall(x.verb, &key) } else { Recall { more: 0.0, times: 0.0, best: None } }; let draws = looked + r.more + if learns { curious / (1.0 + r.times) } else { 0.0 }; if draws > best.as_ref().map_or(0.0, |b| b.0) { best = Some((draws, n, key, looked, r)); } }
+    pub fn turn(&mut self, i: u32) {
+        self.now = (self.me(i), self.alone_now(i)); let mut l = self.l.clone(); let raw = self.raw(self.p[i as usize].cell).len(); let ideas = self.comes_to_mind(&mut l, i, raw); let learns = self.way.learns; let curious = self.p[i as usize].heart[3]; let mut best: Option<(f32, usize, Key, f32, Recall)> = None;
+        for (n, x) in ideas.iter().enumerate() { if x.hours > self.slot(i) + 1e-3 { continue; } let (key, looked) = self.looks(i, x); let r = if learns { self.p[i as usize].head.recall(x.verb, &key) } else { Recall { more: 0.0, times: 0.0, best: None } }; let draws = looked + r.more + if learns { curious / (1.0 + r.times) } else { 0.0 }; if draws > best.as_ref().map_or(0.0, |b| b.0) { best = Some((draws, n, key, looked, r)); } }
         self.l = l; let Some(best) = best else { return }; let (_, n, key, looked, r) = best; let x = ideas[n].clone(); let d = self.begins(i, x.verb, key, looked); self.deeds[d as usize].sort = SORTS.iter().position(|s| format!("{:?}", x.to).starts_with(s)).unwrap_or(0) as u8; self.deeds[d as usize].more = r.more; self.count.deeds[x.verb] += 1.0;
         // somebody goes along with what another said: that one feels it, if they see it
         if let Some((k, _, w)) = r.best { let who = self.p[i as usize].head.of[x.verb][k].from; if who != NONE && who != i && 2.0 * w >= r.times && r.more > 0.0 { self.count.followed += 1.0; if self.p[who as usize].on && self.p[who as usize].cell == self.p[i as usize].cell { let much = self.p[who as usize].heart[2]; self.feels(who, much, &[], i); } } }

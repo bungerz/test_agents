@@ -4,9 +4,11 @@ use earth::luck::Luck;
 
 pub const K: usize = 48;
 #[derive(Clone, Copy, Debug)]
-#[repr(align(64))]
-pub struct Key(pub [f32; K]);
-impl Key { pub const NOTHING: Key = Key([0.0; K]); }
+#[repr(align(16))]
+pub struct Key(pub [i8; K]);
+/// A key is kept in steps of one eightieth, which is finer than anything anybody can tell apart, and takes little room.
+const STEP: f32 = 80.0;
+impl Key { pub const NOTHING: Key = Key([0; K]); pub fn of(x: &[f32; K]) -> Key { let mut k = [0; K]; for (a, b) in k.iter_mut().zip(x) { *a = (b * STEP).round().clamp(-127.0, 127.0) as i8; } Key(k) } pub fn at(&self, k: usize) -> f32 { self.0[k] as f32 / STEP } }
 /// The five deeds.
 pub const GO: usize = 0;
 pub const TAKE: usize = 1;
@@ -29,7 +31,7 @@ pub struct Recall { pub more: f32, pub times: f32, pub best: Option<(usize, f32,
 pub struct Lesson<'a> { pub verb: usize, pub key: &'a Key, pub looked: f32, pub came: f32, pub at_once: f32, pub next: Option<(usize, &'a Key, f32)> }
 
 #[inline]
-fn unlike(a: &Key, b: &Key) -> f32 { let mut s = [0.0f32; 16]; for (x, y) in a.0.chunks_exact(16).zip(b.0.chunks_exact(16)) { for k in 0..16 { let d = x[k] - y[k]; s[k] += d * d; } } s.iter().sum() }
+fn unlike(a: &Key, b: &Key) -> f32 { let mut s = 0i32; for k in 0..K { let d = a.0[k] as i16 - b.0[k] as i16; s += d as i32 * d as i32; } s as f32 / (STEP * STEP) }
 #[inline]
 fn alike(d: f32) -> f32 { let x = (1.0 - d / ALIKE).max(0.0); x * x }
 
@@ -65,7 +67,7 @@ impl Head {
     fn keep(&mut self, l: &mut Luck, verb: usize, m: Moment) -> usize {
         if self.of[verb].len() < KEEPS { self.of[verb].push(m); return self.of[verb].len() - 1; }
         let of = &self.of[verb]; let mut best = (f32::MAX, 0, 1); for _ in 0..6 { let a = l.below(KEEPS); for b in 0..KEEPS { if a != b { let d = unlike(&of[a].key, &of[b].key) + (of[a].more - of[b].more).abs().min(1.0) * of[a].times.min(of[b].times).min(1.0); if d < best.0 { best = (d, a, b); } } } }
-        let (a, b) = (best.1, best.2); let y = self.of[verb][b].clone(); let x = &mut self.of[verb][a]; let all = (x.times + y.times).max(1e-6); let p = y.times / all; for k in 0..K { x.key.0[k] += p * (y.key.0[k] - x.key.0[k]); } x.spread += p * (y.spread - x.spread) + p * (1.0 - p) * (y.more - x.more).powi(2); x.more += p * (y.more - x.more); x.looked += p * (y.looked - x.looked); x.at_once += p * (y.at_once - x.at_once); x.then += p * (y.then - x.then); x.times = all; if x.next.is_none() { x.next = y.next; }
+        let (a, b) = (best.1, best.2); let y = self.of[verb][b].clone(); let x = &mut self.of[verb][a]; let all = (x.times + y.times).max(1e-6); let p = y.times / all; for k in 0..K { x.key.0[k] = (x.key.0[k] as f32 + p * (y.key.0[k] as f32 - x.key.0[k] as f32)).round() as i8; } x.spread += p * (y.spread - x.spread) + p * (1.0 - p) * (y.more - x.more).powi(2); x.more += p * (y.more - x.more); x.looked += p * (y.looked - x.looked); x.at_once += p * (y.at_once - x.at_once); x.then += p * (y.then - x.then); x.times = all; if x.next.is_none() { x.next = y.next; }
         self.of[verb][b] = m; let (gone, into) = ((verb as u8, b as u8), (verb as u8, a as u8)); for v in &mut self.of { for m in v { if m.next == Some(gone) { m.next = Some(into); } } } b
     }
     pub fn len(&self) -> usize { self.of.iter().map(|v| v.len()).sum() }

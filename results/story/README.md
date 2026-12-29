@@ -190,3 +190,30 @@ Countries 1641 to 1660, 300 years, three lives each with everything, one in whic
 10. **Not in it, openly:** cooking and grinding are still folded into what an hour of gathering brings, as measured on Earth. Trees that take years to bear can't be sown. Cold isn't felt.
 11. **The life in which feelings don't learn** has no curiosity either, because there is nothing to find out for somebody who can't learn.
 12. **The usual way** (credit through time): everything one feels goes to one's last deeds, each step back counting 0.97 of the one after it, besides patience.
+
+## Seen in practice, and changed before any fresh country (29 December 2026)
+
+Practice countries 1 to 4 only. The marks, the fresh countries and the guesses above stay as they are. The program was then read for hidden rules and frozen.
+
+**1. One addition to the design: a mind feels how sure it is.** In the first weeks of practice, people who learned died out within three years (150 → 30), while those who can't learn lived on (150 → 190).
+
+I had three guesses:
+
+| Guess | Check | Outcome |
+|---|---|---|
+| The clock is to blame: a deed of six minutes uses up a turn | Short deeds don't end a turn | Wrong. They die out just the same |
+| They learn to live off each other: taking went from 20 to 130 times a year | Nobody can take what others have | Half right. Far more live, but still ten times as many starve as without learning |
+| What they learn is luck, not knowledge | Compare what one had learned with what then really came | **Right.** Hardly any link (0.02 to 0.08, where 1 would be perfect), except for gathering (0.7) |
+
+A person had one lucky day, and from then on acted on it. The page said that what one has met more often is changed less by one new time. It had left out that **what turns out differently every time tells one little, however often one has met it**. So each memory now also keeps how much it differed from time to time, and counts only as far as it stands out from that. There is no number to choose in it. After three years there were then 179 instead of 79 people in the one country I compared.
+
+**This change was made because people died.** The page allowed repairs only where the program does something else than the page. I say so openly: it is a change of the design, the only one, and it is general (it knows nothing about food, people or deeds). If the first test is missed, there is no second one of this kind.
+
+**2. Repairs, where the program did something else than the page:**
+- What others bring one is now also compared with what they usually bring. Before, only one's own deeds were.
+- A place draws by what one has learned about the things there, not only by how it looks.
+- What one takes from a place carries on the story of how one came there.
+- One can put a little into the ground, not only half a day's work of it.
+- What comes to mind to give or to put into the ground is any thing by luck. I had let food come to mind more often.
+
+**3. Said openly, because it isn't on the page above:** in a turn, among the few people one notices are always whoever one carries, and the one whose hunger one feels most.

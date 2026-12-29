@@ -33,16 +33,14 @@ pub struct Person {
     /// how a deed usually feels; the story of the place where one is: how one came there
     pub usual: f32, pub here: Vec<u32>,
     /// how it usually feels when something comes from somebody; how often one has felt each of the two; everything felt since one's last turn
-    pub learner: bool, pub from_others: f32, pub often: (f32, f32), pub felt: f32 }
+    pub from_others: f32, pub often: (f32, f32), pub felt: f32 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Busy { Nothing, Thing(u32), Field(u32), Person(u32), Wild(u16, u8), Place(u16) }
 
 /// Which life: do feelings learn; does what one feels travel back through time instead of through the thing; does one learn from others by watching and by words; do words arrive as somebody else's; how many times larger the numbers of learning begin.
 #[derive(Clone, Copy)]
-pub struct Way { pub learns: bool, pub through_time: bool, pub watches: bool, pub speaks: bool, pub mixed: bool, pub begins: f32,
-    /// only for practice, to find out why: only every second one learns; a short deed doesn't end the turn; nobody can take what others have
-    pub half: bool, pub short: bool, pub safe: bool }
-impl Default for Way { fn default() -> Way { Way { learns: true, through_time: false, watches: true, speaks: true, mixed: false, begins: 1.0, half: false, short: false, safe: false } } }
+pub struct Way { pub learns: bool, pub through_time: bool, pub watches: bool, pub speaks: bool, pub mixed: bool, pub begins: f32 }
+impl Default for Way { fn default() -> Way { Way { learns: true, through_time: false, watches: true, speaks: true, mixed: false, begins: 1.0 } } }
 /// Only for looking at from outside.
 #[derive(Clone, Default, Debug)]
 pub struct Count { pub lived: f64, pub died: [f64; 4], pub born: f64, pub good: f64, pub late: f64, pub deeds: [f64; 5], pub sown: f64, pub reaped: f64, pub wild: f64, pub ate: f64, pub gave: f64, pub fed: f64, pub taken: f64, pub blows: f64, pub made: [f64; 3], pub said: f64, pub followed: f64, pub moved: f64, pub kept: f64, pub fits: f64 }
@@ -52,13 +50,15 @@ pub struct World {
     pub free_things: Vec<u32>, pub free_deeds: Vec<u32>, pub free_fields: Vec<u32>, picked: Vec<u16>, small: HashMap<u16, Vec<(u8, f32, [bool; 12], bool)>>, raw: HashMap<u16, Vec<Stuff>>, pub chasing: HashMap<(u16, u8), (i32, f32)>, pub stick: Stuff, pub last_words: Option<(usize, Moment)>,
     /// what an hour brought on each stretch at the beginning of this moment: thousand kcal, for all people alike
     pub sight: Vec<(i32, Vec<f32>)>,
+    /// how whoever has the turn feels, and how alone
+    pub now: ([f32; 8], f32),
     /// only to look at, if somebody wants to: what was chosen (what, how it looked, what learning added, what came at once), and how deeds ended (what, how it looked, what came)
     pub chosen: Option<Vec<(String, f32, f32, f32, u32)>>, pub ended: Option<Vec<(usize, u8, f32, f32, f32)>> }
 
 impl World {
     pub fn on(land: &Country, luck: u64, way: Way) -> World {
         let Country { n, cells, best, .. } = land.clone(); let l = Luck(mix(n.seed, 0x5702, luck)); let stick = n.kinds[0].rest;
-        let mut w = World { n, cells, things: vec![], fields: vec![], p: vec![], deeds: vec![], l, t: 0, way, best, count: Count::default(), free_things: vec![], free_deeds: vec![], free_fields: vec![], picked: vec![], small: HashMap::new(), raw: HashMap::new(), chasing: HashMap::new(), stick, last_words: None, sight: vec![(-1, vec![]); SIDE * SIDE], chosen: None, ended: None }; w.new_year();
+        let mut w = World { n, cells, things: vec![], fields: vec![], p: vec![], deeds: vec![], l, t: 0, way, best, count: Count::default(), free_things: vec![], free_deeds: vec![], free_fields: vec![], picked: vec![], small: HashMap::new(), raw: HashMap::new(), chasing: HashMap::new(), stick, last_words: None, sight: vec![(-1, vec![]); SIDE * SIDE], now: ([0.0; 8], 0.0), chosen: None, ended: None }; w.new_year();
         // the first people: with nothing in their hands and nothing in their heads, somewhere within a day's walk of the place whose leanest month is the least lean
         let near: Vec<u16> = (0..SIDE * SIDE).map(|k| k as u16).filter(|k| stretch_of(*k) == *k && apart(*k, best) <= FIRST_NEAR).collect();
         for k in 0..FIRST { let cell = near[w.l.below(near.len())]; let i = w.is_born(NONE, NONE, cell); let age = 15 * 12 + w.l.below(20 * 12) as i32; let p = &mut w.p[i as usize]; p.born = -age * MOMENTS; p.size = grows_to(age); p.woman = k % 2 == 0; p.bore = -100_000; p.carried = NONE; p.skill[0] = 5000.0; }
@@ -74,7 +74,7 @@ impl World {
         let begins = self.way.begins; let l = &mut self.l;
         let heart: [f32; HEARTS] = if from == NONE { std::array::from_fn(|k| MIDDLE[k] * (folk::given::DIFFER * l.bell()).exp() * if OF_LEARNING.contains(&k) { begins } else { 1.0 }) } else { let (a, b) = (self.p[from as usize].heart, self.p[father as usize].heart); std::array::from_fn(|k| if l.chance(0.5) { a[k] } else { b[k] } * (folk::given::SHIFTS * l.bell()).exp()) };
         let looks = if from == NONE { std::array::from_fn(|_| l.unit()) } else { let (a, b) = (self.p[from as usize].looks, self.p[father as usize].looks); std::array::from_fn(|k| (if l.chance(0.5) { a[k] } else { b[k] } + 0.1 * l.bell()).clamp(0.0, 1.0)) }; let woman = l.chance(0.5);
-        let i = self.p.len() as u32; self.p.push(Person { on: true, born: self.t, from, father, woman, cell, since: self.t, size: grows_to(0), bore: -100_000, due: i32::MIN, by: NONE, carried: from, gets: 0.0, gives: 0.0, heart, looks, hungry: 0.0, hurt: 0.0, skill: [0.0; 3], ate: 0.0, hours: 0.0, hands: vec![], knows: vec![], head: Head::default(), lately: Default::default(), busy: (Busy::Nothing, 0), face: 0.0, usual: 0.0, here: vec![], learner: if from == NONE { i % 2 == 0 } else { self.p[from as usize].learner }, from_others: 0.0, often: (0.0, 0.0), felt: 0.0 });
+        let i = self.p.len() as u32; self.p.push(Person { on: true, born: self.t, from, father, woman, cell, since: self.t, size: grows_to(0), bore: -100_000, due: i32::MIN, by: NONE, carried: from, gets: 0.0, gives: 0.0, heart, looks, hungry: 0.0, hurt: 0.0, skill: [0.0; 3], ate: 0.0, hours: 0.0, hands: vec![], knows: vec![], head: Head::default(), lately: Default::default(), busy: (Busy::Nothing, 0), face: 0.0, usual: 0.0, here: vec![], from_others: 0.0, often: (0.0, 0.0), felt: 0.0 });
         self.cells[cell as usize].people.push(i); if from != NONE { for (a, b) in [(from, i), (i, from), (father, i), (i, father), (from, father), (father, from)] { if self.p[a as usize].on && self.p[b as usize].on { let k = self.known(a, b); k.dear = 1.0; if a == i || b == i { k.grew = true; } } } } i
     }
     /// Who is this to me? Known from now on.
@@ -203,5 +203,4 @@ impl World {
     pub fn sees(&mut self, cell: u16) { let (t, m) = (self.t, self.month_of_year()); for s in near_stretches(cell) { if self.sight[s as usize].0 == t { continue; } let v = (0..self.cells[s as usize].wild.len()).map(|w| if self.cells[s as usize].wild[w].open[m] { self.brings(s, w, m, 7.0, 1.0, 1.0) / 7.0 } else { -1.0 }).collect(); self.sight[s as usize] = (t, v); } }
     /// And what there is around the places one can get to in a turn.
     pub fn sees_far(&mut self, cell: u16) { for c in near_stretches(cell).collect::<Vec<_>>() { self.sees(c); } }
-    pub fn learns(&self, i: u32) -> bool { self.way.learns && (!self.way.half || self.p[i as usize].learner) }
     pub fn raw_there(&self, cell: u16) -> Option<&Vec<Stuff>> { self.raw.get(&cell) } }

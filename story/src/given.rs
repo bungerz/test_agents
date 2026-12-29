@@ -25,7 +25,6 @@ pub const KEEPS: usize = 40;
 /// So unlike two moments have to be to have nothing to do with each other (squares, added up over all one sees); less alike than this they are kept apart.
 pub const ALIKE: f32 = 0.8;
 pub const APART: f32 = 0.5;
-/// What one learned counts against "about as it looks" like so many times lived.
 /// The more often one has met something, the less one new time changes it: one over the number of times to this power.
 pub const SETTLES: f32 = 0.7;
 /// A thing and a person carry so many of the last deeds; after so many moments a deed's story is over in any case.
