@@ -397,3 +397,13 @@ Built as the crate `story/`. In practice, people whose feelings learn first died
 The first test is missed and the design is dead. In six of six countries people who learn are fewer than people who only follow their inborn feelings (261 against 829 on average after 120 years), and late good comes to them no more often than where praise goes through time. I stopped there, because nothing that was still to come could have changed it. A search for faults found one real one, which doesn't explain the miss, so there is no repeat.
 
 What holds up: people with nothing but inborn feelings live on and become more in all seven countries counted, for the first time in this nature. What breaks learning is what they learn about getting food. The likely reason: feelings here only hear relief, never lack, and in a nearly empty country there is hardly anything to gain from learning. Everything is in `results/story/README.md`.
+
+## The whole way, thought through first (29 December 2026)
+
+The user asked me to anticipate instead of finding out one thing after the other. So I wrote down eight questions, measured them with habits put in by hand, and then designed and built one whole: people who don't judge deeds but take after how others live (`lives/`).
+
+Measured first, and it paid off: there is much to gain (whoever doesn't walk off unless really hungry starves about six times less), which corrects what I had said in the morning.
+
+It still doesn't hold in practice. A good way that I put into some people does spread by itself. But without that, people with ways become fewer than people with feelings only: 57 against 125 and 119 against 218 in the small country. Nearly all of it comes from children taking over what nobody has judged. Without that there is no great harm in the small country, but no gain either, and in a country nine times as large they are 13 and 18 in 100 fewer. The test was not started; countries 1701 to 1740 are unused.
+
+The reason is a ninth question I had missed: to tell whether a clearly useful way is worth something, one has to know about a hundred lives; for a slightly useful one about nine hundred. People get far more to believe than they can check. Everything is in `results/whole/README.md`.

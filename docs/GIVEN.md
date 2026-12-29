@@ -156,3 +156,7 @@ What is given and why: `results/story/README.md`, sections "What is given to peo
 In short: a body (as in `folk/`), all human feelings with inborn strengths, one way of learning (what one feels goes back through the thing it came from, to everything one did to it), being close through days shared, noticing a few things by luck, and five deeds: go, take, put, press, say. No year plan and no copy of the world in the head.
 
 **Where my hand is still in it:** what can come to mind at all (some 30 things in a turn, food that looks best always among them, and always the hungry one who is close); how a moment is turned into numbers, and so what looks alike; how strongly the inborn feelings draw beforehand; conceiving without a deed of its own; and most numbers in `given.rs` are my estimates.
+
+# The people of `lives/`, who take after how others live
+
+What is given and why: `results/whole/README.md`, sections "Openly given to people, new" and "What practice showed and changed". Every number about people stands in `lives/src/given.rs`. This design doesn't hold in practice and is not used for any test.

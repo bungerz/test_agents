@@ -123,3 +123,101 @@ If A is missed, it is dead, without a repeat. If A holds: the large run, 1721 to
 **My guesses:** A 60%, B 55%, C 50%, D 45%; all four 25%. Food from fields above a tenth in at least 5 of 20 countries of the large run: 25%. Something I would call deciding together: 15%.
 
 **Practice** on countries 1 to 20 only. No repair because people die. What practice shows and changes is written here before the test.
+
+## What practice showed and changed (29 December 2026, countries 1 and 2 only)
+
+The program is `lives/`. No country from 1701 on was touched.
+
+### What had to be different from the design, openly
+
+| The design | What stands now | Why |
+|---|---|---|
+| Anger: somebody's pain can please me | **Taken out.** Whoever did me harm leaves me cold, and I keep away from them | Joy in pain made slaughterhouses: 4 to 50 of 100 people killed by blows each year. Three repairs didn't help, so it went out instead of being repaired again |
+| One takes over single deeds one sees | One looks at how somebody lives, once a month, and takes over what goes with a better life | Whatever is done often is seen often, and spread like a weed, useful or not |
+| Several new ways at once | One new way on trial at a time, held against one's own life before | Otherwise nobody can tell which of them it was |
+| Compared with those around me | Compared with everybody I know or have been told about, each counted once | Those around me live as I do, so there is no difference to see |
+| Only "do that" | Also "leave that" | The best habit I had measured is one of leaving: don't walk off |
+| - | A blow can be light or full. What is spilled comes up again, thinned by weeds | Missing in nature |
+
+**This was more than three changes in a row, all because it didn't work.** By my own rule that is where to stop repairing and look at the design.
+
+### Does a good way spread by itself?
+
+Yes. If I put "don't walk off unless really hungry" by hand into one in five, it goes from 43 to 62 and to 83 people in ten years. And if everybody has it, 270 people live in the country instead of 200.
+
+### And without anything put in by hand?
+
+**People who take over ways become fewer.**
+
+| Year 60, or as far as counted | with ways | only feelings |
+|---|---|---|
+| Country 1, year 50 | 57 | 125 |
+| Country 2, year 30 | 119 | 218 |
+
+### Which way into the head does the harm?
+
+People alive in year 30, with single ways in switched off:
+
+| | Country 1 | Country 2 |
+|---|---|---|
+| only feelings | 158 | 218 |
+| **children don't take over everything** | **147** | **207** |
+| ... and nothing said either | 148 | 158 |
+| ... and nothing seen either | 131 | 184 |
+| nobody watches or speaks | 142 | 185 |
+| **children do take over everything** | **110** | **119** |
+| ... nothing said | 131 | 75 |
+| ... nothing seen by grown people | not counted | 92 |
+| ... neither | 127 | 144 |
+
+**Nearly all of the harm comes from children taking over what those close to them do, without anybody ever having judged it.** Without that, ways do no harm worth naming. But they do no good either.
+
+### What is a whim worth?
+
+Whims that people really had, each put by hand into half of the people for five years (`whims.txt`). Above 0 means a better life; ways that do nothing at all show what luck makes.
+| | How many | On average | From | To |
+|---|---|---|---|---|
+| ways that do nothing (luck alone) | 16 | +0.06 | -0.05 | +0.22 |
+| whims that hardly ever came up | 18 | +0.02 | -0.20 | +0.17 |
+| **whims that were really followed** | 30 | **-0.07** | -0.74 | +0.11 |
+| for comparison, put in by hand: don't walk off | 8 times the same one | **+0.33** | +0.16 | +0.55 |
+
+Not one of 48 whims was better than the best of the ways that do nothing. (One country only; a whim worth 0.1 would be hidden by luck here, so there may be small good ones among them.) On average, a whim that is really followed makes life a little worse. That is no surprise: what one feels like doing is already fitted to living, so most changes to it are for the worse.
+
+### The ninth question, which I had missed
+
+**Is there enough living to judge by?** How bad a year is differs a lot from person to person for no reason one could see (scatter 0.55). So to tell whether a way is worth something, that many people have to be known, half with it and half without:
+
+| The way is worth | People one has to know |
+|---|---|
+| 0.5 | 36 |
+| 0.3 (don't walk off) | about 100 |
+| 0.1 | about 900 |
+
+A small country has about 100 grown people. So only ways about as good as the best one I know can be told from luck there, and **not one of 48 whims was worth that much.** The rest stays unjudged, whoever compares and however. If unjudged ways are passed on all the same, small harm piles up until people disappear.
+
+That explains in one sentence why every mind that learned from how things went did badly: **one gets far more to believe than one can check.**
+
+### More people?
+
+More people have more whims and more lives to compare. So I let a country nine times as large live with nine times as many people, for 30 years, children not taking over everything. Written before it ended: *I expect that more people alone are not enough (70%): at most a tenth more people than with feelings only.*
+
+| Year 30 | takes over what goes with a better life | only feelings |
+|---|---|---|
+| Country 1, nine times as large | 1,286 | 1,476 |
+| Country 2, nine times as large | 1,097 | 1,335 |
+
+My guess held, and it is worse than I guessed: not a little better but 13 and 18 in 100 fewer. "Don't walk off" isn't among the twelve commonest ways in either. The ways most people have are small "leave that" ones that bring nothing. (Everybody keeps at most 60 lives in mind there, so they can't use all of them; one luck each, one version of the country made nine times larger only for this.)
+
+### Where that leaves the design
+
+**It does not hold in practice, so I don't start the test.** Countries 1701 to 1740 stay unused, and marks A to D stay as they were written. They are neither passed nor missed. I won't repair it: every repair so far made it less harmful, none made it useful, and the ninth question says why.
+
+**What holds up**
+- Something is to be gained: staying put makes people starve about six times less.
+- A good way that somebody has does spread by itself.
+- With children not taking over everything, ways hardly do harm in a small country.
+
+**What is missing, as I see it now (not tested):** people here judge a whole life by one number a year. On Earth somebody burns a hand once and knows why. Whoever sees *what comes of what* can check it hundreds of times a year instead of once, and can throw out a bad idea before living it. So the next thing to measure, before anything is designed, is on paper: how many such checks does one year of life hold here, and would they be enough to find "don't walk off" without anybody having it?
+
+Files: `practice.txt` (small country, all lives), `whims.txt`, `large-country.txt`.

@@ -454,3 +454,15 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **How it went on Earth:** people spread for tens of thousands of years, and sowing came where land was full.
 **What I missed until now:** `CLAUDE.md` says to measure first how much something would bring if it worked perfectly. I never did, not before one of the seven heads. And my own page had named the gap that broke it ("what is missing leaves no thing behind") and left it open.
 **What is new and good:** for the first time in this nature people live on in every country counted, and with nothing but the feelings they are born with.
+
+## Twenty-first: more to believe than one can check (29 December 2026)
+
+**Sign:** the user: *"these kind of findings [...] could have been anticipated."* The sign I had missed: seven misses of the same shape, and before none of them had I measured whether what I hoped for could happen at all.
+**Taken as given:** that there is nothing to learn (wrong, I had only looked at food); that people learn what a deed is good for; that a good way, once found, will spread, and a bad one will not.
+**Measured before building, for the first time:** a good habit put in by hand makes people starve about six times less, and it shows in a single year of a life. So: don't judge deeds, take after lives.
+**Built, and it does spread a good way:** from 43 to 83 people in ten years. **But without anything put in by hand, people become fewer again**, down to half.
+**Guesses and checks:** (1) What is said does the harm: wrong. (2) What grown people see and take over does the harm: wrong. (3) What children take over unjudged does the harm: right, that is nearly all of it. (4) Whims are worth something on average: wrong, of 48 not one was better than luck.
+(5) More people find more: wrong, nine times as many people do 13 and 18 in 100 worse than with feelings only.
+**One level up:** how much living does it take to judge one way? About a hundred people for a way that is clearly useful, about 900 for one that is a little useful. A small country has a hundred. So people get far more to believe than they can check, and what is unchecked does a little harm each time. That fits all eight misses.
+**What I missed until now:** I had written down eight questions and thought them complete. The ninth, "is there enough living to judge by?", takes a minute to calculate, and it would have told me the ending of this design before the first line of code.
+**How it went on Earth:** either very many people over a very long time, or somebody who sees *why* something works and needs only one look.
