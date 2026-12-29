@@ -202,10 +202,10 @@ I had three guesses:
 | Guess | Check | Outcome |
 |---|---|---|
 | The clock is to blame: a deed of six minutes uses up a turn | Short deeds don't end a turn | Wrong. They die out just the same |
-| They learn to live off each other: taking went from 20 to 130 times a year | Nobody can take what others have | Half right. Far more live, but still ten times as many starve as without learning |
-| What they learn is luck, not knowledge | Compare what one had learned with what then really came | **Right.** Hardly any link (0.02 to 0.08, where 1 would be perfect), except for gathering (0.7) |
+| They learn to live off each other: taking went from 20 to 130 times a year | Nobody can take what others have | Half right. Far more live, but still five to nine times as many starve as without learning |
+| What they learn is luck, not knowledge | Compare what one had learned with what then really came | **Right.** For most deeds no link (-0.13 to 0.07, where 1 would be perfect), some for going elsewhere (0.35), a good one only for gathering (0.7) |
 
-A person had one lucky day, and from then on acted on it. The page said that what one has met more often is changed less by one new time. It had left out that **what turns out differently every time tells one little, however often one has met it**. So each memory now also keeps how much it differed from time to time, and counts only as far as it stands out from that. There is no number to choose in it. After three years there were then 179 instead of 79 people in the one country I compared.
+A person had one lucky day, and from then on acted on it. The page said that what one has met more often is changed less by one new time. It had left out that **what turns out differently every time tells one little, however often one has met it**. So each memory now also keeps how much it differed from time to time, and counts only as far as it stands out from that. There is no number to choose in it. After fifteen months there were then 179 instead of 79 people in the one country I compared.
 
 **This change was made because people died.** The page allowed repairs only where the program does something else than the page. I say so openly: it is a change of the design, the only one, and it is general (it knows nothing about food, people or deeds). If the first test is missed, there is no second one of this kind.
 
@@ -217,3 +217,31 @@ A person had one lucky day, and from then on acted on it. The page said that wha
 - What comes to mind to give or to put into the ground is any thing by luck. I had let food come to mind more often.
 
 **3. Said openly, because it isn't on the page above:** in a turn, among the few people one notices are always whoever one carries, and the one whose hunger one feels most.
+
+## What the reader found, before any fresh country
+
+A second Claude (reads only, knows nothing of my reasons) looked for hidden rules. It found real ones. Each was checked in the program and corrected, all in one go:
+
+| Found | Now |
+|---|---|
+| **The program worked out for people how long to gather**, exactly until they aren't hungry | One can gather for all the time there is, or for some time that comes to mind by luck |
+| The program decided who defends themselves, and not as this page says. The weak fought the strong | One holds on if the loss feels worse than the blows one risks, as in point 8. The one risk is worked out the same way for everybody |
+| Curiosity also drew the starving. The page says: only if nothing hurts | The more it hurts, the less curiosity there is, down to none |
+| Whoever watched somebody learned everything that person ever felt from it | Only what they were around to see, and roughly |
+| Mother and father were bound to each other by the program at a birth, and the father to the child | Only mother and child are close from birth. All other closeness comes from days shared |
+| People knew where their friends were, up to 9 km away | They go to where they last saw them, or the way they saw them leave. If nobody is there, they have lost them |
+| How hungry somebody is was known exactly | Seen roughly |
+| In the life where praise goes through time, others felt one's own tiredness too, and that would have helped mark C | The same in both lives |
+| Nobody could tell of a saying | They can |
+| Eight numbers about people stood outside `given.rs` | They stand there now, each with its reason |
+
+**What stays, and is said here openly:**
+- Children come without a deed of their own: a woman conceives from a man of the same place she didn't grow up with, more likely one she is close to.
+- One sees from afar how many people live in a place (their fires), and what grows there as it was at the beginning of the moment.
+- Announcing: one can also say what one is about to do. That puts nothing into anybody's head. Others only see one more person at it. Nobody is bound by it.
+- A made-up sentence is a remembered moment with one part exchanged: what came of it, whom or what it was done to, or oneself in the place of that. Whoever speaks knows whether they lived it.
+- Praise through time reaches the last 64 deeds, about a month.
+
+After these corrections people in both lives quarrel about 3 times a year instead of 50.
+
+**What I expect now, after practice (written before the fresh countries):** A will most likely be missed. In five of six practice countries people who learn were not more numerous than those who only follow their inborn feelings. C has a good chance: where praise goes through time, people nearly died out in the one country I looked at (36 left, against 179). The marks stay as they were.

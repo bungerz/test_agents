@@ -39,11 +39,24 @@ pub const ROUGHLY: f32 = 0.5;
 /// Somebody's words are believed half at first; each time one finds out, so much of the way towards what came.
 pub const BELIEVES: (f32, f32) = (0.5, 0.2);
 
+/// Two pull at the same thing: how hard the blows are then, against one who only means to hurt (e). How bad it feels beforehand is worked out from the same two dangers as the blow itself.
+pub const PULLS: f32 = 0.2;
+/// Losing something that can't be eaten and that one had a hand in feels this bad (e). Picking up a small one feels like so much less alone (e).
+pub const BARE: f32 = 0.01;
+pub const HOLDS: f32 = 0.5;
+/// One gives a mouthful or everything: a mouthful is so many times what a body needs in a moment (e).
+pub const MEAL: f32 = 2.0;
+/// Praise that goes through time reaches so many of the last deeds, each step back counting so much of the one after it.
+pub const LATELY: usize = 64;
+pub const STEP_BACK: f32 = 0.97;
+
 // ---- closeness ----
 /// Of the way to being close that days shared bring in a year, with up to ten people around; with more, less with each. What of it fades in a year. How many one can keep in mind.
 pub const GROWS: f32 = 0.8;
 pub const FADES: f32 = 0.1;
 pub const KNOWN: usize = 40;
+/// How it felt with somebody fades by so much a month.
+pub const PALES: f32 = 0.05;
 /// Whoever one lived with when one of the two was younger than this puts one off as a mate.
 pub const GREW_UP: i32 = 6 * 12;
 
