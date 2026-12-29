@@ -157,3 +157,11 @@ Practice countries 7 and 8, 30 years, without anger, once as it is and once so t
 **What it is instead** (`back.rs`, countries 7 and 8, first ten years, without anger): when the field is ripe, half of those who count on it are less than 9 to 12 km away, some two hours. In years 6 to 10 something still stood there in 49 and 58 in 100 cases. But only 3 and 8 in 100 were ever there while it stood. In the program somebody thinks of going back only if they have already seen it standing ripe; what they count on is reckoned when they put it into the ground and then never again. That goes against this page ("whatever leads to something that pulls, pulls"): a fault of mine in the program, not of the people.
 
 **Repaired:** as long as somebody hasn't looked, they count on what they counted on, as far as they trust it. Expected before the run: at least twice as much own food in years 21 to 30 as before in both countries (more than 17% and 6%). If not, this wasn't the main thing either.
+
+**Answer (`goes-back.txt`, `back-after-repair.txt`): not as expected.** Own food in years 21 to 30: country 8 from 2.8% to 7.7%, country 7 from 8.7% to 2.6%. I had expected at least twice as much in both. Those who are there while something stands are hardly more: 4 and 5 in 100 in years 6 to 10, 7 and 10 in 100 later. The repair stays, because without it the program did something else than this page says, but it isn't the main thing.
+
+**What that says about the check before it:** the same country can give three times as much or as little after any small change. One life in each of two countries is too little to tell such things apart. So "it isn't the others" isn't proven either; it only didn't show. The first test itself isn't touched by this: there the marks were missed by five to ten times and more, in every country.
+
+**With anger** the repaired version also shrinks: after 30 years 75 people in country 8.
+
+**Three guesses about why nobody lives from fields, none confirmed.** I stop here: a fourth repair in a row would be tinkering. What is sure: everybody finds out, everybody tells, some sow, and next to nobody lives from it.

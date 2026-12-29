@@ -1,0 +1,8 @@
+country 7 year 5: people 237 | ripe hopes 44 | there at first 5% | something stood 11% | there while it stood 2% | km away: a quarter under 9, half under 11, three quarters under 15
+country 7 year 10: people 276 | ripe hopes 193 | there at first 5% | something stood 41% | there while it stood 4% | km away: a quarter under 7, half under 9, three quarters under 15
+country 7 year 15: people 315 | ripe hopes 169 | there at first 11% | something stood 51% | there while it stood 8% | km away: a quarter under 4, half under 9, three quarters under 15
+country 7 year 20: people 274 | ripe hopes 348 | there at first 13% | something stood 39% | there while it stood 7% | km away: a quarter under 6, half under 8, three quarters under 12
+country 8 year 5: people 216 | ripe hopes 261 | there at first 5% | something stood 69% | there while it stood 3% | km away: a quarter under 7, half under 12, three quarters under 16
+country 8 year 10: people 238 | ripe hopes 200 | there at first 8% | something stood 61% | there while it stood 5% | km away: a quarter under 4, half under 9, three quarters under 16
+country 8 year 15: people 255 | ripe hopes 399 | there at first 14% | something stood 63% | there while it stood 10% | km away: a quarter under 4, half under 8, three quarters under 12
+country 8 year 20: people 250 | ripe hopes 329 | there at first 16% | something stood 61% | there while it stood 10% | km away: a quarter under 4, half under 9, three quarters under 13
