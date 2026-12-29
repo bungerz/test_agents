@@ -214,6 +214,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "story"
+version = "0.2.0"
+dependencies = [
+ "earth",
+ "folk",
+ "rayon",
+]
+
+[[package]]
 name = "syn"
 version = "3.0.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"

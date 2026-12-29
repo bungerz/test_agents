@@ -1,0 +1,6 @@
+//! why <country> <moments> <life>: what was chosen in the last quarter of these moments, how it looked, what learning added, and what came at once. Only looks.
+use folk::world::Country; use std::collections::BTreeMap; use story::world::*;
+fn main() { let a: Vec<String> = std::env::args().skip(1).collect(); let n: usize = a[1].parse().unwrap(); let mut way = Way::default(); match &a[2][..] { "fixed" => way.learns = false, "time" => way.through_time = true, "alone" => { way.watches = false; way.speaks = false } _ => {} } let mut w = World::on(&Country::new(a[0].parse().unwrap()), 1, way);
+    for k in 0..n { if k == n * 3 / 4 { w.chosen = Some(vec![]); } w.moment(); } let v = w.chosen.take().unwrap(); let all = v.len() as f32; let mut m: BTreeMap<String, Vec<(f32, f32, f32)>> = BTreeMap::new(); for x in v { m.entry(x.0).or_default().push((x.1, x.2, x.3)); }
+    println!("people {} usual {:.4} starved {}", w.people(), w.p.iter().filter(|p| p.on).map(|p| p.usual).sum::<f32>() / w.people() as f32, w.count.died[1]); for (k, v) in m { let n = v.len() as f32; let s = v.iter().fold((0.0, 0.0, 0.0), |a, b| (a.0 + b.0, a.1 + b.1, a.2 + b.2)); println!("{k:18} {:5.1}% looked {:8.4} learned {:8.4} came at once {:8.4}", 100.0 * n / all, s.0 / n, s.1 / n, s.2 / n); }
+}
