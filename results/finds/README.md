@@ -16,12 +16,12 @@ There are five ways in which something can follow from something. These are abou
 | **comes later** | where I put this into the ground, something stands after so many months, so much of it |
 | **goes faster** with something in my hand | going out, putting in, bringing in |
 | **stays** or gets less | what lies in this, a month later |
-| is **answered** by others | I took from somebody who has others beside them, and that is what came from them afterwards, against how it was before |
+| is **answered** by others | I took from somebody who has others beside them, and that is what came from them in the month after, against what comes when one lets people be |
 
 They also remember what a bit of food was worth to them in each month of the year. That's all they need to think ahead: I put this in now, then that stands there in five months, and in that month I was hungry.
 
 **Rules for remembering, the same for everything:**
-- One look counts one. What one has seen seldom, one doubts, and goes by what usually comes of such things. If one has never seen anything like it, one expects nothing.
+- One look counts one. What one has seen seldom, one doubts, and goes by what usually comes of such things. The same for what comes out differently every time: as long as chance alone could have made it look like that, one goes by what is usual. If one has never seen anything like it, one expects nothing.
 - Whoever stands beside it sees it too.
 - Hearing: somebody tells me what they know. If they have seen it more often than I have, I move towards them; if not, I don't. So a rumour doesn't become surer by going round.
 - What one expects can be wrong. If two things lie in the same ground and something grows, both get the credit, until one looks more often.

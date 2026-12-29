@@ -1,0 +1,12 @@
+[package]
+name = "finds"
+version.workspace = true
+edition.workspace = true
+
+# People who find out for themselves what follows from what. Nature from `earth`; of `folk` only the country, how a body goes, and how fields grow.
+[dependencies]
+earth = { path = "../earth" }
+folk = { path = "../folk" }
+
+[dev-dependencies]
+rayon = "1"
