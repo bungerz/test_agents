@@ -14,15 +14,18 @@ pub fn parts(k: u64) -> (u8, u8, u16, u16) { ((k >> 40) as u8, (k >> 32) as u8, 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Fact { pub n: f32, pub much: f32, pub differs: f32, pub wait: f32, pub hours: f32, pub out: u16 }
 #[derive(Clone, Default)]
-pub struct Head { pub facts: Vec<(u64, Fact)>, /// what a bit of food was worth to me in each month of the year: looks, and how much
+pub struct Head { pub facts: Vec<(u64, Fact)>, /// the keys alone, only to find things faster
+    pub keys: Vec<u64>, /// what a bit of food was worth to me in each month of the year: looks, and how much
     pub month: [(f32, f32); 12], /// how many looks what usually comes of such things counts for
-    pub doubts: f32 }
+    pub doubts: f32, /// How much goes into it.
+    pub most: usize, /// Only for counting: how much was forgotten, and how much of that was that something comes up.
+    pub lost: (u32, u32) }
 impl Head {
-    pub fn get(&self, k: u64) -> Option<&Fact> { self.facts.binary_search_by_key(&k, |x| x.0).ok().map(|i| &self.facts[i].1) }
+    pub fn get(&self, k: u64) -> Option<&Fact> { self.keys.binary_search(&k).ok().map(|i| &self.facts[i].1) }
     fn entry(&mut self, k: u64) -> &mut Fact {
-        let at = match self.facts.binary_search_by_key(&k, |x| x.0) { Ok(i) => return &mut self.facts[i].1, Err(i) => i };
-        let at = if self.facts.len() >= HOLDS_IN_HEAD { let least = (0..self.facts.len()).min_by(|a, b| self.facts[*a].1.n.total_cmp(&self.facts[*b].1.n)).unwrap(); self.facts.remove(least); at - (least < at) as usize } else { at };
-        self.facts.insert(at, (k, Fact { n: 0.0, much: 0.0, differs: 0.0, wait: 0.0, hours: 0.0, out: ANY })); &mut self.facts[at].1
+        let at = match self.keys.binary_search(&k) { Ok(i) => return &mut self.facts[i].1, Err(i) => i };
+        let at = if self.facts.len() >= self.most { let least = (0..self.facts.len()).min_by(|a, b| self.facts[*a].1.n.total_cmp(&self.facts[*b].1.n)).unwrap(); self.keys.remove(least); let (k, f) = self.facts.remove(least); self.lost.0 += 1; self.lost.1 += (parts(k).0 == COMES && f.much > 0.0) as u32; at - (least < at) as usize } else { at };
+        self.keys.insert(at, k); self.facts.insert(at, (k, Fact { n: 0.0, much: 0.0, differs: 0.0, wait: 0.0, hours: 0.0, out: ANY })); &mut self.facts[at].1
     }
     /// One more look.
     pub fn learns(&mut self, k: u64, much: f32, wait: f32, hours: f32, out: u16) { let f = self.entry(k); if f.n > 0.0 && parts(k).0 == BECOMES && f.out != out { f.n -= 1.0; if f.n > 0.5 { return; } f.n = 0.0; } f.n = (f.n + 1.0).min(MOST); let r = 1.0 / f.n; let was = f.much; f.much += (much - f.much) * r; f.differs += ((much - was) * (much - f.much) - f.differs) * r; f.wait += (wait - f.wait) * r; f.hours += (hours - f.hours) * r; f.out = out; }
@@ -67,21 +70,21 @@ impl World {
     pub fn like(&self, i: u32, q: u32) -> u16 { let r = self.arm(q, None) / self.arm(i, None).max(1e-3); let p = &self.p[q as usize]; let n = p.knows.iter().filter(|k| k.who != i && k.warm(p.heart[9]) > 0.3 && self.p[k.who as usize].cell == p.cell && self.acts(k.who)).count(); let how = self.knows(i, q).map_or(0, |k| if k.came < -0.1 { 1 } else if k.came > 0.1 { 2 } else { 0 }); how * 9 + (if r < 0.7 { 0 } else if r < 1.4 { 1 } else { 2 }) * 3 + if n == 0 { 0 } else if n < 3 { 1 } else { 2 } }
     pub fn answers_to(what: u8, like: u16) -> [u64; 2] { [key(ANSWERED, what, ANY, 0), key(ANSWERED, what, like, 0)] }
     /// I did something to somebody: from now on I see what comes from them.
-    pub fn will_see(&mut self, i: u32, q: u32, what: u8) { if !self.how.learns || !self.acts(q) { return; } self.waits.retain(|w| !(w.i == i && w.q == q && w.what == LETS_BE)); let like = self.like(i, q); let who = self.who_sees(i, SEES); let until = self.t + MOMENTS; self.waits.push(Waits { i, q, until, part: 0.0, sum: 0.0, what, like, who }); }
+    pub fn will_see(&mut self, i: u32, q: u32, what: u8) { if !self.how.learns || !self.acts(q) { return; } while self.waits.len() < self.p.len() { self.waits.push(vec![]); } self.waits[i as usize].retain(|w| !(w.q == q && w.what == LETS_BE)); let like = self.like(i, q); let who = self.who_sees(i, SEES); let until = self.t + MOMENTS; self.waits[i as usize].push(Waits { i, q, until, part: 0.0, sum: 0.0, what, like, who }); }
     /// What comes from somebody if one does nothing to them: now and then one watches that too.
-    fn lets_be(&mut self) { for i in 0..self.p.len() as u32 { if !self.p[i as usize].on || !self.acts(i) || !self.l.chance(1.0 / MOMENTS as f32) { continue; } let there = &self.cells[self.p[i as usize].cell as usize].people; let q = there[self.l.below(there.len())]; if q != i && !self.waits.iter().any(|w| w.i == i && w.q == q) { self.will_see(i, q, LETS_BE); } } }
+    fn lets_be(&mut self) { for i in 0..self.p.len() as u32 { if !self.p[i as usize].on || !self.acts(i) || !self.l.chance(1.0 / MOMENTS as f32) { continue; } let there = &self.cells[self.p[i as usize].cell as usize].people; let q = there[self.l.below(there.len())]; if q != i && !self.waits.get(i as usize).is_some_and(|v| v.iter().any(|w| w.q == q)) { self.will_see(i, q, LETS_BE); } } }
     /// What I expect to come from somebody if I do that, against letting them be.
     pub fn answer(&self, i: u32, q: u32, what: u8) -> f32 { let like = self.like(i, q); let h = &self.p[i as usize].head; h.expects(0.0, &World::answers_to(what, like)) }
     /// Something came to somebody from somebody.
-    pub fn it_came(&mut self, i: u32, q: u32, much: f32) { let n = self.waits.iter().filter(|w| w.i == i && w.q == q).count() as f32; if n > 0.0 { for w in &mut self.waits { if w.i == i && w.q == q { w.sum += much / n; } } } }
-    pub fn answers_seen(&mut self) { if !self.how.learns { return; } let mut n: std::collections::HashMap<(u32, u32), f32> = Default::default(); for w in &self.waits { *n.entry((w.i, w.q)).or_default() += 1.0; } for w in &mut self.waits { w.part += 1.0 / n[&(w.i, w.q)] / MOMENTS as f32; } self.lets_be(); let t = self.t; let done: Vec<Waits> = self.waits.iter().filter(|w| w.until <= t).cloned().collect(); if done.is_empty() { return; } self.waits.retain(|w| w.until > t); for w in done { if !self.p[w.i as usize].on { continue; } let keys = World::answers_to(w.what, w.like); for q in &w.who { if !self.p[*q as usize].on { continue; } let h = &mut self.p[*q as usize].head; let else_ = if w.what == LETS_BE { 0.0 } else { h.expects(0.0, &World::answers_to(LETS_BE, w.like)) }; for k in keys { h.learns(k, w.sum - w.part * else_, 0.0, 0.0, 0); } } } }
+    pub fn it_came(&mut self, i: u32, q: u32, much: f32) { let Some(v) = self.waits.get_mut(i as usize) else { return }; let n = v.iter().filter(|w| w.q == q).count() as f32; if n > 0.0 { for w in v { if w.q == q { w.sum += much / n; } } } }
+    pub fn answers_seen(&mut self) { if !self.how.learns { return; } for v in &mut self.waits { for k in 0..v.len() { let n = v.iter().filter(|w| w.q == v[k].q).count() as f32; v[k].part += 1.0 / n / MOMENTS as f32; } } self.lets_be(); let t = self.t; let done: Vec<Waits> = self.waits.iter().flatten().filter(|w| w.until <= t).cloned().collect(); if done.is_empty() { return; } for v in &mut self.waits { v.retain(|w| w.until > t); } for w in done { if !self.p[w.i as usize].on { continue; } let keys = World::answers_to(w.what, w.like); for q in &w.who { if !self.p[*q as usize].on { continue; } let h = &mut self.p[*q as usize].head; let else_ = if w.what == LETS_BE { 0.0 } else { h.expects(0.0, &World::answers_to(LETS_BE, w.like)) }; for k in keys { h.learns(k, w.sum - w.part * else_, 0.0, 0.0, 0); } } } }
     pub fn put_there(&mut self, i: u32, cell: u16, sort: u16, much: f32) { let who = self.who_sees(i, SEES); if who.is_empty() || much <= 0.0 { return; } let month = self.month(); self.traces.push(Trace { cell, sort, much, month, who, came: None }); }
     /// The month begins: what stands where something was put, and who sees it? After a year and a month nothing comes any more.
     pub fn what_came(&mut self) {
         let now = self.month(); let mut v = std::mem::take(&mut self.traces); let stands = |w: &World, c: u16, new: bool| -> f32 { w.cells[c as usize].fields.iter().map(|f| &w.fields[*f as usize]).filter(|f| !new || f.new).map(|f| f.stands).sum() };
-        for t in &mut v { if t.came.is_none() && now > t.month { let s = stands(self, t.cell, true); if s > 0.0 { t.came = Some((s, now)); } } }
+        for t in &mut v { if t.came.is_none() && now > t.month { let s = stands(self, t.cell, true); if s > 0.0 { t.came = Some((s, now)); if t.sort < 40 { self.count.chain[2] += 1.0; } } } }
         for at in 0..v.len() { let (cell, sort, month) = (v[at].cell, v[at].sort, v[at].month); let over = v[at].came.is_none() && now - month > 13; if v[at].came.is_none() && !over { continue; } let there = stands(self, cell, false) > 0.0; let who = std::mem::take(&mut v[at].who); let mut left = vec![];
-            for q in who { if !self.p[q as usize].on { continue; } if apart(self.p[q as usize].cell, cell) >= 1.5 || !(there || over) { left.push(q); continue; } let much = match v[at].came { None => 0.0, Some((s, since)) => { let all: f32 = v.iter().enumerate().filter(|(k, t)| t.cell == cell && t.came.is_some_and(|c| c.1 == since) && (*k == at || t.who.contains(&q) || *k < at)).map(|(_, t)| t.much).sum(); s / all.max(v[at].much) } }; let since = v[at].came.map_or(now, |c| c.1); for k in grown_from(sort, month.rem_euclid(12) as usize) { self.p[q as usize].head.learns(k, much, (since - month) as f32, 0.0, since.rem_euclid(12) as u16); } }
+            for q in who { if !self.p[q as usize].on { continue; } if apart(self.p[q as usize].cell, cell) >= 1.5 || !(there || over) { left.push(q); continue; } let much = match v[at].came { None => 0.0, Some((s, since)) => { let all: f32 = v.iter().enumerate().filter(|(k, t)| t.cell == cell && t.came.is_some_and(|c| c.1 == since) && (*k == at || t.who.contains(&q) || *k < at)).map(|(_, t)| t.much).sum(); s / all.max(v[at].much) } }; let since = v[at].came.map_or(now, |c| c.1); if much > 0.0 { self.count.chain[3] += 1.0; } for k in grown_from(sort, month.rem_euclid(12) as usize) { self.p[q as usize].head.learns(k, much, (since - month) as f32, 0.0, since.rem_euclid(12) as u16); } }
             v[at].who = if over { vec![] } else { left }; if v[at].came.is_some_and(|c| now - c.1 > 9) { v[at].who.clear(); } }
         v.retain(|t| !t.who.is_empty()); self.traces = v; for f in &mut self.fields { f.new = false; }
     }

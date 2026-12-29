@@ -11,9 +11,9 @@ impl World {
     /// Somebody feels something that came from a thing these people had a hand in, or from somebody. Those around who are close feel a part of it too. Whoever did one harm leaves one cold.
     pub fn feels(&mut self, i: u32, much: f32, hands: &[u32], from: u32) {
         self.takes_in(i, much, hands, from, NONE); if much.abs() < 1e-3 { return; } let there = &self.cells[self.p[i as usize].cell as usize].people; if there.len() < 2 { return; }
-        let with: Vec<(u32, f32)> = there.iter().copied().filter(|q| *q != i && *q != from && self.p[*q as usize].size >= ACTS).map(|q| (q, self.close(q, i) * much)).filter(|x| x.1.abs() > 1e-3).collect(); for (q, r) in with { self.takes_in(q, r, hands, from, i); if much < 0.0 && r > 0.0 { let k = self.known(q, i); k.came = (k.came + r).min(0.0); } }
+        let with: Vec<(u32, f32)> = there.iter().copied().filter(|q| *q != i && *q != from && self.p[*q as usize].size >= ACTS).map(|q| (q, if much < 0.0 { self.minds(q, i, -much) } else { self.close(q, i) * much })).filter(|x| x.1.abs() > 1e-3).collect(); for (q, r) in with { self.takes_in(q, r, hands, from, i); if much < 0.0 && r > 0.0 { let k = self.known(q, i); k.came = (k.came + r).min(0.0); } }
         // anger is spent when it has what it wants: whoever sees somebody suffer who did them harm bears them less of a grudge afterwards
-        if much < 0.0 && from != NONE && from != i && self.p[from as usize].on { let r = self.close(from, i) * much; if r > 0.0 { let k = self.known(from, i); k.came = (k.came + r).min(0.0); } }
+        if much < 0.0 && from != NONE && from != i && self.p[from as usize].on { let r = self.minds(from, i, -much); if r > 0.0 { let k = self.known(from, i); k.came = (k.came + r).min(0.0); } }
     }
     /// `with`: the one whose feeling one shares. Whoever only feels something hasn't brought it about.
     fn takes_in(&mut self, i: u32, much: f32, hands: &[u32], from: u32, with: u32) {

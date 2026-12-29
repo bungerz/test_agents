@@ -20,8 +20,8 @@ pub const MIDDLE: [f32; HEARTS] = [0.5, 0.05, 0.3, 0.02, 1.0, 1.0, 1.0, 1.0, 0.5
 /// What usually comes of such things counts as much as so many looks (e). More than so many looks make nobody surer, so one can always learn anew (e).
 pub const DOUBTS: f32 = 1.0;
 pub const MOST: f32 = 20.0;
-/// So many different things one keeps in mind (e).
-pub const HOLDS_IN_HEAD: usize = 300;
+/// So many different things one keeps in mind (e). Far more than anybody comes to know here: only so that the computer has an end to it.
+pub const HOLDS_IN_HEAD: usize = 3000;
 /// So many of those who stand there see what somebody does and what comes of it (e).
 pub const SEES: usize = 2;
 /// In a month one listens to so many people, and each tells so many things (e).
@@ -66,6 +66,8 @@ pub const WIDE: i32 = 45;
 pub const SPILLS: f32 = 0.01;
 pub const COMES_UP: f32 = 0.03;
 pub const PATCH: f32 = 0.002;
+/// Seed in the ground is alive and doesn't rot like food: of what has to wait there for its time, so much is left after a year (e: ants, mice and mould get the rest).
+pub const SLEEPS: f32 = 0.3;
 /// Where nobody works the ground, weeds take back so much of a patch in a year.
 pub const WEEDS: f32 = 0.5;
 
