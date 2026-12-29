@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from brain import *
 
 # fixed before the first raising; ordinary values, never turned on a country that counts
-TURNS, NEAR, FAR, RATE, CLIP, HOPE, TRY, ROUNDS, PARTS, NORM = 64, 0.95, 0.99875, 5e-4, 0.2, 0.5, 0.01, 2, 4, 1.0
+TURNS, NEAR, FAR, RATE, CLIP, HOPE, TRY, ROUNDS, PARTS, NORM = 64, 0.95, 0.99875, 1e-3, 0.2, 0.5, 0.01, 2, 4, 1.0
 
 
 def together(x):

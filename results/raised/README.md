@@ -73,9 +73,33 @@ If not, nothing larger is worth it, and I stop there.
 
 Missed, but the brain was still clearly getting better when the night ended (the last quarter of the night brought at least a tenth of all the gain)? Then it goes on once on a graphics card, and 1721 to 1740 decide. Missed again: dead.
 
-## Step 2: who decides?
+## Step 2, changed on 29 December at the user's wish, before anything of it was built: small situations first
 
-Only if step 1 passes. Longer raising; then countries 1611 to 1630, 200 years, once. The exact counting is written here before that raising begins.
+*"Maybe as it's only behavioral maybe we make only what is necessary to see how humans behave on certain conditions."* The large country for 200 years comes afterwards, as step 3 (its marks stand below, unchanged). It still needs step 1 to be passed.
+
+The same raised people live in small lands (21 by 21 km, 40 people: couples with small ones and some on their own) for ten years. Every land is lived in twice, with the same people and the same luck, and **one thing** is different. We only set the condition. What people do about it is theirs.
+
+| One thing | As usual | Different | What is counted | My guess |
+|---|---|---|---|---|
+| **Where food grows** | all over the land | the same amount, all in one place | taking and blows for each grown person and year | more, 70% |
+| **How many** | 10 people | 100 people, with ten times as much food | how strongly people follow the same few (below) | more strongly, 30% |
+| **Danger** | no beasts | a beast finds a camp four times a year | how many others are around somebody | more, 55% |
+| **Strangers** | one group of 40 who have met | two groups of 20 at opposite ends who never met | after ten years: do people from both ends share a camp less often than chance would have it? | still apart, 50% |
+
+*Always the same:* what grows in a land in a year is a fixed number of times what the people there need, so that nobody has plenty by luck of the land. That number is the smallest of 2, 4, 8 and 16 at which people played by hand who know everything stay as many as they were (middle of countries 1 to 20). *Measured the same evening (`raised/examples/grows.rs`): of 100 people 0, 19, 42 and 54 are left, so no number is enough for that. It is 16 times.* Metal, ovens and fields stay possible but aren't looked at.
+
+**Who decides, and how it is counted.** Whenever a grown person goes somewhere else, whoever of their camp comes to the same place within the next month has *followed* them. For each country: which part of all following goes to the tenth of people who are followed most. The same history is then counted again a hundred times with the names of those who went first drawn by luck among all grown people of that camp. **Somebody counts** if the real number is above 95 of those 100. A camp that follows many equally, and a camp that follows one, both show up as a number between a tenth and one, so what we find out is *how* it is decided and not only whether.
+
+**Marks, on countries 1611 to 1630, once, everything frozen:**
+- **The condition matters** (each of the four on its own): what is counted differs in the same direction in at least 15 of the 20 countries. Which direction isn't part of the mark; my guess stands in the table.
+- **Somebody counts:** in at least 15 of the 20 countries with 40 people as usual.
+- **It is good for something:** more people alive after ten years than the same people who can't hear or see each other, in at least 15 of 20.
+
+If two or more of the four conditions matter and somebody counts, there is something to understand, and the large country comes next. If none matters, these people don't react to each other, and a large country would show nothing either.
+
+## Step 3: who decides, in a large country?
+
+Only if the small situations show something. Longer raising; then countries 1641 to 1660, 200 years, once. The exact counting is written here before that raising begins.
 
 | Mark | Passed if |
 |---|---|

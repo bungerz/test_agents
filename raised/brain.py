@@ -72,7 +72,7 @@ class Brain(nn.Module):
 # ---------------------------------------------------------------- countries
 
 class Plan(ctypes.Structure):
-    _fields_ = [("countries", ctypes.c_uint32), ("lines", ctypes.c_uint32), ("first", ctypes.c_uint64), ("wide", ctypes.c_uint32), ("moments", ctypes.c_uint32), ("sort", ctypes.c_uint32), ("many", ctypes.c_uint32), ("sees", ctypes.c_uint32), ("forgets", ctypes.c_uint32), ("luck", ctypes.c_uint64), ("goes_on", ctypes.c_uint32), ("plain", ctypes.c_uint32)]
+    _fields_ = [("countries", ctypes.c_uint32), ("lines", ctypes.c_uint32), ("first", ctypes.c_uint64), ("wide", ctypes.c_uint32), ("moments", ctypes.c_uint32), ("sort", ctypes.c_uint32), ("many", ctypes.c_uint32), ("sees", ctypes.c_uint32), ("forgets", ctypes.c_uint32), ("luck", ctypes.c_uint64), ("goes_on", ctypes.c_uint32), ("plain", ctypes.c_uint32), ("grows", ctypes.c_uint32), ("one_place", ctypes.c_uint32), ("beasts", ctypes.c_uint32), ("groups", ctypes.c_uint32), ("told", ctypes.c_uint32)]
 
 
 TELLS = "people act t left_out lived grown good died_blow died_hunger died_beast died_other grown_blow grown_hunger grown_beast grown_other born gave taken blows kills ate bad_food got reaped sown fire ill hours hungry alone cold moved made said spoiled go take put press round".split()
@@ -80,10 +80,10 @@ TELLS = "people act t left_out lived grown good died_blow died_hunger died_beast
 
 class Countries:
     """Many countries at once (raised/src/batch.rs)."""
-    def __init__(self, lib, countries, lines, first, wide=5, moments=576, sort=0, many=0, sees=1, forgets=0, luck=0, goes_on=1):
+    def __init__(self, lib, countries, lines, first, wide=5, moments=576, sort=0, many=0, sees=1, forgets=0, luck=0, goes_on=1, grows=0, one_place=0, beasts=0, groups=0, told=0):
         self.lib = L = ctypes.CDLL(os.path.abspath(lib)); L.raised_new.restype = ctypes.c_void_p; L.raised_act.restype = ctypes.c_uint64
         n = np.zeros(6, np.uint32); L.raised_sizes(n.ctypes.data_as(ctypes.c_void_p)); assert tuple(n) == (SELF, DEED, CAME, KEPT, IDEAS, SOUNDS), n
-        self.plan = Plan(countries, lines, first, wide, moments, sort, many, sees, forgets, luck, goes_on, 0); self.b = ctypes.c_void_p(L.raised_new(ctypes.byref(self.plan))); self.rows = countries * lines; self.countries = countries
+        self.plan = Plan(countries, lines, first, wide, moments, sort, many, sees, forgets, luck, goes_on, 0, grows, one_place, beasts, groups, told); self.b = ctypes.c_void_p(L.raised_new(ctypes.byref(self.plan))); self.rows = countries * lines; self.countries = countries
 
     def look(self):
         o = np.zeros(2, np.uint64); self.lib.raised_look(self.b, self._p(o)); n, m = int(o[0]), int(o[1])
@@ -97,6 +97,9 @@ class Countries:
 
     def tells(self):
         o = np.zeros((self.countries, 40)); self.lib.raised_tells(self.b, self._p(o)); return {k: o[:, j] for j, k in enumerate(TELLS)}
+
+    def told(self, country):
+        n = np.zeros(2, np.uint64); self.lib.raised_told(self.b, country, None, None, self._p(n)); a = np.zeros((int(n[0]), 5), np.int32); p = np.zeros((int(n[1]), 7), np.int32); self.lib.raised_told(self.b, country, self._p(a), self._p(p), self._p(n)); return a, p
 
     def plain(self, moments): self.lib.raised_plain(self.b, ctypes.c_uint32(moments))
 

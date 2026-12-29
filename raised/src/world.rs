@@ -46,13 +46,14 @@ pub struct World {
     going: Vec<u32>, free_fields: Vec<u32>, pub stick: Stuff, /// who struck whom this moment
     pub struck: Vec<(u32, u32)>, /// what grows around each camp, as it was when somebody last looked: when, and kg an hour, where, which, whether large; what looks most first
     pub sight: Vec<(i32, Vec<(f32, u16, u8, bool)>)>, /// what people will remember of this turn
-    pub notes: Vec<Note> }
+    pub notes: Vec<Note>, /// only for looking at from outside: which turn, what (0 went, 1 gave, 2 took from somebody, 3 struck, 4 died), who, whom or from where, where to or where
+    pub told: Option<Vec<[i32; 5]>> }
 use earth::land;
 
 impl World {
     pub fn on(land: Country, luck: u64, how: How) -> World {
         let n = land.n.clone(); let places = land.places.clone(); let stick = n.kinds[0].rest; let l = Luck(mix(n.seed, 0x11FE, luck));
-        let mut w = World { n, land, places, things: vec![], fields: vec![], p: vec![], l, t: 0, which: 0, how, count: Count::default(), sleeping: vec![], sorts: HashMap::new(), free_things: vec![], going: vec![], free_fields: vec![], stick, struck: vec![], sight: vec![], notes: vec![] }; w.sight = vec![(-1, vec![]); w.places.len()];
+        let mut w = World { n, land, places, things: vec![], fields: vec![], p: vec![], l, t: 0, which: 0, how, count: Count::default(), sleeping: vec![], sorts: HashMap::new(), free_things: vec![], going: vec![], free_fields: vec![], stick, struck: vec![], sight: vec![], notes: vec![], told: None }; w.sight = vec![(-1, vec![]); w.places.len()];
         for k in 0..w.places.len() { let raw = w.places[k].raw.clone(); w.places[k].raw_sorts = raw.iter().map(|s| w.names(255, s, 0.0, 0.0)).collect(); } w.new_year(); w
     }
     pub fn wide(&self) -> usize { self.land.wide }
@@ -65,8 +66,9 @@ impl World {
     pub fn strangers(&mut self, many: usize) { let s = self.land.start; let near: Vec<u16> = (0..self.places.len() as u16).filter(|k| self.apart(*k, s) <= 9.0).collect(); for k in 0..many { let c = near[self.l.below(near.len())]; let age = 15 * 12 + self.l.below(20 * 12) as i32; self.grown_one(c, age, k % 2 == 0); } }
     pub fn grown_one(&mut self, c: u16, age: i32, woman: bool) -> u32 { let i = self.is_born(NONE, NONE, c); let hungry = 0.2 * self.l.unit(); let p = &mut self.p[i as usize]; p.born = self.t - age * MOMENTS; p.size = grows_to(age); p.woman = woman; p.bore = -100_000; p.carried = NONE; p.skill = [150.0 * (age - 60) as f32 / 12.0, 0.0, 0.0]; p.hungry = hungry; i }
     /// A small group to be raised in: some couples with small ones of any age, some on their own.
-    pub fn group(&mut self, many: usize) {
-        let c = self.land.start; let mut all: Vec<u32> = vec![]; while all.len() < many {
+    pub fn group(&mut self, many: usize) { let c = self.land.start; self.group_at(many, c); }
+    pub fn group_at(&mut self, many: usize, c: u16) {
+        let mut all: Vec<u32> = vec![]; while all.len() < many {
             let age = 18 * 12 + self.l.below(30 * 12) as i32; if self.l.chance(0.3) { let w = self.l.chance(0.5); all.push(self.grown_one(c, age, w)); continue; }
             let a = self.grown_one(c, age, true); let older = (age + self.l.below(60) as i32).min(55 * 12); let b = self.grown_one(c, older, false); for (x, y) in [(a, b), (b, a)] { self.known(x, y).dear = 0.9; } all.push(a); all.push(b);
             let mut old = self.l.below(48) as i32; let mut lap = NONE; let mut last = true; while age - old > 18 * 12 && old < 18 * 12 && all.len() < many + 2 { let q = self.is_born(a, b, c); let hungry = 0.1 * self.l.unit(); let p = &mut self.p[q as usize]; p.born = self.t - old * MOMENTS; p.size = grows_to(old); p.hungry = hungry; if p.size >= ACTS || lap != NONE { p.carried = NONE; } else { lap = q; } if last { self.p[a as usize].bore = self.month() - old; last = false; } for (x, y) in [(b, q), (q, b)] { let k = self.known(x, y); k.dear = 1.0; k.grew = true; } all.push(q); old += 24 + self.l.below(36) as i32; } }
@@ -184,15 +186,16 @@ impl World {
     }
     /// `of`: 0 a blow, 1 hunger, 2 a beast, 3 anything else. What they held falls to the ground, and whom they carried lies there.
     pub fn dies(&mut self, i: u32, of: usize) {
-        if !self.p[i as usize].on { return; } self.count.died[of] += 1.0; if self.age(i) >= 180 { self.count.grown_died[of] += 1.0; } let c = self.p[i as usize].place; self.p[i as usize].on = false; self.places[c as usize].people.retain(|q| *q != i); for x in self.p[i as usize].hands.clone() { self.moves_to(x, At::Place(c)); } for q in 0..self.p.len() { if self.p[q].carried == i { self.p[q].carried = NONE; } } self.is_mourned(i, c); let p = &mut self.p[i as usize]; p.knows = vec![]; p.mind = Memory::default();
+        if !self.p[i as usize].on { return; } self.count.died[of] += 1.0; if self.age(i) >= 180 { self.count.grown_died[of] += 1.0; } let c = self.p[i as usize].place; self.tell(4, i, of as i32, c as i32); self.p[i as usize].on = false; self.places[c as usize].people.retain(|q| *q != i); for x in self.p[i as usize].hands.clone() { self.moves_to(x, At::Place(c)); } for q in 0..self.p.len() { if self.p[q].carried == i { self.p[q].carried = NONE; } } self.is_mourned(i, c); let p = &mut self.p[i as usize]; p.knows = vec![]; p.mind = Memory::default();
     }
     /// Somebody lives somewhere else from now on. Along comes what they can carry, what they last touched first, and whom they carry.
     pub fn goes(&mut self, i: u32, to: u16) {
-        let from = self.p[i as usize].place; if from == to { return; } self.count.moved += 1.0; let mut v = self.p[i as usize].hands.clone(); v.sort_by_key(|x| -self.things[*x as usize].touched); let mut left = CARRIES * self.p[i as usize].size; for x in v { let kg = self.weighs(x); if kg <= left { left -= kg; } else if self.things[x as usize].kind != 255 && left > 0.5 { let y = self.part(x, left / kg); left = 0.0; self.moves_to(x, At::Place(from)); self.moves_to(y, At::Hand(i)); } else { self.moves_to(x, At::Place(from)); } }
+        let from = self.p[i as usize].place; if from == to { return; } self.count.moved += 1.0; self.tell(0, i, from as i32, to as i32); let mut v = self.p[i as usize].hands.clone(); v.sort_by_key(|x| -self.things[*x as usize].touched); let mut left = CARRIES * self.p[i as usize].size; for x in v { let kg = self.weighs(x); if kg <= left { left -= kg; } else if self.things[x as usize].kind != 255 && left > 0.5 { let y = self.part(x, left / kg); left = 0.0; self.moves_to(x, At::Place(from)); self.moves_to(y, At::Hand(i)); } else { self.moves_to(x, At::Place(from)); } }
         let with: Vec<u32> = std::iter::once(i).chain(self.places[from as usize].people.iter().copied().filter(|q| self.p[*q as usize].carried == i)).collect(); for &q in &with { self.places[from as usize].people.retain(|k| *k != q); self.places[to as usize].people.push(q); let p = &mut self.p[q as usize]; p.place = to; p.since = self.t; }
         // whoever is there sees them go or come
         for c in [from, to] { for q in self.places[c as usize].people.clone() { for m in &with { if q == *m { continue; } for (a, b, at) in [(q, *m, to), (*m, q, c)] { if let Some(k) = self.p[a as usize].knows.iter_mut().find(|k| k.who == b) { k.place = at; } } } } }
     }
+    pub fn tell(&mut self, what: i32, who: u32, a: i32, b: i32) { let t = self.t * TURNS as i32 + self.which as i32; if let Some(v) = &mut self.told { v.push([t, what, who as i32, a, b]); } }
     pub fn people(&self) -> usize { self.p.iter().filter(|p| p.on).count() }
 
     // ---- what grows ----

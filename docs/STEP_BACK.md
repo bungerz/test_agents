@@ -524,3 +524,10 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **Guesses and checks:** (1) They should imagine what others will do: withdrawn, already tried twice (`results/fresh-design`, `results/folk`). (2) A mind can be raised instead of written: not checked yet, that is `results/raised`. (3) In this nature nobody gains anything from anybody: right, and it took one minute to measure. One alone gets as much food in an hour as each of ten together, 1.00 times.
 **One level up:** I had asked for ten minds why people don't organise, and never what an organisation would have brought them.
 **The sign I missed:** "they soon have enough, so nobody needs anybody" stands at the top of this project's rules since 26 December. I repeated it often and never put a number to it.
+
+## Twenty-eighth: only what is needed (29 December 2026)
+
+**Who saw it:** the user: *"Maybe as it's only behavioral maybe we make only what is necessary to see how humans behave on certain conditions no?"*
+**Taken as given:** that the question "who decides?" needs one large country with everything in it, for 200 years.
+**One level up:** in a large country everything is different at once, so one can see *that* people did something but never *why*. Four small lands that differ in one thing each answer that, and in minutes instead of days.
+**The sign I missed:** I had just passed the tiny room in four minutes, after the real nature had told me nothing in twenty, and didn't draw the conclusion for the people.

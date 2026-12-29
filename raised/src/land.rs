@@ -38,6 +38,12 @@ impl Country {
             Place { level: c.level * 100.0 * KM * KM, c, x, y, wild, year: 1.0, used: 0.0, rest: 160.0, raw, raw_sorts: vec![], burns, fire: 0.0, people: vec![], heaps: vec![], fields: vec![] } }).collect();
         Country { n, wide, places, harms, beasts: BEAST.1 * l.unit(), start: (wide / 2 * wide + wide / 2) as u16 }
     }
+    /// For the small situations: so many times as much grows in a year as `heads` grown people need, counted in what doesn't make ill and doesn't run away; all of it in one place, if asked; beasts so often.
+    pub fn set(&mut self, heads: f32, times: f32, one_place: bool, beasts: Option<f32>) {
+        let all: f32 = self.places.iter().flat_map(|p| &p.wild).filter(|w| !w.large && self.harms[w.kind as usize] <= 0.0).map(|w| w.had * w.open.iter().filter(|o| **o).count() as f32).sum(); let by = heads * times * 12.0 * folk::given::NEED / all.max(1e-3); for w in self.places.iter_mut().flat_map(|p| &mut p.wild) { if !w.large { w.had *= by; } }
+        if one_place { let mut at: Vec<Wild> = vec![]; for p in &mut self.places { for w in std::mem::take(&mut p.wild) { if w.large { p.wild.push(w); } else if let Some(k) = at.iter_mut().find(|k| k.kind == w.kind) { k.had += w.had; k.hand = k.hand.max(w.hand); } else { at.push(w); } } } let s = self.start as usize; self.places[s].wild.extend(at); }
+        if let Some(b) = beasts { self.beasts = b; }
+    }
     /// What such a thing looks like here: it says nothing about what the thing is good for.
     pub fn looks(&self, sort: u16) -> [f32; LOOKS] { std::array::from_fn(|k| 2.0 * fixed(self.n.seed ^ 0x100C5, sort as u64, k as u64) - 1.0) }
 }
