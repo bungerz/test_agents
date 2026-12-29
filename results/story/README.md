@@ -44,7 +44,7 @@ No world, only 30 things, 8 deeds, and one kind of thing that can be brought alo
 - What they know outlives them only where old and young live side by side. Nobody wrote that.
 
 **What went wrong on the way, openly:**
-1. My first version **failed**: worse than the usual way, and for long waits worse than not learning at all (`slow-first-try.rs`). Two mistakes: praise arrived when one *saw* the thing again, when it was still a sprout; and I had left out that a moment spent here isn't spent elsewhere. Both ways of learning got the second correction.
+1. My first version **failed**: worse than the usual way, and from 30 moments of waiting on worse than learning only from the moment (`slow-first-try.rs`). Two mistakes: praise arrived when one *saw* the thing again, when it was still a sprout; and I had left out that a moment spent here isn't spent elsewhere. Both ways of learning got the second correction.
 2. In the first version with many, 30 people did *worse* than 10 (`many-washes-away.txt`): each new sight pushed out old ones. Minds that count how often they have met something repair it (`many-counts.txt`).
 
 So this is the fourth look, not the first, and the numbers are practice, not a test.
