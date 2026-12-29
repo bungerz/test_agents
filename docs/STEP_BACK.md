@@ -516,3 +516,11 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **And then I guessed wrong twice in a row.** (1) "Others reap it": when nobody can, people farm less, not more. (2) "They never think of going back": a real fault in the program, repaired, and it changed nothing reliable. Both times I had written down beforehand what I expected, otherwise I would have reported the first guess as the reason.
 **What I took as given:** that one life in two countries is enough to see a difference. It isn't, luck alone makes a threefold difference.
 **Not checked, for next time:** nobody is short of food. Grown people are hardly ever hungry and there is still wild land. Then a field is a lot of work for something one has anyway, and no repair of the head will change that.
+
+## Twenty-seventh: I was about to write the eleventh mind (29 December 2026)
+
+**Who saw it:** the user: *"They all seem really stupid no"*. A day earlier I would have proposed the next repair. This time I had one ready, "let them imagine", and found while planning that two forms of it had already failed here.
+**Taken as given:** that somebody has to write the mind; that the next idea for a mind is a new idea; that people have a reason to live together and only lack the wits for it.
+**Guesses and checks:** (1) They should imagine what others will do: withdrawn, already tried twice (`results/fresh-design`, `results/folk`). (2) A mind can be raised instead of written: not checked yet, that is `results/raised`. (3) In this nature nobody gains anything from anybody: right, and it took one minute to measure. One alone gets as much food in an hour as each of ten together, 1.00 times.
+**One level up:** I had asked for ten minds why people don't organise, and never what an organisation would have brought them.
+**The sign I missed:** "they soon have enough, so nobody needs anybody" stands at the top of this project's rules since 26 December. I repeated it often and never put a number to it.

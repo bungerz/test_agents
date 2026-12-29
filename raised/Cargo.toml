@@ -1,0 +1,15 @@
+[package]
+name = "raised"
+version.workspace = true
+edition.workspace = true
+
+# People with one small brain that is raised by living, not written. Nature from `earth`; of `folk` how a body goes and how fields grow.
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+earth = { path = "../earth" }
+folk = { path = "../folk" }
+
+[dev-dependencies]
+rayon = "1"

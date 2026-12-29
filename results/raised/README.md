@@ -1,0 +1,92 @@
+# People whose minds are raised, not written
+
+*Begun 29 December 2026. This page was written before the code. What is added later stands below under "What happened", with its date.*
+
+## In one picture
+
+A small brain that knows nothing lives thousands of short lives, in small groups, each time in a country it has never seen. What feeds, what makes ill and how things look is drawn anew for each country, so only one thing pays everywhere: finding out. Then the brain stands still. Everybody is born with it and with an empty memory, and we see how they live, first in small countries and then, when there are many of them, who decides.
+
+## Why no more minds written by hand
+
+About ten were written in this project, and each could do exactly what I had thought of. "Let them imagine", my last idea for another one, is withdrawn: it had already been tried twice here. In `results/fresh-design` life got better and nothing grew, in `results/folk` people starved more, the more they thought.
+
+## Measured first: what does living together bring?
+
+In the nature as it was (`raised/examples/before.rs`, countries 1 to 20, food an hour at the best place, one alone against the best number up to ten): **1.00 times** in the middle country, at most 1.38. Nobody needed anybody, and no mind could have changed that. So nature is completed first.
+
+## Nature, completed as one law: a body alone isn't enough
+
+What was missing isn't a reason to live together but four plain facts about bodies. All four hold for everybody at any time, and none says what to do about them.
+
+| Fact | On Earth | Here |
+|---|---|---|
+| **A body fails now and then** | Ill or hurt on 21% of days (Ache men, Efe men), 11% (Yora men), about 10% (Tsimane); half or more of the Shiwiar were once laid up for a month or longer | Three times a year, mostly for days, sometimes for months; meanwhile hardly any work |
+| **What is large comes seldom and all at once** | Ache hunters bring meat home on 43.5% of days, Hadza on far fewer | A whole animal or nothing, by luck. It rots like all flesh |
+| **There are beasts** | More people died who were alone (jaguar attacks in Brazil since 1950) | They find a camp of one as often as a camp of twenty, take one of those there, and are driven off by those who are strong enough together |
+| **Nights are cold, and a fire warms all who sit there** | | Cold costs food and feels bad. A fire takes about two hours of somebody's day, however many it warms |
+
+And one that was in nature all along and that nobody ever felt: **some of what grows makes ill.** Until now this was quietly taken off the amount of food.
+
+Sources: [Sugiyama 2003](https://consensus.app/papers/details/w:2e40ea6c-f8f9-41bc-919a-e70c32fb6839/?utm_source=claude_desktop), [Spikins and others 2018](https://consensus.app/papers/details/w:80ab7fa9-57a7-4cee-bb25-be66a8cec5e5/?utm_source=claude_desktop), [Stieglitz and others 2020](https://consensus.app/papers/details/w:21092526-eb01-4cbd-ba76-c6e961c3b675/?utm_source=claude_desktop), [Kaplan and others 2012](https://consensus.app/papers/details/w:609ec3f8-eec2-4bcf-aab3-8708672744ef/?utm_source=claude_desktop), [Ferreira and others 2025, not yet reviewed](https://consensus.app/papers/details/w:b1b6d513-410e-4d72-b784-c07a22afa2c1/?utm_source=claude_desktop). How often beasts come and how strong they are is an estimate of mine, and so is what cold costs. Clothes and roofs are left out.
+
+**Mark before anything is raised** (`raised/examples/worth.rs`, practice countries 1 to 20, lives played by hand with full knowledge, only to measure): grown people who live together and help each other die at most two thirds as often as the same people each on their own, in the middle country. Counted without anything one feels, for being alone feels bad by birth and would make the answer true by itself. The same run measures what knowing is worth: people who know what feeds and what makes ill against people who don't. If either brings little, the marks of step 1 can't be met by anybody, and nature comes first again.
+
+## What people are given
+
+| Given | Why |
+|---|---|
+| Feelings: hunger, cold, tiredness, pain, being alone, closeness and feeling with others, small ones touching one more, losing something, gratitude, curiosity | Agreed with the user. `raised/src/given.rs` has every number |
+| Being wronged hurts and stays for a while. **Hurting the other one no longer feels good** | The old anger enjoyed harm, and killed most people (`results/finds`) |
+| One thing that adds it all up: how good a moment feels, between 0 and 1. The dead feel nothing | So wanting to live needs no rule of its own |
+| Four deeds: go, take, put, press. A few things that come to one's notice each turn, by luck | As before |
+| A voice: 16 sounds without any meaning | |
+| A brain of about 100,000 numbers, raised once, the same for all | The user's choice: "Raised by living" |
+| A memory, empty at birth: what one did, or saw somebody do, and how that felt or looked. The same thing again is added to what one remembers of it. What moved one least goes first | How any mind remembers |
+
+The brain is never told what anything is good for, who is right, or what a sound means.
+
+## The raising
+
+- Groups of 12 to 24 people of all ages, in small countries (15 by 15 km) numbered from 100,000 on. After three years the next country.
+- The only teacher is how good each moment feels, for as long as one lives; a moment a year away counts about a third.
+- An ordinary method (PPO) with ordinary settings, written into `raised/raise.py` and fixed before the raising begins.
+- **Left out of the raising:** very cold countries, and countries where nearly everything makes ill. Only these say how good a brain is. Every so often the brain lives in 48 such countries; the best one there is the one that is taken.
+- At most one night here.
+
+## Step 1: do they learn to live?
+
+**First a tiny room** (`raised/room.py`): several things that all look different; some feed, some hurt, and which is which is drawn anew for every life. Passed if the raised brain
+1. in the last quarter of its life takes what feeds at least 90 times in 100 where a guess gives 50;
+2. does clearly better in its first own tries after it has watched somebody else than without.
+
+If not, nothing larger is worth it, and I stop there.
+
+**Then the test, once, with everything frozen:** countries 1701 to 1720, 45 by 45 km, 150 first people who know nothing, 20 years. Every life starts with the same people, the same country and the same luck.
+
+| Mark | In at least 15 of 20 countries (by luck: 2 times in 100) |
+|---|---|
+| **They live** | at least as many people as with feelings only (`raised/src/plain.rs`: whoever does at each moment what promises to feel best at once) |
+| **They find out** | more people than the same brain that forgets everything at the end of each month |
+| **They learn from each other** | more people than the same brain that neither sees nor hears what others do. What others do *to* somebody they still feel |
+
+*How it is counted:* people alive, the mean over the last five of the 20 years. If both are 0 the country counts as not passed. If there is time for it (decided by the measured speed, and written here before the raising ends), each life is lived with several lucks and the mean is taken.
+
+Missed, but the brain was still clearly getting better when the night ended (the last quarter of the night brought at least a tenth of all the gain)? Then it goes on once on a graphics card, and 1721 to 1740 decide. Missed again: dead.
+
+## Step 2: who decides?
+
+Only if step 1 passes. Longer raising; then countries 1611 to 1630, 200 years, once. The exact counting is written here before that raising begins.
+
+| Mark | Passed if |
+|---|---|
+| **Groups that last** | in half of the countries, groups go on after everybody who began them is dead, clearly more than where people can't tell each other apart |
+| **Somebody counts** | where a group goes, what it does and whom it stands up to depends on certain people, or on how many want it, clearly more than by chance |
+| **It is good for something** | people in such groups live better than the same people who can't hear each other |
+| **It isn't inborn** | none of it was already there in the small groups at the end of the raising |
+
+## My guess beforehand
+
+Step 1: 40%. Step 2, if step 1 passes: 25%.
+
+## What happened
+
