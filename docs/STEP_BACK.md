@@ -474,3 +474,4 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **Checked with a coin:** eating shows its worth in the next moment (115 comparisons; over a year 50,000). Walking off is good for about a month and bad after some months. So no span is right, not a shorter one either.
 **One level up:** a span is a rule for people. I chose a moment once and a year twice, and each choice brought its own failure.
 **The sign I missed:** the design before was judged by the moment and this one by the year, and both failed. Two opposite choices with the same end mean that the choice itself is wrong.
+**The user again, minutes later:** "there should be short term mid term and long term thinking". Better than my "no span at all": the moment and the months both tell something true about walking off, and only together do they show what it is.
