@@ -168,3 +168,16 @@ What is given and why: `results/terms/README.md`. Every number about people stan
 # The people of `sake/`, who do one thing for the sake of another
 
 What is given and why: `results/sake/README.md`. Every number about people stands in `sake/src/given.rs`. New: what leads to something that pulls, pulls, and a year of waiting halves it (an estimate); something lived four times counts as much as what one took for granted. **For the first test only, what becomes of things is put in by hand** (`sake/src/pull.rs`); it is a measurement, and nothing of it counts as something people found. The lives `hands` and `all` forbid taking things by hand, also only for measuring.
+
+# The people of `finds/`, who find out for themselves
+
+What is given and why: `results/finds/README.md`. Every number about people stands in `finds/src/given.rs`. Everything that people in `sake/` knew about things is out, and a check fails if the head looks into nature.
+
+**Given:** a body and inborn feelings (new: small ones touch one, anger, curiosity, patience), and one ability: noticing what follows from what, remembering it, telling it, and thinking back from what one would like to feel.
+
+**Where my hand is still in it:**
+- **What can be noticed at all.** There are five ways in which something can follow, and "comes later" only looks at one place: the ground. Nobody is told that anything comes up, or what, or when, but that the ground is worth watching comes from me. What comes of something in water or in the snow, nobody here could find out.
+- **What counts as alike:** stuffs that feel and look alike are one sort; others are sorted by whether harm or good came from them, how strong they look and how many friends stand beside them.
+- **What comes to mind:** things and people by luck, as before, and of what one knows, whatever begins with what is here. Of several seeds and places the one that promises most comes to mind first.
+- **How one reckons** with what one expects: a bit of food goes where it does most good in the two years ahead. The months, the harvests and the worth in it are remembered, the reckoning is mine.
+- Most numbers are my estimates, above all how fast people doubt, how much they tell, how strong curiosity is.

@@ -499,3 +499,12 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **Found:** nearly everything that ever went well in a land came from knowledge or arrangements I had put in, or from inborn feelings. Learning really worked twice, and both times it learned what follows from what. Play stood in the list and wasn't connected. One comparison was missing (peace without knowledge: 1,420).
 **Cheapest check:** how often could somebody see that seed comes up? Once in about 130 years alone, 3.6 times a year in a country of 220. So knowledge can only come from many together.
 **The sign I missed:** "with everything put in by hand" stood in my own report, and I still built the next step on top of it.
+
+## Twenty-sixth: it wasn't the taking, it was my anger (29 December 2026)
+
+**Sign:** the third change around fighting in one afternoon.
+**Taken as given:** that people kill each other because they snatch; that anger would hold them back from snatching; that finding out how to farm is the hard part.
+**Guesses and checks** (15 years, three countries): (1) Taking out of hands is the cause: wrong, without it even fewer are left. (2) A grudge knows no measure: partly, with a measure somewhat more are left. (3) Anger itself: right, without it there is no fight at all, and people who find things out are for the first time more numerous than people who only feel. (4) Curiosity makes it worse: right, for it makes edges, and an edge in an angry hand is a weapon.
+**One level up:** a feeling isn't harmless because it is only a feeling. I had been given a yes for anger and hadn't said beforehand what would show that my anger isn't the one people have.
+**The other find of the day:** nobody could learn to farm because nature lacked something: seed out of its season vanished, while on Earth it waits. No number would ever have shown that, only the question "where exactly does the chain break?"
+**The sign I missed:** in the test before, "840 killed instead of 220" stood right beside "people make edges", and I read only the first.
