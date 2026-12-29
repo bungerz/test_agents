@@ -5,8 +5,10 @@ use folk::{given::{hurts, lasts, FEAR, HUNGER, NEED, STARVES, TIRED_AT}, place::
 
 /// Something put into the ground: where, how much one counts on, how much of it came to me and mine, the month it is ripe and the month it falls.
 #[derive(Clone)]
-pub struct Hope { pub f: u32, pub much: f32, pub got: f32, /// how much of it stands there, as I last saw it
+pub struct Hope { pub f: u32, pub much: f32, pub got: f32, /// how much of it stands there, as I last saw it since it is ripe; below nothing if I haven't looked yet
     pub seen: f32, pub ripe: i32, pub ends: i32 }
+impl Hope { /// How much of it I think stands there now that it is ripe: what I saw, and as long as I haven't looked, what I count on.
+    pub fn stands(&self, trust: f32) -> f32 { if self.seen < 0.0 { self.much * trust } else { self.seen } } }
 /// One looks two years ahead at most.
 pub const AHEAD: usize = 24;
 /// The coming months: what a bit of food more is worth in each, seen from now, as I remember these months; what a body needs; how much of that is in sight. And what an hour of work feels like.
@@ -48,7 +50,7 @@ impl World {
         let reach = self.in_reach(i, true, true); let mut best = [(None, 1.0f32); WORKS]; for x in &reach { let y = &self.things[*x as usize]; if y.edge <= 0.5 { continue; } for (w, b) in best.iter_mut().enumerate() { let t = self.times(i, w, y.sort); if t > b.1 { *b = (Some(*x), t); } } }
         let mut b = Before { a, seed: [self.best_seed(i, false), self.best_seed(i, true)], have, held, best, store: (have, inside, kcal), prize: vec![], piece: 0.0, cell }; self.prizes(i, &mut b);
         for x in &reach { let y = &self.things[*x as usize]; if y.kind == 255 && y.edge <= 0.0 && y.holds <= 0.0 { b.piece = b.piece.max(b.worth(y.sort)); } }
-        let see: Vec<(usize, f32)> = p.hopes.iter().enumerate().filter(|h| apart(self.fields[h.1.f as usize].cell, cell) < 1.5).map(|h| (h.0, self.fields[h.1.f as usize].stands)).collect();
+        let see: Vec<(usize, f32)> = p.hopes.iter().enumerate().filter(|h| h.1.ripe <= now && apart(self.fields[h.1.f as usize].cell, cell) < 1.5).map(|h| (h.0, self.fields[h.1.f as usize].stands)).collect();
         let later = b.a.later(0.95 * (1.0 - p.grabbed)); let p = &mut self.p[i as usize]; p.later = later; for (k, x) in see { p.hopes[k].seen = x; } p.left.retain(|x| x.0 != cell); if lies > 0.5 { p.left.push((cell, lies, now)); if p.left.len() > 6 { p.left.remove(0); } } b
     }
     /// What each sort of thing I know of is worth to me: for the hours it saves in what I do, for the food that stays in it, or for what it becomes.
@@ -82,7 +84,7 @@ impl World {
     pub fn place_pulls(&self, i: u32, b: &Before, c: u16, hours: f32, seen: Option<(f32, u16, u8)>) -> f32 {
         if hours <= 0.05 { return 0.0; } let tired = self.tiring(i, hours); let mut b = b.clone(); let lie = if c == b.cell { b.have - b.held } else { self.remembers(i, c) }; b.have = b.held + lie; let lies = self.relief(i, b.have) - self.relief(i, b.held);
         let b = &b; let mut best = 0.0f32; if let Some((r, s, w)) = seen { best = best.max(self.new_food(i, b, r * hours, self.wild_sort(s, w)) - tired); }
-        for f in cells_near(c, 1).flat_map(|c| self.cells[c as usize].fields.iter().copied()) { let y = &self.fields[f as usize]; let stands = if c == b.cell { y.stands } else { let now = self.month(); self.p[i as usize].hopes.iter().filter(|h| h.f == f && h.ripe <= now).map(|h| h.seen).sum() }; if stands > 0.5 { let per = self.brings_in_from(i, f, None, c) / b.best[REAPS].1; let g = (hours / per).min(stands); best = best.max(self.new_food(i, b, g, y.kind as u16) - tired * (g * per / hours).min(1.0)); } }
+        for f in cells_near(c, 1).flat_map(|c| self.cells[c as usize].fields.iter().copied()) { let y = &self.fields[f as usize]; let stands = if c == b.cell { y.stands } else { let now = self.month(); self.p[i as usize].hopes.iter().filter(|h| h.f == f && h.ripe <= now).map(|h| h.stands(self.trust(i))).sum() }; if stands > 0.5 { let per = self.brings_in_from(i, f, None, c) / b.best[REAPS].1; let g = (hours / per).min(stands); best = best.max(self.new_food(i, b, g, y.kind as u16) - tired * (g * per / hours).min(1.0)); } }
         if let Some((x, _)) = b.seed[(c == b.cell) as usize] { best = best.max(self.seed_into(i, b, &Idea { verb: PUT, to: To::Ground, with: Some(x), and: b.best[DIGS].0, how: 0, hours, seen: 0.0, out: 1.0 }) - tired); } best + lies
     }
     /// What I would gather there, as far as one can say beforehand: anything large by its kind, small things together.
@@ -103,7 +105,7 @@ impl World {
         let h = &self.p[i as usize].head; let turns: Vec<(u8, u16, u16)> = h.turns.iter().filter(|k| h.get(**k).is_some_and(|f| b.worth(f.out) > 0.0)).map(|k| { let k = parts(*k); (k.1, k.2, k.3) }).collect();
         for (what, a, with) in turns { let Some(x) = reach.iter().copied().find(|x| self.things[*x as usize].sort == a) else { continue }; let w = if with == BARE_HAND { None } else { match reach.iter().copied().find(|y| *y != x && self.things[*y as usize].sort == with) { Some(y) => Some(y), None => continue } }; v.push(match what { 0 | 1 => Idea { how: what, ..blank(PRESS, To::Thing(x), w, 0.1) }, 2 => Idea { and: w, ..blank(PUT, To::Fire, Some(x), FIRE) }, _ => match w { Some(w) => blank(PUT, To::Oven(w), Some(x), FIRE), None => continue } }); }
         let hollow = reach.iter().copied().find(|x| self.things[*x as usize].holds > 0.0 && 0.7 * self.things[*x as usize].holds > self.things[*x as usize].inside.iter().map(|k| self.things[*k as usize].kg).sum::<f32>() + 0.2); if let (Some(h), Some(x)) = (hollow, reach.iter().copied().filter(|x| !matches!(self.things[*x as usize].at, At::In(_)) && self.feeds(*x) > 1.0).max_by(|a, b| self.feeds(*a).total_cmp(&self.feeds(*b)))) { v.push(blank(PUT, To::Thing(h), Some(x), 0.1)); }
-        let p = &self.p[i as usize]; let mut to: Vec<u16> = p.hopes.iter().filter(|h| h.ripe <= self.month() && h.seen > 0.5).map(|h| self.fields[h.f as usize].cell).chain(p.left.iter().map(|x| x.0)).filter(|c| *c != cell).collect(); to.sort(); to.dedup(); for c in to { let walk = (apart(cell, c) / WALKS).max(0.2); if walk <= slot { let see = |c| self.best_seen(i, c); v.push(Idea { seen: self.place_pulls(i, b, c, slot - walk, see(c)) - self.place_pulls(i, b, cell, slot, see(cell)), ..blank(GO, To::Place(c, NONE), None, walk) }); } }
+        let p = &self.p[i as usize]; let mut to: Vec<u16> = p.hopes.iter().filter(|h| h.ripe <= self.month() && h.stands(self.trust(i)) > 0.5).map(|h| self.fields[h.f as usize].cell).chain(p.left.iter().map(|x| x.0)).filter(|c| *c != cell).collect(); to.sort(); to.dedup(); for c in to { let walk = (apart(cell, c) / WALKS).max(0.2); if walk <= slot { let see = |c| self.best_seen(i, c); v.push(Idea { seen: self.place_pulls(i, b, c, slot - walk, see(c)) - self.place_pulls(i, b, cell, slot, see(cell)), ..blank(GO, To::Place(c, NONE), None, walk) }); } }
     }
     /// The best to be had in the wild around there, as I see it from here.
     pub fn best_seen(&self, i: u32, c: u16) -> Option<(f32, u16, u8)> { let able = self.able(i, 0); let mut best: Option<(f32, u16, u8)> = None; for s in near_stretches(c) { let far = (1.0 - 2.0 * roams(s, c) / WALKS / 8.0).max(0.0); if self.sight[s as usize].0 != self.t { continue; } for (w, r) in self.sight[s as usize].1.iter().enumerate() { if *r >= 0.0 { let r = r * far * able * self.wrong(i, s, w); if best.is_none_or(|b| r > b.0) { best = Some((r, s, w as u8)); } } } } best }
@@ -138,7 +140,7 @@ impl World {
 
     // ---- how it went ----
     /// Somebody put something into the ground and counts on it.
-    pub fn hopes(&mut self, i: u32, f: u32, much: f32, wait: usize) { let ripe = self.month() + wait as i32; self.count.hoped += much as f64; let p = &mut self.p[i as usize]; match p.hopes.iter_mut().find(|h| h.f == f && h.ripe == ripe) { Some(h) => { h.much += much; } None => p.hopes.push(Hope { f, much, got: 0.0, seen: 0.0, ripe, ends: ripe + 4 }) } }
+    pub fn hopes(&mut self, i: u32, f: u32, much: f32, wait: usize) { let ripe = self.month() + wait as i32; self.count.hoped += much as f64; let p = &mut self.p[i as usize]; match p.hopes.iter_mut().find(|h| h.f == f && h.ripe == ripe) { Some(h) => { h.much += much; } None => p.hopes.push(Hope { f, much, got: 0.0, seen: -1.0, ripe, ends: ripe + 4 }) } }
     /// Somebody brings in a harvest: whoever counted on it sees how much comes to them, or to somebody close.
     pub fn comes_in(&mut self, i: u32, f: u32, hands: &[u32], much: f32) { let now = self.month(); if !hands.contains(&i) && !self.p[i as usize].hopes.iter().any(|h| h.f == f) { self.count.others += much as f64; } for q in 0..self.p.len() as u32 { if !self.p[q as usize].on || !self.p[q as usize].hopes.iter().any(|h| h.f == f && h.ripe <= now + 1) { continue; } let part = if q == i { 1.0 } else { self.close(q, i).max(0.0) }; if let Some(h) = self.p[q as usize].hopes.iter_mut().find(|h| h.f == f && h.ripe <= now + 1) { h.got += part * much; } } }
     /// Food lies there from now on, or somebody takes of it.

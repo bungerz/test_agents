@@ -151,3 +151,9 @@ More people in all five, and no fight at all. How it would have ended in countri
 ## Is it the others? A check by hand, never something people built
 
 Practice countries 7 and 8, 30 years, without anger, once as it is and once so that nobody can reap where they had no hand in it. Written before the run: if own food in the last ten years is at least three times as much in both, it is the others. If it is less than one and a half times as much in both, it isn't, and I look elsewhere. Anything between: partly.
+
+**Answer (`who-reaps.txt`): no, it isn't the others.** Own food in years 21 to 30, as it is and with only one's own hands: country 7 8.7% and 3.1%, country 8 2.8% and 1.6%. Less, not three times as much. My guess was wrong.
+
+**What it is instead** (`back.rs`, countries 7 and 8, first ten years, without anger): when the field is ripe, half of those who count on it are less than 9 to 12 km away, some two hours. In years 6 to 10 something still stood there in 49 and 58 in 100 cases. But only 3 and 8 in 100 were ever there while it stood. In the program somebody thinks of going back only if they have already seen it standing ripe; what they count on is reckoned when they put it into the ground and then never again. That goes against this page ("whatever leads to something that pulls, pulls"): a fault of mine in the program, not of the people.
+
+**Repaired:** as long as somebody hasn't looked, they count on what they counted on, as far as they trust it. Expected before the run: at least twice as much own food in years 21 to 30 as before in both countries (more than 17% and 6%). If not, this wasn't the main thing either.

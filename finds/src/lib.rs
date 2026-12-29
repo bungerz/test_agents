@@ -68,4 +68,7 @@ mod tests {
     /// Who can't remember does only what they feel like, and nobody hears anything where nobody tells.
     #[test]
     fn without_a_memory_only_feelings() { let mut w = World::on(country(), 1, How { learns: false, tells: false, ..How::default() }); for _ in 0..60 { w.moment(); } assert!(w.p.iter().all(|p| p.head.facts.is_empty() && p.hopes.is_empty()) && w.traces.is_empty() && w.waits.iter().all(Vec::is_empty)); }
+    /// Whoever counts on a harvest and has gone away still thinks of it when it is ripe, and stops when they see that nothing stands there.
+    #[test]
+    fn what_one_counts_on_stays_in_mind() { let mut h = crate::pull::Hope { f: 0, much: 100.0, got: 0.0, seen: -1.0, ripe: 0, ends: 4 }; assert_eq!(h.stands(0.5), 50.0); h.seen = 0.0; assert_eq!(h.stands(0.5), 0.0); }
 }
