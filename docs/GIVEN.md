@@ -148,3 +148,11 @@ This part holds for the crate `folk/`; what stands above belongs to the closed s
 - **Children begin** by following the one they cling to, with a slightly wrong copy of that one's deeds.
 
 **Rules of mine that still stand in it** and shouldn't: see the last table in `results/large/README.md`.
+
+# The people of `story/`, whose feelings learn
+
+What is given and why: `results/story/README.md`, sections "What is given to people", "What the design left open" and "What the reader found". Every number about people stands in `story/src/given.rs`.
+
+In short: a body (as in `folk/`), all human feelings with inborn strengths, one way of learning (what one feels goes back through the thing it came from, to everything one did to it), being close through days shared, noticing a few things by luck, and five deeds: go, take, put, press, say. No year plan and no copy of the world in the head.
+
+**Where my hand is still in it:** what can come to mind at all (some 30 things in a turn, food that looks best always among them, and always the hungry one who is close); how a moment is turned into numbers, and so what looks alike; how strongly the inborn feelings draw beforehand; conceiving without a deed of its own; and most numbers in `given.rs` are my estimates.

@@ -244,4 +244,4 @@ A second Claude (reads only, knows nothing of my reasons) looked for hidden rule
 
 After these corrections people in both lives quarrel about 3 times a year instead of 50.
 
-**What I expect now, after practice (written before the fresh countries):** A will most likely be missed. In five of six practice countries people who learn were not more numerous than those who only follow their inborn feelings. C has a good chance: where praise goes through time, people nearly died out in the one country I looked at (36 left, against 179). The marks stay as they were.
+**What I expect now, after practice (written before the fresh countries):** A will most likely be missed. In seven of the eight practice countries people who learn were not more numerous than those who only follow their inborn feelings. C has a good chance: where praise goes through time, people nearly died out in the one country I looked at (36 left, against 179). The marks stay as they were.

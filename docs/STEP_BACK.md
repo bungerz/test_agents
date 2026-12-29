@@ -433,3 +433,14 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **Guesses and checks:** (1) Praise that travels through the thing finds late results: my first version was wrong, the corrected one gets half the way at half a year of waiting, the usual way a tenth. (2) One person can find long chains that way: wrong. (3) Ten who watch each other can: yes for three steps, partly for five. (4) More people find more: wrong, 30 are no better than 10.
 **One level up:** from a head that plans to things that carry their own story. A person is such a thing too, and that is where living together could begin.
 **What it doesn't show:** nobody can die in the calculation, and it doesn't snowball.
+
+## Nineteenth: a lucky day is not knowledge (29 December 2026)
+
+**Sign:** in practice, people whose feelings learn died out in three years, and I was at the third repair in a row.
+**Taken as given:** that what one has lived often is what one knows; that a feeling, once learned, is worth acting on; that a time step costs nothing.
+**Guesses and checks:** (1) The clock: a deed of minutes uses up half a day. Wrong, without that they die out just the same. (2) They learn to live off each other. Half right: without taking, far more live, but still five to nine times as many starve as where nobody learns. (3) What they learn is luck. Right: for most deeds it had no link at all with what then came.
+**A fourth look that decided it:** let only every second person learn. The learners did worse than their neighbours. So it wasn't only bad for the others, it didn't even help themselves.
+**One level up:** from "how do praise and blame reach the right deed?" to "how does one know that one doesn't know?". My calculation on paper couldn't show it: in it the same deed always brought the same.
+**What I missed until now:** the page named "learning kills" as the first danger, and I had built nothing into the mind that notices it.
+**Openly:** this change was made because people died, which my own page did not allow. It is written there as the one change of the design.
+**A reader before the test, not after:** in two minutes it found that the program worked out for people how long to gather, and decided for them who fights. Both were mine, both sounded like nature.
