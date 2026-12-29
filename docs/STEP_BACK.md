@@ -491,3 +491,11 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **Guesses and checks:** (1) Waiting costs too much of the pull: wrong, half or twice as much patience changes the amount and not the picture. (2) Facts must be known by all: partly, with one in ten hardly anything grows. (3) Snatching out of hands is the brake: right, without it nearly twice as many people live as with feelings only. (4) Then the cleanest would be that everybody touches only their own: wrong, and clearly, that is the worst of all.
 **One level up:** the way from food to deciding together isn't "first enough to eat, then living together". As soon as anything is worth keeping, others are the most important part of nature.
 **The sign I missed:** "alone nobody holds a field when others take" had stood in my list of measurements for a day, and "strength adds up; anger" in the list of what is lacking. I left both for later.
+
+## Twenty-fifth: "I meant all the tinkering" (29 December 2026, the user's question)
+
+**What they asked:** see exactly what was done for it to work, was it rules written by hand?
+**What I had taken as given:** that a measurement with my knowledge in it shows that "the idea carries". It only shows what the knowledge would be worth.
+**Found:** nearly everything that ever went well in a land came from knowledge or arrangements I had put in, or from inborn feelings. Learning really worked twice, and both times it learned what follows from what. Play stood in the list and wasn't connected. One comparison was missing (peace without knowledge: 1,420).
+**Cheapest check:** how often could somebody see that seed comes up? Once in about 130 years alone, 3.6 times a year in a country of 220. So knowledge can only come from many together.
+**The sign I missed:** "with everything put in by hand" stood in my own report, and I still built the next step on top of it.

@@ -122,7 +122,7 @@ The same countries again, but by hand, only for measuring, nobody takes anything
 | the same, and nobody snatches from hands | **2,071** | 0.14, 0.24, 0.37, 0.15, 0.09 | 0 |
 | the same, and nobody touches at all what others put there or made grow | 606 | 0.07, 0.36, 0.21, 0.07, 0.02 | 0 |
 
-- **So the idea carries, and snatching is the brake.** With both together nearly twice as many people live as with feelings only, and they were still becoming more.
+- **So the idea carries, and snatching is the brake.** With both together nearly twice as many people live as with feelings only, and they were still becoming more. *(Corrected below: part of that is peace alone, and the knowledge was mine.)*
 - **The strictest way is the worst of all.** Where everybody only touches their own, stores lie full (up to five months of food for each) and people starve beside them, children above all: a child of five that nobody feeds may not take from the heap either. What lies there for all, and what somebody holds is left to them: that is what goes best here. I hadn't expected that. (One luck for each country; and people here can't yet tell others that they may take something.)
 
 **Told beside it, as announced** (`beside.txt`): if waiting halves the pull in half a year instead of a year, there are fewer fields; if in two years, rather more. The picture stays the same: food from fields in the same countries, and the same killing. If only one in ten knows, hardly anything grows, and it goes for all of them much as with feelings only.
@@ -135,3 +135,90 @@ I must not write "nobody snatches" into people. **They have to come to it themse
 2. **Nobody foresees what others will do.** They know what becomes of a seed, but not what becomes of a neighbour from whom one takes something.
 
 Both are general, neither is a rule: anger is a feeling every human being on Earth is born with, and that people answer is a fact one can notice like any other. The pull then travels back along what others do just as along what things do: *if I take from them, they strike; if I give to them, they stay; if three of us stand there, nobody comes.* This is point 5 of the design, "Others are part of the chain". It belongs in now, not at the end.
+
+---
+
+# Was that written by hand? Everything, not only the last step
+
+The user, 29 December 2026: *"See exactly what was done for it to work. Was it handcoded rules? And what could drastically make things work overall?"* And then: *"I meant all the tinkering."*
+
+**Yes. What went well in `sake/` went well because of things I wrote.** I read the whole program line by line, with the older parts it stands on.
+
+## What these people run on
+
+| What | Whose is it? |
+|---|---|
+| Land, weather, plants, stuffs, rot, hunger, milk, birth, growing, wounds | Nature. Belongs there |
+| Feeling hunger, tiredness, being alone, pain, closeness | Inborn. Agreed, but about 30 numbers, many of them my estimates |
+| What becomes of seed, how much it brings, in which month, which plant is best here | **Mine.** Taken straight out of nature, exact, no one ever saw it |
+| What something is good for: an edge to dig and hunt, a hollow to keep food, fire to harden | **Mine, and a list.** What isn't on it is worth nothing, for ever |
+| What food will be worth in each of the next 24 months, and how much one needs | **Mine.** A small planner that works out the best hours for each month |
+| That the best seed, field, stone and place always come to mind | **Mine** |
+| When somebody defends what they hold | **Mine.** A formula weighs loss against danger |
+| "Nobody takes out of others' hands" | **Mine**, openly, as a measurement |
+| How much of a harvest really comes to me, how much gets lost or torn away | **Learned by living.** Three numbers for each person. That is all the learning there is |
+
+And one thing was missing that I hadn't noticed: **play.** "Whims" stood in the list of what people are born with, but in `sake/` no line of the program used it. So the people with feelings only, my yardstick, could never have found out anything.
+
+## Peace alone, and knowledge alone
+
+My report said that without snatching nearly twice as many people live. One comparison was missing: peace without any knowledge (`peace-without-knowledge.txt`).
+
+| After 30 years, five countries together | They snatch | Nobody snatches (by hand) |
+|---|---:|---:|
+| feelings only | 1,169 | 1,420 |
+| knowing what becomes of things (by hand) | 748 | 2,071 |
+
+So the knowledge brings nearly half as many people again in peace, and costs a third of them without it. That says what knowledge would be **worth**. It says nothing about whether people could ever **find** it.
+
+## The same thing in the whole project
+
+Look at what went well, and where the knowledge in it came from:
+
+| What went well | Where it came from |
+|---|---|
+| The placed town lives (`groups/`) | I had put the arrangements there |
+| 389 people a world, nobody dies out (`society/`) | They knew nature perfectly, from me |
+| People live on for 120 years (`story/`) | Inborn feelings, no learning |
+| They sow and lay in stores (`sake/`) | All facts from me |
+| **Two thirds to three quarters of the best possible in 200 unknown situations, and starting numbers ten times too small or large hardly matter (`meet/`)** | **Learned** |
+| **Foretelling a kind of nature it had never met: 0.42 against 0.08 for my hand-built minds (`newborn/`)** | **Learned** |
+
+The two real successes of learning have one thing in common. **They learned what follows from what**, and could look often. Everything that failed in a land learned *what is good for me*, or had my knowledge in its place. (The two successes were small tests, not whole lands: in a land, `meet/` people lived on, but nothing outlasted its founders.)
+
+## Can people see what follows from what? Measured first
+
+If people know nothing and only do something else than usual in one turn of a hundred (`seen.txt`, `sake/examples/links.rs`, five countries of about 220 people, 10 years each):
+
+| | In a whole country, a year |
+|---|---:|
+| somebody puts food into the ground | 7 |
+| it comes up | 7 |
+| whoever did it is near and could see it | 1.7 |
+| anybody is near and could see it | 3.6 |
+| it stood there although nobody had put anything in | 0.4 |
+
+- **It is easy to tell from luck.** It comes up nearly every time, and hardly ever by itself. A handful of looks is enough. "Is this life better?" took about a hundred lives.
+- **But nobody can find it alone.** One person would see it about once in 130 years. A country that tells each other sees it every few months.
+
+I find that the most important number of the day: **what makes people need each other isn't only protection. Alone, nobody can know anything.**
+
+## What could change everything
+
+**One thing in place of all the handwritten ones: people learn what follows from what, by looking, and tell each other. The same way for things and for people.**
+
+- *Seed in the ground, and later plants stand there. With this in my hand, digging goes faster. If I take from them, they strike. If three of us stand there, nobody comes. If they say it, they do it.* For the program, these are all the same: something, a deed, and what came of it.
+- The pull stays as it is, but travels back along what people have **found**, no longer along what I wrote. So there is no list of uses any more, and nothing I could have forgotten to put on it.
+- New are only: noticing what came of something, play (being drawn to what one can't foretell), telling, and anger as a feeling.
+- **Living together then needs no program of its own.** A promise is something one makes come true. A law is something everybody counts on, and that holds because everybody counts on it. Whoever can learn "if we do this, that comes of it" about a stone can learn it about a group, and try another one.
+
+That replaces my plan from this afternoon. Anger and foresight on top of my handwritten knowledge would have been the next repair on something that isn't theirs.
+
+**What has to go out:** `pull.rs`, as far as it knows nature; the list of uses; the planner over 24 months; the formula for defending oneself; both bans.
+
+**Three ways it can fail, and I don't know which is right:**
+1. They believe false things ("I danced, and it rained"), and act on them.
+2. What takes three steps (stone, fire, pressing, then digging better) is found too seldom.
+3. Playing costs more than it brings: in four of five countries here somewhat more small children starved when people only played and learned nothing from it (one luck each).
+
+**The first test, before anything large:** the same five countries, with nothing put in by hand. The floor is feelings only, the ceiling is what my handwritten knowledge brought. What do they find out by themselves, how much of the way do they get, and does it stay when those who found it have died? The marks are fixed before the program is written. My guess: about one in three that it holds.

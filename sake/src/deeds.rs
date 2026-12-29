@@ -82,7 +82,7 @@ impl World {
         let sees = |c: u16| -> Option<(f32, u16, u8)> { let mut best: Option<(f32, u16, u8)> = None; for s in near_stretches(c) { let far = (1.0 - 2.0 * roams(s, c) / WALKS / 8.0).max(0.0); if self.sight[s as usize].0 != self.t { continue; } for (w, r) in self.sight[s as usize].1.iter().enumerate() { if *r >= 0.0 { let r = r * far * able * self.wrong(i, s, w); if best.is_none_or(|b| r > b.0) { best = Some((r, s, w as u8)); } } } } best };
         let pull = |c: u16, hours: f32| if let Some(b) = knows { self.place_pulls(i, b, c, hours, sees(c)) } else { sees(c).filter(|_| hours > 0.0).map_or(0.0, |b| draws(&Idea { hours, seen: b.0, how: 1, ..idea(TAKE, To::Wild(b.1, b.2), None) }).max(0.0)) }; let here = pull(p.cell, slot);
         for (c, q) in places { let walk = (apart(p.cell, c) / WALKS).max(0.2); let there = pull(c, slot - walk); v.push(Idea { hours: walk, seen: there - here, ..idea(GO, To::Place(c, q), None) }); }
-        if let Some(b) = knows { self.for_the_sake(i, b, slot, &mut v); } v
+        if let Some(b) = knows.filter(|_| self.how.lacks & 16 == 0) { self.for_the_sake(i, b, slot, &mut v); } v
     }
     // ---- how things look ----
     fn alone_now(&self, i: u32) -> f32 { self.alone_at(i, self.p[i as usize].cell) }
@@ -122,6 +122,7 @@ impl World {
         // doing nothing draws with 0
         let mut best: (Option<usize>, f32) = (None, 0.0); let seen: Vec<f32> = ideas.iter().map(|x| b.as_ref().map_or_else(|| self.looks(i, x), |b| self.draws(i, b, x))).collect(); for (k, v) in seen.iter().enumerate() { if *v > best.1 { best = (Some(k), *v); } }
         if self.watch.contains(&i) { let p = &self.p[i as usize]; let mut o: Vec<usize> = (0..ideas.len()).collect(); o.sort_by(|a, b| seen[*b].total_cmp(&seen[*a])); let show = |k: &usize| format!("{} {:.2}h {:.3}", named(ideas[*k].deed()), ideas[*k].hours, seen[*k]); println!("t {} month {} who {i} hungry {:.2} hours {:.0} food {:.2} lost {:.2} trust {:.2} hopes {:.1} | {}", self.t, self.month_of_year(), p.hungry, p.hours, self.holds_food(i) / NEED, p.lost, self.trust(i), p.hopes.iter().map(|h| h.much).sum::<f32>() / NEED, o.iter().take(5).map(&show).collect::<Vec<_>>().join(" / ")); }
+        if self.how.plays > 0.0 && !ideas.is_empty() && self.l.chance(self.how.plays) { best.0 = Some(self.l.below(ideas.len())); }
         let Some(n) = best.0 else { return }; let x = ideas[n].clone(); self.count.deeds[x.verb] += 1.0;
         self.p[i as usize].hours += x.hours; self.p[i as usize].busy = (match x.to { To::Thing(t) | To::Oven(t) => Busy::Thing(t), To::Field(f) => Busy::Field(f), To::Person(q) => Busy::Person(q), To::Wild(s, w) => Busy::Wild(s, w), To::Place(c, _) => Busy::Place(c), _ => Busy::Nothing }, self.t);
         self.does(i, &x);
