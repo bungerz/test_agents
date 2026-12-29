@@ -90,6 +90,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lives"
+version = "0.2.0"
+dependencies = [
+ "earth",
+ "folk",
+ "rayon",
+]
+
+[[package]]
 name = "meet"
 version = "0.2.0"
 dependencies = [

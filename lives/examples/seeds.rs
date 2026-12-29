@@ -1,0 +1,11 @@
+//! For measuring only: a way that I put into some people by hand (one stays where one is unless hungry). Does it make life better here, and does it spread by itself? Never counts as something people found.
+//! seeds <from> <to> <years> <every> <share in percent>:<life>...
+use folk::world::Country; use lives::{deeds::To, ways::*, world::*}; use rayon::prelude::*;
+fn main() {
+    let a: Vec<String> = std::env::args().skip(1).collect(); let n = |k: usize| a[k].parse::<u64>().unwrap(); let (years, every) = (n(2) as usize, n(3) as usize); let jobs: Vec<(u64, String)> = (n(0)..=n(1)).flat_map(|s| a[4..].iter().map(move |w| (s, w.clone()))).collect();
+    jobs.into_par_iter().with_max_len(1).for_each(|(s, name)| { let (share, life) = name.split_once(':').unwrap(); let share: usize = share.parse().unwrap(); let mut how = How::default(); match life { "all" => {} "anybody" => how.anybody = true, "self" => how.others = false, _ => panic!() }
+        let mut w = World::on(&Country::new(s), 1, how); let mut key = [0.0; K]; key[0] = 0.1; let mut looks_at = [0i8; K]; looks_at[0] = -1; let deed = GO as u8 * 16 + To::Place(0, 0).sort();
+        for (k, p) in w.p.iter_mut().enumerate() { if k % 100 < share { p.ways.push(Way { trial: false, looks_at, wide: 0.25, firm: 0.8, ..Way::new(&mut earth::luck::Luck(1), deed, Key::of(&key), -3.0, (k as u32, 0), 0.0) }); } }
+        for y in 1..=years { w.year(); if y % every != 0 { continue; } let c = std::mem::take(&mut w.count); let v = c.lived / 100.0; let has = |p: &Person| p.ways.iter().any(|x| x.first.1 == 0); let of = |yes: bool| { let v: Vec<&Person> = w.p.iter().filter(|p| p.on && p.size > 0.9 && has(p) == yes).collect(); let n = v.len().max(1) as f32; (v.len(), std::array::from_fn::<f32, 4, _>(|k| v.iter().map(|p| p.year[k]).sum::<f32>() / n), v.iter().map(|p| p.ways.iter().filter(|w| w.trial).count() as f32).sum::<f32>() / n) }; let (h, o) = (of(true), of(false));
+            use std::io::Write; let _ = writeln!(std::io::stdout(), "country {s} {name} year {y}: people {} starved {:.1} blows {:.1} born {:.1} moved {:.1} | with {} feel {:.2?} trial {:.2} | without {} feel {:.2?} trial {:.2} | seen {:.2} told {:.2}", w.people(), c.died[1] / v, c.died[0] / v, c.born / v, c.moved / c.lived, h.0, h.1, h.2, o.0, o.1, o.2, c.passed[0] / c.lived, c.passed[1] / c.lived); } });
+}
