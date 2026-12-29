@@ -483,3 +483,11 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **Guesses and checks:** (1) The head draws its lines too far: right, repaired, not enough. (2) It is good for each and bad for all: wrong, learners don't even do better themselves. (3) People lack a sense of how it has been lately, so they take a sign for a cause: the sense changed nothing. (4) One life is too short to tell causes from signs: right for grown people, for with one book for all they live clearly better, but small children starve twice as often and nobody does anything new.
 **One level up:** not "how do they judge a deed better?" but "what is a deed good for that brings nothing by itself?" Everything a civilisation is made of is done for the sake of something later. All eight minds weighed one deed at a time.
 **The sign I missed:** it stood in my own page since the morning, "No learner that judges single deeds can find that". I had written the sentence down and then built a learner that judges single deeds.
+
+## Twenty-fourth: they know what becomes of a seed, but not what becomes of a neighbour (29 December 2026)
+
+**Sign:** a large test had ended, and hadn't been passed.
+**Taken as given:** that a mind first has to learn about things and later about people; that somebody who loses something minds it enough (I had only made it hurt, and hurting makes nobody do anything); that if a store is snatched, the store or the field is the problem.
+**Guesses and checks:** (1) Waiting costs too much of the pull: wrong, half or twice as much patience changes the amount and not the picture. (2) Facts must be known by all: partly, with one in ten hardly anything grows. (3) Snatching out of hands is the brake: right, without it nearly twice as many people live as with feelings only. (4) Then the cleanest would be that everybody touches only their own: wrong, and clearly, that is the worst of all.
+**One level up:** the way from food to deciding together isn't "first enough to eat, then living together". As soon as anything is worth keeping, others are the most important part of nature.
+**The sign I missed:** "alone nobody holds a field when others take" had stood in my list of measurements for a day, and "strength adds up; anger" in the list of what is lacking. I left both for later.

@@ -46,8 +46,9 @@ pub enum Busy { Nothing, Thing(u32), Field(u32), Person(u32), Wild(u16, u8), Pla
 
 /// Which life: do people know what becomes of things (put in by hand, only for measuring), or only feel; one in so many knows; and what a year of waiting leaves of a pull.
 #[derive(Clone, Copy)]
-pub struct How { pub facts: bool, pub one_in: u32, pub waits: f32 }
-impl Default for How { fn default() -> How { How { facts: true, one_in: 1, waits: WAITS } } }
+pub struct How { pub facts: bool, pub one_in: u32, pub waits: f32, /// Only for measuring, put in by hand: 1 nobody takes anything out of somebody's hands; 2 nor food that others put there or into the ground, without a hand in it.
+    pub leaves: u8 }
+impl Default for How { fn default() -> How { How { facts: true, one_in: 1, waits: WAITS, leaves: 0 } } }
 /// Only for looking at from outside.
 #[derive(Clone, Default, Debug)]
 pub struct Count { pub lived: f64, pub died: [f64; 4], pub born: f64, pub deeds: [f64; 5], pub sown: f64, pub reaped: f64, pub wild: f64, pub ate: f64, pub gave: f64, pub fed: f64, pub taken: f64, pub blows: f64, pub made: [f64; 3], pub moved: f64, pub kept: f64, pub grew: f64, pub cameup: f64, pub with: f64, /// years lived below 5, from 5 to 14, from 15 on, of women from 15 to 44; how many starved in each

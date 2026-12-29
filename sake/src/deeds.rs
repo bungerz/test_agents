@@ -118,7 +118,7 @@ impl World {
 
     // ---- a turn ----
     pub fn turn(&mut self, i: u32) {
-        self.now.1 = self.alone_now(i); let mut l = self.l.clone(); let raw = self.raw(self.p[i as usize].cell).len(); let b = if self.goes_by(i) { Some(self.before(i)) } else { None }; let mut ideas = self.comes_to_mind(&mut l, i, raw, b.as_ref()); self.p[i as usize].rich = ideas.iter().filter(|x| matches!(x.to, To::Wild(..))).map(|x| x.seen).fold(0.0, f32::max); let slot = self.slot(i); ideas.retain(|x| x.hours <= slot + 1e-3); self.l = l;
+        self.now.1 = self.alone_now(i); let mut l = self.l.clone(); let raw = self.raw(self.p[i as usize].cell).len(); let b = if self.goes_by(i) { Some(self.before(i)) } else { None }; let mut ideas = self.comes_to_mind(&mut l, i, raw, b.as_ref()); self.p[i as usize].rich = ideas.iter().filter(|x| matches!(x.to, To::Wild(..))).map(|x| x.seen).fold(0.0, f32::max); let slot = self.slot(i); ideas.retain(|x| x.hours <= slot + 1e-3 && (self.how.leaves == 0 || self.lets(i, x))); self.l = l;
         // doing nothing draws with 0
         let mut best: (Option<usize>, f32) = (None, 0.0); let seen: Vec<f32> = ideas.iter().map(|x| b.as_ref().map_or_else(|| self.looks(i, x), |b| self.draws(i, b, x))).collect(); for (k, v) in seen.iter().enumerate() { if *v > best.1 { best = (Some(k), *v); } }
         if self.watch.contains(&i) { let p = &self.p[i as usize]; let mut o: Vec<usize> = (0..ideas.len()).collect(); o.sort_by(|a, b| seen[*b].total_cmp(&seen[*a])); let show = |k: &usize| format!("{} {:.2}h {:.3}", named(ideas[*k].deed()), ideas[*k].hours, seen[*k]); println!("t {} month {} who {i} hungry {:.2} hours {:.0} food {:.2} lost {:.2} trust {:.2} hopes {:.1} | {}", self.t, self.month_of_year(), p.hungry, p.hours, self.holds_food(i) / NEED, p.lost, self.trust(i), p.hopes.iter().map(|h| h.much).sum::<f32>() / NEED, o.iter().take(5).map(&show).collect::<Vec<_>>().join(" / ")); }
@@ -126,6 +126,8 @@ impl World {
         self.p[i as usize].hours += x.hours; self.p[i as usize].busy = (match x.to { To::Thing(t) | To::Oven(t) => Busy::Thing(t), To::Field(f) => Busy::Field(f), To::Person(q) => Busy::Person(q), To::Wild(s, w) => Busy::Wild(s, w), To::Place(c, _) => Busy::Place(c), _ => Busy::Nothing }, self.t);
         self.does(i, &x);
     }
+    /// Only for measuring: what is left out if nobody takes what somebody else holds or has made grow.
+    fn lets(&self, i: u32, x: &Idea) -> bool { let mine = |x: u32| { let q = self.holder(x); let y = &self.things[x as usize]; if q != NONE { q == i } else { self.how.leaves < 2 || y.kind == 255 || y.hands.is_empty() || y.hands.contains(&i) } }; match (x.verb, x.to) { (TAKE, To::Thing(t)) => mine(t), (TAKE, To::Field(f)) => self.how.leaves < 2 || self.fields[f as usize].hands.is_empty() || self.p[i as usize].hopes.iter().any(|h| h.f == f), (PUT, _) => x.with.is_none_or(mine), _ => true } }
     /// All who are striking somebody at the moment, and somebody who would join them: how strong they are together.
     fn side(&self, i: u32, with: Option<u32>, q: u32) -> f32 { self.arm(i, with) + self.struck.iter().filter(|x| x.1 == q && x.0 != i && self.p[x.0 as usize].on && self.p[x.0 as usize].cell == self.p[q as usize].cell).map(|x| self.arm(x.0, None)).sum::<f32>() }
     /// Chance that i prevails over q, each with those who are striking on their side.

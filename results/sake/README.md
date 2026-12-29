@@ -87,3 +87,51 @@ Six places where the program did something else than this page says:
 6. Losing food hurt only as far as one was hungry today. Now also as far as it was meant for later.
 
 **Seen in practice, not repaired, because it is no fault:** as soon as food is worth more than the next meal, people snatch it from each other, 100 to 150 times a year, and many die of blows. They know everything about things and nothing about each other.
+
+---
+
+# The first test: not passed, and why
+
+Countries 1 to 5, 30 years, one luck each, once (`test-1.txt`).
+
+| Country | Food from fields, last ten years (needed: 0.10) | People at the end, knowing / feeling only | Small children starved in 100 years lived, knowing / feeling only |
+|---|---:|---:|---:|
+| 1 | 0.06 | 129 / 130 | 1.1 / 8.8 |
+| 2 | **0.28** | 76 / 203 | 4.2 / 15.2 |
+| 3 | **0.37** | 239 / 406 | 0.2 / 4.5 |
+| 4 | 0.05 | 183 / 218 | 0.7 / 5.7 |
+| 5 | 0.06 | 121 / 212 | 0.0 / 4.6 |
+| Passed | 2 of 5 | 0 of 5 | 5 of 5 |
+
+**All three together: in none of five. Needed were four.** My guess had been 40 %.
+
+## What did happen
+
+For the first time people do things for later. They sow and reap every year, make edges, burn things, make a few pots, and lay in stores. They work three to seven hours a day instead of nine, and far fewer starve. Nobody told them how much, when, where or with whom.
+
+And they beat each other to death. As soon as food is worth more than the next meal, everybody takes it out of everybody's hands. Five times as many blows fall, and three to six times as many people die of them. That is why there are fewer people in every country.
+
+## The check: is it the snatching?
+
+The same countries again, but by hand, only for measuring, nobody takes anything out of somebody's hands (`without-snatching.txt`). **This wasn't part of the test, and doesn't make it passed.**
+
+| After 30 years, five countries together | People | Food from fields, country by country | Killed by blows, all 30 years |
+|---|---:|---|---:|
+| feeling only | 1,169 | 0 | 220 |
+| knowing what becomes of things | 748 | 0.06, 0.28, 0.37, 0.05, 0.06 | 840 |
+| the same, and nobody snatches from hands | **2,071** | 0.14, 0.24, 0.37, 0.15, 0.09 | 0 |
+| the same, and nobody touches at all what others put there or made grow | 606 | 0.07, 0.36, 0.21, 0.07, 0.02 | 0 |
+
+- **So the idea carries, and snatching is the brake.** With both together nearly twice as many people live as with feelings only, and they were still becoming more.
+- **The strictest way is the worst of all.** Where everybody only touches their own, stores lie full (up to five months of food for each) and people starve beside them, children above all: a child of five that nobody feeds may not take from the heap either. What lies there for all, and what somebody holds is left to them: that is what goes best here. I hadn't expected that. (One luck for each country; and people here can't yet tell others that they may take something.)
+
+**Told beside it, as announced** (`beside.txt`): if waiting halves the pull in half a year instead of a year, there are fewer fields; if in two years, rather more. The picture stays the same: food from fields in the same countries, and the same killing. If only one in ten knows, hardly anything grows, and it goes for all of them much as with feelings only.
+
+## What follows
+
+I must not write "nobody snatches" into people. **They have to come to it themselves, and at the moment they can't**, for two reasons:
+
+1. **Nobody gets angry.** These people feel hunger, tiredness, being alone, pain and closeness. But whoever has been robbed feels no urge at all to do something to the one who did it, and nobody else does either. So snatching costs almost nothing.
+2. **Nobody foresees what others will do.** They know what becomes of a seed, but not what becomes of a neighbour from whom one takes something.
+
+Both are general, neither is a rule: anger is a feeling every human being on Earth is born with, and that people answer is a fact one can notice like any other. The pull then travels back along what others do just as along what things do: *if I take from them, they strike; if I give to them, they stay; if three of us stand there, nobody comes.* This is point 5 of the design, "Others are part of the chain". It belongs in now, not at the end.
