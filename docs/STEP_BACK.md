@@ -417,3 +417,11 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **One level up:** from "do they live on?" to "is it still clean?". A second pair of eyes needed one minute to find what I had overlooked for days: a rule about fields in the newest file, and tools that people never have to judge.
 **What I missed until now:** I forgot the reader that was agreed for before the test. And I called the camps something nobody wrote, although I had given the pull that makes them.
 **Not known:** why their number stands still in an almost empty country.
+
+## Seventeenth: what an outside review saw (29 December 2026)
+
+**Sign:** the user passed on a review.
+**Right, and missed by me:** people who think much die out over the generations (17 of 20 fresh countries; no such thing where ideas are never used). Tools and furnaces come for nothing, although nature has stuffs, ores and wear. Thinking plans a whole year ahead, the pull answers to now, and only the second one saved lives.
+**Wrong, checked:** that nobody can say "if you do this, I do that" (a deed can wait for whether others do what was asked; but nobody can say it beforehand and hear an answer). That practice makes somebody 5 to 10 times better (here at most 2.5 times).
+**Not to be taken over:** marks such as "dividing work must beat being alone by 30 in 100" or "every land has to thrive". They name what should come out, and lead to turning numbers until it does.
+**One level up:** the learned part and the felt part are two separate machines here, and they work against each other. In a living being they are one.

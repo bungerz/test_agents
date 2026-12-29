@@ -173,3 +173,9 @@ Checked line by line by me. These are older than the pull:
 | Only seeds that will grow come to mind for sowing | People don't find out which |
 
 The first was told openly as a simplification in `results/folk/README.md`; the others were not told clearly enough.
+
+## Corrected on 29 December 2026: thinking still costs lives
+
+An outside review pointed to a column I had overlooked. How many ideas somebody has is born and inherited, so living settles it. Among people who use their ideas, the middle number of ideas falls between year 20 and year 60 in 17 of 20 fresh countries, to 0.36 times. Where nobody ever uses one, so that the number means nothing, it doesn't move (0.88 times, within luck). With ideas counted correctly it still falls, in 16 of 20 practice countries, to 0.63 times.
+
+**So people who think much leave fewer children than those who think little.** Mark C holds as it was written, but it doesn't show that thinking has stopped being harmful. The sentence "thinking no longer costs lives" in `docs/DIARY.md` is wrong.
