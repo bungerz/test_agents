@@ -142,8 +142,12 @@ This run was stopped by a time limit of my tools before it was done; only countr
 
 More people in all five, and no fight at all. How it would have ended in countries 2 to 5 isn't known; feelings only still grew a lot there later.
 
-**But mark 1 is missed there too, at every year that was lived.** The most in any ten years was 4.2%. That everybody knows isn't enough. Of what they reap in fields, 8 to 9 parts in 10 (77 to 97 in 100) are reaped by somebody who didn't put it there. Sowers hoped for 17 to 54 and got 1 to 3 in the years in which they sowed most. That fits "whoever sows, sows for others, and learns that it brings nothing", but it isn't proven: nobody has yet lived the same country with only that changed.
+**But mark 1 is missed there too, at every year that was lived.** The most in any ten years was 4.2%. That everybody knows isn't enough. Of what they reap in fields, 8 to 9 parts in 10 (77 to 97 in 100) are reaped by somebody who didn't put it there. Sowers hoped for 17 to 54 and got 1 to 3 in the years in which they sowed most. That fits "whoever sows, sows for others, and learns that it brings nothing", but it isn't proven: so it gets checked, see below.
 
 **Where the chain ended:** seen, remembered, told, sown, come up; and then reaped by others.
 
 **Not done:** doubt, telling and curiosity ten times smaller and larger. That was to show how firmly a passed test stands. There is nothing passed here to check.
+
+## Is it the others? A check by hand, never something people built
+
+Practice countries 7 and 8, 30 years, without anger, once as it is and once so that nobody can reap where they had no hand in it. Written before the run: if own food in the last ten years is at least three times as much in both, it is the others. If it is less than one and a half times as much in both, it isn't, and I look elsewhere. Anything between: partly.

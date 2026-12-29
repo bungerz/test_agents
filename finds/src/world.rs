@@ -52,6 +52,7 @@ pub enum Busy { Nothing, Thing(u32), Field(u32), Person(u32), Wild(u16, u8), Pla
 pub struct How { /// Whether people remember what came of something; and whether they tell it and see it with others.
     pub learns: bool, pub tells: bool, /// Only for testing: so many times as strong a doubt, as much talk, as much curiosity.
     pub doubt: f32, pub talk: f32, pub curious: f32, /// Only for measuring: 1 nobody feels against anybody; 2 more joy in another's harm than the grudge one bears; 4 nothing can be taken out of the hand of somebody who can hold on.
+    /// (8: nobody reaps where they had no hand in it.)
     pub try_: u32 }
 impl Default for How { fn default() -> How { How { learns: true, tells: true, doubt: 1.0, talk: 1.0, curious: 1.0, try_: 0 } } }
 /// Only for looking at from outside.
