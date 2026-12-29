@@ -466,3 +466,11 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **One level up:** how much living does it take to judge one way? About a hundred people for a way that is clearly useful, about 900 for one that is a little useful. A small country has a hundred. So people get far more to believe than they can check, and what is unchecked does a little harm each time. That fits all eight misses.
 **What I missed until now:** I had written down eight questions and thought them complete. The ninth, "is there enough living to judge by?", takes a minute to calculate, and it would have told me the ending of this design before the first line of code.
 **How it went on Earth:** either very many people over a very long time, or somebody who sees *why* something works and needs only one look.
+
+## Twenty-second: whose clock is it? (29 December 2026)
+
+**Who saw it:** the user: *"The design of this thinking by year seems wrong."* I had just calculated that a year gives far too few answers, and wanted to make the answers more frequent. I still took it for granted that there is a span.
+**Taken as given:** that somebody has to choose over what time a deed is judged.
+**Checked with a coin:** eating shows its worth in the next moment (115 comparisons; over a year 50,000). Walking off is good for about a month and bad after some months. So no span is right, not a shorter one either.
+**One level up:** a span is a rule for people. I chose a moment once and a year twice, and each choice brought its own failure.
+**The sign I missed:** the design before was judged by the moment and this one by the year, and both failed. Two opposite choices with the same end mean that the choice itself is wrong.

@@ -42,13 +42,17 @@ pub enum Busy { Nothing, Thing(u32), Field(u32), Person(u32), Wild(u16, u8), Pla
 #[derive(Clone, Copy)]
 pub struct How { pub ways: bool, pub others: bool, pub anybody: bool,
     /// Only for finding out which way in does what: 1 what one takes over while growing, 2 what is said, 4 what one sees go with a better life.
-    pub without: u8 }
-impl Default for How { fn default() -> How { How { ways: true, others: true, anybody: false, without: 0 } } }
+    pub without: u8,
+    /// Only for measuring: how often a coin decides whether somebody does what they feel like most, or leaves that sort of deed for so many moments.
+    pub coin: f32, pub holds: i32 }
+impl Default for How { fn default() -> How { How { ways: true, others: true, anybody: false, without: 0, coin: 0.0, holds: 1 } } }
 /// Only for looking at from outside.
 #[derive(Clone, Default, Debug)]
 pub struct Count { pub lived: f64, pub died: [f64; 4], pub born: f64, pub deeds: [f64; 5], pub sown: f64, pub reaped: f64, pub wild: f64, pub ate: f64, pub gave: f64, pub fed: f64, pub taken: f64, pub blows: f64, pub made: [f64; 3], pub said: f64, pub followed: f64, pub moved: f64, pub kept: f64, pub grew: f64, pub cameup: f64, pub whims: f64, pub against: f64, pub of_dead: f64, pub passed: [f64; 2], pub together: f64 }
 
 pub struct World {
+    /// Only for measuring: what the coins decided: when, who, which deed, whether they did it.
+    pub coins: Vec<(i32, u32, u8, bool)>, pub held: HashMap<(u32, u8), i32>, pub tops: HashMap<u8, f64>,
     pub n: land::World, pub cells: Vec<Cell>, pub things: Vec<Thing>, pub fields: Vec<Field>, pub p: Vec<Person>, pub l: Luck, pub t: i32, pub how: How, pub best: u16, pub count: Count,
     pub free_things: Vec<u32>, pub free_fields: Vec<u32>, picked: Vec<u16>, small: HashMap<u16, Vec<(u8, f32, [bool; 12], bool)>>, raw: HashMap<u16, Vec<Stuff>>, pub chasing: HashMap<(u16, u8), (i32, f32)>, pub stick: Stuff,
     /// what is being done just now: by whom, which deed, in what moment; how many ways there have been; who struck whom of late
@@ -65,7 +69,7 @@ pub fn dry(best: u16, c: u16) -> bool { let s = SIDE as i32; let from = |x: i32|
 impl World {
     pub fn on(land: &Country, luck: u64, how: How) -> World {
         let Country { n, mut cells, best, .. } = land.clone(); for (k, c) in cells.iter_mut().enumerate() { if !dry(best, k as u16) { c.wild.clear(); c.level = 0.0; } } let l = Luck(mix(n.seed, 0x11FE, luck)); let stick = n.kinds[0].rest;
-        let mut w = World { n, cells, things: vec![], fields: vec![], p: vec![], l, t: 0, how, best, count: Count::default(), free_things: vec![], free_fields: vec![], picked: vec![], small: HashMap::new(), raw: HashMap::new(), chasing: HashMap::new(), stick, doing: (NONE, 0, Key::NOTHING), new_ways: 0, struck: vec![], sight: vec![(-1, vec![]); SIDE * SIDE], now: ([0.0; 8], 0.0) }; w.new_year();
+        let mut w = World { coins: vec![], held: HashMap::new(), tops: HashMap::new(), n, cells, things: vec![], fields: vec![], p: vec![], l, t: 0, how, best, count: Count::default(), free_things: vec![], free_fields: vec![], picked: vec![], small: HashMap::new(), raw: HashMap::new(), chasing: HashMap::new(), stick, doing: (NONE, 0, Key::NOTHING), new_ways: 0, struck: vec![], sight: vec![(-1, vec![]); SIDE * SIDE], now: ([0.0; 8], 0.0) }; w.new_year();
         // the first people: with nothing in their hands and nothing in their heads, somewhere within a day's walk of the place whose leanest month is the least lean
         let near: Vec<u16> = (0..SIDE * SIDE).map(|k| k as u16).filter(|k| stretch_of(*k) == *k && dry(best, *k) && apart(*k, best) <= FIRST_NEAR).collect();
         for k in 0..FIRST { let cell = near[w.l.below(near.len())]; let i = w.is_born(NONE, NONE, cell); let age = 15 * 12 + w.l.below(20 * 12) as i32; let p = &mut w.p[i as usize]; p.born = -age * MOMENTS; p.size = grows_to(age); p.woman = k % 2 == 0; p.bore = -100_000; p.carried = NONE; p.skill[0] = 5000.0; }

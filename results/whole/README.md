@@ -221,3 +221,30 @@ My guess held, and it is worse than I guessed: not a little better but 13 and 18
 **What is missing, as I see it now (not tested):** people here judge a whole life by one number a year. On Earth somebody burns a hand once and knows why. Whoever sees *what comes of what* can check it hundreds of times a year instead of once, and can throw out a bad idea before living it. So the next thing to measure, before anything is designed, is on paper: how many such checks does one year of life hold here, and would they be enough to find "don't walk off" without anybody having it?
 
 Files: `practice.txt` (small country, all lives), `whims.txt`, `large-country.txt`.
+
+## The clock was mine (29 December 2026, after a word from the user)
+
+The user: *"The design of this thinking by year seems wrong."* So I measured it. People have feelings only. Now and then a coin decides whether somebody does what they feel like most, or leaves that sort of deed for a while. Then I look at how much better life was for those who did it, up to so many moments later (16 moments are a month). Four lives of 8 years in practice countries 1 and 2, about 6,000 years lived for the first table (`clock/`, `lives/examples/clock.rs`).
+
+**How often one has to compare before the good of a single deed shows:**
+
+| | looking at the next moment | a week | a month | a year |
+|---|---|---|---|---|
+| eating | **115** | 570 | 4,500 | 50,000 |
+| walking off | 24,000 | **270** | 1,800 | hundreds of thousands |
+
+(For the large numbers only the size counts: there, nothing can be told from luck.)
+
+**And if somebody leaves it for a month:**
+
+| | after a moment | two weeks | a month | four months | a year |
+|---|---|---|---|---|---|
+| eating | good | very good | **very good, 3 comparisons are enough** | good | good, 160 |
+| gathering | nothing to see | good | **good, 660** | good, 2,400 | good, 8,500 |
+| **walking off** | nothing to see | **good (+0.37)** | good (+0.30) | **bad (-0.13)** | rather bad (-0.06), can't be told from luck |
+
+- **Every sort of deed answers in its own time.** No single span is right: with a year, eating becomes 400 times as hard to judge as it is.
+- **Walking off changes from good to bad on the way.** For a month one is better off, later worse. Whoever learns by the moment learns to walk off; whoever learns by the year sees almost nothing. That is what happened to `story/` and to `lives/`. (The turn is not strong: 2.3 times what luck makes, and 2.0 times in the run where people leave it for half a year.)
+- **I had set the clock each time**: a year in `folk/` and `lives/`, a moment in `story/`. That was a rule for people, and I hadn't seen it as one.
+
+**What follows for the next design (not built, not tested):** no clock at all. One doesn't ask "was my year good?" but keeps what one expected of a deed open until it comes true or doesn't. A burn closes it at once, a walk after some weeks, a field when it is ripe. Then each deed is judged when it answers. What has to be shown on paper first: that walking off can be learned that way, although it is good first and bad later.
