@@ -245,3 +245,60 @@ A second Claude (reads only, knows nothing of my reasons) looked for hidden rule
 After these corrections people in both lives quarrel about 3 times a year instead of 50.
 
 **What I expect now, after practice (written before the fresh countries):** A will most likely be missed. In seven of the eight practice countries people who learn were not more numerous than those who only follow their inborn feelings. C has a good chance: where praise goes through time, people nearly died out in the one country I looked at (36 left, against 179). The marks stay as they were.
+
+## The first test (29 December 2026): missed
+
+Frozen as commit 9c0828b, countries from 1601 on, once. Stopped after six full countries, because by then it was decided: at most five misses in twenty are allowed, and marks A and C already had six each. What was still to come could not have changed that. The marks are as they were. `first.txt` holds every line, `count.py` counts them.
+
+| Country | Everything | Feelings don't learn | Through time | Nobody watches or speaks |
+|---|---|---|---|---|
+| 1601 | 624 | **1078** | 0 | 392 |
+| 1602 | 95 | **785** | 4 | 104 |
+| 1603 | 450 | **1530** | 0 | 723 |
+| 1604 | 164 | **422** | 0 | 130 |
+| 1605 | 134 | **619** | 0 | 45 |
+| 1606 | 98 | **540** | 0 | 96 |
+
+| Mark | In six countries | |
+|---|---|---|
+| A. Learning helps | 0 of 6 | **missed** |
+| B. Life itself keeps it | 2 of 6 | open |
+| C. Slow things are found | 0 of 6 | **missed** |
+| D. They learn from each other | 4 of 6 | open |
+
+B and D were not decided when I stopped, and they no longer decide anything. The check on myself (`weak`, `strong`) was not run.
+
+**What holds up**
+- **People who only follow their inborn feelings live well.** In all seven countries lived to the end that way (1601 to 1607) they become more: from 150 to between 372 and 1,530 in 120 years. Of 100 people fewer than one starves in a year. No earlier design in this nature (`earth/`) brought that, and nothing in it tells them what to do. They live in camps, the largest between 63 and 253 people.
+- **Praise through the thing is far better than praise through time.** Where it goes through time, nobody or nearly nobody is left. That was not a mark, because the page compares it in another way (C), and there it is missed.
+
+**What doesn't:** learning. People who learn starve about three times as often.
+
+## The one search for faults
+
+Practice countries 9 to 12, 8 years, one luck each, averages of the four. Only a look, not a test (`why/one-sort.txt`, `why/look.patch`).
+
+| What they may learn about | People | Starved in 8 years |
+|---|---|---|
+| nothing | 247 | 18 |
+| only going | 248 | 20 |
+| only making | 253 | 10 |
+| only saying | 241 | 26 |
+| only giving, eating and putting | 233 | 64 |
+| **only taking and gathering** | **137** | **135** |
+| everything | 227 | 60 |
+
+So it is nearly all in what they learn about getting food, and learning about eating and giving makes good a part of it.
+
+| Suspected fault | Result |
+|---|---|
+| How a deed "usually" feels is averaged over deeds, while the page says over moments, so resting doesn't count. **A real difference from the page** | Doesn't explain it: 60 starve instead of 60, and 126 instead of 135 where only taking is learned |
+| Each handling of food takes something from the praise for gathering it | Doesn't explain it: 64 instead of 60, and 127 instead of 135 |
+
+By this page a repeat on 1621 to 1640 is only allowed if faults are found that explain the miss. There are none, so there is no repeat. **The design as it stands here is dead.** 1607 to 1610 were partly lived; 1611 to 1660 are unused.
+
+## What I think the reason is
+
+**1. Feelings here only hear relief, never lack.** Growing hungry is not felt as anything that belongs to a deed; only eating is. So whoever gets hungrier first feels more good when eating, and whoever is always well feels nothing. People who learn feel more good than the others (414 against 323 a year) and starve three times as often. Those who learn only about taking feel the most good of all (447) and starve the most. They gather less, and when already hungrier (`why/stores.txt`). The page had named this gap: "What is missing leaves no thing behind". I left it open, and I think it is what broke the design. That fits the numbers but isn't proven.
+
+**2. There was hardly anything to learn.** Those who don't learn live so well that perfect knowledge about food could save less than one person in a hundred a year. The country is nearly empty: by the count in `results/nature/STEP1B.md` gathering alone feeds about 0.7 people a square km, so some 40,000 here, and there were at most 1,530. Nobody needs to look ahead in a land where the next meal grows around the corner; in both lives people hold less than a day's food. On Earth, too, sowing came late and where land was full. **I never measured what the best possible learning would bring before building it.** `CLAUDE.md` tells me to.

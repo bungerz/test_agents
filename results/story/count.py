@@ -8,7 +8,7 @@ for f in sys.argv[1:]:
         runs[c, life][y] = {k: float(v) for k, v in re.findall(r'(\w+) (-?[\d.]+)', line)}
 def people(c, life, y=120): r = runs[c, life]; return r[y]['people'] if y in r else (0 if r[max(r)]['people'] == 0 else None)
 def late(c, life): r = runs[c, life].values(); good = sum(x['good'] * x['lived'] for x in r); return sum(x['late'] * x['good'] * x['lived'] for x in r) / max(good, 1e-9)
-countries = sorted({c for c, l in runs if l == 'all'}); A = B = C = D = 0
+countries = sorted(c for c in {c for c, _ in runs} if all((c, l) in runs and people(c, l) is not None for l in ('all', 'fixed', 'time', 'alone'))); A = B = C = D = 0
 print('country | people: all, fixed, time, alone | quick year 20 -> 120 | late good: all, time')
 for c in countries:
     p = [people(c, l) for l in ('all', 'fixed', 'time', 'alone')]; r = runs[c, 'all']; q = [r[y]['quick'] if y in r and r[y]['people'] else None for y in (20, 120)]; t = [late(c, l) for l in ('all', 'time')]

@@ -1,0 +1,57 @@
+diff --git a/story/src/deeds.rs b/story/src/deeds.rs
+index a9dbdb4..0e1ed4e 100644
+--- a/story/src/deeds.rs
++++ b/story/src/deeds.rs
+@@ -144,7 +144,7 @@ impl World {
+     pub fn turn(&mut self, i: u32) {
+         self.now = (self.me(i), self.alone_now(i)); let mut l = self.l.clone(); let raw = self.raw(self.p[i as usize].cell).len(); let ideas = self.comes_to_mind(&mut l, i, raw); let learns = self.way.learns; let curious = self.p[i as usize].heart[3]; let free = { let p = &self.p[i as usize]; (1.0 - p.heart[4] * hurts(p.hungry, p.size) - p.heart[7] * p.hurt).max(0.0) }; let mut best: Option<(f32, usize, Key, f32, Recall)> = None;
+         for (n, x) in ideas.iter().enumerate() { if x.hours > self.slot(i) + 1e-3 { continue; } let (key, looked) = self.looks(i, x); let r = if learns { self.p[i as usize].head.recall(x.verb, &key) } else { Recall { more: 0.0, times: 0.0, best: None } }; let draws = looked + r.more + if learns { curious * free / (1.0 + r.times) } else { 0.0 }; if draws > best.as_ref().map_or(0.0, |b| b.0) { best = Some((draws, n, key, looked, r)); } }
+-        self.l = l; let Some(best) = best else { return }; let (_, n, key, looked, r) = best; let x = ideas[n].clone(); let d = self.begins(i, x.verb, key, looked); self.deeds[d as usize].sort = SORTS.iter().position(|s| format!("{:?}", x.to).starts_with(s)).unwrap_or(0) as u8; self.deeds[d as usize].more = r.more; self.count.deeds[x.verb] += 1.0;
++        self.l = l; let Some(best) = best else { if crate::feel::exp('u') { let p = &mut self.p[i as usize]; p.often.0 += 1.0; p.usual -= USUAL.max(1.0 / (1.0 + p.often.0)) * p.usual; } return }; let (_, n, key, looked, r) = best; let x = ideas[n].clone(); let d = self.begins(i, x.verb, key, looked); self.deeds[d as usize].sort = SORTS.iter().position(|s| format!("{:?}", x.to).starts_with(s)).unwrap_or(0) as u8; self.deeds[d as usize].more = r.more; self.count.deeds[x.verb] += 1.0;
+         // somebody goes along with what another said: that one feels it, if they see it
+         if let Some((k, _, w)) = r.best { let who = self.p[i as usize].head.of[x.verb][k].from; if who != NONE && who != i && 2.0 * w >= r.times && r.more > 0.0 { self.count.followed += 1.0; if self.p[who as usize].on && self.p[who as usize].cell == self.p[i as usize].cell { let much = self.p[who as usize].heart[2]; self.feels(who, much, &[], i); } } }
+         let tired = self.tiring(i, x.hours); self.p[i as usize].hours += x.hours; self.p[i as usize].busy = (match x.to { To::Thing(t) | To::Oven(t) => Busy::Thing(t), To::Field(f) => Busy::Field(f), To::Person(q) => Busy::Person(q), To::Wild(s, w) => Busy::Wild(s, w), To::Place(c, _) => Busy::Place(c), _ => Busy::Nothing }, self.t);
+diff --git a/story/src/feel.rs b/story/src/feel.rs
+index 9ef5a92..f3de93d 100644
+--- a/story/src/feel.rs
++++ b/story/src/feel.rs
+@@ -51,7 +51,10 @@ impl World {
+     /// What a deed was like, against how a deed usually feels, goes back to what one did before to the same thing or person: a moment spent on it isn't spent elsewhere.
+     pub fn passes_back(&mut self, i: u32, d: u32, tired: f32, story: Vec<u32>) {
+         let r = -tired - self.p[i as usize].usual; let patience = self.p[i as usize].heart[11] * MOMENTS as f32; let t = self.t; let less = |at: i32| 0.5f32.powf((t - at) as f32 / patience);
++        if exp('n') { return; } let r = if exp('t') { -tired } else { r };
+         if self.way.through_time { let r = -self.p[i as usize].usual; self.back_through_time(i, r, false); return; }
+         for o in story { let x = &self.deeds[o as usize]; if o != d && x.who == i { let at = x.at; self.came_of(o, less(at) * r, false); } }
+     }
+ }
++
++pub fn exp(c: char) -> bool { static O: std::sync::OnceLock<String> = std::sync::OnceLock::new(); O.get_or_init(|| std::env::var("EXP").unwrap_or_default()).contains(c) }
+diff --git a/story/src/head.rs b/story/src/head.rs
+index ed2a036..f99fcb6 100644
+--- a/story/src/head.rs
++++ b/story/src/head.rs
+@@ -37,13 +37,16 @@ fn alike(d: f32) -> f32 { let x = (1.0 - d / ALIKE).max(0.0); x * x }
+ 
+ impl Head {
+     pub fn recall(&self, verb: usize, key: &Key) -> Recall {
++        if only()[verb] { return Recall { more: 0.0, times: 1e9, best: None }; } self.recalls(verb, key)
++    }
++    fn recalls(&self, verb: usize, key: &Key) -> Recall {
+         let (mut sum, mut all, mut best) = (0.0, 0.0, None::<(usize, f32, f32)>); let mut out = 0.0;
+         for (k, m) in self.of[verb].iter().enumerate() { let a = alike(unlike(key, &m.key)); if a <= 0.0 { continue; } let w = a * m.times; sum += w * m.more; all += w; out += w * m.spread; if best.is_none_or(|b| a > b.1) { best = Some((k, a, w)); } }
+         if all > 0.0 { let (m, s) = (sum / all, out / all); return Recall { more: m * m * m / (m * m + s / all.powf(SETTLES)).max(1e-12), times: all, best }; }
+         Recall { more: 0.0, times: 0.0, best }
+     }
+     fn usual_spread(&self, verb: usize) -> f32 { let (a, b) = self.of[verb].iter().fold((0.0, 1e-6), |a, m| (a.0 + m.spread, a.1 + 1.0)); a / b }
+-    fn like(&self, verb: usize, key: &Key) -> Option<usize> { self.recall(verb, key).best.filter(|b| b.1 >= APART).map(|b| b.0) }
++    fn like(&self, verb: usize, key: &Key) -> Option<usize> { self.recalls(verb, key).best.filter(|b| b.1 >= APART).map(|b| b.0) }
+     /// Something came of a deed. `counts`: how much this one time counts, one's own way of learning included. Did it show how true somebody's words were? Then who, and how true (0 to 1).
+     pub fn learn(&mut self, l: &mut Luck, x: &Lesson, counts: f32, patience: f32, links: f32) -> Option<(u32, f32)> {
+         if counts <= 0.0 { return None; } let more = x.came - x.looked; let (then, next) = match x.next { Some((v, k, t)) => (t, self.like(v, k).map(|j| (v as u8, j as u8))), None => (0.0, None) }; let mut found = None;
+@@ -73,3 +76,6 @@ impl Head {
+     pub fn len(&self) -> usize { self.of.iter().map(|v| v.len()).sum() }
+     pub fn is_empty(&self) -> bool { self.len() == 0 }
+ }
++
++/// Look only: which sorts of deed aren't allowed to use what was learned (env OFF, e.g. "04").
++fn only() -> &'static [bool; 5] { static O: std::sync::OnceLock<[bool; 5]> = std::sync::OnceLock::new(); O.get_or_init(|| { let v = std::env::var("OFF").unwrap_or_default(); std::array::from_fn(|k| v.contains(&k.to_string())) }) }

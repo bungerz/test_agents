@@ -1,0 +1,44 @@
+country 9 learns false people 186 | own food days 0.7, camp food days each 0.0, hunger 0.247, hunger 0,.25,.5,.75,1,1.25+: [60.1, 29.9, 7.6, 2.0, 0.4, 0.0]
+   go Place         0.245 a moment, looked 0.726, learned 0.000, hunger 0.410
+   put Mouth        1.458 a moment, looked 0.172, learned 0.000, hunger 0.234
+   put Person       0.030 a moment, looked 0.134, learned 0.000, hunger 0.228
+   put Person b     0.030 a moment, looked 0.121, learned 0.000, hunger 0.223
+   take Thing       0.026 a moment, looked 0.357, learned 0.000, hunger 0.415
+   take Wild        0.690 a moment, looked 0.050, learned 0.000, hunger 0.129
+   take Wild b      1.090 a moment, looked 0.276, learned 0.000, hunger 0.345
+country 9 learns true people 174 | own food days 0.8, camp food days each 0.3, hunger 0.287, hunger 0,.25,.5,.75,1,1.25+: [57.3, 27.8, 8.1, 4.1, 2.2, 0.5]
+   go Place         0.329 a moment, looked 1.027, learned -0.073, hunger 0.437
+   put Ground       0.008 a moment, looked -0.004, learned 0.023, hunger 0.102
+   put Here         0.009 a moment, looked -0.001, learned 0.016, hunger 0.116
+   put Mouth        1.284 a moment, looked 0.319, learned 0.006, hunger 0.263
+   put Person       0.134 a moment, looked 0.187, learned 0.017, hunger 0.177
+   put Person b     0.134 a moment, looked 0.215, learned 0.020, hunger 0.176
+   say Everybody    0.142 a moment, looked -0.001, learned 0.120, hunger 0.156
+   say Everybody b  0.019 a moment, looked -0.001, learned 0.001, hunger 0.110
+   say Person       0.154 a moment, looked -0.001, learned 0.009, hunger 0.112
+   take Raw         0.006 a moment, looked -0.008, learned 0.245, hunger 0.217
+   take Thing       0.136 a moment, looked 0.112, learned 0.041, hunger 0.232
+   take Wild        0.518 a moment, looked 0.359, learned -0.077, hunger 0.211
+   take Wild b      1.028 a moment, looked 0.787, learned -0.168, hunger 0.387
+country 10 learns false people 195 | own food days 0.4, camp food days each 0.0, hunger 0.184, hunger 0,.25,.5,.75,1,1.25+: [81.6, 16.5, 1.4, 0.5, 0.0, 0.0]
+   go Place         0.146 a moment, looked 0.310, learned 0.000, hunger 0.255
+   put Mouth        1.648 a moment, looked 0.104, learned 0.000, hunger 0.180
+   put Person       0.021 a moment, looked 0.075, learned 0.000, hunger 0.165
+   put Person b     0.022 a moment, looked 0.073, learned 0.000, hunger 0.162
+   take Thing       0.022 a moment, looked 0.103, learned 0.000, hunger 0.290
+   take Wild        0.799 a moment, looked 0.047, learned 0.000, hunger 0.143
+   take Wild b      1.031 a moment, looked 0.147, learned 0.000, hunger 0.218
+country 10 learns true people 192 | own food days 0.5, camp food days each 0.1, hunger 0.198, hunger 0,.25,.5,.75,1,1.25+: [79.8, 16.2, 2.5, 0.8, 0.5, 0.3]
+   go Place         0.100 a moment, looked 0.477, learned 0.012, hunger 0.322
+   put Ground       0.008 a moment, looked -0.023, learned 0.285, hunger 0.174
+   put Here         0.007 a moment, looked -0.001, learned 0.051, hunger 0.149
+   put Mouth        1.345 a moment, looked 0.145, learned 0.003, hunger 0.186
+   put Person       0.133 a moment, looked 0.128, learned 0.098, hunger 0.193
+   put Person b     0.122 a moment, looked 0.130, learned 0.058, hunger 0.190
+   say Everybody    0.307 a moment, looked -0.001, learned 0.218, hunger 0.185
+   say Everybody b  0.035 a moment, looked -0.001, learned 0.004, hunger 0.136
+   say Person       0.260 a moment, looked -0.001, learned 0.020, hunger 0.143
+   take Raw         0.007 a moment, looked -0.010, learned 0.183, hunger 0.186
+   take Thing       0.126 a moment, looked 0.032, learned 0.113, hunger 0.197
+   take Wild        0.645 a moment, looked 0.131, learned -0.024, hunger 0.165
+   take Wild b      0.859 a moment, looked 0.279, learned -0.055, hunger 0.243

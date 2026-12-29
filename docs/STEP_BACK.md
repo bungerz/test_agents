@@ -444,3 +444,13 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **What I missed until now:** the page named "learning kills" as the first danger, and I had built nothing into the mind that notices it.
 **Openly:** this change was made because people died, which my own page did not allow. It is written there as the one change of the design.
 **A reader before the test, not after:** in two minutes it found that the program worked out for people how long to gather, and decided for them who fights. Both were mine, both sounded like nature.
+
+## Twentieth: whoever is well feels nothing (29 December 2026)
+
+**Sign:** the first test of `story/` was missed, and for the seventh time learning or thinking brought fewer people than not doing it.
+**Taken as given:** that a mind that learns has something to gain here; that a feeling is only what changes; that a miss is a fault somewhere in the program.
+**Guesses and checks:** (1) One sort of learning does the harm: right. Only what people learn about taking and gathering kills (135 starved instead of 18); learning about going, making and saying doesn't. (2) A fault in how a deed "usually" feels: a real one, but it explains nothing. (3) Handling food takes away the praise for gathering it: explains nothing. (4) They learn to let themselves get hungry first, because eating then feels better: fits (they feel the most good and starve the most, gather less, and later), but isn't proven.
+**One level up:** what would the best possible learning bring? Hardly anything. People who only follow their feelings lose fewer than one in a hundred a year to hunger, in a country with room for perhaps 40,000 where at most 1,530 live. I had asked seven heads in a row to prove themselves where there is nothing to prove.
+**How it went on Earth:** people spread for tens of thousands of years, and sowing came where land was full.
+**What I missed until now:** `CLAUDE.md` says to measure first how much something would bring if it worked perfectly. I never did, not before one of the seven heads. And my own page had named the gap that broke it ("what is missing leaves no thing behind") and left it open.
+**What is new and good:** for the first time in this nature people live on in every country counted, and with nothing but the feelings they are born with.

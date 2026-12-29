@@ -389,3 +389,11 @@ A reader looking for hidden rules came too late, after the test, by my mistake. 
 ## Every thing has a story, on paper (29 December 2026)
 
 An outside review came, and its main point was right: planning a year ahead and feeling now work against each other. The new design has only one of them: feelings that learn. Praise and blame travel through the thing they came from, not through time. In a small calculation without a world that finds what pays half a year later, where the usual way fails, and ten people who watch each other keep what one alone never finds, as long as old and young live side by side. Nobody can die in that calculation, so it proves nothing about living people. Marks, countries (1601 to 1660) and guesses are fixed in `results/story/README.md`. Nothing is built.
+
+## Every thing has a story, built and tested (29 December 2026)
+
+Built as the crate `story/`. In practice, people whose feelings learn first died out in three years, because they took a lucky day for knowledge; the one change of the design was a mind that feels how sure it is. A reader took out hidden rules of mine before the test, not after.
+
+The first test is missed and the design is dead. In six of six countries people who learn are fewer than people who only follow their inborn feelings (261 against 829 on average after 120 years), and late good comes to them no more often than where praise goes through time. I stopped there, because nothing that was still to come could have changed it. A search for faults found one real one, which doesn't explain the miss, so there is no repeat.
+
+What holds up: people with nothing but inborn feelings live on and become more in all seven countries counted, for the first time in this nature. What breaks learning is what they learn about getting food. The likely reason: feelings here only hear relief, never lack, and in a nearly empty country there is hardly anything to gain from learning. Everything is in `results/story/README.md`.
