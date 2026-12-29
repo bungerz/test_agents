@@ -175,3 +175,18 @@ Countries 1641 to 1660, 300 years, three lives each with everything, one in whic
 | if so, all three of the large run | 15% |
 
 **What I would bet on if it fails:** B. In the calculation nobody died of a mistake.
+
+## What the design left open, settled before any code (29 December 2026, after the user's "Yes")
+
+1. **Blame and praise travel as a sum.** A thing carries the last deeds done to it, and who did them. Whenever somebody feels something from it, all their own deeds in its story get it, less for the ones long ago (patience). Taking a part of something gives that part the story of the whole. The deed that only took a part isn't added to the rest, because it didn't make the rest.
+2. **When one learns:** when a deed's story has ended (the thing is used up, or more than three years have gone by). Until then one doesn't know yet.
+3. **What came of others.** If somebody else is in the story of what I feel, part of what I feel goes to that person: to how they look to me from now on, and to what I did to them before.
+4. **What is felt** is only what changes: less hungry, more tired, less alone, hurt, seeing somebody close feel better or worse, somebody going along with what one said, and one more: **losing something one had a hand in** hurts. That is a feeling, given openly. What one does about it isn't given.
+5. **What one learned is added to the inborn pull, never put in its place.** Hunger always draws. Nobody's learning begins with anything in it.
+6. **A moment** is a sixteenth of a month, and everybody gets four turns in it, one after another in an order drawn by luck. So one sees and hears what others do before one's next turn.
+7. **What comes to mind** in a turn is what is near: a few things one notices by luck, and a few deeds one could do with them. No deed is left out because it would be bad.
+8. **Holding on:** whoever wants something out of somebody's hand gets it if the other lets go. The other holds on if losing it feels worse than the blow they risk. Then strength and luck decide, and both can be hurt. What lies about, anybody can take.
+9. **A small one that can't act yet** is carried by whoever holds it, first by its mother. If she dies, it lies there. Nobody is assigned to it.
+10. **Not in it, openly:** cooking and grinding are still folded into what an hour of gathering brings, as measured on Earth. Trees that take years to bear can't be sown. Cold isn't felt.
+11. **The life in which feelings don't learn** has no curiosity either, because there is nothing to find out for somebody who can't learn.
+12. **The usual way** (credit through time): everything one feels goes to one's last deeds, each step back counting 0.97 of the one after it, besides patience.
