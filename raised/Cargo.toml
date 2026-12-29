@@ -10,6 +10,4 @@ crate-type = ["rlib", "cdylib"]
 [dependencies]
 earth = { path = "../earth" }
 folk = { path = "../folk" }
-
-[dev-dependencies]
 rayon = "1"

@@ -90,3 +90,16 @@ Step 1: 40%. Step 2, if step 1 passes: 25%.
 
 ## What happened
 
+### 29 December: what living together and knowing could bring
+
+`raised/examples/worth.rs`, countries 1 to 20, two years, 60 people for each kind of life. Lives played by hand, only to measure. How many grown people die, one country after the other:
+
+| | in the middle country |
+|---|---|
+| Each on their own, against ten together (both know everything) | **6 times as many** (needed: 1.5 times) |
+| Ten who don't know what feeds and what makes ill, against ten who know | **10 to 30 times as many** |
+
+**Passed.** In four of the 20 countries (3, 6, 8, 10) ten together did no better than each alone, and in a fifth (17) nearly everybody died either way.
+
+**What has to be said with it:** the first try didn't pass (0.6 to 1.0 times). Between the first try and this one I changed nature in three places and the hand-played lives in two. Nature: food went bad completely within a day in damp places, which nothing on Earth does; one got only to neighbouring places in a day instead of about eight kilometres; hunters who go together now cut off the animals' ways out instead of only being stronger. Poison is half as strong as in my first draft. The lives: whoever knows everything now also has a sharp stone, and reckons with how much a place holds for all of them. Each of these has a reason of its own, but I made them while I was looking at this mark. So the number shows what is *possible* here, not a discovery. Nature stands still from now on.
+

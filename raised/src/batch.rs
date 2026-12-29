@@ -1,0 +1,91 @@
+//! Many countries side by side, for whoever holds the brain (raised/brain.py), through plain C functions. Each turn: `look` says what everybody who can act has before them, `act` takes what they do and say and gives back how good the moment feels, `minds` says what changed in their memories.
+//! A person sits on a line of the brain as long as they live; a line is `country * lines + number`. When a country's time is over, or nobody there can act any more, the next one, never seen before, takes its place.
+use crate::{deeds::*, given::*, land::*, memory::*, plain::Life, sense::SELF, world::*};
+use rayon::prelude::*;
+
+/// Which countries, and how one lives there. `many`: 0 small mixed groups of 12 to 24, otherwise so many grown strangers. `sort`: 0 usual ones, 1 those left out of raising, 2 any.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Plan { pub countries: u32, pub lines: u32, pub first: u64, pub wide: u32, pub moments: u32, pub sort: u32, pub many: u32, pub sees: u32, pub forgets: u32, pub luck: u64, /// whether another country follows when one is over
+    pub goes_on: u32, /// lives by inborn feelings alone, without a brain
+    pub plain: u32 }
+struct Seat { w: World, line: Vec<u32>, now: Vec<(u32, Vec<Idea>, bool)>, round: u64, until: i32, over: bool, looks: Vec<f32>, felt: Vec<f32>, left_out: u64 }
+pub struct Batch { plan: Plan, seats: Vec<Seat>, notes: Vec<(u32, i32, Option<Entry>)> }
+
+impl Seat {
+    fn new(plan: &Plan, k: u32, round: u64) -> Seat {
+        let seed = plan.first + k as u64 + round * plan.countries as u64; let sort = [Sort::Usual, Sort::Left, Sort::Any][plan.sort as usize]; let mut w = World::on(Country::new(seed, plan.wide as usize, sort), plan.luck, How { sees: plan.sees != 0, forgets: plan.forgets != 0 });
+        if plan.many == 0 { let many = 12 + w.l.below(13); w.group(many); } else { w.strangers(plan.many as usize); }
+        // the first round ends at different times, so that not all countries begin together ever after
+        let until = if round == 0 && plan.goes_on != 0 { (plan.moments * (k % 16 + 1) / 16).max(1) } else { plan.moments }; w.begins(); w.feels_now(); Seat { w, line: vec![NONE; plan.lines as usize], now: vec![], round, until: until as i32, over: false, looks: vec![], felt: vec![], left_out: 0 }
+    }
+    fn looks(&mut self) {
+        self.now.clear(); self.looks.clear(); self.felt.clear(); if self.over { return; } let mut l = self.w.l.clone();
+        for i in 0..self.w.p.len() as u32 { if !self.w.p[i as usize].on || !self.w.acts(i) { continue; } let mut new = false; if self.w.p[i as usize].line == NONE { let Some(k) = self.line.iter().position(|q| *q == NONE) else { self.left_out += 1; continue }; self.line[k] = i; self.w.p[i as usize].line = k as u32; new = true; }
+            let v = self.w.comes_to_mind(&mut l, i); self.felt.extend(self.w.self_looks(i)); for x in &v { let d = self.w.deed_looks(i, x); self.looks.extend(d); } self.now.push((i, v, new)); }
+        self.w.l = l;
+    }
+}
+fn moves(s: &mut Seat, choice: &[i32], sound: &[u8], good: &mut [f32], done: &mut [u8], k: usize, plan: &Plan) -> Vec<(u32, i32, Option<Entry>)> {
+    let mut all = vec![]; for (j, (i, v, _)) in s.now.iter().enumerate() { let c = choice[j]; if c > 0 && c as usize <= v.len() { all.push((*i, v[c as usize - 1].clone(), sound[j])); } else { s.w.says(*i, sound[j]); } }
+    s.w.acts_out(all); s.w.turn_ends(); if s.w.which == TURNS && s.w.t < s.until { s.w.begins(); } let over = s.w.t >= s.until || plan.goes_on != 0 && !s.w.p.iter().any(|p| p.on && s.w.acts_as(p));
+    for (j, (i, _, _)) in s.now.iter().enumerate() { let p = &s.w.p[*i as usize]; good[j] = s.w.good(*i); done[j] = if !p.on { 1 } else if over { 2 } else { 0 }; if !p.on { s.line[p.line as usize] = NONE; } }
+    let base = k as u32 * plan.lines; let mut out: Vec<(u32, i32, Option<Entry>)> = vec![]; let mut notes = std::mem::take(&mut s.w.notes); notes.sort_by_key(|n| match n { Note::Empty(i) => (*i, 0), Note::Kept(i, k) => (*i, k + 1) }); notes.dedup_by_key(|n| match n { Note::Empty(i) => (*i, 0), Note::Kept(i, k) => (*i, *k + 1) });
+    for n in notes { let i = match n { Note::Empty(i) | Note::Kept(i, _) => i }; let p = &s.w.p[i as usize]; if !p.on || p.line == NONE { continue; } match n { Note::Empty(_) => out.push((base + p.line, -1, None)), Note::Kept(_, k) => if let Some(e) = p.mind.kept.get(k) { out.push((base + p.line, k as i32, Some(e.clone()))) } } }
+    if over { out.clear(); if plan.goes_on != 0 { *s = Seat { left_out: s.left_out, ..Seat::new(plan, k as u32, s.round + 1) }; } else { s.over = true; } } out
+}
+
+/// # Safety
+/// All pointers come from raised/brain.py, which makes them as large as `raised_sizes` says.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn raised_new(plan: *const Plan) -> *mut Batch { let plan = unsafe { *plan }; let seats = (0..plan.countries).into_par_iter().map(|k| Seat::new(&plan, k, 0)).collect(); Box::into_raw(Box::new(Batch { plan, seats, notes: vec![] })) }
+/// # Safety
+/// `b` comes from raised_new and isn't used again.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn raised_free(b: *mut Batch) { drop(unsafe { Box::from_raw(b) }) }
+/// How many numbers say what: about oneself, about a deed, what came of it, things one keeps in mind, ideas at once (with doing nothing), sounds.
+/// # Safety
+/// Room for six.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn raised_sizes(out: *mut u32) { let o = unsafe { std::slice::from_raw_parts_mut(out, 6) }; o.copy_from_slice(&[SELF as u32, DEED as u32, CAME as u32, KEPT as u32, COMES_TO_MIND as u32, SOUNDS as u32]); }
+/// How many people act this turn, and how many ideas they have together.
+/// # Safety
+/// Room for two.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn raised_look(b: *mut Batch, out: *mut u64) { let b = unsafe { &mut *b }; b.seats.par_iter_mut().for_each(Seat::looks); let o = unsafe { std::slice::from_raw_parts_mut(out, 2) }; o[0] = b.seats.iter().map(|s| s.now.len() as u64).sum(); o[1] = b.seats.iter().flat_map(|s| &s.now).map(|n| n.1.len() as u64).sum(); }
+/// What `look` found: for each person the line, whether they are new there, how many ideas they have, which turn it is, what they feel and see; for each idea how it looks and what the one it is about just said.
+/// # Safety
+/// As much room as `raised_look` said.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn raised_seen(b: *const Batch, line: *mut i64, new: *mut u8, ideas: *mut i64, turn: *mut f32, felt: *mut f32, looks: *mut f32, sound: *mut i64) {
+    let b = unsafe { &*b }; let (mut n, mut m) = (0, 0); let at: Vec<(usize, usize, usize)> = b.seats.iter().enumerate().map(|(k, s)| { let r = (k, n, m); n += s.now.len(); m += s.looks.len() / DEED; r }).collect(); let p = (line as usize, new as usize, ideas as usize, turn as usize, felt as usize, looks as usize, sound as usize);
+    at.into_par_iter().for_each(|(k, n, m)| unsafe { let s = &b.seats[k]; let c = s.now.len(); let line = std::slice::from_raw_parts_mut((p.0 as *mut i64).add(n), c); let new = std::slice::from_raw_parts_mut((p.1 as *mut u8).add(n), c); let ideas = std::slice::from_raw_parts_mut((p.2 as *mut i64).add(n), c); let turn = std::slice::from_raw_parts_mut((p.3 as *mut f32).add(n), c); std::slice::from_raw_parts_mut((p.4 as *mut f32).add(n * SELF), c * SELF).copy_from_slice(&s.felt); std::slice::from_raw_parts_mut((p.5 as *mut f32).add(m * DEED), s.looks.len()).copy_from_slice(&s.looks); let sound = std::slice::from_raw_parts_mut((p.6 as *mut i64).add(m), s.looks.len() / DEED); let now = (s.w.t * TURNS as i32 + s.w.which as i32) as f32; let mut z = 0; for (j, (i, v, fresh)) in s.now.iter().enumerate() { line[j] = (k as u32 * b.plan.lines + s.w.p[*i as usize].line) as i64; new[j] = *fresh as u8; ideas[j] = v.len() as i64; turn[j] = now; for x in v { sound[z] = s.w.sound_of(*i, x) as i64; z += 1; } } });
+}
+/// They do and say it (0: nothing; in the order of `look`). How good it is now for each, and whether it is over: 1 dead, 2 the country's time is over. Gives back how many memories changed.
+/// # Safety
+/// As much room as `raised_look` said.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn raised_act(b: *mut Batch, choice: *const i32, sound: *const u8, good: *mut f32, done: *mut u8) -> u64 {
+    let b = unsafe { &mut *b }; let mut n = 0; let at: Vec<usize> = b.seats.iter().map(|s| { let r = n; n += s.now.len(); r }).collect(); let p = (choice as usize, sound as usize, good as usize, done as usize); let plan = b.plan;
+    let notes: Vec<Vec<_>> = b.seats.par_iter_mut().zip(at).enumerate().map(|(k, (s, n))| { if s.over { return vec![]; } let c = s.now.len(); let (a, b, g, d) = unsafe { (std::slice::from_raw_parts((p.0 as *const i32).add(n), c), std::slice::from_raw_parts((p.1 as *const u8).add(n), c), std::slice::from_raw_parts_mut((p.2 as *mut f32).add(n), c), std::slice::from_raw_parts_mut((p.3 as *mut u8).add(n), c)) }; moves(s, a, b, g, d, k, &plan) }).collect(); b.notes = notes.into_iter().flatten().collect(); b.notes.len() as u64
+}
+/// What changed in memories: line, where it is kept (-1: everything is forgotten), how the deed looks and what came of it, the sound, when.
+/// # Safety
+/// As much room as `raised_act` said.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn raised_minds(b: *const Batch, line: *mut i64, slot: *mut i64, what: *mut f32, sound: *mut i64, turn: *mut f32) {
+    let b = unsafe { &*b }; const W: usize = DEED + CAME; for (j, (l, k, e)) in b.notes.iter().enumerate() { unsafe { *line.add(j) = *l as i64; *slot.add(j) = *k as i64; let o = std::slice::from_raw_parts_mut(what.add(j * W), W); if let Some(e) = e { o[..DEED].copy_from_slice(&e.deed); o[DEED..].copy_from_slice(&e.came); *sound.add(j) = e.sound as i64; *turn.add(j) = e.turn as f32; } else { o.fill(0.0); *sound.add(j) = 0; *turn.add(j) = 0.0; } } }
+}
+/// For every country: how many live, and what was counted since the last time (TELLS numbers each).
+pub const TELLS: usize = 40;
+/// # Safety
+/// Room for TELLS numbers a country.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn raised_tells(b: *mut Batch, out: *mut f64) {
+    let b = unsafe { &mut *b }; for (k, s) in b.seats.iter_mut().enumerate() { let c = std::mem::take(&mut s.w.count); let mut v = vec![s.w.people() as f64, s.w.p.iter().filter(|p| p.on && s.w.acts_as(p)).count() as f64, s.w.t as f64, s.left_out as f64, c.lived, c.grown, c.good]; v.extend(c.died); v.extend(c.grown_died); v.extend([c.born, c.gave, c.taken, c.blows, c.kills, c.ate, c.bad_food, c.got, c.reaped, c.sown, c.fire, c.ill, c.hours, c.hungry, c.alone, c.cold, c.moved, c.made, c.said, c.spoiled]); v.extend(&c.deeds[..4]); v.push(s.round as f64); v.resize(TELLS, 0.0); unsafe { std::slice::from_raw_parts_mut(out.add(k * TELLS), TELLS).copy_from_slice(&v); } }
+}
+/// Only to compare: everybody lives by inborn feelings alone for so many moments.
+/// # Safety
+/// `b` comes from raised_new.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn raised_plain(b: *mut Batch, moments: u32) { let b = unsafe { &mut *b }; b.seats.par_iter_mut().for_each(|s| for _ in 0..moments { if s.w.t >= s.until { break; } s.w.plain_moment(Life::Feels); s.w.notes.clear(); }); }
