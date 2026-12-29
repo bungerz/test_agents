@@ -21,7 +21,7 @@ pub const MIDDLE: [f32; HEARTS] = [0.5, 0.05, 0.3, 0.02, 1.0, 1.0, 1.0, 1.0, 0.5
 pub const DOUBTS: f32 = 1.0;
 pub const MOST: f32 = 20.0;
 /// So many different things one keeps in mind (e). Far more than anybody comes to know here: only so that the computer has an end to it.
-pub const HOLDS_IN_HEAD: usize = 3000;
+pub const HOLDS_IN_HEAD: usize = 30000;
 /// So many of those who stand there see what somebody does and what comes of it (e).
 pub const SEES: usize = 2;
 /// In a month one listens to so many people, and each tells so many things (e).

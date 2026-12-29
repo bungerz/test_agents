@@ -24,8 +24,8 @@ impl Ahead {
 }
 /// What stands before somebody's eyes in this turn: the months ahead; what of theirs they'd put into the ground, among what they hold and among all that is here; food for now, and how much of it I hold; for each work the thing in reach with which it goes fastest, and how many times as fast; how much food there is to keep and how much of it is in something; what a thing of each sort is worth to me.
 #[derive(Clone)]
-pub struct Before { pub a: Ahead, pub seed: [Option<(u32, f32)>; 2], pub have: f32, pub held: f32, pub best: [(Option<u32>, f32); WORKS], pub store: (f32, f32, f32), pub prize: Vec<(u16, f32)>, pub piece: f32, pub cell: u16 }
-impl Before { pub fn worth(&self, sort: u16) -> f32 { self.prize.iter().find(|x| x.0 == sort).map_or(0.0, |x| x.1) } }
+pub struct Before { pub a: Ahead, pub seed: [Option<(u32, f32)>; 2], pub have: f32, pub held: f32, pub best: [(Option<u32>, f32); WORKS], pub store: (f32, f32, f32), pub prize: Vec<f32>, pub piece: f32, pub cell: u16 }
+impl Before { pub fn worth(&self, sort: u16) -> f32 { self.prize.get(sort as usize).copied().unwrap_or(0.0) } }
 
 impl World {
     /// How much of what I count on in a field comes to me and mine, as it has gone until now. At first one counts on all of it.
@@ -38,6 +38,7 @@ impl World {
 
     /// Looks around before a turn.
     pub fn before(&mut self, i: u32) -> Before {
+        self.p[i as usize].head.freshen();
         let cell = self.p[i as usize].cell; let m = self.month_of_year(); let p = &self.p[i as usize]; let fresh = self.fresh(i); let with: f32 = p.knows.iter().filter(|k| { let q = &self.p[k.who as usize]; q.on && q.cell == cell }).map(|k| self.close(i, k.who).max(0.0) * self.whole(k.who)).sum(); let need = NEED * (self.whole(i) + with);
         let bit = self.a_bit(i); let months: [f32; 12] = std::array::from_fn(|m| p.head.in_month(m, bit)); let mut a = Ahead { worth: [0.0; AHEAD], need, used: [0.0; AHEAD], hour: p.heart[5] * 2.0 / TIRED_AT / 30.4 / fresh.powi(2) }; for k in 0..AHEAD { a.worth[k] = months[(m + k) % 12] * WAITS.powf(p.heart[10] * k as f32 / 12.0); }
         // what is in sight: what I hold, as much of what lies here as there is for each, what I count on to grow, what lies elsewhere as I last saw it
@@ -52,14 +53,15 @@ impl World {
     }
     /// What each sort of thing I know of is worth to me: for the hours it saves in what I do, for the food that stays in it, or for what it becomes.
     fn prizes(&self, i: u32, b: &mut Before) {
-        let h = &self.p[i as usize].head; let turns: Vec<(u8, u16, u16, Fact)> = h.facts.iter().filter(|x| parts(x.0).0 == BECOMES && x.1.out != ANY && x.1.out != parts(x.0).2).map(|x| { let k = parts(x.0); (k.1, k.2, k.3, x.1) }).collect(); let mut v: Vec<(u16, f32)> = vec![]; let mut put = |s: u16, w: f32| if w > 0.0 { match v.iter_mut().find(|x| x.0 == s) { Some(x) => x.1 = x.1.max(w), None => v.push((s, w)) } };
-        for x in &h.facts { let k = parts(x.0); if k.0 == LASTS { put(k.3, self.saves(i, b, k.3, 1.0)); } } for t in &turns { if t.3.wait > 0.0 { put(t.3.out, self.saves_food(i, b, t.3.out, t.3.wait)); } }
-        for _ in 0..4 { for (_, a, _, f) in &turns { let w = v.iter().find(|x| x.0 == f.out).map_or(0.0, |x| x.1) * f.much * f.n / (f.n + h.doubts) - b.a.hour * f.hours; if w > 0.0 { match v.iter_mut().find(|x| x.0 == *a) { Some(x) => x.1 = x.1.max(w), None => v.push((*a, w)) } } } } b.prize = v;
+        let h = &self.p[i as usize].head; let turns: Vec<(u16, Fact)> = h.turns.iter().filter_map(|k| { let f = h.get(*k)?; let a = parts(*k).2; (f.out != a).then_some((a, *f)) }).collect(); let mut v = vec![0.0f32; 64 + self.sorts.len()];
+        for x in &h.edges { let w = self.saves_with(i, b, x, 1.0); v[x.0 as usize] = v[x.0 as usize].max(w); } for (_, f) in &turns { if f.wait > 0.0 { v[f.out as usize] = v[f.out as usize].max(self.saves_food(i, b, f.out, f.wait)); } }
+        for _ in 0..4 { let mut more = false; for (a, f) in &turns { let w = v[f.out as usize]; if w <= 0.0 { continue; } let w = w * f.much * f.n / (f.n + h.doubts) - b.a.hour * f.hours; if w > v[*a as usize] { v[*a as usize] = w; more = true; } } if !more { break; } } b.prize = v;
     }
     /// The hours a thing of that sort would save me in what I do, beside the best I have, until it is blunt. `part`: how much of it is left.
-    fn saves(&self, i: u32, b: &Before, sort: u16, part: f32) -> f32 {
-        let p = &self.p[i as usize]; let lasts = part * p.head.expects(0.0, &[key(LASTS, 0, ANY, sort)]); if lasts <= 0.0 { return 0.0; }
-        (0..WORKS).map(|w| { if p.did[w] < 0.01 { return 0.0; } let t = self.times(i, w, sort); let had = b.best[w].0.filter(|x| self.things[*x as usize].sort != sort).map_or(1.0, |_| b.best[w].1); if t <= had { return 0.0; } let month = p.did[w] * had / t; let months = (lasts / month).min(AHEAD as f32); (p.did[w] - month) * months * b.a.hour * WAITS.powf(p.heart[10] * months / 24.0) }).sum()
+    fn saves(&self, i: u32, b: &Before, sort: u16, part: f32) -> f32 { self.p[i as usize].head.edge(sort).map_or(0.0, |x| self.saves_with(i, b, x, part)) }
+    fn saves_with(&self, i: u32, b: &Before, x: &(u16, f32, [f32; WORKS]), part: f32) -> f32 {
+        let p = &self.p[i as usize]; let lasts = part * x.1; if lasts <= 0.0 { return 0.0; }
+        (0..WORKS).map(|w| { if p.did[w] < 0.01 { return 0.0; } let t = x.2[w]; let had = b.best[w].0.filter(|y| self.things[*y as usize].sort != x.0).map_or(1.0, |_| b.best[w].1); if t <= had { return 0.0; } let month = p.did[w] * had / t; let months = (lasts / month).min(AHEAD as f32); (p.did[w] - month) * months * b.a.hour * WAITS.powf(p.heart[10] * months / 24.0) }).sum()
     }
     /// The food that would stay in so many litres of it and not in the open.
     fn saves_food(&self, i: u32, b: &Before, sort: u16, litres: f32) -> f32 { let (all, inside, kcal) = b.store; let much = (all - inside).min(0.7 * litres * kcal / 1000.0); if much <= 0.1 { return 0.0; } let (open, shut) = (self.stays_in(i, OPEN, ANY), self.stays_in(i, sort, ANY)); if shut <= open { return 0.0; } let fresh = |k: f32| { let mut a = b.a.clone(); a.used = [0.0; AHEAD]; a.fetches(much, 0, k, None) }; (fresh(shut) - fresh(open)).max(0.0) }
@@ -98,8 +100,8 @@ impl World {
         if let Some(x) = reach.iter().copied().filter(|x| self.feeds(*x) > 0.0).max_by(|a, b| { let f = |x: u32| self.feeds(x) * if self.holder(x) == i { 1.0 } else { 0.5 }; f(*a).total_cmp(&f(*b)) }) { v.push(blank(PUT, To::Mouth, Some(x), 0.1)); }
         for (r, s) in raw.iter().enumerate() { if b.worth(*s) > b.piece { v.push(blank(TAKE, To::Raw(r as u8), None, LOOKS_FOR)); } }
         // what I know becomes something else, and have here
-        let turns: Vec<(u8, u16, u16, Fact)> = self.p[i as usize].head.facts.iter().filter(|x| parts(x.0).0 == BECOMES && x.1.out != ANY && b.worth(x.1.out) > 0.0).map(|x| { let k = parts(x.0); (k.1, k.2, k.3, x.1) }).collect();
-        for (what, a, with, _) in turns { let Some(x) = reach.iter().copied().find(|x| self.things[*x as usize].sort == a) else { continue }; let w = if with == BARE_HAND { None } else { match reach.iter().copied().find(|y| *y != x && self.things[*y as usize].sort == with) { Some(y) => Some(y), None => continue } }; v.push(match what { 0 | 1 => Idea { how: what, ..blank(PRESS, To::Thing(x), w, 0.1) }, 2 => Idea { and: w, ..blank(PUT, To::Fire, Some(x), FIRE) }, _ => match w { Some(w) => blank(PUT, To::Oven(w), Some(x), FIRE), None => continue } }); }
+        let h = &self.p[i as usize].head; let turns: Vec<(u8, u16, u16)> = h.turns.iter().filter(|k| h.get(**k).is_some_and(|f| b.worth(f.out) > 0.0)).map(|k| { let k = parts(*k); (k.1, k.2, k.3) }).collect();
+        for (what, a, with) in turns { let Some(x) = reach.iter().copied().find(|x| self.things[*x as usize].sort == a) else { continue }; let w = if with == BARE_HAND { None } else { match reach.iter().copied().find(|y| *y != x && self.things[*y as usize].sort == with) { Some(y) => Some(y), None => continue } }; v.push(match what { 0 | 1 => Idea { how: what, ..blank(PRESS, To::Thing(x), w, 0.1) }, 2 => Idea { and: w, ..blank(PUT, To::Fire, Some(x), FIRE) }, _ => match w { Some(w) => blank(PUT, To::Oven(w), Some(x), FIRE), None => continue } }); }
         let hollow = reach.iter().copied().find(|x| self.things[*x as usize].holds > 0.0 && 0.7 * self.things[*x as usize].holds > self.things[*x as usize].inside.iter().map(|k| self.things[*k as usize].kg).sum::<f32>() + 0.2); if let (Some(h), Some(x)) = (hollow, reach.iter().copied().filter(|x| !matches!(self.things[*x as usize].at, At::In(_)) && self.feeds(*x) > 1.0).max_by(|a, b| self.feeds(*a).total_cmp(&self.feeds(*b)))) { v.push(blank(PUT, To::Thing(h), Some(x), 0.1)); }
         let p = &self.p[i as usize]; let mut to: Vec<u16> = p.hopes.iter().filter(|h| h.ripe <= self.month() && h.seen > 0.5).map(|h| self.fields[h.f as usize].cell).chain(p.left.iter().map(|x| x.0)).filter(|c| *c != cell).collect(); to.sort(); to.dedup(); for c in to { let walk = (apart(cell, c) / WALKS).max(0.2); if walk <= slot { let see = |c| self.best_seen(i, c); v.push(Idea { seen: self.place_pulls(i, b, c, slot - walk, see(c)) - self.place_pulls(i, b, cell, slot, see(cell)), ..blank(GO, To::Place(c, NONE), None, walk) }); } }
     }
@@ -110,7 +112,7 @@ impl World {
     pub fn is_new(&self, i: u32, x: &Idea) -> f32 {
         let h = &self.p[i as usize].head; let sort = |x: u32| self.things[x as usize].sort; let with = |x: Option<u32>| x.map_or(BARE_HAND, sort);
         let n = match (x.verb, x.to) { (PRESS, To::Thing(y)) => h.looks(&[key(BECOMES, x.how, sort(y), with(x.with))]), (PUT, To::Fire) => h.looks(&[key(BECOMES, 2, sort(x.with.unwrap()), with(x.and))]), (PUT, To::Oven(o)) => h.looks(&[key(BECOMES, 3, sort(x.with.unwrap()), sort(o))]), (PUT, To::Ground | To::Field(_)) => h.looks(&grown_from(sort(x.with.unwrap()), self.month_of_year())[3..]) + self.traces.iter().filter(|t| t.cell == self.p[i as usize].cell && t.sort == sort(x.with.unwrap()) && t.who.contains(&i)).count() as f32, (PUT, To::Thing(o)) if self.feeds(x.with.unwrap()) > 0.0 => h.looks(&left_in(sort(o), sort(x.with.unwrap()))[1..]),
-            (TAKE, To::Raw(r)) => { let Some(s) = self.raw_names.get(&self.p[i as usize].cell).and_then(|v| v.get(r as usize)) else { return 0.0 }; h.facts.iter().filter(|f| { let k = parts(f.0); k.0 == BECOMES && k.2 == *s }).map(|f| f.1.n).sum() } (_, To::Wild(..) | To::Field(_)) => match x.with { Some(w) => { let c = if let To::Field(_) = x.to { REAPS } else { HUNTS }; h.looks(&[key(FASTER, (WORKS + c) as u8, ANY, sort(w))]) } None => return 0.0 }, _ => return 0.0 }; 1.0 / (1.0 + n)
+            (TAKE, To::Raw(r)) => { let Some(s) = self.raw_names.get(&self.p[i as usize].cell).and_then(|v| v.get(r as usize)) else { return 0.0 }; h.tried(*s) } (_, To::Wild(..) | To::Field(_)) => match x.with { Some(w) => { let c = if let To::Field(_) = x.to { REAPS } else { HUNTS }; h.looks(&[key(FASTER, (WORKS + c) as u8, ANY, sort(w))]) } None => return 0.0 }, _ => return 0.0 }; 1.0 / (1.0 + n)
     }
     /// How a deed draws somebody who remembers: what it feels like now, what it leads to as far as they know, and a little for not knowing.
     pub fn draws(&self, i: u32, b: &Before, x: &Idea) -> f32 {

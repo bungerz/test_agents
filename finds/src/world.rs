@@ -12,7 +12,8 @@ pub enum At { Cell(u16), Hand(u32), In(u32), Gone }
 pub struct Thing { pub sort: u16, pub used: f32, pub at: At, pub stuff: Stuff, pub signs: [f32; 7], pub kg: f32, pub kind: u8, pub bred: f32, pub edge: f32, pub holds: f32, pub rots: f32, pub hands: Vec<u32>, pub inside: Vec<u32>, pub touched: i32 }
 /// Ground where something was put in. `stands`: thousand kcal that are ripe there now; `new`: since this month.
 #[derive(Clone)]
-pub struct Field { pub cell: u16, pub kind: u8, pub ha: f32, pub rich: f32, pub bred: f32, pub sown: f32, pub stands: f32, pub hands: Vec<u32>, pub idle: u8, pub on: bool, pub new: bool }
+pub struct Field { pub cell: u16, pub kind: u8, pub ha: f32, pub rich: f32, pub bred: f32, pub sown: f32, pub stands: f32, pub hands: Vec<u32>, pub idle: u8, pub on: bool, pub new: bool, /// only for counting: how much of what is in the ground, and of what stands, somebody put there
+    pub put: f32, pub by_hand: f32 }
 /// Somebody one knows: how close days shared have made us, what came to me from them until now, whether we grew up together, where I saw them last or which way they went, and how bad they felt when I last saw them.
 #[derive(Clone)]
 pub struct Known { pub who: u32, pub dear: f32, pub came: f32, pub grew: bool, pub place: u16, pub seen: f32 }
@@ -50,7 +51,7 @@ pub enum Busy { Nothing, Thing(u32), Field(u32), Person(u32), Wild(u16, u8), Pla
 #[derive(Clone, Copy)]
 pub struct How { /// Whether people remember what came of something; and whether they tell it and see it with others.
     pub learns: bool, pub tells: bool, /// Only for testing: so many times as strong a doubt, as much talk, as much curiosity.
-    pub doubt: f32, pub talk: f32, pub curious: f32, /// Only for measuring: 1 nobody feels against anybody; 2 no more joy in another's harm than the grudge one bears; 4 nothing can be taken out of the hand of somebody who can hold on.
+    pub doubt: f32, pub talk: f32, pub curious: f32, /// Only for measuring: 1 nobody feels against anybody; 2 more joy in another's harm than the grudge one bears; 4 nothing can be taken out of the hand of somebody who can hold on.
     pub try_: u32 }
 impl Default for How { fn default() -> How { How { learns: true, tells: true, doubt: 1.0, talk: 1.0, curious: 1.0, try_: 0 } } }
 /// Only for looking at from outside.
@@ -61,7 +62,8 @@ pub struct Count { pub lived: f64, pub died: [f64; 4], pub born: f64, pub deeds:
     pub bad: [[f64; 2]; 2], pub kids: [[f64; 2]; 2],
     /// harvest brought in by somebody who had no hand in it; what was hoped for and what of it came
     pub others: f64, pub hoped: f64, pub got: f64, pub grown: [f64; 2], pub together: f64, /// how the chain to a field goes: food put into the ground; put where and when it can come up; something stood there; how many saw that; how many forgot something, and how many that something comes up
-    pub chain: [f64; 6] }
+    pub chain: [f64; 6], /// what was brought in of what somebody had put there
+    pub by_hand: f64 }
 
 /// Seed that somebody put into the ground outside its time: where, what, for how much land, and who had a hand in it.
 #[derive(Clone)]
@@ -125,8 +127,8 @@ impl World {
     pub fn with(&self, i: u32, k: &Known) -> f32 { let p = &self.p[i as usize]; (p.heart[0] * k.warm(p.heart[9]) + p.heart[1]).clamp(0.0, 1.0) }
     /// The same as a pull: a small one touches one more, whoever it is; and with somebody who did one harm one feels the other way round.
     pub fn close(&self, i: u32, q: u32) -> f32 { let p = &self.p[i as usize]; (p.heart[0] * self.knows(i, q).map_or(0.0, |k| k.warm(p.heart[9])) + p.heart[1] + p.heart[2] * (1.0 - self.p[q as usize].size).max(0.0).powi(2)).clamp(if self.how.try_ & 1 != 0 { 0.0 } else { -1.0 }, 1.0) }
-    /// What it is to somebody that somebody else suffers so much.
-    pub fn minds(&self, i: u32, q: u32, harm: f32) -> f32 { let r = -self.close(i, q) * harm; if r > 0.0 && self.how.try_ & 2 != 0 { r.min(self.knows(i, q).map_or(0.0, |k| -k.came).max(0.0)) } else { r } }
+    /// What it is to somebody that somebody else suffers so much. Whoever bears a grudge feels better, but only until it is spent: no more than the harm that was done.
+    pub fn minds(&self, i: u32, q: u32, harm: f32) -> f32 { let r = -self.close(i, q) * harm; if r > 0.0 && self.how.try_ & 2 == 0 { r.min(self.knows(i, q).map_or(0.0, |k| -k.came).max(0.0)) } else { r } }
 
     // ---- bodies ----
     /// Food a body needs in a month, in parts of a grown one's: for itself, the milk it gives, the child in it.
@@ -188,7 +190,7 @@ impl World {
     pub fn pick(&mut self, s: u16, w: usize, m: usize, hours: f32) { if !self.picked.contains(&s) { self.picked.push(s); } self.cells[s as usize].wild[w].last[m] += hours; }
     pub fn ripe(&self, kind: usize) -> usize { (self.n.kinds[kind].ripe * 12.0) as usize % 12 }
     pub fn stays(&self, kind: usize) -> usize { ((self.n.kinds[kind].lasts * 12.0).round() as usize).clamp(1, 8) }
-    pub fn new_field(&mut self, cell: u16, kind: u8, bred: f32) -> u32 { let f = Field { cell, kind, ha: 0.0, rich: self.cells[cell as usize].rest, bred, sown: 0.0, stands: 0.0, hands: vec![], idle: 0, on: true, new: false }; let id = match self.free_fields.pop() { Some(k) => { self.fields[k as usize] = f; k } None => { self.fields.push(f); self.fields.len() as u32 - 1 } }; self.cells[cell as usize].fields.push(id); id }
+    pub fn new_field(&mut self, cell: u16, kind: u8, bred: f32) -> u32 { let f = Field { cell, kind, ha: 0.0, rich: self.cells[cell as usize].rest, bred, sown: 0.0, stands: 0.0, hands: vec![], idle: 0, on: true, new: false, put: 0.0, by_hand: 0.0 }; let id = match self.free_fields.pop() { Some(k) => { self.fields[k as usize] = f; k } None => { self.fields.push(f); self.fields.len() as u32 - 1 } }; self.cells[cell as usize].fields.push(id); id }
 
     // ---- time ----
     pub fn year(&mut self) { for _ in 0..12 * MOMENTS { self.moment(); } }
@@ -229,12 +231,12 @@ impl World {
     fn seed_wakes(&mut self, m: usize) {
         let v = std::mem::take(&mut self.sleeping); for mut s in v { let k = s.kind as usize; if !in_time(m, self.ripe(k), self.stays(k)) { s.ha *= SLEEPS.powf(1.0 / 12.0); if s.ha > 1e-5 { self.sleeping.push(s); } continue; }
             let c = &self.cells[s.cell as usize]; let free = (c.level - c.used).max(0.0); let near = c.fields.iter().copied().find(|f| { let z = &self.fields[*f as usize]; z.kind == s.kind && z.stands <= 0.0 }); let open = near.map_or(0.0, |f| (self.fields[f as usize].ha - self.fields[f as usize].sown).max(0.0)); let ha = s.ha.min(open + free); if ha <= 1e-5 { continue; }
-            let f = near.unwrap_or_else(|| self.new_field(s.cell, s.kind, s.bred)); self.grows_on(f, s.cell, ha, s.bred); let put = { let k = &self.n.kinds[k]; ha * k.seed * harvest(&self.n, &self.cells[s.cell as usize].c, s.kind as usize, s.bred, self.cells[s.cell as usize].rest) }; if let Some(q) = s.hands.last().copied().filter(|q| self.how.learns && self.p[*q as usize].on) { if let Some((much, wait)) = self.would_grow(q, s.kind as u16, put) { self.hopes(q, f, much, wait); } } for q in s.hands { if self.p[q as usize].on { self.into_field(f, q); } } }
+            let f = near.unwrap_or_else(|| self.new_field(s.cell, s.kind, s.bred)); self.grows_on(f, s.cell, ha, s.bred); self.fields[f as usize].put += ha; let put = { let k = &self.n.kinds[k]; ha * k.seed * harvest(&self.n, &self.cells[s.cell as usize].c, s.kind as usize, s.bred, self.cells[s.cell as usize].rest) }; if let Some(q) = s.hands.last().copied().filter(|q| self.how.learns && self.p[*q as usize].on) { if let Some((much, wait)) = self.would_grow(q, s.kind as u16, put) { self.hopes(q, f, much, wait); } } for q in s.hands { if self.p[q as usize].on { self.into_field(f, q); } } }
     }
     pub fn seasons(&mut self, m: usize) { self.grows_in_fields(m); self.seed_wakes(m); }
     fn grows_in_fields(&mut self, m: usize) {
         for f in 0..self.fields.len() { if !self.fields[f].on { continue; } let x = &self.fields[f]; let kind = x.kind as usize; let r = self.ripe(kind);
-            if r == m && x.sown > 0.0 { let (px, py) = ((x.cell as usize % SIDE) as f32, (x.cell as usize / SIDE) as f32); let rich = x.rich * (x.ha / x.sown.max(0.01)).max(1.0); let good = self.n.year((self.month() / 12) as u64, px, py, UPS); let grew = harvest(&self.n, &self.cells[x.cell as usize].c, kind, x.bred, rich) * good * x.sown; let (takes, shifts) = (self.n.kinds[kind].takes, self.n.kinds[kind].shifts.ln()); self.count.grew += grew as f64; let x = &mut self.fields[f]; x.stands = grew; x.new = true; x.rich = (x.rich - 0.6 * grew / 1000.0 * takes / x.ha.max(0.01)).max(0.0); x.bred = (x.bred + 0.0035 / shifts).min(1.0); x.sown = 0.0; x.idle = 0; }
+            if r == m && x.sown > 0.0 { let (px, py) = ((x.cell as usize % SIDE) as f32, (x.cell as usize / SIDE) as f32); let rich = x.rich * (x.ha / x.sown.max(0.01)).max(1.0); let good = self.n.year((self.month() / 12) as u64, px, py, UPS); let grew = harvest(&self.n, &self.cells[x.cell as usize].c, kind, x.bred, rich) * good * x.sown; let (takes, shifts) = (self.n.kinds[kind].takes, self.n.kinds[kind].shifts.ln()); self.count.grew += grew as f64; let x = &mut self.fields[f]; x.stands = grew; x.new = true; x.by_hand = (x.put / x.sown.max(1e-9)).min(1.0); x.put = 0.0; x.rich = (x.rich - 0.6 * grew / 1000.0 * takes / x.ha.max(0.01)).max(0.0); x.bred = (x.bred + 0.0035 / shifts).min(1.0); x.sown = 0.0; x.idle = 0; }
             else if x.stands > 0.0 && (m + 12 - r) % 12 == self.stays(kind) { // what nobody brought in falls, and some of it comes up again
                 let x = &mut self.fields[f]; let (cell, kind, bred, falls) = (x.cell, x.kind, x.bred, x.stands); let most = (1.0 - WEEDS) * x.ha; x.stands = 0.0; x.hands.clear(); self.comes_up(cell, kind, bred, falls, most); } }
     }

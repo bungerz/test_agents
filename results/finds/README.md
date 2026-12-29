@@ -76,3 +76,36 @@ Practice on countries 6 to 8. The test is on countries 1 to 5, once, 100 years, 
 Told beside, without a mark: what they find out besides seed, how much of it is false, how it goes `alone`, blows and snatching, how many small children starve.
 
 **My guess: one in three.** If it fails, I say which of the three broke, and where the chain ended. During practice I only repair what differs from this page.
+
+
+## What changed in practice, before the test
+
+Written down before the test ran. The page said: only repair where the program differs from the page. I kept to that in the first two rows and not in the others, so here is every change with its reason.
+
+| Change | Why | What kind |
+|---|---|---|
+| How others answer is counted against letting them be, not against the month before; and what comes out differently each time counts for little | Without it people believed by luck that striking pays | A gap in "remembering": the page said nothing about how to tell chance from a cause |
+| Eating while hungry costs nothing for later | A mistake in the reckoning | Repair |
+| Anger is spent once the other one suffers | Otherwise one grudge lasted for ever | The feeling completed. **The third change around fighting, so there I stopped changing and measured** |
+| Seed put into the ground outside its season waits there for its time, and a part of it is lost | Until now it vanished. On Earth it waits, wild grain sows itself like that every summer | Nature lacked something real |
+| A head keeps 30,000 things instead of 300 | It was full, and what was rare (that something comes up) fell out first | A limit of mine that nothing on Earth justifies |
+| How much comes of something is reckoned as all that came over all that was put in, not as the mean of single looks | A few seeds beside a full patch looked like a thousandfold harvest, people counted on 524 and got 23 | A mistake in the reckoning |
+
+**What the measuring said about fighting** (countries 6, 7, 8, people after 15 years):
+
+| Life | People |
+|---|---|
+| Feelings only | 264, 246, 238 |
+| Finding out, anger as first built | 72, 100, 87 |
+| Nobody can take anything out of a hand | 126, 75, 60 |
+| Joy only as large as the harm one was done | 85, 137, 143 |
+| Nobody feels against anybody | **332, 281, 283**, and not one fight |
+| Anger, but no curiosity | 233, 163, 241 |
+
+So it isn't the taking, it is **the anger I put in**, together with the edges that curious people make: they become weapons. Without anger, people who find things out are more numerous than people with feelings only, for the first time in this project.
+
+I don't choose the version that comes out better. **What counts is anger as this page describes it** (`finds`, "by the same measure" taken at its word: no more joy than the harm one was done). Beside it runs the same without anger (`tryx1`), and the user gets both.
+
+**How the marks are counted** (`count.py`, written before the test): own food is only what somebody put into the ground, not what came up by itself. Somebody "knows that a plant comes up" if they have seen it or been told of it at least three times and count on getting more than they put in.
+
+The four lives together take longer than the hour this page allowed, about two: people learn so many different things that every thought takes longer. The numbers stay as they are.

@@ -47,9 +47,12 @@ mod tests {
     /// Whoever has seen nothing expects nothing; whoever saw it come up counts on it, and more the oftener they saw it; what comes out differently every time tells little.
     #[test]
     fn one_expects_what_one_has_seen() {
-        let mut w = small(); w.p[0].head = Head { doubts: 1.0, most: 3000, ..Default::default() }; let (y, k) = seed(&mut w, 0); assert!(w.would_grow(0, k as u16, 1.0).is_none() && w.best_seed(0, true).is_none()); let m = w.month_of_year(); let mut last = 0.0; for _ in 0..5 { for x in grown_from(k as u16, m) { w.p[0].head.learns(x, 20.0, 7.0, 0.0, 0); } let (much, wait) = w.would_grow(0, k as u16, 1.0).unwrap(); assert!(much > last && much < 20.0 && wait == 7); last = much; } let best = w.best_seed(0, true).unwrap().0; assert_eq!(w.things[best as usize].kind, w.things[y as usize].kind);
+        let mut w = small(); w.p[0].head = Head { doubts: 1.0, most: 3000, ..Default::default() }; let (y, k) = seed(&mut w, 0); assert!(w.would_grow(0, k as u16, 1.0).is_none() && w.best_seed(0, true).is_none()); let m = w.month_of_year(); let mut last = 0.0; for _ in 0..5 { for x in grown_from(k as u16, m) { w.p[0].head.learns(x, 20.0, 7.0, 1.0, 0); } let (much, wait) = w.would_grow(0, k as u16, 1.0).unwrap(); assert!(much > last && much < 20.0 && wait == 7); last = much; } let best = w.best_seed(0, true).unwrap().0; assert_eq!(w.things[best as usize].kind, w.things[y as usize].kind);
         let mut h = Head { doubts: 1.0, most: 100, ..Default::default() }; for x in [9.0, -9.0, 9.0, -8.0, 7.0, -7.0] { h.learns(1, x, 0.0, 0.0, 0); } assert!(h.expects(0.0, &[1]).abs() < 0.05); for _ in 0..6 { h.learns(2, 3.0, 0.0, 0.0, 0); } assert!(h.expects(0.0, &[2]) > 2.5);
     }
+    /// A handful that seems to bring a thousandfold doesn't outweigh whole fields.
+    #[test]
+    fn a_handful_counts_as_a_handful() { let mut h = Head { doubts: 1.0, most: 100, ..Default::default() }; let k = key(COMES, 0, 14, ANY); h.learns(k, 1000.0, 5.0, 0.01, 0); for _ in 0..4 { h.learns(k, 10.0, 5.0, 2.0, 0); } let f = h.get(k).unwrap(); assert!((f.much - (10.0 + 80.0) / 8.01).abs() < 0.01 && f.n == 5.0, "{f:?}"); }
     /// A rumour doesn't become surer by going round.
     #[test]
     fn rumours_do_not_add_up() { let new = || Head { doubts: 1.0, most: 100, ..Default::default() }; let (mut a, mut b) = (new(), new()); a.learns(5, 2.0, 0.0, 0.0, 0); for _ in 0..20 { let x = *a.get(5).unwrap(); b.hears(5, x); let y = *b.get(5).unwrap(); a.hears(5, y); } assert!(a.get(5).unwrap().n == 1.0 && b.get(5).unwrap().n == 1.0 && b.get(5).unwrap().much == 2.0); }

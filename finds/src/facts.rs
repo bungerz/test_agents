@@ -10,12 +10,13 @@ pub const ANY: u16 = 0xffff; pub const BARE_HAND: u16 = 0xfffe; pub const OPEN: 
 pub const DIGS: usize = 0; pub const REAPS: usize = 1; pub const HUNTS: usize = 2; pub const WORKS: usize = 3;
 pub fn key(way: u8, what: u8, a: u16, b: u16) -> u64 { (way as u64) << 40 | (what as u64) << 32 | (a as u64) << 16 | b as u64 }
 pub fn parts(k: u64) -> (u8, u8, u16, u16) { ((k >> 40) as u8, (k >> 32) as u8, (k >> 16) as u16, k as u16) }
-/// So many looks; how much, on average, and how much it differed from one look to the next (squared); after how many months, or how many litres; hours it took; in which month, or what it is then.
+/// (With what comes later, `hours` is how much was put there.) So many looks; how much, on average, and how much it differed from one look to the next (squared); after how many months, or how many litres; hours it took; in which month, or what it is then.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Fact { pub n: f32, pub much: f32, pub differs: f32, pub wait: f32, pub hours: f32, pub out: u16 }
 #[derive(Clone, Default)]
 pub struct Head { pub facts: Vec<(u64, Fact)>, /// the keys alone, only to find things faster
-    pub keys: Vec<u64>, /// what a bit of food was worth to me in each month of the year: looks, and how much
+    pub keys: Vec<u64>, /// what else is only kept to find things faster: whatever I know becomes something else; and of every sort of edge I know, how long it lasts and how many times as fast each work goes with it
+    pub turns: Vec<u64>, pub edges: Vec<(u16, f32, [f32; WORKS])>, pub stale: bool, /// what a bit of food was worth to me in each month of the year: looks, and how much
     pub month: [(f32, f32); 12], /// how many looks what usually comes of such things counts for
     pub doubts: f32, /// How much goes into it.
     pub most: usize, /// Only for counting: how much was forgotten, and how much of that was that something comes up.
@@ -24,15 +25,25 @@ impl Head {
     pub fn get(&self, k: u64) -> Option<&Fact> { self.keys.binary_search(&k).ok().map(|i| &self.facts[i].1) }
     fn entry(&mut self, k: u64) -> &mut Fact {
         let at = match self.keys.binary_search(&k) { Ok(i) => return &mut self.facts[i].1, Err(i) => i };
-        let at = if self.facts.len() >= self.most { let least = (0..self.facts.len()).min_by(|a, b| self.facts[*a].1.n.total_cmp(&self.facts[*b].1.n)).unwrap(); self.keys.remove(least); let (k, f) = self.facts.remove(least); self.lost.0 += 1; self.lost.1 += (parts(k).0 == COMES && f.much > 0.0) as u32; at - (least < at) as usize } else { at };
+        let at = if self.facts.len() >= self.most { let least = (0..self.facts.len()).min_by(|a, b| self.facts[*a].1.n.total_cmp(&self.facts[*b].1.n)).unwrap(); self.keys.remove(least); let (k, f) = self.facts.remove(least); if let Ok(at) = self.turns.binary_search(&k) { self.turns.remove(at); } self.stale = true; self.lost.0 += 1; self.lost.1 += (parts(k).0 == COMES && f.much > 0.0) as u32; at - (least < at) as usize } else { at };
         self.keys.insert(at, k); self.facts.insert(at, (k, Fact { n: 0.0, much: 0.0, differs: 0.0, wait: 0.0, hours: 0.0, out: ANY })); &mut self.facts[at].1
     }
+    /// Keeps the short lists right after something was learned.
+    fn noted(&mut self, k: u64) { match parts(k).0 { BECOMES => { let yes = self.get(k).is_some_and(|f| f.out != ANY); match (self.turns.binary_search(&k), yes) { (Err(at), true) => self.turns.insert(at, k), (Ok(at), false) => { self.turns.remove(at); } _ => {} } } FASTER | LASTS => self.stale = true, _ => {} } }
+    pub fn freshen(&mut self) { if !self.stale { return; } self.stale = false; let a = self.keys.partition_point(|k| *k < key(LASTS, 0, 0, 0)); let z = self.keys.partition_point(|k| *k < key(LASTS + 1, 0, 0, 0)); let v: Vec<_> = (a..z).map(|k| { let k = self.keys[k]; let s = parts(k).3; (s, self.expects(0.0, &[k]), std::array::from_fn(|w| self.expects(1.0, &[key(FASTER, (WORKS + w) as u8, ANY, s)]))) }).collect(); self.edges = v; }
+    pub fn learns(&mut self, k: u64, much: f32, wait: f32, hours: f32, out: u16) { self.look(k, much, wait, hours, out); self.noted(k); }
+    pub fn hears(&mut self, k: u64, x: Fact) { self.told(k, x); self.noted(k); }
     /// One more look.
-    pub fn learns(&mut self, k: u64, much: f32, wait: f32, hours: f32, out: u16) { let f = self.entry(k); if f.n > 0.0 && parts(k).0 == BECOMES && f.out != out { f.n -= 1.0; if f.n > 0.5 { return; } f.n = 0.0; } f.n = (f.n + 1.0).min(MOST); let r = 1.0 / f.n; let was = f.much; f.much += (much - f.much) * r; f.differs += ((much - was) * (much - f.much) - f.differs) * r; f.wait += (wait - f.wait) * r; f.hours += (hours - f.hours) * r; f.out = out; }
+    fn look(&mut self, k: u64, much: f32, wait: f32, hours: f32, out: u16) { let f = self.entry(k); if f.n > 0.0 && parts(k).0 == BECOMES && f.out != out { f.n -= 1.0; if f.n > 0.5 { return; } f.n = 0.0; } f.n = (f.n + 1.0).min(MOST); // what comes of something is so much of so much: a handful tells less about it than a whole field (`hours` holds how much was put there on average)
+        let r = if parts(k).0 == COMES { let all = f.hours * (f.n - 1.0) + hours; f.hours = all / f.n; hours / all.max(1e-9) } else { 1.0 / f.n }; let was = f.much; f.much += (much - f.much) * r; f.differs += ((much - was) * (much - f.much) - f.differs) * r; f.wait += (wait - f.wait) * r; if parts(k).0 != COMES { f.hours += (hours - f.hours) * r; } f.out = out; }
     /// Somebody tells me. Whoever has seen it more often moves me, and I am never surer than they are.
-    pub fn hears(&mut self, k: u64, x: Fact) { let f = self.entry(k); if x.n <= f.n { return; } if f.n <= 0.0 || f.out != x.out { *f = x; return; } let r = x.n / (x.n + f.n); f.much += (x.much - f.much) * r; f.differs += (x.differs - f.differs) * r; f.wait += (x.wait - f.wait) * r; f.hours += (x.hours - f.hours) * r; f.n = x.n; }
+    fn told(&mut self, k: u64, x: Fact) { let f = self.entry(k); if x.n <= f.n { return; } if f.n <= 0.0 || f.out != x.out { *f = x; return; } let r = x.n / (x.n + f.n); f.much += (x.much - f.much) * r; f.differs += (x.differs - f.differs) * r; f.wait += (x.wait - f.wait) * r; f.hours += (x.hours - f.hours) * r; f.n = x.n; }
     /// What I expect: from what usually comes of such things to what came of just this, the more the oftener I have seen it, and the less the more it differed from one time to the next. Something that comes out differently every time tells little; if chance alone could have made it look like this, I go by what is usual.
     pub fn expects(&self, usual: f32, of: &[u64]) -> f32 { let mut differs = 0.0f32; of.iter().fold(usual, |v, k| self.get(*k).map_or(v, |f| { differs = (f.n * f.differs + self.doubts * differs) / (f.n + self.doubts); let apart = (f.much - v).powi(2); if apart <= 0.0 { return v; } let sure = (1.0 - differs / (f.n * apart)).max(0.0) * f.n / (f.n + self.doubts); v + (f.much - v) * sure })) }
+    /// What I know of an edge of that sort.
+    pub fn edge(&self, sort: u16) -> Option<&(u16, f32, [f32; WORKS])> { self.edges.binary_search_by_key(&sort, |x| x.0).ok().map(|k| &self.edges[k]) }
+    /// How often I have seen anything done with such a stuff.
+    pub fn tried(&self, sort: u16) -> f32 { (0..4).map(|what| { let a = self.keys.partition_point(|k| *k < key(BECOMES, what, sort, 0)); self.facts[a..].iter().take_while(|f| f.0 <= key(BECOMES, what, sort, 0xffff)).map(|f| f.1.n).sum::<f32>() }).sum() }
     /// How often I have seen anything of that.
     pub fn looks(&self, of: &[u64]) -> f32 { of.iter().filter_map(|k| self.get(*k)).map(|f| f.n).fold(0.0, f32::max) }
     pub fn a_month(&mut self, m: usize, worth: f32) { let x = &mut self.month[m]; x.0 = (x.0 + 1.0).min(MOST); x.1 += (worth - x.1) / x.0; }
@@ -84,7 +95,7 @@ impl World {
         let now = self.month(); let mut v = std::mem::take(&mut self.traces); let stands = |w: &World, c: u16, new: bool| -> f32 { w.cells[c as usize].fields.iter().map(|f| &w.fields[*f as usize]).filter(|f| !new || f.new).map(|f| f.stands).sum() };
         for t in &mut v { if t.came.is_none() && now > t.month { let s = stands(self, t.cell, true); if s > 0.0 { t.came = Some((s, now)); if t.sort < 40 { self.count.chain[2] += 1.0; } } } }
         for at in 0..v.len() { let (cell, sort, month) = (v[at].cell, v[at].sort, v[at].month); let over = v[at].came.is_none() && now - month > 13; if v[at].came.is_none() && !over { continue; } let there = stands(self, cell, false) > 0.0; let who = std::mem::take(&mut v[at].who); let mut left = vec![];
-            for q in who { if !self.p[q as usize].on { continue; } if apart(self.p[q as usize].cell, cell) >= 1.5 || !(there || over) { left.push(q); continue; } let much = match v[at].came { None => 0.0, Some((s, since)) => { let all: f32 = v.iter().enumerate().filter(|(k, t)| t.cell == cell && t.came.is_some_and(|c| c.1 == since) && (*k == at || t.who.contains(&q) || *k < at)).map(|(_, t)| t.much).sum(); s / all.max(v[at].much) } }; let since = v[at].came.map_or(now, |c| c.1); if much > 0.0 { self.count.chain[3] += 1.0; } for k in grown_from(sort, month.rem_euclid(12) as usize) { self.p[q as usize].head.learns(k, much, (since - month) as f32, 0.0, since.rem_euclid(12) as u16); } }
+            for q in who { if !self.p[q as usize].on { continue; } if apart(self.p[q as usize].cell, cell) >= 1.5 || !(there || over) { left.push(q); continue; } let much = match v[at].came { None => 0.0, Some((s, since)) => { let all: f32 = v.iter().enumerate().filter(|(k, t)| t.cell == cell && t.came.is_some_and(|c| c.1 == since) && (*k == at || t.who.contains(&q) || *k < at)).map(|(_, t)| t.much).sum(); s / all.max(v[at].much) } }; let since = v[at].came.map_or(now, |c| c.1); if much > 0.0 { self.count.chain[3] += 1.0; } for k in grown_from(sort, month.rem_euclid(12) as usize) { self.p[q as usize].head.learns(k, much, (since - month) as f32, v[at].much, since.rem_euclid(12) as u16); } }
             v[at].who = if over { vec![] } else { left }; if v[at].came.is_some_and(|c| now - c.1 > 9) { v[at].who.clear(); } }
         v.retain(|t| !t.who.is_empty()); self.traces = v; for f in &mut self.fields { f.new = false; }
     }
