@@ -475,3 +475,11 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **One level up:** a span is a rule for people. I chose a moment once and a year twice, and each choice brought its own failure.
 **The sign I missed:** the design before was judged by the moment and this one by the year, and both failed. Two opposite choices with the same end mean that the choice itself is wrong.
 **The user again, minutes later:** "there should be short term mid term and long term thinking". Better than my "no span at all": the moment and the months both tell something true about walking off, and only together do they show what it is.
+
+## Twenty-third: but do they do things? (29 December 2026)
+
+**Who saw it:** the user, with exactly that question, while I was measuring for the third hour how many people starve.
+**Taken as given:** that a mind that judges its deeds well enough gets somewhere, and that starving less is the sign of it.
+**Guesses and checks:** (1) The head draws its lines too far: right, repaired, not enough. (2) It is good for each and bad for all: wrong, learners don't even do better themselves. (3) People lack a sense of how it has been lately, so they take a sign for a cause: the sense changed nothing. (4) One life is too short to tell causes from signs: right for grown people, for with one book for all they live clearly better, but small children starve twice as often and nobody does anything new.
+**One level up:** not "how do they judge a deed better?" but "what is a deed good for that brings nothing by itself?" Everything a civilisation is made of is done for the sake of something later. All eight minds weighed one deed at a time.
+**The sign I missed:** it stood in my own page since the morning, "No learner that judges single deeds can find that". I had written the sentence down and then built a learner that judges single deeds.

@@ -1,0 +1,18 @@
+round 1 year 5 people 1236 own 6.55 with 10.04 | starved grown 0.99 small 41.1 | reaped 1.26 moved 28.8 | [148, 157, 186, 154, 146, 169, 137, 139] 41s
+round 1 year 10 people 1210 own 3.98 with 8.10 | starved grown 0.29 small 71.0 | reaped 0.20 moved 34.6 | [142, 143, 190, 146, 139, 174, 136, 140] 83s
+round 2 year 5 people 1423 own 2.72 with 4.11 | starved grown 0.56 small 53.8 | reaped 0.10 moved 99.7 | [148, 179, 187, 192, 185, 183, 162, 187] 65s
+round 2 year 10 people 1447 own 3.39 with 6.07 | starved grown 0.18 small 44.3 | reaped 0.16 moved 82.6 | [149, 164, 196, 187, 184, 209, 164, 194] 152s
+round 3 year 5 people 1568 own 2.83 with 3.81 | starved grown 0.14 small 27.2 | reaped 0.10 moved 113.7 | [190, 193, 208, 188, 209, 200, 182, 198] 70s
+round 3 year 10 people 1593 own 3.56 with 5.92 | starved grown 0.14 small 28.1 | reaped 0.19 moved 84.8 | [170, 189, 217, 199, 208, 219, 184, 207] 132s
+round 4 year 5 people 1604 own 2.76 with 3.36 | starved grown 0.10 small 19.4 | reaped 0.12 moved 83.4 | [190, 202, 197, 218, 212, 213, 171, 201] 53s
+round 4 year 10 people 1636 own 3.62 with 6.22 | starved grown 0.36 small 26.0 | reaped 0.31 moved 93.9 | [194, 197, 221, 218, 217, 221, 177, 191] 119s
+round 5 year 5 people 1555 own 3.16 with 3.68 | starved grown 0.12 small 20.3 | reaped 0.13 moved 77.1 | [179, 196, 199, 199, 198, 195, 191, 198] 48s
+round 5 year 10 people 1604 own 3.84 with 6.27 | starved grown 0.19 small 26.4 | reaped 0.38 moved 79.8 | [167, 179, 231, 199, 213, 201, 203, 211] 107s
+round 6 year 5 people 1571 own 3.22 with 3.76 | starved grown 0.10 small 21.4 | reaped 0.19 moved 69.9 | [187, 202, 196, 200, 207, 193, 197, 189] 53s
+round 6 year 10 people 1508 own 3.14 with 4.95 | starved grown 0.21 small 36.3 | reaped 0.28 moved 75.7 | [185, 191, 188, 185, 197, 180, 192, 190] 106s
+
+countries 9 to 14, never seen by the book, almost no trial luck; first the empty book, then the full one
+empty round 1 year 5 people 1267 own 2.54 with 5.57 | starved grown 0.37 small 12.4 | reaped 0.03 moved 18.2 | [209, 229, 218, 206, 206, 199] 53s
+empty round 1 year 10 people 1329 own 4.51 with 8.37 | starved grown 0.59 small 14.6 | reaped 0.05 moved 21.4 | [205, 230, 252, 227, 217, 198] 120s
+round 1 year 5 people 1244 own 2.16 with 2.16 | starved grown 0.00 small 14.7 | reaped 0.16 moved 100.2 | [203, 218, 206, 208, 212, 197] 65s
+round 1 year 10 people 1215 own 2.72 with 3.77 | starved grown 0.23 small 26.8 | reaped 0.16 moved 64.8 | [195, 202, 210, 217, 204, 187] 130s

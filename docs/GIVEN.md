@@ -160,3 +160,7 @@ In short: a body (as in `folk/`), all human feelings with inborn strengths, one 
 # The people of `lives/`, who take after how others live
 
 What is given and why: `results/whole/README.md`, sections "Openly given to people, new" and "What practice showed and changed". Every number about people stands in `lives/src/given.rs`. This design doesn't hold in practice and is not used for any test.
+
+# The people of `terms/`, who see short, middle and long term
+
+What is given and why: `results/terms/README.md`. Every number about people stands in `terms/src/given.rs`. New against `lives/`: people remember about a thousand stories of their own and of others; they look at how life went on from times like this one, over spans from a moment to nearly three years; a span counts as far as it has come true; and what somebody close feels is part of how one's own life feels, also after they are out of sight or dead, paling with time. Closed: it doesn't make life better (same page).

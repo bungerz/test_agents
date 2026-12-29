@@ -75,3 +75,20 @@ So it isn't "good for me, bad for all". What people learn isn't even good for th
 **Why: they take a sign for a cause.** Whoever is hungry mostly lives in a poor place in a poor year. So lives that begin hungry go on badly, and the head holds the hunger for the reason, and eating at once for far more important than it is. Giving them a sense of how it has been lately, for a month and a year, didn't change it (4.0 against 3.9) and made the head's far sight weaker, so it was taken out again. The proof on paper had only looked at one deed, going away, where this trap is small. That was the hole in my proof.
 
 **By the marks above this design would be missed, so the test on countries 1701 to 1720 isn't run and they stay unused.**
+
+## Is there anything to learn at all?
+
+Measured with one common book: everything everybody lives in eight countries goes into it, over six rounds of ten years, and causes are told from signs by letting luck decide a little which deed is done (`terms/examples/book.rs`, `book.txt`). Then six countries the book had never seen, year 10, one luck each:
+
+| | feelings only | with the book |
+|---|---:|---:|
+| how bad life is for grown people | 4.5 | 2.7 |
+| small children starved in 100 years lived | 15 | 27 |
+| people | 1,329 | 1,215 |
+| food from fields, thousand kcal for each person and year (of about 700) | 0.05 | 0.16 |
+
+So single deeds, judged with the experience of hundreds of lives, bring grown people a more comfortable life, at the expense of the small ones: they give less and walk off more often. (One book and one way of learning it; a better one might find more.) Nothing new gets done.
+
+While this ran, the user asked: *"But do they do things?"* No. In a year somebody gathers, gives something away about thirty times, takes something ten to forty times, strikes a few times and moves twenty to thirty times. Nobody sows. People who only feel never make an edge or a container; people who learn do about once in fifty to a hundred years lived.
+
+**So this design is closed.** Not only because it misses, but because even its perfect version wouldn't lead anywhere. What comes next stands in `results/sake/README.md`.
