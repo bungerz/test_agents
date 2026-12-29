@@ -109,3 +109,41 @@ I don't choose the version that comes out better. **What counts is anger as this
 **How the marks are counted** (`count.py`, written before the test): own food is only what somebody put into the ground, not what came up by itself. Somebody "knows that a plant comes up" if they have seen it or been told of it at least three times and count on getting more than they put in.
 
 The four lives together take longer than the hour this page allowed, about two: people learn so many different things that every thought takes longer. The numbers stay as they are.
+
+# The first test: not passed, in none of five countries
+
+Countries 1 to 5, once, 100 years, frozen beforehand. Lines: `test-1.txt`, counted by `count.py`.
+
+| Country | Feelings only | Finding out (counts) | Own food, last ten years | Know that a plant comes up | Finding out alone |
+|---|---|---|---|---|---|
+| 1 | 171 | 41 | 2.0% | 100% | 46 |
+| 2 | 327 | 27 | 0.6% | 100% | 151 |
+| 3 | 1,019 | 4 | 0.0% | 100% | 96 |
+| 4 | 650 | 152 | 0.6% | 100% | 385 |
+| 5 | 615 | 4 | 0.0% | 100% | 362 |
+
+- **Mark 1, a twentieth of all food from their own ground:** missed five times.
+- **Mark 2, half of all know that a plant comes up:** held five times. Alone, without hearing from others, at most 9 in 100 know it.
+- **Mark 3, at least as many people as with feelings only:** missed five times.
+
+In all five countries those who learn from others are fewer than those who learn alone. I haven't checked why.
+
+## Beside it, without anger (doesn't count)
+
+This run was stopped by a time limit of my tools before it was done; only country 1 reached year 100. So here is each country at the last year both have. Lines: `without-anger.txt`.
+
+| Country | Year | Feelings only | Finding out | Finding out without anger | Own food then |
+|---|---|---|---|---|---|
+| 1 | 100 | 171 | 41 | 392 | 2.2% |
+| 2 | 70 | 227 | 43 | 624 | 2.8% |
+| 3 | 40 | 378 | 22 | 594 | 0.3% |
+| 4 | 60 | 510 | 84 | 578 | 1.9% |
+| 5 | 20 | 232 | 27 | 358 | 0.0% |
+
+More people in all five, and no fight at all. How it would have ended in countries 2 to 5 isn't known; feelings only still grew a lot there later.
+
+**But mark 1 is missed there too, at every year that was lived.** The most in any ten years was 4.2%. That everybody knows isn't enough. Of what they reap in fields, 8 to 9 parts in 10 (77 to 97 in 100) are reaped by somebody who didn't put it there. Sowers hoped for 17 to 54 and got 1 to 3 in the years in which they sowed most. That fits "whoever sows, sows for others, and learns that it brings nothing", but it isn't proven: nobody has yet lived the same country with only that changed.
+
+**Where the chain ended:** seen, remembered, told, sown, come up; and then reaped by others.
+
+**Not done:** doubt, telling and curiosity ten times smaller and larger. That was to show how firmly a passed test stands. There is nothing passed here to check.

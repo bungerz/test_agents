@@ -508,3 +508,7 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **One level up:** a feeling isn't harmless because it is only a feeling. I had been given a yes for anger and hadn't said beforehand what would show that my anger isn't the one people have.
 **The other find of the day:** nobody could learn to farm because nature lacked something: seed out of its season vanished, while on Earth it waits. No number would ever have shown that, only the question "where exactly does the chain break?"
 **The sign I missed:** in the test before, "840 killed instead of 220" stood right beside "people make edges", and I read only the first.
+
+**After the test (same evening).** The anger was the reason for the dying, not for the missing farming. I had expected that whoever knows and is left in peace will farm. Wrong: without anger everybody knows, nobody fights, and the harvest goes to whoever comes by. It is the third time I meet this ("alone nobody holds a field when others take", then the snatching in `sake/`, now this).
+**One level up:** anger exists on Earth because of exactly this. It isn't there so that the other one suffers but so that they stop. I had built the first half of it: pleasure in harm, and nothing about whether it helps.
+**Cheapest check before building anything:** the same country once with only that changed, that nobody reaps what another sowed, by hand and only to measure. If they still don't farm then, the reason is another one.
