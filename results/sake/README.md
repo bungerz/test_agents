@@ -47,3 +47,31 @@ Practice countries 1 to 5, 30 years, feelings only against feelings with facts. 
 **My guess:** 40 %. The first of the three I believe most, the last one least.
 
 If it passes: the facts go out again, and people have to find them by living. If it fails: I say so, and say which of the three broke.
+
+---
+
+# How the first test is built (written before the program, 29 December 2026)
+
+## One law instead of a list
+
+A deed draws as much as it feels now (as before: hunger, tiredness, being alone, fear, what I feel of others) **plus what it leads to is worth**. Worth is always counted back from the same few feelings:
+
+1. **Food I'll have in a coming month** is worth what that month would be like without it: how long I'd have to go out at what an hour brings here at that time of the year, how tired that makes me, how hungry I'd stay. The more I already have in sight for that month, the less one more meal is worth. So nobody needs a rule for when to stop.
+2. **Whatever becomes food** is worth the food, at the time it becomes food: standing grain, sown ground, seed.
+3. **Whatever makes something quicker or lets it keep longer** is worth the hours or the food it saves: an edge, a hollow thing.
+4. **Whatever becomes such a thing** is worth that, less the hours it takes: a stone, a piece of clay, a fire.
+5. **What comes later pulls less**: half as strongly for each year one has to wait. (One number, an estimate, the same for everything. I say how the result changes with half a year and with two years.)
+
+## Put in by hand, for this measurement only
+
+What becomes of things: which plant comes up from which seed, when and how much; how fast food rots, where; how fast an edge digs, reaps and hunts, and how long it lasts; what fire makes of a stuff; what an hour brings here in each month.
+
+## Not put in
+
+Facts about people. How much of my harvest I'm the one to bring in, and how much of what lies here others take, everybody finds out by living: at first they count on all of it. Who sows, how much, when, with whom, where they stay, whom they give to: nothing about that is written.
+
+## Rules for the test
+
+- I look for faults only in countries 6 to 8. I repair only what does something else than this page says, never because people die or don't sow.
+- Then countries 1 to 5, 30 years, once, with the marks above.
+- Told beside it, without a mark: only one in ten knows the facts; waiting halves the pull in half a year or in two years; what people do besides sowing.
