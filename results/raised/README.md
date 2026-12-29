@@ -103,3 +103,15 @@ Step 1: 40%. Step 2, if step 1 passes: 25%.
 
 **What has to be said with it:** the first try didn't pass (0.6 to 1.0 times). Between the first try and this one I changed nature in three places and the hand-played lives in two. Nature: food went bad completely within a day in damp places, which nothing on Earth does; one got only to neighbouring places in a day instead of about eight kilometres; hunters who go together now cut off the animals' ways out instead of only being stronger. Poison is half as strong as in my first draft. The lives: whoever knows everything now also has a sharp stone, and reckons with how much a place holds for all of them. Each of these has a reason of its own, but I made them while I was looking at this mark. So the number shows what is *possible* here, not a discovery. Nature stands still from now on.
 
+
+### 29 December: the tiny room
+
+`raised/room.py`. After about 800,000 turns of living (four minutes), with four different settings that all came out the same:
+
+| | needed | reached |
+|---|---|---|
+| Last quarter of a life, takes what feeds | 90 of 100 | **99 to 100 of 100** |
+| First four own tries, never having watched anybody | | 67 to 69 of 100 |
+| First four own tries, after watching somebody | clearly better | **100 of 100** |
+
+**Passed.** The first form of the brain learned nothing in 1.6 million turns. What it lacked was no number but an ability: to recognise that what lies here looks the same as something it remembers. It is now born with that. It says nothing about what to do with it.
