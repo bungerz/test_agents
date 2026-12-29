@@ -39,3 +39,15 @@ Countries 1701 to 1720 (unused until now), 150 people, 45 by 45 km, 150 years, o
 If A is missed, it is dead. If A holds, speaking comes next: asking others for something, and with that, groups that decide.
 
 **My guesses:** A 55%, B 60%, C 50%.
+
+---
+
+# In practice (countries 1 to 3 only, no test)
+
+**Three things changed between the design and a head that works.** None of them turns a number; each is a place where the first head broke its own principle, "what one is unsure of counts little".
+
+1. **How things stand is only what lasts.** The first head counted the weariness of today as part of how things stand. So every deed that took hours seemed to spoil life for years. (Starved in the first year, country 1: 16 in 100 years lived with it, 0.7 without.)
+2. **A head averages, it doesn't draw lines.** The first head laid the straightest line through everything seen and went on along it into situations nobody had been in. Two single lives show it: one starved with food in the hand, sure that eating makes life worse; one did nothing, sure that gathering harms. The new head remembers a thousand stories and asks of a new situation: which of them are like this one? What it says is their middle, and as far as there are few of them, what the next larger group says. So it never says more than what has happened. (Starved in the years 3 and 4: 61 → 9 and 23 → 3 in 100 years lived.)
+3. **Knowing is told from luck, and nothing counts twice.** A story one knows already says nothing new; whether one foresees well is measured only on what was new; and foresight that luck could explain counts as none. Before that, pure chance passed for foresight of 0.7.
+
+The small calculation is a test in the program now: a deed that is good for a moment and wears one out for long. Whoever sees one moment ahead finds it good or can't tell, whoever sees all spans finds it bad, in 8 of 8 tries (−0.9 to −2.2, truth about −2.7).

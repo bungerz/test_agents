@@ -243,6 +243,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "terms"
+version = "0.2.0"
+dependencies = [
+ "earth",
+ "folk",
+ "rayon",
+]
+
+[[package]]
 name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"

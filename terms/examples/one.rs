@@ -1,0 +1,3 @@
+//! Only for looking: tells the turns of the first grown person who gets very hungry. one <country> <luck> <above> <moments>
+use folk::world::Country; use terms::world::*;
+fn main() { let a: Vec<f32> = std::env::args().skip(1).map(|x| x.parse().unwrap()).collect(); let mut w = World::on(&Country::new(a[0] as u64), a[1] as u64, How { one_in: 10, ..How::default() }); for _ in 0..192 * 6 { w.moment(); if let Some(i) = (0..w.p.len() as u32).find(|i| w.p[*i as usize].on && w.p[*i as usize].size > 0.8 && w.goes_by(*i) && w.p[*i as usize].hungry > a[2]) { w.watch = vec![i]; for _ in 0..a[3] as usize { w.moment(); println!("--"); } return; } } }
