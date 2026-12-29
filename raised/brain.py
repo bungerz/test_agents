@@ -20,6 +20,8 @@ class Brain(nn.Module):
         self.runs = nn.GRUCell(64, S)
         self.key, self.ask, self.asks = nn.Linear(D, D, bias=False), nn.Linear(D, D, bias=False), nn.Linear(S, D)
         self.worth = nn.Linear(D + CAME, D)
+        self.ask.weight.data.copy_(self.key.weight.data)  # what looks the same is recalled first
+        self.sharp = nn.Parameter(torch.tensor([1.5, 2.0, 2.5, 3.0]))
         self.pales = nn.Parameter(torch.tensor([-3.0, -1.5, 0.0, 1.0]))
         self.a, self.b, self.c, self.last = nn.Linear(D, D), nn.Linear(D, D, bias=False), nn.Linear(S + D, 2 * D), nn.Linear(D, 1)
         self.says = nn.Linear(S + 2 * D, SOUNDS + 1)
@@ -44,8 +46,9 @@ class Brain(nn.Module):
         bias = bias.masked_fill((old < 0)[:, None, :], -1e9)
         a = ask.view(n, q, HEADS, h).transpose(1, 2).reshape(n * HEADS, q, h)
         k = k.view(n, KEPT + 1, HEADS, h).permute(0, 2, 3, 1).reshape(n * HEADS, h, KEPT + 1)
+        a = a * (self.sharp.exp().repeat(n)[:, None, None] / (a.norm(dim=-1, keepdim=True) + 1e-3)); k = k / (k.norm(dim=1, keepdim=True) + 1e-3)
         v = v.view(n, KEPT + 1, HEADS, h).transpose(1, 2).reshape(n * HEADS, KEPT + 1, h)
-        w = torch.softmax(torch.bmm(a, k) / math.sqrt(h) + bias.reshape(n * HEADS, 1, KEPT + 1), -1)
+        w = torch.softmax(torch.bmm(a, k) + bias.reshape(n * HEADS, 1, KEPT + 1), -1)
         return torch.bmm(w, v).view(n, HEADS, q, h).transpose(1, 2).reshape(n, q, D)
 
     def thinks(self, state, looks, sound, of, at, k, v, old):

@@ -32,7 +32,7 @@ fn moves(s: &mut Seat, choice: &[i32], sound: &[u8], good: &mut [f32], done: &mu
     for (j, (i, _, _)) in s.now.iter().enumerate() { let p = &s.w.p[*i as usize]; good[j] = s.w.good(*i); done[j] = if !p.on { 1 } else if over { 2 } else { 0 }; if !p.on { s.line[p.line as usize] = NONE; } }
     let base = k as u32 * plan.lines; let mut out: Vec<(u32, i32, Option<Entry>)> = vec![]; let mut notes = std::mem::take(&mut s.w.notes); notes.sort_by_key(|n| match n { Note::Empty(i) => (*i, 0), Note::Kept(i, k) => (*i, k + 1) }); notes.dedup_by_key(|n| match n { Note::Empty(i) => (*i, 0), Note::Kept(i, k) => (*i, *k + 1) });
     for n in notes { let i = match n { Note::Empty(i) | Note::Kept(i, _) => i }; let p = &s.w.p[i as usize]; if !p.on || p.line == NONE { continue; } match n { Note::Empty(_) => out.push((base + p.line, -1, None)), Note::Kept(_, k) => if let Some(e) = p.mind.kept.get(k) { out.push((base + p.line, k as i32, Some(e.clone()))) } } }
-    if over { out.clear(); if plan.goes_on != 0 { *s = Seat { left_out: s.left_out, ..Seat::new(plan, k as u32, s.round + 1) }; } else { s.over = true; } } out
+    if over { out.clear(); if plan.goes_on != 0 { let count = std::mem::take(&mut s.w.count); *s = Seat { left_out: s.left_out, ..Seat::new(plan, k as u32, s.round + 1) }; s.w.count = count; } else { s.over = true; } } out
 }
 
 /// # Safety
