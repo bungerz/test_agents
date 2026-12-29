@@ -95,6 +95,10 @@ class Countries:
         m = int(self.lib.raised_act(self.b, *[self._p(v) for v in (choice, sound, good, done)]))
         c = dict(row=np.empty(m, np.int64), slot=np.empty(m, np.int64), what=np.empty((m, WHAT), np.float32), sound=np.empty(m, np.int64), turn=np.empty(m, np.float32)); self.lib.raised_minds(self.b, *[self._p(v) for v in c.values()]); return good, done, c
 
+    def idles(self):
+        """Nobody can act any more: time goes on all the same for those who are left (small ones)."""
+        self.act(np.zeros(0, np.int32), np.zeros(0, np.uint8))
+
     def tells(self):
         o = np.zeros((self.countries, 40)); self.lib.raised_tells(self.b, self._p(o)); return {k: o[:, j] for j, k in enumerate(TELLS)}
 
@@ -133,7 +137,7 @@ class Heads:
     def learns(self, c):
         """c: what changed in memories. Gives back the places that changed."""
         t = lambda a: torch.from_numpy(a).to(self.dev); empty = c["slot"] < 0
-        if empty.any(): self.there.view(-1, KEPT)[t(c["row"][empty])] = False
+        if empty.any(): self.born(t(c["row"][empty]))  # whoever forgets everything also loses the running state
         keep = ~empty; at = t((c["row"] * KEPT + c["slot"])[keep]); what, sound = t(c["what"][keep]), t(c["sound"][keep])
         self.what[at] = what; self.sound[at] = sound; self.turn[at] = t(c["turn"][keep]); self.there[at] = True
         if len(at): k, v = self.brain.minds(what, sound); self.k.view(-1, D)[at] = k; self.v.view(-1, D)[at] = v

@@ -13,7 +13,9 @@ impl World {
     /// All that somebody feels at this moment, as one number: 0 is nothing bad at all.
     pub fn bad(&self, i: u32) -> f32 { let p = &self.p[i as usize]; body_feels(p, &p.heart) + p.heart[6] * p.alone + p.heart[10] * p.wrong + self.others(i) }
     /// How good a moment is, between 0 and 1. The dead feel nothing.
-    pub fn good(&self, i: u32) -> f32 { let p = &self.p[i as usize]; if p.on { 1.0 / (1.0 + (p.bad - p.joy).max(0.0)) } else { 0.0 } }
+    pub fn good(&self, i: u32) -> f32 { let p = &self.p[i as usize]; if p.on { 1.0 / (1.0 + (p.bad - p.joy - self.held(i)).max(0.0)) } else { 0.0 } }
+    /// Holding a small one feels good, for as long as one holds it.
+    pub fn held(&self, i: u32) -> f32 { let p = &self.p[i as usize]; if self.places[p.place as usize].people.iter().any(|q| self.p[*q as usize].carried == i) { p.heart[6] * HOLDS } else { 0.0 } }
     /// How it is now for everybody, and how those look whom one sees.
     pub fn feels_now(&mut self) {
         let who: Vec<u32> = (0..self.p.len() as u32).filter(|i| self.p[*i as usize].on).collect(); if self.which == 0 || self.which == TURNS { for &i in &who { self.p[i as usize].alone = self.alone_at(i, self.p[i as usize].place); } }

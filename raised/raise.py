@@ -88,9 +88,9 @@ class Raising:
 def watch(brain, lib, rank, size, moments=192, best=False):
     """How good a year is in 48 countries of a kind nobody was raised in: goodness lived by all, for each who was there at first."""
     n = 48 // size; c = Countries(lib, n, 40, 900_000 + rank * n, sort=1, moments=moments, goes_on=0); h = Heads(brain, c.rows); first = c.tells()["people"]
-    while True:
+    for _ in range(moments * 4):
         o = c.look()
-        if not len(o["row"]): break
+        if not len(o["row"]): c.idles(); continue
         choice, said, _, _ = h.decides(o, best); _, _, m = c.act(choice.numpy(), said.numpy()); h.learns(m)
     e = c.tells(); c.close(); x = together(torch.tensor([float((e["good"] / first).sum()), float((e["people"] / first).sum()), float(len(first))])); return (x[0] / x[2]).item(), (x[1] / x[2]).item()
 
@@ -98,16 +98,18 @@ def watch(brain, lib, rank, size, moments=192, best=False):
 def one(rank, size, lib, out, minutes, countries, every, begin):
     os.environ["RAYON_NUM_THREADS"] = "1"; torch.set_num_threads(1); torch.manual_seed(1000 + rank); dist.init_process_group("gloo", init_method="tcp://127.0.0.1:29511", rank=rank, world_size=size)
     torch.manual_seed(7); brain = Brain(); torch.manual_seed(1000 + rank)
-    if begin: brain.load_state_dict(torch.load(begin)["brain"])
-    lands = Countries(lib, countries // size, 32, 100_000 + rank * 10_000_000); r = Raising(brain, lands); t0 = time.time(); last, top, n, was = -1e9, -1.0, 0, 0
-    if begin: r.best.load_state_dict(torch.load(begin)["best"])
+    old = torch.load(begin) if begin else {}; used = old.get("used", 0)  # so many countries each has already lived in: nobody lives in one twice
+    if begin: brain.load_state_dict(old["brain"])
+    lands = Countries(lib, countries // size, 32, 100_000 + rank * 10_000_000 + used); r = Raising(brain, lands); t0 = time.time(); last, top, n, was = -1e9, -1.0, 0, 0
+    if begin: r.best.load_state_dict(old["best"])
+    if begin and os.path.exists(out + ".best"): top = torch.load(out + ".best")["line"]["left_out_good"]
     while True:
         go = together(torch.tensor(float(time.time() - t0 < minutes * 60))) == size; now = together(torch.tensor(float(time.time() - last > every * 60 and rank == 0))) > 0
         if now or not go:
-            g, alive = watch(brain, lib, rank, size); e = lands.tells(); turns = float(together(torch.tensor(float(r.turns)))); keys = "lived grown good died_blow died_hunger died_beast died_other grown_hunger grown_beast born gave taken blows kills ate bad_food got ill hours hungry alone cold fire said".split(); v = dict(zip(keys, together(torch.tensor([e[k].sum() for k in keys])).tolist()))
+            g, alive = watch(brain, lib, rank, size); e = lands.tells(); far = torch.tensor(used + (int(e["round"].max()) + 1) * lands.countries); dist.all_reduce(far, op=dist.ReduceOp.MAX); turns = float(together(torch.tensor(float(r.turns)))); keys = "lived grown good died_blow died_hunger died_beast died_other grown_hunger grown_beast born gave taken blows kills ate bad_food got ill hours hungry alone cold fire said".split(); v = dict(zip(keys, together(torch.tensor([e[k].sum() for k in keys])).tolist()))
             if rank == 0:
                 last = time.time(); y, a = v["lived"] + 1e-9, v["grown"] + 1e-9; line = dict(minutes=round((time.time() - t0) / 60, 1), turns=int(turns), left_out_good=round(g, 4), left_out_alive=round(alive, 3), good=round(v["good"] / y, 4), die=round(sum(v[k] for k in keys if k.startswith("died")) / y, 3), hungry=round(v["hungry"] / a, 3), hours=round(v["hours"] / a, 2), bad_food=round(v["bad_food"] / max(v["ate"], 1e-9), 3), **{k: round(v[k] / a, 2) for k in "gave taken blows kills fire said".split()}, **{k: round(float(x[k]), 3) for k in x} if n else {})
-                print(json.dumps(line), flush=True); open(out + ".log", "a").write(json.dumps(line) + "\n"); keep = dict(brain=brain.state_dict(), best=r.best.state_dict(), line=line); torch.save(keep, out + ".last")
+                print(json.dumps(line), flush=True); open(out + ".log", "a").write(json.dumps(line) + "\n"); keep = dict(brain=brain.state_dict(), best=r.best.state_dict(), line=line, used=int(far)); torch.save(keep, out + ".last")
                 if g > top: top = g; torch.save(keep, out + ".best")
         if not go: break
         L, M, s = r.lives(); x = r.learns(L, M, s); n += 1

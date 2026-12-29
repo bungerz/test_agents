@@ -2,7 +2,7 @@
 //! `Feels`: whoever does at each moment what promises to feel best at once, by inborn feelings alone. The other ways are played by hand, with full knowledge or without, each on their own or all together: they show what could be gained and count as nothing else.
 use crate::{deeds::*, given::*, land::*, world::*};
 use earth::{body::armed, flow::edge_lasts, luck::Luck, stuff::*};
-use folk::given::{hurts, ALONE, DIES, FEAR, HURTS, NEED, TIRED_AT};
+use folk::given::{hurts, DIES, FEAR, HURTS, NEED, TIRED_AT};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Life { Feels, Hermit { knows: bool }, Together { knows: bool } }
@@ -33,8 +33,8 @@ impl World {
             (_, To::Wild(s, w)) => wild(s, w, x.seen, x.hours, x.with, p.place),
             (TAKE, To::Field(f)) => gets((x.hours / self.brings_in(i, f, x.with)).min(self.fields[f as usize].stands)),
             (PUT, To::Fire) if x.with.is_none() => { let cold = nights(&here.c, self.month_of_year()); let left = 1.0 - here.fire.min(1.0); heads * p.heart[11] * COLD * cold * cold * left / MOMENTS as f32 * 4.0 }
-            (TAKE, To::Thing(t)) => { let q = self.holder(t); let g = food(t).min(self.room(i) * 1.5); if q == NONE { if hand { 0.0 } else { gets(g) } } else if q == i || all { 0.0 } else { let lose = 1.0 - self.wins(i, None, q); gets(g) - close(q) * relief(q, g, 0.3) - 0.5 * p.heart[7] * lose * danger(PULLS) } }
-            (TAKE, To::Person(q)) => if hand { if self.p[q as usize].from == i { 1.0 } else { 0.1 } } else { close(q) * p.heart[6] * HOLDS * ALONE },
+            (TAKE, To::Thing(t)) => { let q = self.holder(t); let g = food(t).min(self.room(i) * 1.5); if q == NONE { if hand { 0.0 } else { gets(g) } } else if q == i || all { 0.0 } else { let wins = if self.acts(q) { self.wins(i, None, q) } else { 1.0 }; wins * (gets(g) - close(q) * relief(q, g, 0.3)) } }
+            (TAKE, To::Person(q)) => if hand { if self.p[q as usize].from == i { 1.0 } else { 0.1 } } else if self.held(i) > 0.0 { 0.0 } else { p.heart[6] * HOLDS },
             (PUT, To::Person(q)) => { let y = x.with.unwrap(); let kind = self.things[y as usize].kind; if kind == 255 || knows && self.land.harms[kind as usize] > 0.0 { return -1.0; } let g = food(y).min(self.belly_left(q)); close(q) * relief(q, g, 0.0) - loses(g) }
             (PUT, To::Here) if all && x.with.is_some() => if food(x.with.unwrap()) > 0.0 { 0.01 } else { 0.0 },
             (PRESS, To::Person(q)) if !hand => { let lose = 1.0 - self.wins(i, x.with, q); let h = if x.how == 0 { PULLS } else { 1.0 }; -p.heart[7] * (lose * danger(h) + (1.0 - lose) * danger(0.2 * h)) }

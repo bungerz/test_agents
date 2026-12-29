@@ -13,9 +13,10 @@ def lives(brain, lib, seeds, years, way, luck, many, wide, sort, tell=None):
         else:
             for _ in range(4):
                 o = c.look()
-                if not len(o["row"]): break
+                if not len(o["row"]): c.idles(); continue
                 choice, said, _, _ = h.decides(o); _, _, x = c.act(choice.numpy(), said.numpy()); h.learns(x)
         if m % 16 == 15: e = c.tells(); alive.append(e["people"]); tell and tell(m // 16, e)
+    if e["left_out"].any(): print(f"{way}, luck {luck}: no line of the brain was free for somebody, so often in each country:", e["left_out"].astype(int).tolist(), file=sys.stderr, flush=True)
     c.close(); a = np.array(alive); return first, a
 
 

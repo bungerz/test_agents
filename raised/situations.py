@@ -60,10 +60,11 @@ def lives(brain, lib, a, b, years, grows, kind, luck=0):
     for m in range(years * 192):
         for _ in range(4):
             o = c.look()
-            if not len(o["row"]): break
+            if not len(o["row"]): c.idles(); continue
             choice, said, _, _ = h.decides(o); _, _, x = c.act(choice.numpy(), said.numpy()); h.learns(x)
         if m % 16 == 15:
             e = c.tells(); total = {k: e[k] + (total[k] if total else 0) for k in e}; alive.append(e["people"])
+    if e["left_out"].any(): print(f"{kind}: no line of the brain was free for somebody, so often in each country:", e["left_out"].astype(int).tolist(), file=sys.stderr, flush=True)
     out = []; l = np.random.default_rng(1)
     for k in range(n):
         told, people = c.told(k); g = max(total["grown"][k], 1e-9); s = Story(told, people)

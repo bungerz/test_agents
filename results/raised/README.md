@@ -139,3 +139,13 @@ Step 1: 40%. Step 2, if step 1 passes: 25%.
 | First four own tries, after watching somebody | clearly better | **100 of 100** |
 
 **Passed.** The first form of the brain learned nothing in 1.6 million turns. What it lacked was no number but an ability: to recognise that what lies here looks the same as something it remembers. It is now born with that. It says nothing about what to do with it.
+
+### 29 December: fixed before the raising begins
+
+Two trials of ten and thirty minutes were thrown away; they only decided how large a step of learning is. After thirty minutes deaths had gone from 3.6 to 0.9 for each year lived, and people took 13 instead of 27 of 100 bites from what makes ill, in countries they had never seen.
+
+- **Brain:** 138,307 numbers (`raised/brain.py`).
+- **Raising** (`raised/raise.py`): 32 countries side by side, 64 turns lived between two lessons, look-ahead 0.99875 a turn (a moment a year away counts about a third), step 0.001, each lesson gone through twice in four parts, a little reward for not always doing the same (0.01). At most ten hours.
+- **Which brain is taken:** every 15 minutes the brain lives for a year in 48 left-out countries (900,000 to 900,047). The one with the most goodness lived there for each first person is the one that takes the test.
+- **The test:** one luck for each life; the measured speed gives no room for more.
+- **A medium review of the program** found twelve faults, all repaired. The three that mattered most: whoever watched somebody got the other's private feelings into their memory; picking up a small one felt good each time, so doing it again and again paid (now holding it feels good, as long as it lasts); the "forgetful" people kept a part of their memory. The feelings-only people feared a harm that taking doesn't bring here; they don't any more, so the bar for "they live" is now a bit higher.
