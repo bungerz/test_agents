@@ -1,5 +1,6 @@
 //! People who see short, middle and long term. What draws them is how a deed feels now, and beside it how life goes on from where it leads, as far as such lives have gone on until now. The design and what counts as success: results/terms/README.md.
 //! head.rs is how one learns from what one and others have lived, and knows nothing about nature; feel.rs how feelings and stories pass between people; deeds.rs a turn; world.rs what there is and how time goes round; given.rs everything with a number that people are given.
+pub mod book;
 pub mod deeds;
 pub mod feel;
 pub mod given;

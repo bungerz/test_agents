@@ -51,3 +51,27 @@ If A is missed, it is dead. If A holds, speaking comes next: asking others for s
 3. **Knowing is told from luck, and nothing counts twice.** A story one knows already says nothing new; whether one foresees well is measured only on what was new; and foresight that luck could explain counts as none. Before that, pure chance passed for foresight of 0.7.
 
 The small calculation is a test in the program now: a deed that is good for a moment and wears one out for long. Whoever sees one moment ahead finds it good or can't tell, whoever sees all spans finds it bad, in 8 of 8 tries (−0.9 to −2.2, truth about −2.7).
+
+## It learns, but it doesn't help: the design doesn't hold in practice
+
+With those three changes the head sees up to four months ahead and what it foresees comes true. Still:
+
+| Country, year 12 | feelings only | everything | nobody hears stories |
+|---|---:|---:|---:|
+| 1 | 171 people | 126 | 145 |
+| 2 | 219 people | 160 | 187 |
+
+Two more faults of the program were repaired on the way: what those close to one feel was part of what draws, but not of what one learned from (so a life beside a hungry child looked like a good life); and stories began at the quiet end of a moment, when only people in trouble are hungry and still hold food, while deeds are judged in the middle of it. Both helped (country 1: 52 → 126, country 2: 59 → 160), neither enough. That is four repairs because people die out, one more than my own rule allows, so I stopped there.
+
+**What kind of failure is it?** In six countries only every second person went by what they learned (year 9):
+
+| | learners | the others beside them |
+|---|---:|---:|
+| how bad their own life was | 3.67 | 3.57 |
+| small children starved in 100 years lived | 14.0 | 9.2 |
+
+So it isn't "good for me, bad for all". What people learn isn't even good for themselves.
+
+**Why: they take a sign for a cause.** Whoever is hungry mostly lives in a poor place in a poor year. So lives that begin hungry go on badly, and the head holds the hunger for the reason, and eating at once for far more important than it is. Giving them a sense of how it has been lately, for a month and a year, didn't change it (4.0 against 3.9) and made the head's far sight weaker, so it was taken out again. The proof on paper had only looked at one deed, going away, where this trap is small. That was the hole in my proof.
+
+**By the marks above this design would be missed, so the test on countries 1701 to 1720 isn't run and they stay unused.**

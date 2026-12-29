@@ -13,9 +13,9 @@ pub struct Thing { pub at: At, pub stuff: Stuff, pub signs: [f32; 7], pub kg: f3
 /// Ground where something was put in. `stands`: thousand kcal that are ripe there now.
 #[derive(Clone)]
 pub struct Field { pub cell: u16, pub kind: u8, pub ha: f32, pub rich: f32, pub bred: f32, pub sown: f32, pub stands: f32, pub hands: Vec<u32>, pub idle: u8, pub on: bool }
-/// Somebody one knows: how close days shared have made us, what came to me from them until now, whether we grew up together, and where I saw them last or which way they went.
+/// Somebody one knows: how close days shared have made us, what came to me from them until now, whether we grew up together, where I saw them last or which way they went, and how bad they felt when I last saw them.
 #[derive(Clone)]
-pub struct Known { pub who: u32, pub dear: f32, pub came: f32, pub grew: bool, pub place: u16 }
+pub struct Known { pub who: u32, pub dear: f32, pub came: f32, pub grew: bool, pub place: u16, pub seen: f32 }
 impl Known { /// What came from them turns closeness up or down, also into its opposite.
     pub fn warm(&self, much: f32) -> f32 { (self.dear + soft(much * self.came)).clamp(-1.0, 1.0) } }
 #[derive(Clone)]
@@ -33,6 +33,10 @@ pub struct Person {
     pub busy: (Busy, i32),
     /// how it has lived for the last year, for all to see: hunger, weariness, being alone, pain. And how bad this moment has felt until now.
     pub year: [f32; 4], pub felt: f32,
+    /// how things stood after one of the turns of this moment, whichever: a story begins where a deed has led, not at a quiet end when everything is put away
+    pub stood: Stand,
+    /// what is left of the pain of those who died, or whom one has forgotten
+    pub grief: f32,
     /// how much an hour of gathering seems to bring here, as last seen
     pub rich: f32 }
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -42,13 +46,20 @@ pub enum Busy { Nothing, Thing(u32), Field(u32), Person(u32), Wild(u16, u8), Pla
 #[derive(Clone, Copy)]
 pub struct How { pub learns: bool, pub stories: bool, pub spans: usize,
     /// Only for looking: one in so many goes by what they learn (all learn); and only for this deed (255: all).
-    pub one_in: u32, pub only: u8 }
-impl Default for How { fn default() -> How { How { learns: true, stories: true, spans: SPANS, one_in: 1, only: 255 } } }
+    pub one_in: u32, pub only: u8, pub whims: bool }
+impl Default for How { fn default() -> How { How { learns: true, stories: true, spans: SPANS, one_in: 1, only: 255, whims: true } } }
 /// Only for looking at from outside.
 #[derive(Clone, Default, Debug)]
-pub struct Count { pub lived: f64, pub died: [f64; 4], pub born: f64, pub deeds: [f64; 5], pub sown: f64, pub reaped: f64, pub wild: f64, pub ate: f64, pub gave: f64, pub fed: f64, pub taken: f64, pub blows: f64, pub made: [f64; 3], pub moved: f64, pub kept: f64, pub grew: f64, pub cameup: f64, pub whims: f64, pub against: f64, pub of_dead: f64, pub starved: [f64; 2], pub grown: [f64; 2], pub heard: f64, pub together: f64 }
+pub struct Count { pub lived: f64, pub died: [f64; 4], pub born: f64, pub deeds: [f64; 5], pub sown: f64, pub reaped: f64, pub wild: f64, pub ate: f64, pub gave: f64, pub fed: f64, pub taken: f64, pub blows: f64, pub made: [f64; 3], pub moved: f64, pub kept: f64, pub grew: f64, pub cameup: f64, pub whims: f64, pub against: f64, pub of_dead: f64, pub with: f64, /// years lived below 5, from 5 to 14, from 15 on, of women from 15 to 44; how many starved in each
+    pub ages: [f64; 4], pub hunger: [f64; 4], pub starved: [f64; 2],
+    /// how bad life was, all moments added up, without and with what one feels of others; of small ones by whether their mother goes by what she has learned: years lived, and how many starved
+    pub bad: [[f64; 2]; 2], pub kids: [[f64; 2]; 2],
+    /// only for looking: what one felt like and what one did instead, hungry or not: how often, and how much better it seemed
+    pub instead: std::collections::BTreeMap<(u8, u8, bool), (f64, f64, f64)>, pub grown: [f64; 2], pub heard: f64, pub together: f64 }
 
 pub struct World {
+    /// Only for measuring: one book for all, and what of whose deeds is still in the air.
+    pub book: Option<Box<crate::book::Book>>, pub traces: Vec<Option<Box<crate::book::Trace>>>,
     /// Which turn of the moment it is.
     pub which: i32,
     /// Only for looking: whose turns are told.
@@ -69,7 +80,7 @@ pub fn dry(best: u16, c: u16) -> bool { let s = SIDE as i32; let from = |x: i32|
 impl World {
     pub fn on(land: &Country, luck: u64, how: How) -> World {
         let Country { n, mut cells, best, .. } = land.clone(); for (k, c) in cells.iter_mut().enumerate() { if !dry(best, k as u16) { c.wild.clear(); c.level = 0.0; } } let l = Luck(mix(n.seed, 0x11FE, luck)); let stick = n.kinds[0].rest;
-        let mut w = World { which: 0, watch: vec![], n, cells, things: vec![], fields: vec![], p: vec![], l, t: 0, how, best, count: Count::default(), free_things: vec![], free_fields: vec![], picked: vec![], small: HashMap::new(), raw: HashMap::new(), chasing: HashMap::new(), stick, struck: vec![], alive: vec![], sight: vec![(-1, vec![]); SIDE * SIDE], now: ([0.0; 8], 0.0) }; w.new_year();
+        let mut w = World { book: None, traces: vec![], which: 0, watch: vec![], n, cells, things: vec![], fields: vec![], p: vec![], l, t: 0, how, best, count: Count::default(), free_things: vec![], free_fields: vec![], picked: vec![], small: HashMap::new(), raw: HashMap::new(), chasing: HashMap::new(), stick, struck: vec![], alive: vec![], sight: vec![(-1, vec![]); SIDE * SIDE], now: ([0.0; 8], 0.0) }; w.new_year();
         // the first people: with nothing in their hands and nothing in their heads, somewhere within a day's walk of the place whose leanest month is the least lean
         let near: Vec<u16> = (0..SIDE * SIDE).map(|k| k as u16).filter(|k| stretch_of(*k) == *k && dry(best, *k) && apart(*k, best) <= FIRST_NEAR).collect();
         for k in 0..FIRST { let cell = near[w.l.below(near.len())]; let i = w.is_born(NONE, NONE, cell); let age = 15 * 12 + w.l.below(20 * 12) as i32; let p = &mut w.p[i as usize]; p.born = -age * MOMENTS; p.size = grows_to(age); p.woman = k % 2 == 0; p.bore = -100_000; p.carried = NONE; p.skill[0] = 5000.0; }
@@ -85,17 +96,18 @@ impl World {
         let l = &mut self.l;
         let heart: [f32; HEARTS] = if from == NONE { std::array::from_fn(|k| MIDDLE[k] * (folk::given::DIFFER * l.bell()).exp()) } else { let (a, b) = (self.p[from as usize].heart, self.p[father as usize].heart); std::array::from_fn(|k| if l.chance(0.5) { a[k] } else { b[k] } * (folk::given::SHIFTS * l.bell()).exp()) };
         let looks = if from == NONE { std::array::from_fn(|_| l.unit()) } else { let (a, b) = (self.p[from as usize].looks, self.p[father as usize].looks); std::array::from_fn(|k| (if l.chance(0.5) { a[k] } else { b[k] } + 0.1 * l.bell()).clamp(0.0, 1.0)) }; let woman = l.chance(0.5);
-        let i = self.p.len() as u32; self.alive.push(true); self.p.push(Person { on: true, born: self.t, from, father, woman, cell, since: self.t, size: grows_to(0), bore: -100_000, due: i32::MIN, by: NONE, carried: from, gets: 0.0, gives: 0.0, heart, looks, hungry: 0.0, hurt: 0.0, skill: [0.0; 3], ate: 0.0, hours: 0.0, hands: vec![], knows: vec![], faces: vec![], head: None, busy: (Busy::Nothing, 0), year: if from == NONE { [0.0; 4] } else { self.p[from as usize].year }, felt: 0.0, rich: 0.0 });
+        let i = self.p.len() as u32; self.alive.push(true); self.p.push(Person { on: true, born: self.t, from, father, woman, cell, since: self.t, size: grows_to(0), bore: -100_000, due: i32::MIN, by: NONE, carried: from, gets: 0.0, gives: 0.0, heart, looks, hungry: 0.0, hurt: 0.0, skill: [0.0; 3], ate: 0.0, hours: 0.0, hands: vec![], knows: vec![], faces: vec![], head: None, busy: (Busy::Nothing, 0), year: if from == NONE { [0.0; 4] } else { self.p[from as usize].year }, felt: 0.0, stood: [0.0; SENSES], grief: 0.0, rich: 0.0 });
         self.cells[cell as usize].people.push(i); if from != NONE { for (a, b) in [(from, i), (i, from)] { if self.p[a as usize].on { let k = self.known(a, b); k.dear = 1.0; k.grew = true; } } } i
     }
     /// Who is this to me? Known from now on.
     pub fn known(&mut self, i: u32, q: u32) -> &mut Known {
         if let Some(at) = self.p[i as usize].faces.iter().position(|k| *k == q) { return &mut self.p[i as usize].knows[at]; } { let place = self.p[q as usize].cell; let young = self.age(i).min(self.age(q)) < GREW_UP; if self.p[i as usize].knows.len() >= KNOWN { let (at, _) = self.p[i as usize].knows.iter().enumerate().min_by(|a, b| (a.1.dear + a.1.came.abs()).total_cmp(&(b.1.dear + b.1.came.abs()))).unwrap(); self.p[i as usize].faces.swap_remove(at); self.p[i as usize].knows.swap_remove(at); }
-            self.p[i as usize].knows.push(Known { who: q, dear: 0.0, came: 0.0, grew: young, place }); self.p[i as usize].faces.push(q); }
+            self.p[i as usize].knows.push(Known { who: q, dear: 0.0, came: 0.0, grew: young, place, seen: 0.0 }); self.p[i as usize].faces.push(q); }
         self.p[i as usize].knows.last_mut().unwrap()
     }
     pub fn knows(&self, i: u32, q: u32) -> Option<&Known> { let p = &self.p[i as usize]; p.faces.iter().position(|k| *k == q).map(|k| &p.knows[k]) }
     /// How much of what q feels i feels too: more the closer, a little for any face one sees, nothing for somebody who did one harm.
+    pub fn with(&self, i: u32, k: &Known) -> f32 { let p = &self.p[i as usize]; (p.heart[0] * k.warm(p.heart[9]) + p.heart[1]).clamp(0.0, 1.0) }
     pub fn close(&self, i: u32, q: u32) -> f32 { let p = &self.p[i as usize]; (p.heart[0] * self.knows(i, q).map_or(0.0, |k| k.warm(p.heart[9])) + p.heart[1]).clamp(0.0, 1.0) }
 
     // ---- bodies ----
@@ -162,14 +174,14 @@ impl World {
         let mut who: Vec<u32> = (0..self.p.len() as u32).filter(|i| self.p[*i as usize].on).collect();
         for &i in &who { let p = &mut self.p[i as usize]; p.hours = KEEP * DAYS * p.size; p.ate = 0.0; } for &i in &who { let c = self.p[i as usize].carried; if c != NONE { let more = CARRYING * DAYS * (1.0 - self.p[i as usize].size); self.p[c as usize].hours += more; } }
         let mut full: Vec<u16> = who.iter().map(|i| self.p[*i as usize].cell).collect(); full.sort(); full.dedup(); for c in full { self.sees_far(c); }
-        let mut l = self.l.clone(); l.mixup(&mut who); self.l = l; for k in 0..TURNS { self.which = k as i32; for &i in &who { if self.p[i as usize].on && self.acts(i) { self.turn(i); } } }
-        self.bodies(&who); if self.how.learns { self.moment_ends(&who); } let t = self.t; self.struck.retain(|x| t - x.2 < 1); self.t += 1; if self.t % MOMENTS == 0 { self.month_ends(); }
+        let mut l = self.l.clone(); l.mixup(&mut who); self.l = l; for k in 0..TURNS { self.which = k as i32; for &i in &who { if self.p[i as usize].on && self.acts(i) { self.turn(i); if self.how.learns && (earth::luck::fixed(i as u64, self.t as u64, 5) * TURNS as f32) as usize == k && self.p[i as usize].on { self.p[i as usize].stood = self.stands(i); } } } }
+        self.bodies(&who); for &i in &who { if self.p[i as usize].on && self.p[i as usize].from != NONE && self.age(i) < 60 { let k = self.goes_by(self.p[i as usize].from) as usize; self.count.kids[k][0] += 1.0 / (12 * MOMENTS) as f64; } } if self.how.learns { self.moment_ends(&who); } if self.book.is_some() { self.into_book(&who); } let t = self.t; self.struck.retain(|x| t - x.2 < 1); self.t += 1; if self.t % MOMENTS == 0 { self.month_ends(); }
     }
     /// Hunger comes, milk flows, blows heal. What is missing adds up; one dies of it as folk::given says.
     fn bodies(&mut self, who: &[u32]) {
         let month = self.month(); let mut wants: Vec<(u32, u32, f32)> = vec![]; for &i in who { let p = &mut self.p[i as usize]; p.gets = 0.0; p.gives = 0.0; } for &i in who { let p = &self.p[i as usize]; if !p.on || p.carried == NONE { continue; } let q = &self.p[p.carried as usize]; if q.woman && milk(month - q.bore) > 0.0 { wants.push((p.carried, i, needs(p.size) * milk((self.t - p.born) / MOMENTS))); } }
         for (g, i, much) in &wants { let all: f32 = wants.iter().filter(|x| x.0 == *g).map(|x| x.2).sum(); let part = much * (MILK.0 * (1.0 - self.p[*g as usize].hungry).max(0.0) / all.max(1e-6)).min(1.0); self.p[*i as usize].gets = part; self.p[*g as usize].gives += part; }
-        for &i in who { if !self.p[i as usize].on { continue; } let whole = self.whole(i); let age = self.age(i); let alone = if (self.t + i as i32) % 4 == 0 { self.alone_at(i, self.p[i as usize].cell) } else { self.p[i as usize].year[2] }; let p = &mut self.p[i as usize]; p.hungry += (1.0 - p.gets / whole).max(0.0) / MOMENTS as f32; p.hurt *= 0.99; if age < GROWS_UNTIL { p.size += (grows_to(age + 1) - p.size).max(0.0) / MOMENTS as f32 * (1.0 - p.hungry).max(0.0); } self.count.lived += 1.0 / (12 * MOMENTS) as f64;
+        for &i in who { if !self.p[i as usize].on { continue; } let whole = self.whole(i); let age = self.age(i); let alone = if (self.t + i as i32) % 4 == 0 { self.alone_at(i, self.p[i as usize].cell) } else { self.p[i as usize].year[2] }; let p = &mut self.p[i as usize]; p.hungry += (1.0 - p.gets / whole).max(0.0) / MOMENTS as f32; p.hurt *= 0.99; if age < GROWS_UNTIL { p.size += (grows_to(age + 1) - p.size).max(0.0) / MOMENTS as f32 * (1.0 - p.hungry).max(0.0); } self.count.lived += 1.0 / (12 * MOMENTS) as f64; self.count.ages[(age >= 60) as usize + (age >= 180) as usize] += 1.0 / (12 * MOMENTS) as f64; if p.woman && (180..540).contains(&age) { self.count.ages[3] += 1.0 / (12 * MOMENTS) as f64; }
             let now = [folk::given::hurts(p.hungry, p.size).min(20.0), (p.hours / DAYS / folk::given::TIRED_AT).powi(2), alone, p.hurt]; for (y, x) in p.year.iter_mut().zip(now) { *y += (x - *y) / (12 * MOMENTS) as f32; } p.felt += now.iter().zip(&p.heart[4..8]).map(|(a, b)| a * b).sum::<f32>(); let (hungry, size) = (p.hungry, p.size); if self.l.chance(STARVES.1 / MOMENTS as f32 * (hungry - lasts(size)).max(0.0)) { self.dies(i, 1); } else if self.p[i as usize].carried != NONE && size >= ACTS { self.p[i as usize].carried = NONE; } }
     }
     fn month_ends(&mut self) {
@@ -186,7 +198,7 @@ impl World {
     /// Days shared make people close, whoever they are; days apart let it fade.
     fn days_shared(&mut self) {
         let who: Vec<u32> = (0..self.p.len() as u32).filter(|i| self.p[*i as usize].on).collect(); let on: Vec<bool> = self.p.iter().map(|p| p.on).collect();
-        for &i in &who { for k in &mut self.p[i as usize].knows { k.dear *= 1.0 - FADES / 12.0; k.came *= 1.0 - PALES; } let p = &mut self.p[i as usize]; if p.knows.iter().any(|k| !on[k.who as usize]) { p.knows.retain(|k| on[k.who as usize]); p.faces = p.knows.iter().map(|k| k.who).collect(); }
+        for &i in &who { for k in &mut self.p[i as usize].knows { k.dear *= 1.0 - FADES / 12.0; k.came *= 1.0 - PALES; k.seen *= 1.0 - PALES; } self.p[i as usize].grief *= 1.0 - PALES; let more: f32 = self.p[i as usize].knows.iter().filter(|k| !on[k.who as usize]).map(|k| self.with(i, k) * k.seen).fold(0.0, f32::max); let p = &mut self.p[i as usize]; p.grief = p.grief.max(more); if p.knows.iter().any(|k| !on[k.who as usize]) { p.knows.retain(|k| on[k.who as usize]); p.faces = p.knows.iter().map(|k| k.who).collect(); }
             let cell = self.p[i as usize].cell; let there = self.cells[cell as usize].people.clone(); if there.len() < 2 { continue; } let by = GROWS / 12.0 * (10.0 / there.len() as f32).min(1.0); let few = there.len() - 1 <= KNOWN; for &q in &there { if q != i && (few || self.l.chance(KNOWN as f32 / there.len() as f32) || self.knows(i, q).is_some()) { let k = self.known(i, q); k.dear += (1.0 - k.dear) * by; } } }
     }
     fn grows_in_fields(&mut self, m: usize) {
@@ -201,7 +213,7 @@ impl World {
     }
     /// `of`: 0 a blow, 1 hunger, 2 anything else, 3 the same for a small one. What they held falls to the ground, and whom they carried lies there.
     pub fn dies(&mut self, i: u32, of: usize) {
-        if !self.p[i as usize].on { return; } self.count.died[of] += 1.0; if of == 1 && self.acts(i) { self.count.starved[self.goes_by(i) as usize] += 1.0; } let cell = self.p[i as usize].cell; self.p[i as usize].on = false; self.cells[cell as usize].people.retain(|q| *q != i); for x in self.p[i as usize].hands.clone() { self.moves_to(x, At::Cell(cell)); } for q in 0..self.p.len() { if self.p[q].carried == i { self.p[q].carried = NONE; } } self.is_mourned(i, cell); self.alive[i as usize] = false;
+        if !self.p[i as usize].on { return; } self.count.died[of] += 1.0; if of == 1 { let age = self.age(i); if age < 60 && self.p[i as usize].from != NONE { self.count.kids[self.goes_by(self.p[i as usize].from) as usize][1] += 1.0; } self.count.hunger[(age >= 60) as usize + (age >= 180) as usize] += 1.0; } if of == 1 && self.acts(i) { self.count.starved[self.goes_by(i) as usize] += 1.0; } let cell = self.p[i as usize].cell; self.p[i as usize].on = false; self.cells[cell as usize].people.retain(|q| *q != i); for x in self.p[i as usize].hands.clone() { self.moves_to(x, At::Cell(cell)); } for q in 0..self.p.len() { if self.p[q].carried == i { self.p[q].carried = NONE; } } self.is_mourned(i, cell); self.alive[i as usize] = false; self.closes_book(i, of);
         let p = &mut self.p[i as usize]; p.faces = vec![]; p.knows = vec![];
     }
     /// Somebody lives somewhere else from now on. Along comes what they can carry, what they last touched first, and whom they carry.
