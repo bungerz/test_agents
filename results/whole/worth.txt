@@ -1,0 +1,75 @@
+country 1 rain 1.49 warm 24 soil 0.80 level 44 ha | Mcal an hour, first and after 1000 hours together, by month: 1.0/0.4 1.0/0.1 1.0/0.1 1.3/0.1 2.6/0.3 2.6/0.3 2.6/0.3 1.4/0.2 1.4/0.2 1.7/0.2 1.0/0.2 1.2/0.2
+   people a square km that 1500 hours a month on one stretch would feed: 0.8 0.2 0.3 0.3 0.5 0.4 0.5 0.3 0.3 0.4 0.3 0.3
+   dig a cubic metre: stick 1.12 h, best stuff around 1.11 h; arm 4.0
+   sow 12 grows near yes ripe  9 for 8 months: a ha gives 3053 Mcal (3.8 people), tired ground 2878; an hour gives 5.60 with a stick, 5.62 with the best; seed 0.10, left after a year 0.00
+   sow 13 grows near yes ripe 10 for 8 months: a ha gives 1266 Mcal (1.6 people), tired ground 1211; an hour gives 2.36 with a stick, 2.37 with the best; seed 0.15, left after a year 0.00
+   sow 14 grows near yes ripe  7 for 8 months: a ha gives 1698 Mcal (2.1 people), tired ground 1648; an hour gives 3.36 with a stick, 3.38 with the best; seed 0.08, left after a year 0.00
+   sow 15 grows near no  ripe  9 for 7 months: a ha gives 457 Mcal (0.6 people), tired ground 457; an hour gives 0.94 with a stick, 0.95 with the best; seed 0.13, left after a year 0.00
+   sow 16 grows near yes ripe  4 for 6 months: a ha gives 461 Mcal (0.6 people), tired ground 457; an hour gives 0.96 with a stick, 0.96 with the best; seed 0.09, left after a year 0.00
+   sow 17 grows near yes ripe  9 for 7 months: a ha gives 1602 Mcal (2.0 people), tired ground 1529; an hour gives 3.17 with a stick, 3.18 with the best; seed 0.06, left after a year 0.00
+   sow 18 grows near yes ripe  2 for 8 months: a ha gives 232 Mcal (0.3 people), tired ground 232; an hour gives 0.49 with a stick, 0.50 with the best; seed 0.20, left after a year 0.00
+   sow 19 grows near yes ripe 10 for 1 months: a ha gives 472 Mcal (0.6 people), tired ground 466; an hour gives 0.91 with a stick, 0.92 with the best; seed 0.08, left after a year 0.03
+   sow 20 grows near yes ripe  3 for 1 months: a ha gives 838 Mcal (1.0 people), tired ground 822; an hour gives 1.51 with a stick, 1.52 with the best; seed 0.13, left after a year 0.89
+   sow 22 grows near yes ripe  6 for 1 months: a ha gives 748 Mcal (0.9 people), tired ground 718; an hour gives 1.37 with a stick, 1.38 with the best; seed 0.07, left after a year 0.02
+   sow 23 grows near yes ripe 11 for 1 months: a ha gives 2301 Mcal (2.9 people), tired ground 1751; an hour gives 2.75 with a stick, 2.76 with the best; seed 0.13, left after a year 0.00
+   sow 25 grows near yes ripe  2 for 2 months: a ha gives 1067 Mcal (1.3 people), tired ground 960; an hour gives 1.85 with a stick, 1.86 with the best; seed 0.18, left after a year 0.82
+country 2 rain 0.97 warm 4 soil 0.75 level 62 ha | Mcal an hour, first and after 1000 hours together, by month: 1.6/0.1 1.6/0.1 2.2/0.1 2.1/0.2 1.5/0.1 1.7/0.2 1.7/0.5 1.9/0.3 1.9/0.3 1.6/0.2 1.6/0.2 1.6/0.3
+   people a square km that 1500 hours a month on one stretch would feed: 0.4 0.4 0.3 0.5 0.4 0.5 1.5 0.9 0.8 0.5 0.6 1.0
+   dig a cubic metre: stick 2.29 h, best stuff around 1.13 h; arm 3.8
+   sow 12 grows near yes ripe  6 for 8 months: a ha gives 1562 Mcal (1.9 people), tired ground 1538; an hour gives 1.53 with a stick, 2.95 with the best; seed 0.11, left after a year 0.00
+   sow 13 grows near yes ripe  3 for 7 months: a ha gives 939 Mcal (1.2 people), tired ground 908; an hour gives 0.96 with a stick, 1.86 with the best; seed 0.05, left after a year 0.00
+   sow 14 grows near yes ripe  8 for 6 months: a ha gives 545 Mcal (0.7 people), tired ground 545; an hour gives 0.57 with a stick, 1.12 with the best; seed 0.09, left after a year 0.40
+   sow 15 grows near yes ripe  5 for 5 months: a ha gives 1569 Mcal (2.0 people), tired ground 1410; an hour gives 1.59 with a stick, 3.08 with the best; seed 0.12, left after a year 0.24
+   sow 16 grows near yes ripe  6 for 7 months: a ha gives 1434 Mcal (1.8 people), tired ground 1427; an hour gives 1.41 with a stick, 2.71 with the best; seed 0.06, left after a year 0.07
+   sow 17 grows near yes ripe  6 for 8 months: a ha gives 291 Mcal (0.4 people), tired ground 291; an hour gives 0.30 with a stick, 0.60 with the best; seed 0.12, left after a year 0.08
+   sow 18 grows near yes ripe  9 for 8 months: a ha gives 2323 Mcal (2.9 people), tired ground 2171; an hour gives 2.30 with a stick, 4.43 with the best; seed 0.08, left after a year 0.69
+   sow 19 grows near yes ripe  6 for 1 months: a ha gives 1013 Mcal (1.3 people), tired ground 981; an hour gives 0.93 with a stick, 1.62 with the best; seed 0.04, left after a year 0.94
+   sow 20 grows near yes ripe  7 for 2 months: a ha gives 943 Mcal (1.2 people), tired ground 869; an hour gives 0.87 with a stick, 1.52 with the best; seed 0.19, left after a year 0.44
+   sow 21 grows near yes ripe 11 for 1 months: a ha gives 1484 Mcal (1.8 people), tired ground 1185; an hour gives 1.34 with a stick, 2.31 with the best; seed 0.17, left after a year 0.94
+   sow 22 grows near yes ripe 10 for 1 months: a ha gives 175 Mcal (0.2 people), tired ground 174; an hour gives 0.18 with a stick, 0.36 with the best; seed 0.07, left after a year 0.71
+   sow 23 grows near yes ripe  6 for 1 months: a ha gives 1198 Mcal (1.5 people), tired ground 1046; an hour gives 1.11 with a stick, 1.94 with the best; seed 0.11, left after a year 0.92
+   sow 24 grows near yes ripe  0 for 1 months: a ha gives 260 Mcal (0.3 people), tired ground 259; an hour gives 0.27 with a stick, 0.52 with the best; seed 0.16, left after a year 0.96
+   sow 25 grows near yes ripe  5 for 1 months: a ha gives 967 Mcal (1.2 people), tired ground 769; an hour gives 0.92 with a stick, 1.64 with the best; seed 0.11, left after a year 0.88
+country 3 rain 1.21 warm 16 soil 1.04 level 31 ha | Mcal an hour, first and after 1000 hours together, by month: 2.7/0.8 2.6/0.4 2.6/0.4 2.6/0.4 2.5/0.4 2.5/0.4 2.5/0.4 2.5/0.5 3.0/0.4 3.0/0.3 2.5/0.2 2.5/0.4
+   people a square km that 1500 hours a month on one stretch would feed: 2.3 1.0 0.9 0.9 0.8 0.8 0.8 1.3 1.3 0.6 0.8 1.1
+   dig a cubic metre: stick 3.57 h, best stuff around 1.11 h; arm 4.0
+   sow 12 grows near yes ripe  1 for 7 months: a ha gives 1133 Mcal (1.4 people), tired ground 1112; an hour gives 0.75 with a stick, 2.30 with the best; seed 0.07, left after a year 0.00
+   sow 15 grows near yes ripe  5 for 8 months: a ha gives 2392 Mcal (3.0 people), tired ground 2139; an hour gives 1.47 with a stick, 4.32 with the best; seed 0.07, left after a year 0.08
+   sow 16 grows near yes ripe 11 for 8 months: a ha gives 1322 Mcal (1.6 people), tired ground 1290; an hour gives 0.85 with a stick, 2.56 with the best; seed 0.12, left after a year 0.57
+   sow 17 grows near yes ripe  6 for 8 months: a ha gives 3072 Mcal (3.8 people), tired ground 2726; an hour gives 1.86 with a stick, 5.40 with the best; seed 0.18, left after a year 0.00
+   sow 18 grows near yes ripe 10 for 8 months: a ha gives 3793 Mcal (4.7 people), tired ground 3186; an hour gives 2.17 with a stick, 6.13 with the best; seed 0.05, left after a year 0.00
+   sow 19 grows near yes ripe  7 for 1 months: a ha gives 229 Mcal (0.3 people), tired ground 228; an hour gives 0.16 with a stick, 0.47 with the best; seed 0.09, left after a year 0.90
+   sow 20 grows near yes ripe  8 for 1 months: a ha gives 757 Mcal (0.9 people), tired ground 732; an hour gives 0.50 with a stick, 1.40 with the best; seed 0.12, left after a year 0.85
+   sow 21 grows near yes ripe  7 for 1 months: a ha gives 992 Mcal (1.2 people), tired ground 956; an hour gives 0.64 with a stick, 1.73 with the best; seed 0.03, left after a year 0.84
+   sow 22 grows near yes ripe 10 for 2 months: a ha gives 1604 Mcal (2.0 people), tired ground 1447; an hour gives 0.98 with a stick, 2.48 with the best; seed 0.05, left after a year 0.76
+   sow 23 grows near yes ripe  0 for 1 months: a ha gives 1997 Mcal (2.5 people), tired ground 1926; an hour gives 1.20 with a stick, 2.91 with the best; seed 0.04, left after a year 0.84
+   sow 24 grows near yes ripe 11 for 1 months: a ha gives 828 Mcal (1.0 people), tired ground 782; an hour gives 0.53 with a stick, 1.40 with the best; seed 0.16, left after a year 0.89
+   sow 25 grows near yes ripe 10 for 1 months: a ha gives 783 Mcal (1.0 people), tired ground 755; an hour gives 0.51 with a stick, 1.44 with the best; seed 0.14, left after a year 0.85
+country 4 rain 0.65 warm 8 soil 0.67 level 43 ha | Mcal an hour, first and after 1000 hours together, by month: 2.2/0.2 2.2/0.3 2.2/0.3 2.2/0.2 2.2/0.2 2.2/0.5 4.3/0.5 2.2/0.1 2.2/0.1 2.2/0.2 2.2/0.2 2.2/0.2
+   people a square km that 1500 hours a month on one stretch would feed: 0.4 0.6 0.6 0.9 0.5 1.0 1.1 0.3 0.3 0.4 0.4 0.4
+   dig a cubic metre: stick 1.44 h, best stuff around 1.11 h; arm 4.0
+   sow 12 grows near yes ripe  8 for 7 months: a ha gives 598 Mcal (0.7 people), tired ground 595; an hour gives 0.97 with a stick, 1.24 with the best; seed 0.15, left after a year 0.11
+   sow 13 grows near yes ripe  9 for 8 months: a ha gives 867 Mcal (1.1 people), tired ground 839; an hour gives 1.37 with a stick, 1.74 with the best; seed 0.09, left after a year 0.00
+   sow 14 grows near yes ripe  0 for 8 months: a ha gives 463 Mcal (0.6 people), tired ground 463; an hour gives 0.75 with a stick, 0.96 with the best; seed 0.13, left after a year 0.79
+   sow 15 grows near yes ripe 10 for 6 months: a ha gives 135 Mcal (0.2 people), tired ground 135; an hour gives 0.22 with a stick, 0.29 with the best; seed 0.12, left after a year 0.10
+   sow 16 grows near yes ripe  1 for 6 months: a ha gives 181 Mcal (0.2 people), tired ground 181; an hour gives 0.30 with a stick, 0.39 with the best; seed 0.12, left after a year 0.19
+   sow 17 grows near yes ripe  6 for 8 months: a ha gives 534 Mcal (0.7 people), tired ground 530; an hour gives 0.87 with a stick, 1.11 with the best; seed 0.09, left after a year 0.66
+   sow 18 grows near yes ripe  1 for 8 months: a ha gives 387 Mcal (0.5 people), tired ground 387; an hour gives 0.64 with a stick, 0.81 with the best; seed 0.12, left after a year 0.32
+   sow 19 grows near yes ripe  2 for 1 months: a ha gives 1270 Mcal (1.6 people), tired ground 1213; an hour gives 1.68 with a stick, 2.04 with the best; seed 0.08, left after a year 0.88
+   sow 20 grows near yes ripe  3 for 2 months: a ha gives 405 Mcal (0.5 people), tired ground 398; an hour gives 0.63 with a stick, 0.79 with the best; seed 0.14, left after a year 0.90
+   sow 21 grows near yes ripe  2 for 1 months: a ha gives 1176 Mcal (1.5 people), tired ground 893; an hour gives 1.65 with a stick, 2.03 with the best; seed 0.09, left after a year 0.34
+   sow 22 grows near yes ripe  4 for 1 months: a ha gives 1161 Mcal (1.4 people), tired ground 1100; an hour gives 1.31 with a stick, 1.54 with the best; seed 0.04, left after a year 0.49
+   sow 23 grows near yes ripe  3 for 2 months: a ha gives 407 Mcal (0.5 people), tired ground 400; an hour gives 0.63 with a stick, 0.80 with the best; seed 0.15, left after a year 0.91
+   sow 24 grows near yes ripe  8 for 1 months: a ha gives 886 Mcal (1.1 people), tired ground 764; an hour gives 1.22 with a stick, 1.50 with the best; seed 0.20, left after a year 0.94
+   sow 25 grows near yes ripe  7 for 2 months: a ha gives 805 Mcal (1.0 people), tired ground 778; an hour gives 1.07 with a stick, 1.30 with the best; seed 0.15, left after a year 0.91
+country 5 rain 0.23 warm 21 soil 1.44 level 54 ha | Mcal an hour, first and after 1000 hours together, by month: 1.2/0.1 2.5/0.2 2.5/0.1 1.0/0.0 1.1/0.2 1.3/0.1 2.2/0.4 2.2/0.4 2.6/0.7 2.6/0.7 2.2/0.4 1.2/0.2
+   people a square km that 1500 hours a month on one stretch would feed: 0.6 0.4 0.3 0.2 0.4 0.5 1.0 0.9 2.1 2.1 0.9 0.4
+   dig a cubic metre: stick 2.54 h, best stuff around 1.45 h; arm 3.3
+   sow 13 grows near yes ripe 11 for 8 months: a ha gives 368 Mcal (0.5 people), tired ground 367; an hour gives 0.35 with a stick, 0.60 with the best; seed 0.09, left after a year 0.30
+   sow 15 grows near no  ripe  4 for 8 months: a ha gives 237 Mcal (0.3 people), tired ground 237; an hour gives 0.23 with a stick, 0.39 with the best; seed 0.08, left after a year 0.81
+   sow 17 grows near yes ripe  4 for 8 months: a ha gives 874 Mcal (1.1 people), tired ground 873; an hour gives 0.81 with a stick, 1.39 with the best; seed 0.13, left after a year 0.00
+   sow 19 grows near yes ripe  2 for 2 months: a ha gives 172 Mcal (0.2 people), tired ground 172; an hour gives 0.16 with a stick, 0.27 with the best; seed 0.03, left after a year 0.89
+   sow 22 grows near yes ripe  4 for 2 months: a ha gives 493 Mcal (0.6 people), tired ground 486; an hour gives 0.44 with a stick, 0.73 with the best; seed 0.20, left after a year 0.00
+   sow 23 grows near yes ripe  7 for 1 months: a ha gives 566 Mcal (0.7 people), tired ground 546; an hour gives 0.51 with a stick, 0.85 with the best; seed 0.11, left after a year 0.88
+   sow 24 grows near yes ripe 11 for 1 months: a ha gives 194 Mcal (0.2 people), tired ground 194; an hour gives 0.18 with a stick, 0.31 with the best; seed 0.11, left after a year 0.52
+   sow 25 grows near yes ripe 12 for 1 months: a ha gives 187 Mcal (0.2 people), tired ground 187; an hour gives 0.18 with a stick, 0.30 with the best; seed 0.06, left after a year 0.92

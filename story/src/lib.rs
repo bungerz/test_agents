@@ -4,6 +4,7 @@ pub mod deeds;
 pub mod feel;
 pub mod given;
 pub mod head;
+pub mod placed;
 pub mod world;
 
 #[cfg(test)]
