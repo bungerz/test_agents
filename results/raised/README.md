@@ -224,3 +224,25 @@ Now there is a slope instead of a wall: first a sharp stone, then practice, then
 **Written down before the run**, after about an hour (17 million turns): (1) at least 27 of 100 alive after a year in left-out countries, that is half of the way from inborn feelings to somebody who knows everything and lives alone; (2) finding out counts: on countries 1 to 20 at least 5 of 100 more are left than of the same people who forget everything each month (before: 4). If (1) fails, the way of raising itself is too slow for this computer, and then that is the next question and no longer nature or feelings.
 
 The marks of the test stay the same. No country of the test has been looked at.
+
+**What came of it: both failed.** (1) After 15.6 million turns 17 of 100 were alive in left-out countries, after 20.8 million 20; the mark was 27. (2) On countries 1 to 20, 27 of 100 were left, against 22 or 23 of the same people when they forget everything each month; the mark was 5 more, it is about 4 and a half. The same people who can't see what others do: 25. So seeing others brings next to nothing. The raising was stopped.
+
+### 30 December: is the way of raising too slow, or is there something it can't find?
+
+I had written that the next question would be the way of raising itself. Before looking there, three things were measured (practice countries, and the first 20 left-out ones):
+
+| Of 100 first people after a year | countries 1 to 20 | left-out |
+|---|---|---|
+| Know everything, together | 66 | 80 |
+| Know everything, together, but nobody ever hunts | 30 | 25 |
+| Know everything, alone, never hunt | 37 | 25 |
+| **Raised (hunt almost never)** | **27** | **20** |
+
+- They do find out what makes ill: 3 to 7 of 100 bites are bad, against about 25 for those who don't know.
+- They have come close to what can be reached without hunting, and nearly everything that is left is hunting.
+- Hunting brings a beginner with bare hands a twelfth of what gathering brings, with a good edge a third, after years of practice about as much. It pays in the lean months, and only for those who already can. In these countries nearly everybody is dead before anybody could get there.
+
+**The check that decides, written down before its first result.** The same brain and the same settings, but only three countries (9, 10, 11), over and over, each time with other people and other luck. There is nothing left to find out within a life. Who knows everything reaches there 95 together and 52 alone, without hunting 14 and 35; inborn feelings reach 1 to 3. After 40 minutes:
+- **at least 45 alive and at least 3 large animals a year each:** the raising can find hunting. Then what is missing lies in finding out *within a life*.
+- **at most 37 alive and less than 1 large animal:** the raising can't find something that pays only after long practice, even where nothing has to be found out. Then no speed helps, and the way people are raised lacks something.
+- In between: both a little, and I say so.

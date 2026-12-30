@@ -9,13 +9,14 @@ use rayon::prelude::*;
 pub struct Plan { pub countries: u32, pub lines: u32, pub first: u64, pub wide: u32, pub moments: u32, pub sort: u32, pub many: u32, pub sees: u32, pub forgets: u32, pub luck: u64, /// whether another country follows when one is over
     pub goes_on: u32, /// lives by inborn feelings alone, without a brain
     pub plain: u32, /// 0: a country as it is. Otherwise a small situation: this many hundredths of what the people there need grow in a year; whether all in one place; hundredths of beasts a year (from 1 on; 0: as it is, 1: none); in how many groups they come; whether everything that happens is written down
-    pub grows: u32, pub one_place: u32, pub beasts: u32, pub groups: u32, pub told: u32 }
+    pub grows: u32, pub one_place: u32, pub beasts: u32, pub groups: u32, pub told: u32, /// only to test the raising itself: 0 a new country each time, otherwise only so many countries, over and over, each time with other luck
+    pub stays: u32 }
 struct Seat { w: World, line: Vec<u32>, now: Vec<(u32, Vec<Idea>, bool)>, round: u64, until: i32, over: bool, looks: Vec<f32>, felt: Vec<f32>, left_out: u64 }
 pub struct Batch { plan: Plan, seats: Vec<Seat>, notes: Vec<(u32, i32, Option<Entry>)> }
 
 impl Seat {
     fn new(plan: &Plan, k: u32, round: u64) -> Seat {
-        let seed = plan.first + k as u64 + round * plan.countries as u64; let sort = [Sort::Usual, Sort::Left, Sort::Any][plan.sort as usize]; let mut land = Country::new(seed, plan.wide as usize, sort); if plan.grows > 0 { land.set(plan.many as f32, plan.grows as f32 / 100.0, plan.one_place != 0, match plan.beasts { 0 => None, b => Some((b - 1) as f32 / 100.0) }); } let mut w = World::on(land, plan.luck, How { sees: plan.sees != 0, forgets: plan.forgets != 0 });
+        let which = k as u64 + round * plan.countries as u64; let (seed, luck) = if plan.stays > 0 { (plan.first + which % plan.stays as u64, plan.luck + 1 + which) } else { (plan.first + which, plan.luck) }; let sort = [Sort::Usual, Sort::Left, Sort::Any][plan.sort as usize]; let mut land = Country::new(seed, plan.wide as usize, sort); if plan.grows > 0 { land.set(plan.many as f32, plan.grows as f32 / 100.0, plan.one_place != 0, match plan.beasts { 0 => None, b => Some((b - 1) as f32 / 100.0) }); } let mut w = World::on(land, luck, How { sees: plan.sees != 0, forgets: plan.forgets != 0 });
         if plan.told != 0 { w.told = Some(vec![]); }
         if plan.groups == 1 { w.group(plan.many as usize); } else if plan.groups == 2 { let e = plan.wide as u16 * plan.wide as u16 - 1; let k = plan.wide as u16 + 1; for c in [k, e - k] { w.group_at(plan.many as usize / 2, c); } } else if plan.many == 0 { let many = 12 + w.l.below(13); w.group(many); } else { w.strangers(plan.many as usize); }
         // the first round ends at different times, so that not all countries begin together ever after
