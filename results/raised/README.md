@@ -168,4 +168,26 @@ So the raised people already live about as well as anybody can live there withou
 
 **Written down before the first run:** within the first hour, and compared with the stopped raising at the same number of turns, (1) people bring down at least 5 large animals a year for each grown person (before: 0.02), and (2) clearly more are alive after a year in the left-out countries (before, after an hour: 14 of 100; needed: at least 25). If neither comes, this was not the reason, and the stopped raising goes on from where it stood.
 
+**What came of it: neither.** At the same number of turns (17 million) 14 of 100 were alive after a year, as before, and people brought down 0.07 large animals a year. Being able to join in was not enough. That raising was stopped after an hour.
+
+### 30 December: a good life didn't feel good
+
+Before anything else was started, `raised/examples/why.rs` measured what people *feel* in lives played by hand (practice countries 1 to 20, one year). A moment is worth between 0 (dead, or the worst there is) and 1 (nothing is bad), and this is all the raising ever learns from.
+
+| Life | Alive after a year | How good a moment was, before | Now |
+|---|---|---|---|
+| Know everything, share everything | 95 to 99 of 100 | **0.16** | 0.83 |
+| Know everything, each alone | 49 | 0.13 | 0.68 |
+| Don't know, share | 45 to 49 | 0.08 | 0.51 |
+| Inborn feelings only | 14 | 0.09 | 0.38 |
+
+Two faults, both mine, both in what is given:
+
+1. **Losing something hurt as much where there was plenty.** The description said "as far as they feel its lack", but the program never looked at how much was left. So whoever brought down an animal felt robbed for weeks by everybody who ate from it, and being wronged was the largest part of all misery among people who shared everything (6.1 of 7.9). Now it counts how much hungrier one would be a month from now with what is left within reach.
+2. **In misery nothing counted any more.** How good a moment is was 1 / (1 + how bad it is). Somebody starving then cared some 300 times less about food than somebody well fed about being a little tired, and being alive was hardly worth more than being dead. Now it is a straight line down to the worst there is (dying of hunger while the dearest one does, too).
+
+Also measured: with bare hands one hunter gets in the middle country a tenth of what gathering brings, four get about as much, eight more than twice as much. So nobody can begin alone, and it pays only from about four people on.
+
+**Written down before the run:** the same two things as last time, at the same number of turns (17 million, about an hour): (1) at least 5 large animals a year for each grown person, and (2) at least 25 of 100 alive after a year in left-out countries. Nothing else is changed: same brain, same settings of the raising. "Goodness" can't be compared with the earlier raisings, because its scale is a new one; the living can. If (2) comes without (1), the feelings were a fault but hunting has another reason. If neither comes, no further raising starts before the whole way of raising has been thought through again.
+
 The marks of the test stay the same. No country of the test has been looked at.

@@ -12,8 +12,8 @@ impl World {
     fn others(&self, i: u32) -> f32 { let p = &self.p[i as usize]; p.knows.iter().map(|k| { let q = &self.p[k.who as usize]; self.with(i, k) * if q.on && q.place == p.place { self.looks_bad(k.who, &p.heart) } else { k.seen } }).fold(p.grief, f32::max) }
     /// All that somebody feels at this moment, as one number: 0 is nothing bad at all.
     pub fn bad(&self, i: u32) -> f32 { let p = &self.p[i as usize]; body_feels(p, &p.heart) + p.heart[6] * p.alone + p.heart[10] * p.wrong + self.others(i) }
-    /// How good a moment is, between 0 and 1. The dead feel nothing.
-    pub fn good(&self, i: u32) -> f32 { let p = &self.p[i as usize]; if p.on { 1.0 / (1.0 + (p.bad - p.joy - self.held(i)).max(0.0)) } else { 0.0 } }
+    /// How good a moment is: 1 when nothing is bad, 0 at the worst there is, and nothing for the dead. A straight line between, so that relief counts as much for the wretched as for the well.
+    pub fn good(&self, i: u32) -> f32 { let p = &self.p[i as usize]; if p.on { 1.0 - ((p.bad - p.joy - self.held(i)) / WORST).clamp(0.0, 1.0) } else { 0.0 } }
     /// Holding a small one feels good, for as long as one holds it.
     pub fn held(&self, i: u32) -> f32 { let p = &self.p[i as usize]; if self.places[p.place as usize].people.iter().any(|q| self.p[*q as usize].carried == i) { p.heart[6] * HOLDS } else { 0.0 } }
     /// How it is now for everybody, and how those look whom one sees.

@@ -59,3 +59,17 @@ fn one_can_join_in() { for sees in [true, false] { let mut w = World::on(Country
 /// Many people who do anything at all, in many countries, for a year: nothing breaks.
 #[test]
 fn whatever_they_do_it_holds() { let v: Vec<_> = (0..4u64).map(|k| std::thread::spawn(move || for s in 0..12 { let mut w = World::on(Country::new(300 + k * 100 + s, 5, Sort::Any), s, How::default()); w.group(24); let mut l = Luck(s); for _ in 0..192 { w.begins(); for _ in 0..TURNS { anyhow(&mut w, &mut l); w.turn_ends(); } if w.people() == 0 { break; } } })).collect(); for t in v { t.join().unwrap(); } }
+
+/// Whoever brings something for many isn't robbed when they eat of it, as long as there is plenty; the last food gone does hurt, and all of it never more than half of the hunger it kept away.
+#[test]
+fn plenty_is_no_loss() {
+    let wrong = |heap: f32, bites: usize| { let mut w = World::on(Country::new(3, 5, Sort::Usual), 1, How::default()); let c = w.land.start; let (a, b) = (w.grown_one(c, 300, true), w.grown_one(c, 300, false)); w.p[b as usize].hungry = 0.0; w.begins(); let food = w.n.kinds[12].food; let heap = heap * 1000.0 / food.get(earth::stuff::FEEDS); w.new_thing(food, heap, 12, 0.0, At::Place(c), vec![b]);
+        for _ in 0..bites { w.p[a as usize].hungry = 2.0; w.p[a as usize].ate = 0.0; let y = w.places[c as usize].heaps[0]; w.does(a, &Idea { verb: PUT, to: To::Mouth, with: Some(y), and: None, how: 0, hours: 0.1, seen: 0.0 }); } w.p[b as usize].wrong / w.p[b as usize].heart[8] };
+    assert_eq!(wrong(1000.0, 3), 0.0); let last = wrong(20.0, 1); assert!(last > 0.0 && last < DYING, "{last}");
+}
+/// A month of hunger taken from somebody in misery counts as much as from somebody who is well.
+#[test]
+fn relief_counts_at_every_depth() {
+    let mut w = World::on(Country::new(3, 5, Sort::Usual), 1, How::default()); let c = w.land.start; let a = w.grown_one(c, 300, true); let mut at = |bad: f32| { w.p[a as usize].bad = bad; w.p[a as usize].joy = 0.0; w.good(a) };
+    let (well, wretched) = (at(1.0) - at(3.0), at(30.0) - at(32.0)); assert!((well - wretched).abs() < 1e-5 && well > 0.0); assert!(at(WORST) == 0.0 && at(0.0) == 1.0);
+}

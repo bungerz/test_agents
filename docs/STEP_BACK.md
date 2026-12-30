@@ -540,3 +540,14 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **One level up:** I had made hunting together pay, on the same day, and never asked whether anybody could *see* a hunt. All made up their minds at the same time. That isn't a matter of learning longer.
 **Not known yet:** whether they now find it. What would show that I am wrong stands in `results/raised/README.md`, written before the run.
 **The sign I missed:** the very first log line of the short trial had 0.3 animals brought down and the last one 0.03. They had unlearned hunting in front of my eyes, and I only read the line about poison.
+
+**An hour later: wrong.** They could join in and didn't. 14 of 100 alive as before, 0.07 animals brought down instead of 5.
+
+## Thirtieth: a good life didn't feel good (30 December 2026)
+
+**Sign:** the prediction of the twenty-ninth failed, and it would have been the second repair to minds in one night.
+**Taken as given:** that the feelings are right, because the user and I had agreed on them; that what a brain doesn't learn is hard to learn; that a life in which nobody goes hungry must feel better.
+**Guesses and checks** (practice countries, one minute): (1) One can begin alone and others follow: wrong, one hunter gets a tenth of what gathering brings, it pays only from about four on. (2) The feelings show the way and the brain doesn't see it: wrong. (3) The feelings themselves are off: right, the best life there is felt like 0.16 and the most wretched like 0.09.
+**One level up:** I had looked at what people do and at how many live, never at what they *feel*, although that is the only thing they are raised by. Two errors of mine in the given layer punished exactly what I was hoping to see: whoever brought meat for all felt robbed by all for weeks.
+**The rule for next time:** before any raising, play the good and the bad lives by hand and ask of each how it *feels*. If the better life doesn't feel clearly better, stop there.
+**The sign I missed:** "good: 0.1" stood in every line of the log for three raisings, on a scale from 0 to 1, and I never asked why hardly anybody ever has a good moment.

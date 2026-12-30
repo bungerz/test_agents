@@ -232,6 +232,6 @@ impl World {
 }
 fn had_a_hand(hands: &mut Vec<u32>, i: u32) { hands.retain(|q| *q != i); hands.push(i); if hands.len() > HANDS { hands.remove(0); } }
 /// How bad a body feels by itself: hunger, tiredness, pain and illness, cold.
-pub fn body_feels(p: &Person, heart: &[f32; HEARTS]) -> f32 { heart[4] * hurts(p.hungry, p.size).min(20.0) + heart[5] * (p.hours / DAYS / TIRED_AT).powi(2) + heart[7] * (p.hurt + if p.ill > 0.0 { ILL } else { 0.0 }) + heart[11] * COLD * p.cold * p.cold }
+pub fn body_feels(p: &Person, heart: &[f32; HEARTS]) -> f32 { heart[4] * hurts(p.hungry, p.size).min(DYING) + heart[5] * (p.hours / DAYS / TIRED_AT).powi(2) + heart[7] * (p.hurt + if p.ill > 0.0 { ILL } else { 0.0 }) + heart[11] * COLD * p.cold * p.cold }
 /// Months of food that a body can eat in a moment.
 pub fn belly(whole: f32) -> f32 { BELLY * NEED * whole / MOMENTS as f32 }

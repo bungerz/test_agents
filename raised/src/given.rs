@@ -14,6 +14,9 @@ pub const BELLY: f32 = 3.0;
 /// 4 hunger; 5 tiredness; 6 being alone; 7 pain and illness; 8 losing something one had a hand in, against the hunger its lack would bring; 9 how much what came from somebody changes how close they are; 10 being wronged; 11 cold
 pub const HEARTS: usize = 12;
 pub const MIDDLE: [f32; HEARTS] = [0.5, 0.05, 0.3, 0.1, 1.0, 1.0, 1.0, 1.0, 0.5, 1.0, 1.0, 1.0];
+/// Dying of hunger feels as bad as this. The worst one can feel is to die of hunger and to watch the dearest one die of it: only there does life feel no better than none.
+pub const DYING: f32 = 20.0;
+pub const WORST: f32 = 2.0 * DYING;
 /// Being ill, and a night without a fire when it is freezing, feel as bad as so much (1: working eight hours every day) (e). Losing something that can't be eaten; holding a small one, or being held (e).
 pub const ILL: f32 = 0.5;
 pub const COLD: f32 = 1.0;
