@@ -93,7 +93,8 @@ impl World {
     /// The same as somebody else is doing, for oneself: with what one has oneself. Any deed, not a certain one.
     fn joins_in(&self, l: &mut Luck, i: u32, y: &Doing, slot: f32) -> Option<Idea> {
         let o = &y.what; if o.to == To::Person(i) { return None; } let mine = |s: (u16, bool)| if s.1 { self.sharp(i) } else { self.in_reach(i, true, true).into_iter().find(|x| self.things[*x as usize].sort == s.0 && [i, NONE].contains(&self.holder(*x))) };
-        let mut x = Idea { how: o.how, hours: o.hours.min(slot), ..idea(o.verb, o.to, y.with.and_then(mine)) }; if y.with.is_some() && x.with.is_none() && !matches!(o.to, To::Wild(..) | To::Field(_)) { return None; } x.and = y.and.and_then(mine).filter(|t| Some(*t) != x.with);
+        let mut x = Idea { how: o.how, hours: o.hours.min(slot), ..idea(o.verb, o.to, y.with.and_then(mine)) }; if y.with.is_some() && x.with.is_none() && o.verb == PUT { return None; } x.and = y.and.and_then(mine).filter(|t| Some(*t) != x.with);
+        if let To::Thing(t) | To::Oven(t) = o.to { if x.with == Some(t) || x.and == Some(t) || o.verb == PUT && x.with.is_some_and(|x| self.things[x as usize].holds > 0.0 || self.things[x as usize].at == At::In(t)) { return None; } }
         if o.to == To::Here && y.with.is_none() { x.and = Some(self.places[self.p[i as usize].place as usize].people.iter().copied().find(|q| self.p[*q as usize].carried == i)?); }
         match o.to { To::Wild(s, w) => { x.seen = self.sight[self.p[i as usize].place as usize].1.iter().find(|k| k.1 == s && k.2 == w)?.0 * rough(l); x.hours = slot; } To::Field(_) => x.hours = slot, To::Place(c, _) => x.to = To::Place(c, y.who), _ => {} } Some(x)
     }
