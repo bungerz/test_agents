@@ -331,3 +331,34 @@ Five times as many children live, and for her it comes to about the same. Whoeve
 **The raising that ran on** was stopped after an hour of its second part (40 million turns) because it had missed its marks and still ran with the old feelings. It was no longer getting better: 20 of 100 alive at 33 million turns, 17 at 40 million.
 
 **What has to be said:** I had written that no further raising of this kind starts if none of the three marks comes. None came, so none starts. A raising with another teacher, "do I and those who come from me live on?", would be another kind. It changes what the user agreed to ("the only teacher is what feels good and bad"), so the user decides.
+
+## 30 December, later: another teacher
+
+The user, asked about it: "I just want something that works, without cheating, and could scale, meaning something discovered at some point becomes natural later. I don't have any other rule really."
+
+**What teaches from now on** (`raised/lines.py`): whether oneself and those who come from oneself live on. Each turn somebody lives counts one for themselves, half for their mother and father, a quarter for the parents of these, also after they are dead. Nothing else counts: not how it feels, not what anybody does. These parts are not chosen by me, they are how much of somebody's inheritance is in a child and a grandchild. It looks four years ahead. Feelings stay as they are, as something one feels and remembers.
+
+Helping somebody who isn't one's own child counts for nothing by itself. If people share, follow or stand by each other, it is because it pays them.
+
+**The gate, before any raising** (`raised/examples/worthwhile.rs`, 319 mothers each, everybody else the same, nobody else feeds her children):
+
+| | she feeds them | she doesn't | difference |
+|---|---|---|---|
+| Her small ones alive after a year, of 100 | 58 | 12 | 46 |
+| Old measure: how good she feels | 0.546 | 0.537 | 0.009, give or take 0.009 |
+| **New measure: she and hers** | **4.43** | **4.27** | **0.16, give or take 0.06** |
+| The same, for people who live on their own | 2.85 | 2.76 | 0.09, give or take 0.05 |
+
+Passed among people who live together, weaker for those on their own. How far one looks ahead was set to four years after a first look with one year, before the result with four was seen.
+
+**The second thing that was missing: small ones saw nothing.** Until somebody was big enough to act, at three and a half years, nothing they saw stayed with them. So every child began life as ignorant as the first people ever. Whatever was found out could never become natural for those who came later. Now eyes are open from birth, for everything that is done around them. What to make of it is the brain's affair. Countries go on for 15 years instead of 6, so that people grow up in them during the raising.
+
+**What I expect, written before the run,** looked at after at least 25 million turns, in countries 1 to 20 that nobody was raised in:
+
+| | mark | now |
+|---|---|---|
+| **1. Children live.** Of those under five, alive after a year, of 100 | 15 | 1 |
+| **2. They live.** Of all, alive after a year in left-out kinds of country, of 100 | 27 | 18 |
+| **3. What is found becomes natural.** Countries that go on for 15 years: of those who grew up there and begin to act in years 5 to 12, alive two years later, more than of the same people who can't see what others do, of 100 | 10 more | not measured |
+
+If none comes, this way of raising is dead at this size, and I say so. If only the third fails, they live but nothing is handed on, and that is then the one thing to work on.

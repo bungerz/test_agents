@@ -8,6 +8,7 @@ import numpy as np, torch, torch.nn as nn, torch.nn.functional as F
 
 SELF, DEED, CAME, KEPT, IDEAS, SOUNDS = 63, 64, 10, 48, 32, 16
 WHAT = DEED + CAME
+STANDS = 40  # how somebody's body and surroundings stand, only for the raising (raised/src/batch.rs)
 D, S, HEADS = 64, 96, 4
 
 
@@ -95,6 +96,10 @@ class Countries:
         n = len(choice); choice = np.ascontiguousarray(choice, np.int32); sound = np.ascontiguousarray(sound, np.uint8); good = np.zeros(n, np.float32); done = np.zeros(n, np.uint8); self.came = np.zeros((n, 2), np.float32)
         m = int(self.lib.raised_act(self.b, *[self._p(v) for v in (choice, sound, good, done, self.came)]))
         c = dict(row=np.empty(m, np.int64), slot=np.empty(m, np.int64), what=np.empty((m, WHAT), np.float32), sound=np.empty(m, np.int64), turn=np.empty(m, np.float32)); self.lib.raised_minds(self.b, *[self._p(v) for v in c.values()]); return good, done, c
+
+    def lives(self):
+        """Everybody who lives, also those who can't act yet: a number of their own, their line, of whom they come, how they stand; and how the last turn ended for each country, and which country it is."""
+        self.lib.raised_people.restype = ctypes.c_uint64; n = int(self.lib.raised_people(self.b)); r = dict(id=np.zeros(n, np.int64), line=np.zeros(n, np.int64), of=np.zeros((n, 6), np.int64), how=np.zeros((n, STANDS), np.float32), ended=np.zeros(self.countries, np.uint8), round=np.zeros(self.countries, np.int64)); self.lib.raised_lives(self.b, *[self._p(v) for v in r.values()]); return r
 
     def idles(self):
         """Nobody can act any more: time goes on all the same for those who are left (small ones)."""

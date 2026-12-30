@@ -98,3 +98,10 @@ fn a_rare_catch_is_remembered() { use raised::memory::*; let mut m = Memory::def
 /// Strangers come only where somebody still lives and there is room, and never where nobody is asked to come.
 #[test]
 fn strangers_come_where_there_is_room() { for room in [0usize, 12] { let mut w = World::on(Country::new(5, 5, Sort::Any), 3, How::default()); w.group(4); w.room = room; for _ in 0..MOMENTS * 12 { w.plain_moment(raised::plain::Life::Together { knows: true }); } if room == 0 { assert_eq!(w.came, 0.0); } else { assert!(w.came >= 5.0, "{}", w.came); } } }
+/// Whoever is too small to do anything has eyes all the same: when their hands can do something at last, they remember how those lived among whom they grew up. Not where nobody can see what others do.
+#[test]
+fn small_ones_watch() {
+    for sees in [true, false] { let mut w = World::on(Country::new(3, 5, Sort::Usual), 1, How { sees, forgets: false }); let c = w.land.start; let m = w.grown_one(c, 300, true); let q = w.is_born(m, NONE, c); let mut l = Luck(1); assert!(!w.acts(q));
+        for _ in 0..8 { w.begins(); for _ in 0..TURNS { let v = w.comes_to_mind(&mut l, m); let k = l.below(v.len().max(1)); let all = v.get(k).map(|x| (m, x.clone(), 0)).into_iter().collect(); w.acts_out(all); w.turn_ends(); } }
+        let seen = w.p[q as usize].mind.kept.iter().filter(|e| e.came[3] == 0.0 && e.came[4] == 0.0).count(); assert_eq!(seen > 0, sees, "{seen}"); }
+}

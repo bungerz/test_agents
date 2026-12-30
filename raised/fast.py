@@ -38,7 +38,10 @@ class FastHeads:
         if not peeks and (o["new"] > 0).any(): self.there.view(-1, KEPT)[torch.from_numpy(o["row"][o["new"] > 0])] = False
         self.lib.heads_decide(self.h, ctypes.c_uint64(n), *[p(o[k]) for k in ("row", "new", "ideas", "turn", "felt", "looks", "sound")], ctypes.c_uint8(peeks), p(choice), p(said), p(lp), p(hope)); return tuple(map(torch.from_numpy, (choice, said, lp, hope)))
 
-    def close(self): self.lib.heads_free(self.h); self.h = None
+    def close(self):
+        if getattr(self, "h", None): self.lib.heads_free(self.h); self.h = None
+
+    def __del__(self): self.close()
 
 
 class Lived(ctypes.Structure):

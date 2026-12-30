@@ -53,7 +53,7 @@ impl World {
 }
 impl World {
     /// Thousand kcal that so many can get around there in what is left of a moment, if they share out their hours as well as they can.
-    fn supply(&self, c: u16, many: f32, knows: bool) -> f32 {
+    pub fn supply(&self, c: u16, many: f32, knows: bool) -> f32 {
         let m = self.month_of_year(); let mut of: Vec<(f32, f32, f32)> = vec![]; for s in self.near(c) { let far = self.far(s, c); let k = &self.places[s as usize]; for w in k.wild.iter().filter(|w| !w.large && w.open[m]) { let kcal = self.n.kinds[w.kind as usize].food.get(FEEDS).max(50.0) / 1000.0; let worth = self.takes_for(w.kind, 1.0, knows) / kcal; if worth > 0.0 { let had = (w.had * k.year).max(1e-3); of.push((w.hand * far * worth * (-w.hand * w.hours / had).exp(), w.hand * far / had, 0.0)); } } }
         let step = many * 6.0 * DAYS / 8.0; let mut got = 0.0; for _ in 0..8 { let Some(b) = of.iter_mut().max_by(|a, b| (a.0 * (-a.1 * a.2).exp()).total_cmp(&(b.0 * (-b.1 * b.2).exp()))) else { break }; got += b.0 * (-b.1 * (b.2 + 0.5 * step)).exp() * step; b.2 += step; } got
     }
