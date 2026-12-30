@@ -562,3 +562,18 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **How did it really go on Earth?** I looked it up only now. One search would have been enough on the day I built it.
 **One level up:** nature learns by slopes. On Earth nearly everything that pays much also pays a little when done a little. Wherever my nature has a cliff, a mistake of mine is the first thing to suspect.
 **The sign I missed:** on 29 December the gate "living together must pay" didn't pass, I changed hunting, and then it passed with 6 instead of the needed 1.5. A number that jumps far beyond what one hoped for deserves more doubt than one that falls short.
+
+**An hour later: failed again.** 17 to 20 of 100 instead of 27, and hunting was given up once more.
+
+## Thirty-second: nobody could have known (30 December 2026)
+
+**Sign:** the third prediction of the night failed. I had written beforehand that in this case the way of raising is too slow for this computer, and I was about to say just that.
+**Taken as given:** that slow learning is the reason when little is learned; that everybody has what they need to find something out in their life; that beginning together from nothing is the natural way to begin.
+**Guesses and checks:**
+1. Too slow. Checked by raising the same brain in three countries that never change: hunting was there after ten minutes. Wrong as the main reason.
+2. They have already reached what one can reach without hunting. Right: 27 and 20 of 100, and those who know everything but never hunt reach 37 and 25.
+3. In a new country nobody *can* find out that hunting pays. Right, and it was again a fault of mine: a head kept the last eight tries of a thing, and rounded each one before adding them up. One catch in twenty tries looked like nothing.
+**How did it really go on Earth?** Nobody ever began among equally ignorant people. Everybody is born among some who know. In my raising all come on the same day and nearly all are dead within a year, so nobody ever stands beside someone who knows more. No wonder that seeing others brought nothing.
+**One level up:** the question was never only "how does one mind learn?" but "how does what one has found out outlive them?". That is the whole project in small.
+**Also found:** nine tenths of all computing went into the learning step, one twenty-fifth into nature. I had been careful for days not to make nature too rich. It costs nothing. The learning step now runs twice as fast on the same computer with the same numbers.
+**The sign I missed:** in every test "sees what others do" and "doesn't" came out alike. I took it for a weakness of the brain. It was the plain truth: there was nobody worth looking at.

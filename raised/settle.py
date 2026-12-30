@@ -8,7 +8,7 @@ from exam import *
 
 @torch.no_grad()
 def settles(brain, lib, seeds, years, way, luck=0):
-    n = seeds[1] - seeds[0] + 1; c = Countries(lib, n, 40, seeds[0], moments=years * 192, sort=2, luck=luck, goes_on=0, comes=1, told=1, **WAYS[way]); h = Heads(brain, c.rows); came = [{} for _ in range(n)]; died = [{} for _ in range(n)]; count = []
+    n = seeds[1] - seeds[0] + 1; c = Countries(lib, n, 40, seeds[0], moments=years * 192, sort=2, luck=luck, goes_on=0, comes=1, told=1, **WAYS[way]); h = FastHeads(brain, c.rows, lib, luck + 1); came = [{} for _ in range(n)]; died = [{} for _ in range(n)]; count = []
     for k in range(n):
         for i, p in enumerate(c.told(k)[1]): came[k][i] = 0 if p[2] <= -15 * 12 else None
     for m in range(years * 192):
@@ -30,4 +30,4 @@ def settles(brain, lib, seeds, years, way, luck=0):
 
 if __name__ == "__main__":
     torch.set_num_threads(int(os.environ.get("THREADS", 1))); lib, path, a, b, years, ways = sys.argv[1], sys.argv[2], *map(int, sys.argv[3:6]), sys.argv[6].split(","); brain = Brain(); brain.load_state_dict(torch.load(path)["brain"])
-    for way in ways: torch.manual_seed(0); out, count = settles(brain, lib, (a, b), years, way); print(json.dumps(dict(way=way, came=[x[0] for x in out], alive_a_year_later=[x[1] for x in out], people=[float(x[0]) for x in count], kills=[round(float(x[1]), 2) for x in count], born=[float(x[2]) for x in count], bad_food=[round(float(x[3]), 3) for x in count])), flush=True)
+    for way in ways: torch.manual_seed(0); out, count = settles(brain, lib, (a, b), years, way); print(json.dumps(dict(way=way, came=[x[0] for x in out], alive_a_year_later=[int(x[1]) for x in out], people=[float(x[0]) for x in count], kills=[round(float(x[1]), 2) for x in count], born=[float(x[2]) for x in count], bad_food=[round(float(x[3]), 3) for x in count])), flush=True)

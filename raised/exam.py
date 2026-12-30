@@ -2,12 +2,13 @@
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from brain import *
+from fast import FastHeads
 WAYS = {"raised": {}, "forgets": dict(forgets=1), "blind": dict(sees=0), "plain": {}}
 
 
 @torch.no_grad()
 def lives(brain, lib, seeds, years, way, luck, many, wide, sort, tell=None):
-    n = seeds[1] - seeds[0] + 1; c = Countries(lib, n, 60 if many == 0 else 2 * many, seeds[0], wide=wide, moments=years * 192, sort=sort, many=many, luck=luck, goes_on=0, **WAYS[way]); first = c.tells()["people"]; alive = []; h = Heads(brain, c.rows) if way != "plain" else None
+    n = seeds[1] - seeds[0] + 1; c = Countries(lib, n, 60 if many == 0 else 2 * many, seeds[0], wide=wide, moments=years * 192, sort=sort, many=many, luck=luck, goes_on=0, **WAYS[way]); first = c.tells()["people"]; alive = []; h = FastHeads(brain, c.rows, lib, luck + 1) if way != "plain" else None
     for m in range(years * 192):
         if way == "plain": c.plain(1)
         else:
