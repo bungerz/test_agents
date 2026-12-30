@@ -531,3 +531,12 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **Taken as given:** that the question "who decides?" needs one large country with everything in it, for 200 years.
 **One level up:** in a large country everything is different at once, so one can see *that* people did something but never *why*. Four small lands that differ in one thing each answer that, and in minutes instead of days.
 **The sign I missed:** I had just passed the tiny room in four minutes, after the real nature had told me nothing in twenty, and didn't draw the conclusion for the people.
+
+## Twenty-ninth: nobody could join in (30 December 2026)
+
+**Sign:** a number got slower and slower, and eight hours of waiting lay ahead.
+**Taken as given:** that a brain which still gets a little better only needs more time; that the land gives enough to everybody who is clever; that people who live side by side also have what it takes to do something together.
+**Guesses and checks** (practice countries, each about a minute): (1) The land is too poor: wrong, people who know everything and share keep 86 of 100. (2) They would have to share, and don't: only a little, whoever hunts just for their own use keeps 82. (3) They would have to hunt together: right, without it even those who know everything fall to 27, where the raised people stand.
+**One level up:** I had made hunting together pay, on the same day, and never asked whether anybody could *see* a hunt. All made up their minds at the same time. That isn't a matter of learning longer.
+**Not known yet:** whether they now find it. What would show that I am wrong stands in `results/raised/README.md`, written before the run.
+**The sign I missed:** the very first log line of the short trial had 0.3 animals brought down and the last one 0.03. They had unlearned hunting in front of my eyes, and I only read the line about poison.
