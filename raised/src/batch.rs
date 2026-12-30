@@ -82,7 +82,7 @@ pub unsafe extern "C" fn raised_minds(b: *const Batch, line: *mut i64, slot: *mu
     let b = unsafe { &*b }; const W: usize = DEED + CAME; for (j, (l, k, e)) in b.notes.iter().enumerate() { unsafe { *line.add(j) = *l as i64; *slot.add(j) = *k as i64; let o = std::slice::from_raw_parts_mut(what.add(j * W), W); if let Some(e) = e { o[..DEED].copy_from_slice(&e.deed); o[DEED..].copy_from_slice(&e.came); *sound.add(j) = e.sound as i64; *turn.add(j) = e.turn as f32; } else { o.fill(0.0); *sound.add(j) = 0; *turn.add(j) = 0.0; } } }
 }
 /// For every country: how many live, and what was counted since the last time (TELLS numbers each).
-pub const TELLS: usize = 40;
+pub const TELLS: usize = 44;
 /// # Safety
 /// Room for TELLS numbers a country.
 #[unsafe(no_mangle)]

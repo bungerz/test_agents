@@ -101,7 +101,7 @@ class Countries:
         self.act(np.zeros(0, np.int32), np.zeros(0, np.uint8))
 
     def tells(self):
-        o = np.zeros((self.countries, 40)); self.lib.raised_tells(self.b, self._p(o)); return {k: o[:, j] for j, k in enumerate(TELLS)}
+        o = np.zeros((self.countries, 44)); self.lib.raised_tells(self.b, self._p(o)); return {k: o[:, j] for j, k in enumerate(TELLS)}
 
     def told(self, country):
         n = np.zeros(2, np.uint64); self.lib.raised_told(self.b, country, None, None, self._p(n)); a = np.zeros((int(n[0]), 5), np.int32); p = np.zeros((int(n[1]), 7), np.int32); self.lib.raised_told(self.b, country, self._p(a), self._p(p), self._p(n)); return a, p

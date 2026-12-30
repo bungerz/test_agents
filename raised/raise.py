@@ -29,9 +29,9 @@ def spread_of(x):
 
 
 class Raising:
-    def __init__(self, brain, lands, device="cpu", rate=RATE, tries=TRY, far=FAR):
+    def __init__(self, brain, lands, device="cpu", rate=RATE, tries=TRY, far=FAR, quick=None, luck=0):
         self.brain, self.lands, self.dev, self.far, self.tries, self.scale = brain, lands, device, far, tries, 4.0 * (1.0 - far)
-        self.heads = Heads(brain, lands.rows, device); self.best = torch.optim.Adam(brain.parameters(), lr=rate, eps=1e-5); self.seen = lands.look(); self.turns = 0; self.all = list(brain.parameters())
+        self.quick = quick and __import__("fast"); self.heads = self.quick.FastHeads(brain, lands.rows, quick, luck) if quick else Heads(brain, lands.rows, device); self.best = torch.optim.Adam(brain.parameters(), lr=rate, eps=1e-5); self.seen = lands.look(); self.turns = 0; self.all = list(brain.parameters())
 
     def lives(self):
         """So many turns, kept as lists: one line for each person and turn, and every memory there was with a number of its own."""
@@ -51,7 +51,9 @@ class Raising:
 
     @torch.no_grad()
     def peek(self, o):
-        h = self.heads; keep = h.state.clone(), h.there.clone(); r = h.decides(o); h.state, h.there = keep; return r
+        h = self.heads
+        if self.quick: return h.decides(o, peeks=True)
+        keep = h.state.clone(), h.there.clone(); r = h.decides(o); h.state, h.there = keep; return r
 
     def gains(self, L, after):
         """How much better it went than hoped (GAE). Whoever's country was over is taken to go on as hoped; for the dead nothing comes."""
@@ -74,8 +76,11 @@ class Raising:
                     if not len(i): return None
                     lp, hope, wide, said, e = self.thinks(L, M, start, i, some, num, first); r = torch.exp(lp - L["lp"][i]); a = norm[i]; loss = -torch.min(r * a, r.clamp(1 - CLIP, 1 + CLIP) * a).sum() / all; miss = ((hope - aim[i]) ** 2).sum() / spread / all; off = (((e - L["came"][i]) ** 2).sum(0) / varies).sum() / all
                     g = torch.autograd.grad(loss + HOPE * miss + EXPECT * off - self.tries * (wide + 0.3 * said).sum() / all, self.all, allow_unused=True); return g, np.array([miss.item(), wide.sum().item() / all, said.sum().item() / all, (L["lp"][i] - lp).sum().item() / all, off.item() / 2])
-                got = [g for g in map(one, rows[here[rows]].split(16)) if g]
-                flat = together(torch.cat([sum([g[0][k] for g in got if g[0][k] is not None], torch.zeros_like(q)).reshape(-1) for k, q in enumerate(self.all)] + [torch.from_numpy(sum([g[1] for g in got], np.zeros(5))).float()])); z = 0
+                if self.quick: g, told = self.quick.change(self.heads.flat, self.heads.lib, self.heads.flat.now(), L, M, start, rows[here[rows]], norm, aim, all, float(spread), varies.tolist(), CLIP, HOPE, EXPECT, self.tries); flat = together(torch.cat([g, torch.from_numpy(told).float()]))
+                else:
+                    got = [g for g in map(one, rows[here[rows]].split(16)) if g]
+                    flat = together(torch.cat([sum([g[0][k] for g in got if g[0][k] is not None], torch.zeros_like(q)).reshape(-1) for k, q in enumerate(self.all)] + [torch.from_numpy(sum([g[1] for g in got], np.zeros(5))).float()]))
+                z = 0
                 for q in self.all: q.grad = flat[z:z + q.numel()].view_as(q).clone(); z += q.numel()
                 n = torch.nn.utils.clip_grad_norm_(self.all, NORM); self.best.step(); tell.append(flat[z:].tolist() + [float(n)])
         v = np.mean(tell, 0); return dict(miss=v[0], wide=v[1], sounds=v[2], moved=v[3], off=v[4], norm=v[5], knew=1 - (var / spread).item())
@@ -107,7 +112,7 @@ def one(rank, size, lib, out, minutes, countries, every, begin, same=None):
     torch.manual_seed(7); brain = Brain(); torch.manual_seed(1000 + rank)
     old = torch.load(begin) if begin else {}; used = old.get("used", 0)  # so many countries each has already lived in: nobody lives in one twice
     if begin: brain.load_state_dict(old["brain"])
-    lands = Countries(lib, countries // size, 32, same[0], sort=2, stays=same[1], luck=rank * 10_000_000) if same else Countries(lib, countries // size, 32, 100_000 + rank * 10_000_000 + used, moments=192 * YEARS, comes=1); r = Raising(brain, lands); t0 = time.time(); last, top, n, was = -1e9, -1.0, 0, 0
+    lands = Countries(lib, countries // size, 32, same[0], sort=2, stays=same[1], luck=rank * 10_000_000) if same else Countries(lib, countries // size, 32, 100_000 + rank * 10_000_000 + used, moments=192 * YEARS, comes=1); r = Raising(brain, lands, quick=lib, luck=7919 * rank + used); t0 = time.time(); last, top, n, was = -1e9, -1.0, 0, 0
     if begin: r.best.load_state_dict(old["best"])
     if begin and os.path.exists(out + ".best"): top = torch.load(out + ".best")["line"]["left_out_good"]
     while True:
