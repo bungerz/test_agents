@@ -8,7 +8,7 @@ K = lambda c, i: (c << 20) + i; people = {K(0, 0): (0, 99, []), K(0, 1): (0, 25,
 bodies = []
 for t in range(T + 1):
     on = [i for i, (a, b, _) in people.items() if a <= t <= b]; n = len(on); line = np.array([list(people).index(i) if l.random() < 0.9 else -1 for i in on]); bodies.append(dict(id=np.array(on), line=line, of=np.array([(people[i][2] + [-1] * 6)[:6] for i in on]), how=l.random((n, STANDS)).astype(np.float32), round=np.array([0, 1 if t <= 20 else 3, 2 if t <= 12 else 4]), ended=np.array([0, t == 21, 2 * (t == 13)])))
-hope = torch.rand(T + 1, len(people)); fate = Fate(); r = better(fate, bodies, hope, far, 1.0); V = {}
+hope = torch.rand(T + 1, len(people)); fate = Fate(); fate.w = 0.05 * torch.randn(len(fate.w)); fate.w[0] = 1.5; r = better(fate, bodies, hope, far, 1.0); V = {}
 for t, b in enumerate(bodies):
     for k, i in enumerate(b["id"]): V[t, i] = float(fate(torch.from_numpy(b["how"][k:k + 1])) + (hope[t, b["line"][k]] if b["line"][k] >= 0 else 0))
 def life(q, t):

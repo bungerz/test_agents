@@ -35,9 +35,6 @@ class Raising:
     def __init__(self, brain, lands, device="cpu", rate=RATE, tries=TRY, far=FAR, quick=None, luck=0):
         self.brain, self.lands, self.dev, self.far, self.tries, self.scale = brain, lands, device, far, tries, 4.0 * (1.0 - far)
         self.quick = quick and __import__("fast"); self.heads = self.quick.FastHeads(brain, lands.rows, quick, luck) if quick else Heads(brain, lands.rows, device); self.best = torch.optim.Adam(brain.parameters(), lr=rate, eps=1e-5); self.seen = lands.look(); self.turns = 0; self.all = list(brain.parameters()); self.fate = Fate() if hasattr(lands, "lives") else None
-        if self.fate and dist.is_initialized():  # all who raise side by side begin with the same one, and change it together
-            for q in self.fate.parameters(): dist.broadcast(q.data, 0)
-        self.fits = torch.optim.Adam(self.fate.parameters(), lr=rate) if self.fate else None
 
     def lives(self):
         """So many turns, kept as lists: one line for each person and turn, and every memory there was with a number of its own."""
@@ -67,11 +64,10 @@ class Raising:
 
     def lines(self, L, bodies, after):
         """How much better it went for oneself and one's own than was to be hoped."""
-        T = TURNS; hope = torch.zeros(T + 1, self.lands.rows); hope[L["t"], L["row"]] = L["hope"]; hope[T] = after; r = better(self.fate, bodies, hope, self.far, NEAR); at = r.place[L["t"], L["row"]]; assert (at >= 0).all()
-        for _ in range(ROUNDS * PARTS):  # to foresee how long somebody lives, from how they stand
-            miss = ((self.fate(r.how) - r.went) ** 2).sum(); n = together(torch.tensor(float(len(r.went)))); g = torch.autograd.grad(miss, list(self.fate.parameters())); flat = together(torch.cat([x.reshape(-1) for x in g])) / n; z = 0
-            for q in self.fate.parameters(): q.grad = flat[z:z + q.numel()].view_as(q).clone(); z += q.numel()
-            torch.nn.utils.clip_grad_norm_(self.fate.parameters(), NORM); self.fits.step()
+        # the brain's own hope says who will live longer than others who stand as they do, not how long people live in all
+        T = TURNS; n, a = together(torch.tensor([float(len(L["hope"])), float(L["hope"].sum())])); L["hope"] = L["hope"] - a / n; hope = torch.zeros(T + 1, self.lands.rows); hope[L["t"], L["row"]] = L["hope"]; hope[T] = after - a / n * (after != 0)
+        r = better(self.fate, bodies, hope, self.far, NEAR); at = r.place[L["t"], L["row"]]; assert (at >= 0).all()
+        r.height = float(r.went.mean()); self.fate.learns(*r.turns, self.far, together)
         return r.mine[at], r.own[at], r
 
     def gains(self, L, after):
@@ -132,18 +128,20 @@ def one(rank, size, lib, out, minutes, countries, every, begin, same=None):
     old = torch.load(begin) if begin else {}; used = old.get("used", 0)  # so many countries each has already lived in: nobody lives in one twice
     if begin: brain.load_state_dict(old["brain"])
     lands = Countries(lib, countries // size, 48, same[0], sort=2, stays=same[1], luck=rank * 10_000_000) if same else Countries(lib, countries // size, 48, 100_000 + rank * 10_000_000 + used, moments=192 * YEARS, comes=1); r = Raising(brain, lands, quick=lib, luck=7919 * rank + used); t0 = time.time(); last, top, n, was = -1e9, -1.0, 0, 0
-    if begin and "fate" in old: r.best.load_state_dict(old["best"]); r.fate.load_state_dict(old["fate"]); r.fits.load_state_dict(old["fits"])
+    if begin and "fate" in old: r.best.load_state_dict(old["best"]); r.fate.load_state_dict(old["fate"]);
     if begin and os.path.exists(out + ".best"): top = torch.load(out + ".best")["line"]["left_out_alive"]
+    if r.fate and r.fate.n == 0:
+        for _ in range(8): r.lives()  # first only to see how long people live at all
     while True:
         go = together(torch.tensor(float(time.time() - t0 < minutes * 60))) == size; now = together(torch.tensor(float(time.time() - last > every * 60 and rank == 0))) > 0
         if now or not go:
             g, alive = watch(brain, lib, rank, size, same=same); e = lands.tells(); far = torch.tensor(used + (int(e["round"].max()) + 1) * lands.countries); dist.all_reduce(far, op=dist.ReduceOp.MAX); turns = float(together(torch.tensor(float(r.turns)))); keys = "lived grown good died_blow died_hunger died_beast died_other grown_hunger grown_beast born gave taken blows kills ate bad_food got ill hours hungry alone cold fire said came".split(); v = dict(zip(keys, together(torch.tensor([e[k].sum() for k in keys])).tolist()))
             if rank == 0:
                 last = time.time(); y, a = v["lived"] + 1e-9, v["grown"] + 1e-9; line = dict(minutes=round((time.time() - t0) / 60, 1), turns=int(turns), left_out_good=round(g, 4), left_out_alive=round(alive, 3), good=round(v["good"] / y, 4), die=round(sum(v[k] for k in keys if k.startswith("died")) / y, 3), hungry=round(v["hungry"] / a, 3), hours=round(v["hours"] / a, 2), bad_food=round(v["bad_food"] / max(v["ate"], 1e-9), 3), **{k: round(v[k] / a, 2) for k in "gave taken blows kills fire said came".split()}, **{k: round(float(x[k]), 3) for k in x} if n else {})
-                print(json.dumps(line), flush=True); open(out + ".log", "a").write(json.dumps(line) + "\n"); keep = dict(brain=brain.state_dict(), best=r.best.state_dict(), line=line, used=int(far), fate=r.fate.state_dict(), fits=r.fits.state_dict()); torch.save(keep, out + ".last")
+                print(json.dumps(line), flush=True); open(out + ".log", "a").write(json.dumps(line) + "\n"); keep = dict(brain=brain.state_dict(), best=r.best.state_dict(), line=line, used=int(far), fate=r.fate.state_dict()); torch.save(keep, out + ".last")
                 if alive > top: top = alive; torch.save(keep, out + ".best")
         if not go: break
-        L, M, s = r.lives(); x = r.learns(L, M, s); x["foreseen"] = r.told.foreseen; n += 1
+        L, M, s = r.lives(); x = r.learns(L, M, s); x["foreseen"] = r.told.foreseen; x["height"] = r.told.height; n += 1
     dist.destroy_process_group()
 
 

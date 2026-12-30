@@ -362,3 +362,9 @@ Passed among people who live together, weaker for those on their own. How far on
 | **3. What is found becomes natural.** Countries that go on for 15 years: of those who grew up there and begin to act in years 5 to 12, alive two years later, more than of the same people who can't see what others do, of 100 | 10 more | not measured |
 
 If none comes, this way of raising is dead at this size, and I say so. If only the third fails, they live but nothing is handed on, and that is then the one thing to work on.
+
+**First look, after 25 million turns: none of the marks.** Of those under five 1 of 100 alive, of all in left-out countries 14 of 100; nobody grew up. Then the raising was stopped, because its teacher was broken, by my fault. To know how bad it is to die, the raising has to know what a life is worth. It learned that in small steps, and the whole height of it drifted: between -1.9 and +2.4, where 0 is dead and 4 is living forever. Whenever it stood at nought or below, dying cost nothing, or even paid. After half an hour nearly nobody in the left-out countries was alive (0.2 of 100). The log had shown it from the first line ("foreseen: -0.02"), and I had looked only at whether it ran.
+
+**Repaired:** what a life is worth is now worked out by solving the equations for all turns together, without steps (LSTD). Held against how long 312 people then really lived (`raised/check_fate.py`): taken to be worth 0.51, really 0.55, and right from the worst off (0.10 against 0.17) to the best (0.90 against 1.04).
+
+The raising begins again from nothing at 30 December, 09:05 UTC, with the same three marks and the same least number of turns.
