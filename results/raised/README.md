@@ -246,3 +246,23 @@ I had written that the next question would be the way of raising itself. Before 
 - **at least 45 alive and at least 3 large animals a year each:** the raising can find hunting. Then what is missing lies in finding out *within a life*.
 - **at most 37 alive and less than 1 large animal:** the raising can't find something that pays only after long practice, even where nothing has to be found out. Then no speed helps, and the way people are raised lacks something.
 - In between: both a little, and I say so.
+
+**What came of the check: in between, and it says where to look.** In three countries that stay the same people found hunting within ten minutes and bring down 14 to 24 large animals a year, about as many as those who know everything do on average (17). But only 34 to 38 of 100 are alive after a year (mark: 45). So this way of raising *can* find hunting. What it can't do is find it out *within a life*, in a country that is new.
+
+### 30 December: what people need to find something out within a life
+
+Four things, each of them general, none about hunting:
+
+1. **Rare things were forgotten, a fault of mine.** What came of a deed was remembered over about the last eight tries, and as a mean of rounded-down amounts, so that one large catch in twenty tries looked like next to nothing. Hunting brings something in 2 to 10 of 100 days. So nobody could find out in their own life that it pays. Now one remembers what it came to altogether, over up to 200 tries.
+2. **Nobody could feel how practised they were.** Now one feels in one's own hands how well one can do each kind of work.
+3. **There was never anybody who knew more.** All came to a country on the same day, equally ignorant, and nearly all were dead within a year. On Earth nobody ever starts like that. Now countries go on for six years while people are raised, and where there is room again, a stranger comes by each month and lives where others live. They know nothing of this country, the others there may. What they make of each other is theirs.
+4. **People expected nothing.** The brain now also learns to say of what it does how it will feel and how much it will bring, and is changed by how wrong it was. That is one lesson more from every turn of a life. It says nothing about what is good.
+
+The tiny room was passed again with this brain: 99 to 100 of 100 in the last quarter of a life, first tries 98 of 100 after watching somebody and 61 without.
+
+**Written down before the run**, at the same number of turns as before (17 to 21 million), nothing else changed:
+1. at least 27 of 100 alive after a year in left-out countries, where all begin ignorant (as last time; reached then: 20);
+2. on countries 1 to 20 at least 5 of 100 more left than of the same people who forget everything each month (reached: about 4 and a half);
+3. **what is found out stays among people:** in countries that go on (1 to 20, six years, `raised/settle.py`), of the strangers who come in the third to fifth year at least 10 of 100 more are alive a year later than of those who can't see or hear what others do.
+
+If (3) comes, one life really makes the next one easier, for the first time in this project without anybody having written how. If none of the three comes, no fifth raising of this kind is started: then learning from feelings alone is too poor a teacher at this size, and that is said to the user.

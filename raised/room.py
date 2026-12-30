@@ -31,7 +31,7 @@ class Room:
         # those who watch: somebody else eats each of them, and how it looked is only rough
         s = r[(self.at == 0) & self.watch]; sw, sk = np.repeat(s, KINDS), np.tile(np.arange(KINDS), len(s)); seen = np.zeros((len(sw), WHAT), np.float32); seen[:, :DEED] = self.deed(sw, sk); seen[:, DEED] = np.where(self.feeds[sw, sk], 1.0, -1.0) * np.exp(0.5 * self.l.standard_normal(len(sw))); seen[:, DEED + 2] = np.log1p(1); seen[:, DEED + 7] = 1
         c = dict(row=np.concatenate([w, sw]), slot=np.concatenate([k, KINDS + sk]), what=np.concatenate([what, seen]), sound=np.zeros(len(w) + len(sw), np.int64), turn=np.full(len(w) + len(sw), self.now, np.float32))
-        self.new[:] = 0; self.at += 1; self.now += 1; over = self.at > self.life; done = over.astype(np.uint8); keep = ~over[c["row"]]; c = {a: b[keep] for a, b in c.items()}; self.life[over] = LIFE; self.starts(r[over]); return good, done, c
+        self.came = np.stack([np.where(acts, np.where(fed, 1.0, -1.0), 0.0), np.zeros(self.rows)], 1).astype(np.float32); self.new[:] = 0; self.at += 1; self.now += 1; over = self.at > self.life; done = over.astype(np.uint8); keep = ~over[c["row"]]; c = {a: b[keep] for a, b in c.items()}; self.life[over] = LIFE; self.starts(r[over]); return good, done, c
 
 
 if __name__ == "__main__":

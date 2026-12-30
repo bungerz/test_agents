@@ -10,12 +10,18 @@ from brain import *
 
 # fixed before the first raising; ordinary values, never turned on a country that counts
 TURNS, NEAR, FAR, RATE, CLIP, HOPE, TRY, ROUNDS, PARTS, NORM = 64, 0.95, 0.99875, 1e-3, 0.2, 0.5, 0.01, 2, 4, 1.0
+EXPECT, YEARS = 0.5, 6  # how much it counts to have expected what then came; a country goes on for so many years
 
 
 def together(x):
     """The sum over all who raise side by side."""
     if dist.is_initialized(): dist.all_reduce(x)
     return x
+
+
+def came_of(x):
+    """What came of a deed, as something to be expected: how it felt, and how much one got."""
+    return torch.stack([torch.from_numpy(x[:, 0]).clamp(-3, 3), (torch.from_numpy(x[:, 1]) / 20.0).clamp(max=5.0)], 1)
 
 
 def spread_of(x):
@@ -31,12 +37,12 @@ class Raising:
         """So many turns, kept as lists: one line for each person and turn, and every memory there was with a number of its own."""
         h = self.heads; R = self.lands.rows; h.again(); w = h.there.nonzero()[:, 0]
         what, sound, turn, owner = [torch.zeros(1, WHAT), h.what[w].clone()], [torch.zeros(1, dtype=torch.long), h.sound[w].clone()], [torch.zeros(1), h.turn[w].clone()], [torch.full((1,), -1), w // KEPT]
-        ids = torch.zeros(R * KEPT, dtype=torch.long); ids[w] = torch.arange(1, len(w) + 1); many = len(w) + 1; start = h.state.clone(); L = {k: [] for k in "t row new ideas turn felt looks sound choice said lp hope good done mind".split()}; o = self.seen
+        ids = torch.zeros(R * KEPT, dtype=torch.long); ids[w] = torch.arange(1, len(w) + 1); many = len(w) + 1; start = h.state.clone(); L = {k: [] for k in "t row new ideas turn felt looks sound choice said lp hope good done came mind".split()}; o = self.seen
         for t in range(TURNS):
             choice, said, lp, hope = h.decides(o); row = torch.from_numpy(o["row"]); new = torch.from_numpy(o["new"])
             if new.any(): ids.view(R, KEPT)[row[new > 0]] = 0
             good, done, c = self.lands.act(choice.numpy(), said.numpy()); f = torch.from_numpy
-            for k, v in dict(t=torch.full_like(row, t), row=row, new=new, ideas=f(o["ideas"]), turn=f(o["turn"]), felt=f(o["felt"]), looks=f(o["looks"]), sound=f(o["sound"]), choice=choice, said=said, lp=lp, hope=hope, good=f(good), done=f(done), mind=ids.view(R, KEPT)[row].int()).items(): L[k].append(v)
+            for k, v in dict(t=torch.full_like(row, t), row=row, new=new, ideas=f(o["ideas"]), turn=f(o["turn"]), felt=f(o["felt"]), looks=f(o["looks"]), sound=f(o["sound"]), choice=choice, said=said, lp=lp, hope=hope, good=f(good), done=f(done), came=came_of(self.lands.came), mind=ids.view(R, KEPT)[row].int()).items(): L[k].append(v)
             gone = f(c["row"][c["slot"] < 0]); at, wh, so = h.learns(c)
             if len(gone): ids.view(R, KEPT)[gone] = 0
             ids[at] = torch.arange(many, many + len(at)); many += len(at); what.append(wh); sound.append(so); turn.append(h.turn[at].clone()); owner.append(at // KEPT); o = self.lands.look()
@@ -57,7 +63,7 @@ class Raising:
         return adv.view(-1)[at]
 
     def learns(self, L, M, start):
-        R = self.lands.rows; first = torch.cumsum(L["ideas"], 0) - L["ideas"]; here = torch.zeros(R, dtype=torch.bool); here[L["row"]] = True; tell = []; adv = L["adv"]; aim = adv + L["hope"]; mean, var = spread_of(adv); norm = (adv - mean) / (var.sqrt() + 1e-6); spread = spread_of(aim)[1].clamp(min=0.02)
+        R = self.lands.rows; first = torch.cumsum(L["ideas"], 0) - L["ideas"]; here = torch.zeros(R, dtype=torch.bool); here[L["row"]] = True; tell = []; adv = L["adv"]; aim = adv + L["hope"]; mean, var = spread_of(adv); norm = (adv - mean) / (var.sqrt() + 1e-6); spread = spread_of(aim)[1].clamp(min=0.02); varies = torch.stack([spread_of(L["came"][:, k])[1] for k in (0, 1)]).clamp(min=1e-3)
         for _ in range(ROUNDS):
             part = torch.randperm(R) % PARTS
             for p in range(PARTS):
@@ -66,13 +72,13 @@ class Raising:
                 def one(some):
                     num = torch.zeros(R, dtype=torch.long); num[some] = torch.arange(len(some)); mine = torch.zeros(R, dtype=torch.bool); mine[some] = True; i = mine[L["row"]].nonzero()[:, 0]
                     if not len(i): return None
-                    lp, hope, wide, said = self.thinks(L, M, start, i, some, num, first); r = torch.exp(lp - L["lp"][i]); a = norm[i]; loss = -torch.min(r * a, r.clamp(1 - CLIP, 1 + CLIP) * a).sum() / all; miss = ((hope - aim[i]) ** 2).sum() / spread / all
-                    g = torch.autograd.grad(loss + HOPE * miss - self.tries * (wide + 0.3 * said).sum() / all, self.all, allow_unused=True); return g, np.array([miss.item(), wide.sum().item() / all, said.sum().item() / all, (L["lp"][i] - lp).sum().item() / all])
+                    lp, hope, wide, said, e = self.thinks(L, M, start, i, some, num, first); r = torch.exp(lp - L["lp"][i]); a = norm[i]; loss = -torch.min(r * a, r.clamp(1 - CLIP, 1 + CLIP) * a).sum() / all; miss = ((hope - aim[i]) ** 2).sum() / spread / all; off = (((e - L["came"][i]) ** 2).sum(0) / varies).sum() / all
+                    g = torch.autograd.grad(loss + HOPE * miss + EXPECT * off - self.tries * (wide + 0.3 * said).sum() / all, self.all, allow_unused=True); return g, np.array([miss.item(), wide.sum().item() / all, said.sum().item() / all, (L["lp"][i] - lp).sum().item() / all, off.item() / 2])
                 got = [g for g in map(one, rows[here[rows]].split(16)) if g]
-                flat = together(torch.cat([sum([g[0][k] for g in got if g[0][k] is not None], torch.zeros_like(q)).reshape(-1) for k, q in enumerate(self.all)] + [torch.from_numpy(sum([g[1] for g in got], np.zeros(4))).float()])); z = 0
+                flat = together(torch.cat([sum([g[0][k] for g in got if g[0][k] is not None], torch.zeros_like(q)).reshape(-1) for k, q in enumerate(self.all)] + [torch.from_numpy(sum([g[1] for g in got], np.zeros(5))).float()])); z = 0
                 for q in self.all: q.grad = flat[z:z + q.numel()].view_as(q).clone(); z += q.numel()
                 n = torch.nn.utils.clip_grad_norm_(self.all, NORM); self.best.step(); tell.append(flat[z:].tolist() + [float(n)])
-        v = np.mean(tell, 0); return dict(miss=v[0], wide=v[1], sounds=v[2], moved=v[3], norm=v[4], knew=1 - (var / spread).item())
+        v = np.mean(tell, 0); return dict(miss=v[0], wide=v[1], sounds=v[2], moved=v[3], off=v[4], norm=v[5], knew=1 - (var / spread).item())
 
     def thinks(self, L, M, start, i, rows, num, first):
         """The same turns once more, all at once: only the running state needs one after the other."""
@@ -83,7 +89,7 @@ class Raising:
         mine = torch.zeros(len(num) + 1, dtype=torch.bool); mine[rows] = True; e = mine[M["owner"]]; e[0] = True; e = e.nonzero()[:, 0]; k, v = b.minds(M["what"][e], M["sound"][e]); to = torch.zeros(len(M["owner"]), dtype=torch.long); to[e] = torch.arange(len(e)); ids = L["mind"][i].long(); g = to[ids]
         old = torch.where(ids > 0, L["turn"][i][:, None] - M["turn"][ids], -1.0); count = L["ideas"][i]; of, a = places(count); j = first[i][of] + a - 1
         score, x, s2, hope = b.thinks(state, L["looks"][j], L["sound"][j], of, a, F.embedding(g, k), F.embedding(g, v), old); q = torch.arange(len(i)); lp = F.log_softmax(score, -1); ls = F.log_softmax(b.speaks(s2, x, L["choice"][i]), -1)
-        return lp[q, L["choice"][i]] + ls[q, L["said"][i]], hope, -(lp.exp() * lp.clamp(min=-50)).sum(-1), -(ls.exp() * ls).sum(-1)
+        return lp[q, L["choice"][i]] + ls[q, L["said"][i]], hope, -(lp.exp() * lp.clamp(min=-50)).sum(-1), -(ls.exp() * ls).sum(-1), b.expects(x[q, L["choice"][i]])
 
 
 def watch(brain, lib, rank, size, moments=192, best=False, same=None):
@@ -101,15 +107,15 @@ def one(rank, size, lib, out, minutes, countries, every, begin, same=None):
     torch.manual_seed(7); brain = Brain(); torch.manual_seed(1000 + rank)
     old = torch.load(begin) if begin else {}; used = old.get("used", 0)  # so many countries each has already lived in: nobody lives in one twice
     if begin: brain.load_state_dict(old["brain"])
-    lands = Countries(lib, countries // size, 32, same[0], sort=2, stays=same[1], luck=rank * 10_000_000) if same else Countries(lib, countries // size, 32, 100_000 + rank * 10_000_000 + used); r = Raising(brain, lands); t0 = time.time(); last, top, n, was = -1e9, -1.0, 0, 0
+    lands = Countries(lib, countries // size, 32, same[0], sort=2, stays=same[1], luck=rank * 10_000_000) if same else Countries(lib, countries // size, 32, 100_000 + rank * 10_000_000 + used, moments=192 * YEARS, comes=1); r = Raising(brain, lands); t0 = time.time(); last, top, n, was = -1e9, -1.0, 0, 0
     if begin: r.best.load_state_dict(old["best"])
     if begin and os.path.exists(out + ".best"): top = torch.load(out + ".best")["line"]["left_out_good"]
     while True:
         go = together(torch.tensor(float(time.time() - t0 < minutes * 60))) == size; now = together(torch.tensor(float(time.time() - last > every * 60 and rank == 0))) > 0
         if now or not go:
-            g, alive = watch(brain, lib, rank, size, same=same); e = lands.tells(); far = torch.tensor(used + (int(e["round"].max()) + 1) * lands.countries); dist.all_reduce(far, op=dist.ReduceOp.MAX); turns = float(together(torch.tensor(float(r.turns)))); keys = "lived grown good died_blow died_hunger died_beast died_other grown_hunger grown_beast born gave taken blows kills ate bad_food got ill hours hungry alone cold fire said".split(); v = dict(zip(keys, together(torch.tensor([e[k].sum() for k in keys])).tolist()))
+            g, alive = watch(brain, lib, rank, size, same=same); e = lands.tells(); far = torch.tensor(used + (int(e["round"].max()) + 1) * lands.countries); dist.all_reduce(far, op=dist.ReduceOp.MAX); turns = float(together(torch.tensor(float(r.turns)))); keys = "lived grown good died_blow died_hunger died_beast died_other grown_hunger grown_beast born gave taken blows kills ate bad_food got ill hours hungry alone cold fire said came".split(); v = dict(zip(keys, together(torch.tensor([e[k].sum() for k in keys])).tolist()))
             if rank == 0:
-                last = time.time(); y, a = v["lived"] + 1e-9, v["grown"] + 1e-9; line = dict(minutes=round((time.time() - t0) / 60, 1), turns=int(turns), left_out_good=round(g, 4), left_out_alive=round(alive, 3), good=round(v["good"] / y, 4), die=round(sum(v[k] for k in keys if k.startswith("died")) / y, 3), hungry=round(v["hungry"] / a, 3), hours=round(v["hours"] / a, 2), bad_food=round(v["bad_food"] / max(v["ate"], 1e-9), 3), **{k: round(v[k] / a, 2) for k in "gave taken blows kills fire said".split()}, **{k: round(float(x[k]), 3) for k in x} if n else {})
+                last = time.time(); y, a = v["lived"] + 1e-9, v["grown"] + 1e-9; line = dict(minutes=round((time.time() - t0) / 60, 1), turns=int(turns), left_out_good=round(g, 4), left_out_alive=round(alive, 3), good=round(v["good"] / y, 4), die=round(sum(v[k] for k in keys if k.startswith("died")) / y, 3), hungry=round(v["hungry"] / a, 3), hours=round(v["hours"] / a, 2), bad_food=round(v["bad_food"] / max(v["ate"], 1e-9), 3), **{k: round(v[k] / a, 2) for k in "gave taken blows kills fire said came".split()}, **{k: round(float(x[k]), 3) for k in x} if n else {})
                 print(json.dumps(line), flush=True); open(out + ".log", "a").write(json.dumps(line) + "\n"); keep = dict(brain=brain.state_dict(), best=r.best.state_dict(), line=line, used=int(far)); torch.save(keep, out + ".last")
                 if g > top: top = g; torch.save(keep, out + ".best")
         if not go: break

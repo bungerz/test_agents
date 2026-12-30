@@ -14,10 +14,14 @@ pub struct Memory { pub kept: Vec<Entry>, /// what one has ever done
 #[derive(Clone)]
 pub enum Note { Empty(u32), Kept(u32, usize) }
 
+/// What came of something is kept as it looks from inside: small things apart, large ones closer together. Added up is what it really was, so that one large thing among many tries counts for what it is.
+pub fn shown(j: usize, x: f32) -> f32 { if j == 0 { (5.0 * x).asinh() / 2.0 } else { x.ln_1p() / 2.0 } }
+fn meant(j: usize, x: f32) -> f32 { if j == 0 { (2.0 * x).sinh() / 5.0 } else { (2.0 * x).exp_m1() } }
+
 impl Memory {
     /// Where it is kept now.
     pub fn keeps(&mut self, mut e: Entry) -> usize {
-        if let Some(k) = self.kept.iter().position(|x| x.key == e.key) { let x = &self.kept[k]; let n = x.n.min(8.0); for j in 0..2 { e.came[j] = (x.came[j] * n + e.came[j]) / (n + 1.0); } e.n = x.n + 1.0; e.came[2] = e.n.ln_1p(); self.kept[k] = e; return k; }
+        if let Some(k) = self.kept.iter().position(|x| x.key == e.key) { let x = &self.kept[k]; let n = x.n.min(OFTEN); for j in 0..2 { e.came[j] = shown(j, (meant(j, x.came[j]) * n + meant(j, e.came[j])) / (n + 1.0)); } e.n = x.n + 1.0; e.came[2] = e.n.ln_1p(); self.kept[k] = e; return k; }
         e.n = 1.0; e.came[2] = 1f32.ln_1p(); if self.kept.len() < KEPT { self.kept.push(e); return self.kept.len() - 1; }
         let now = e.turn; let moves = |x: &Entry| (0.05 + x.came[0].abs()) / (1.0 + (now - x.turn) as f32 / (MOMENTS as f32 * TURNS as f32)).sqrt(); let k = (0..KEPT).min_by(|a, b| moves(&self.kept[*a]).total_cmp(&moves(&self.kept[*b]))).unwrap(); self.kept[k] = e; k
     }

@@ -1,7 +1,7 @@
 //! What a brain gets to know of its own body and of what is around it, as numbers. What a deed looks like stands in deeds.rs, what is remembered in memory.rs.
 use crate::{deeds::*, given::*, land::*, world::*};
 use folk::given::TIRED_AT;
-pub const SELF: usize = 60;
+pub const SELF: usize = 63;
 fn soft(x: f32) -> f32 { x / (1.0 + x.abs()) }
 impl World {
     pub fn self_looks(&self, i: u32) -> [f32; SELF] {
@@ -10,6 +10,8 @@ impl World {
         v[..32].copy_from_slice(&a); for k in 0..HEARTS { v[32 + k] = (p.heart[k] / MIDDLE[k]).ln(); }
         // what is said around: of each sound, by how many just now
         if self.how.sees { for q in &c.people { let s = self.p[*q as usize].said; if *q != i && s.0 != 0 && now - s.1 <= 1 { v[44 + s.0 as usize - 1] += 0.5; } } }
+        // how well one can do each kind of work by now: one feels it in one's own hands
+        for k in 0..3 { v[60 + k] = self.practice(i, k) - 1.0; }
         v
     }
     /// What the one a deed is about said just now.

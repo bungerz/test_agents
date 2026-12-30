@@ -24,7 +24,8 @@ pub struct Person {
     /// how alone, how cold; what is left of having been wronged, of the pain of those who died; what felt good just now; how bad it all is, how that was a turn ago
     pub alone: f32, pub cold: f32, pub wrong: f32, pub grief: f32, pub joy: f32, pub bad: f32, pub was: f32,
     pub mind: Memory, /// what it said last, and when; what it did last
-    pub said: (u8, i32), pub did: u8, /// which line of the brain it is (batch.rs)
+    pub said: (u8, i32), pub did: u8, /// what came of what it just did: how it felt, and kilograms
+    pub came_of: [f32; 2], /// which line of the brain it is (batch.rs)
     pub line: u32 }
 
 /// Which life.
@@ -48,14 +49,15 @@ pub struct World {
     pub sight: Vec<(i32, Vec<(f32, u16, u8, bool)>)>, /// what people will remember of this turn
     pub notes: Vec<Note>, /// who is at what right now: last turn, and in this one so far 
     pub doing: Vec<crate::deeds::Doing>, pub joining: Vec<crate::deeds::Doing>, /// who hunts together this turn: which animals, how strong all of their arms are, how many they are
-    pub party: Vec<((u16, u8), f32, f32)>, /// only for looking at from outside: which turn, what (0 went, 1 gave, 2 took from somebody, 3 struck, 4 died), who, whom or from where, where to or where
-    pub told: Option<Vec<[i32; 5]>> }
+    pub party: Vec<((u16, u8), f32, f32)>, /// only for looking at from outside: which turn, what (0 went, 1 gave, 2 took from somebody, 3 struck, 4 died, 5 came from elsewhere), who, whom or from where, where to or where
+    pub told: Option<Vec<[i32; 5]>>, /// while fewer than so many can act, a stranger comes by each month and lives where others live; 0: nobody ever comes
+    pub room: usize, pub came: f64 }
 use earth::land;
 
 impl World {
     pub fn on(land: Country, luck: u64, how: How) -> World {
         let n = land.n.clone(); let places = land.places.clone(); let stick = n.kinds[0].rest; let l = Luck(mix(n.seed, 0x11FE, luck));
-        let mut w = World { n, land, places, things: vec![], fields: vec![], p: vec![], l, t: 0, which: 0, how, count: Count::default(), sleeping: vec![], sorts: HashMap::new(), free_things: vec![], going: vec![], free_fields: vec![], stick, struck: vec![], sight: vec![], notes: vec![], doing: vec![], party: vec![], joining: vec![], told: None }; w.sight = vec![(-1, vec![]); w.places.len()];
+        let mut w = World { n, land, places, things: vec![], fields: vec![], p: vec![], l, t: 0, which: 0, how, count: Count::default(), sleeping: vec![], sorts: HashMap::new(), free_things: vec![], going: vec![], free_fields: vec![], stick, struck: vec![], sight: vec![], notes: vec![], doing: vec![], party: vec![], joining: vec![], told: None, room: 0, came: 0.0 }; w.sight = vec![(-1, vec![]); w.places.len()];
         for k in 0..w.places.len() { let raw = w.places[k].raw.clone(); w.places[k].raw_sorts = raw.iter().map(|s| w.names(255, s, 0.0, 0.0)).collect(); } w.new_year(); w
     }
     pub fn wide(&self) -> usize { self.land.wide }
@@ -86,7 +88,7 @@ impl World {
         let l = &mut self.l; let two = (from != NONE).then(|| (&self.p[from as usize], &self.p[if father == NONE { from } else { father } as usize]));
         let heart: [f32; HEARTS] = std::array::from_fn(|k| match two { None => MIDDLE[k] * (folk::given::DIFFER * l.bell()).exp(), Some((a, b)) => (if l.chance(0.5) { a.heart[k] } else { b.heart[k] }) * (folk::given::SHIFTS * l.bell()).exp() });
         let looks = std::array::from_fn(|k| match two { None => l.unit(), Some((a, b)) => (if l.chance(0.5) { a.looks[k] } else { b.looks[k] } + 0.1 * l.bell()).clamp(0.0, 1.0) }); let woman = l.chance(0.5);
-        let i = self.p.len() as u32; self.p.push(Person { on: true, born: self.t, from, father, woman, place, since: self.t, size: grows_to(0), bore: -100_000, due: i32::MIN, by: NONE, carried: from, gets: 0.0, gives: 0.0, heart, looks, hungry: 0.0, hurt: 0.0, ill: 0.0, hours: 0.0, ate: 0.0, skill: [0.0; 3], hands: vec![], knows: vec![], alone: 0.0, cold: 0.0, wrong: 0.0, grief: 0.0, joy: 0.0, bad: 0.0, was: 0.0, mind: Memory::default(), said: (0, -1), did: 0, line: NONE });
+        let i = self.p.len() as u32; self.p.push(Person { on: true, born: self.t, from, father, woman, place, since: self.t, size: grows_to(0), bore: -100_000, due: i32::MIN, by: NONE, carried: from, gets: 0.0, gives: 0.0, heart, looks, hungry: 0.0, hurt: 0.0, ill: 0.0, hours: 0.0, ate: 0.0, skill: [0.0; 3], hands: vec![], knows: vec![], alone: 0.0, cold: 0.0, wrong: 0.0, grief: 0.0, joy: 0.0, bad: 0.0, was: 0.0, mind: Memory::default(), said: (0, -1), did: 0, came_of: [0.0; 2], line: NONE });
         self.places[place as usize].people.push(i); for q in [from, father] { if q != NONE && self.p[q as usize].on && (q == from || self.p[q as usize].place == place) { for (a, b) in [(q, i), (i, q)] { let k = self.known(a, b); k.dear = 1.0; k.grew = true; } } } i
     }
     /// Who is this to me? Known from now on.
@@ -100,7 +102,8 @@ impl World {
     /// Food a body needs in a month, in parts of a grown one's: for itself, against the cold, for the milk it gives, for the child in it.
     pub fn whole(&self, i: u32) -> f32 { let p = &self.p[i as usize]; needs(p.size) * (1.0 + WARMS * p.cold) + MILK.1 * p.gives + if p.due > self.month() { BEFORE.1 } else { 0.0 } }
     pub fn fresh(&self, i: u32) -> f32 { let p = &self.p[i as usize]; let a = self.age(i) as f32 / 12.0; (1.0 - ((a - 45.0) / 45.0).max(0.0)).clamp(0.2, 1.0) / (1.0 + 0.1 * p.hurt) * if p.ill > 0.0 { LYING.1 } else { 1.0 } }
-    pub fn able(&self, i: u32, k: usize) -> f32 { let p = &self.p[i as usize]; p.size * self.fresh(i) * practised(p.skill[k], folk::given::PRACTICE.0, folk::given::PRACTICE.1) }
+    pub fn practice(&self, i: u32, k: usize) -> f32 { practised(self.p[i as usize].skill[k], folk::given::PRACTICE.0, folk::given::PRACTICE.1) }
+    pub fn able(&self, i: u32, k: usize) -> f32 { self.p[i as usize].size * self.fresh(i) * self.practice(i, k) }
     pub fn arm(&self, i: u32, with: Option<u32>) -> f32 { let edge = with.map_or(1.0, |x| { let x = &self.things[x as usize]; if x.edge > 0.0 { armed(&x.stuff) } else { 1.0 } }); edge * self.able(i, 2) }
     /// The best edge somebody holds.
     pub fn sharp(&self, i: u32) -> Option<u32> { self.p[i as usize].hands.iter().copied().filter(|x| self.things[*x as usize].edge > 0.0).max_by(|a, b| armed(&self.things[*a as usize].stuff).total_cmp(&armed(&self.things[*b as usize].stuff))) }
@@ -177,6 +180,12 @@ impl World {
             if p.due == month { let (by, place) = (p.by, p.place); self.p[i as usize].bore = month; self.is_born(i, by, place); self.count.born += 1.0; }
             else if p.woman && p.due < month && month - p.bore > 2 && bears(age) > 0.0 { let nurses = if p.gives > 0.0 { milk(month - p.bore) } else { 0.0 }; if self.l.chance(CONCEIVES * bears(age) * (1.0 - hungry).max(0.0) * (1.0 - nurses)) { if let Some(f) = self.meets(i) { let p = &mut self.p[i as usize]; p.due = month + BEFORE.0; p.by = f; } } }
             let ill = self.n.ill(self.places[self.p[i as usize].place as usize].people.len() as f32); if self.l.chance(frail(age) / 12.0 + ill * 0.01 * (2.0 - size)) { self.dies(i, 3); continue; } if self.how.forgets { self.p[i as usize].mind = Memory::default(); self.notes.push(Note::Empty(i)); } }
+        if self.room > 0 { self.strangers_come(); }
+    }
+    /// People move about, on Earth as here: where there is room again, somebody from elsewhere comes to where others live, grown, knowing nothing of this country.
+    fn strangers_come(&mut self) {
+        let who: Vec<u32> = (0..self.p.len() as u32).filter(|i| self.p[*i as usize].on && self.acts_as(&self.p[*i as usize])).collect(); if who.is_empty() || who.len() >= self.room { return; }
+        let c = self.p[who[self.l.below(who.len())] as usize].place; let age = 15 * 12 + self.l.below(20 * 12) as i32; let woman = self.l.chance(0.5); let i = self.grown_one(c, age, woman); self.tell(5, i, c as i32, 0); self.came += 1.0;
     }
     /// A man from the same place she didn't grow up with. One is drawn to somebody as much as they would keep one from being alone.
     fn meets(&mut self, i: u32) -> Option<u32> { let men: Vec<(u32, f32)> = self.places[self.p[i as usize].place as usize].people.iter().filter(|q| !self.p[**q as usize].woman && self.age(**q) >= GROWN).filter_map(|q| match self.knows(i, *q) { Some(k) if k.grew => None, k => Some((*q, STRANGER + (1.0 - STRANGER) * k.map_or(0.0, |k| k.dear))) }).collect(); let mut x = self.l.unit() * men.iter().map(|m| m.1).sum::<f32>(); for m in &men { x -= m.1; if x <= 0.0 { return Some(m.0); } } men.last().map(|m| m.0) }

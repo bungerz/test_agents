@@ -29,6 +29,8 @@ pub const FORGIVES: f32 = 0.97;
 // ---- memory ----
 /// So many things one keeps in mind; what moved one least goes first. So many of those who stand there see what somebody does (e). What came from somebody, and how somebody looked whom one doesn't see any more, fades by so much a month.
 pub const KEPT: usize = 48;
+/// What came of the same thing done again and again is remembered over so many times (e: people know quite well how often things happened to them).
+pub const OFTEN: f32 = 200.0;
 pub const SEES: usize = 2;
 pub const PALES: f32 = 0.05;
 /// How roughly one sees how much there is and how somebody else is (spread of the logarithm).

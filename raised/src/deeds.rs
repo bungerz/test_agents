@@ -104,7 +104,7 @@ impl World {
     // ---- a turn ----
     /// What everybody has in mind this turn, and which of it they do and say. Everybody sees the same and then they act one after the other, whoever is quicker first.
     pub fn acts_out(&mut self, mut all: Vec<(u32, Idea, u8)>) {
-        let mut l = self.l.clone(); l.mixup(&mut all); self.l = l; for q in &mut self.p { q.joy = 0.0; }
+        let mut l = self.l.clone(); l.mixup(&mut all); self.l = l; for q in &mut self.p { q.joy = 0.0; q.came_of = [0.0; 2]; }
         // who goes after the same animals at the same time goes together
         self.party.clear(); for (i, x, _) in &all { if let To::Wild(s, w) = x.to { if self.places[s as usize].wild[w as usize].large && self.p[*i as usize].on { let arm = self.arm(*i, x.with); match self.party.iter_mut().find(|p| p.0 == (s, w)) { Some(p) => { p.1 += arm; p.2 += 1.0; } None => self.party.push(((s, w), arm, 1.0)) } } } }
         for (i, x, sound) in all { if !self.p[i as usize].on { continue; } self.says(i, sound); if self.still(i, &x) { self.does_and_minds(i, x); } }
@@ -123,9 +123,9 @@ impl World {
         self.count.deeds[x.verb] += 1.0; self.p[i as usize].hours += x.hours; self.p[i as usize].did = deed; let (with, and) = (self.sees_of(x.with), if x.to == To::Here { None } else { self.sees_of(x.and) }); self.joining.push(Doing { place, who: i, what: x.clone(), with, and }); self.does(i, &x);
         let got = self.holds(i) - had; if self.p[i as usize].on { let kind = { let (a, b) = self.sorts_key(&looks); earth::luck::mix(deed as u64, a, b) }; if self.p[i as usize].mind.done.insert(kind) { self.p[i as usize].joy += self.p[i as usize].heart[3]; } }
         // what came of it: for whoever did it as it feels, for the others as it looks
-        let felt = |w: &World, q: u32, was: f32| if w.p[q as usize].on { was - own(w, q) } else { -DYING }; let mine = felt(self, i, was); let show = |x: f32| (5.0 * x).asinh() / 2.0; let sound = self.p[i as usize].said; let sound = if sound.1 == turn { sound.0 } else { 0 };
-        if self.p[i as usize].on { self.keeps(i, Entry { key, deed: looks, came: [show(mine), got.max(0.0).ln_1p() / 2.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], sound, turn, n: 0.0 }); }
-        for (q, key, to_me, looks) in keys { if !self.p[q as usize].on { continue; } let far = rough(&mut self.l); let came = if to_me { felt(self, q, was_q.unwrap()) } else { mine * far }; let (dear, from) = self.knows(q, i).map_or((0.0, 0.0), |k| (k.dear, soft(k.came))); let o = &self.p[i as usize]; self.keeps(q, Entry { key, deed: looks, came: [show(came), got.max(0.0).ln_1p() / 2.0, 0.0, 0.0, to_me as u8 as f32, dear, from, o.size, o.looks[0], o.looks[1]], sound: if self.how.sees { sound } else { 0 }, turn, n: 0.0 }); }
+        let felt = |w: &World, q: u32, was: f32| if w.p[q as usize].on { was - own(w, q) } else { -DYING }; let mine = felt(self, i, was); let show = |x: f32| crate::memory::shown(0, x); let sound = self.p[i as usize].said; let sound = if sound.1 == turn { sound.0 } else { 0 };
+        self.p[i as usize].came_of = [mine, got.max(0.0)]; if self.p[i as usize].on { self.keeps(i, Entry { key, deed: looks, came: [show(mine), crate::memory::shown(1, got.max(0.0)), 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], sound, turn, n: 0.0 }); }
+        for (q, key, to_me, looks) in keys { if !self.p[q as usize].on { continue; } let far = rough(&mut self.l); let came = if to_me { felt(self, q, was_q.unwrap()) } else { mine * far }; let (dear, from) = self.knows(q, i).map_or((0.0, 0.0), |k| (k.dear, soft(k.came))); let o = &self.p[i as usize]; self.keeps(q, Entry { key, deed: looks, came: [show(came), crate::memory::shown(1, got.max(0.0)), 0.0, 0.0, to_me as u8 as f32, dear, from, o.size, o.looks[0], o.looks[1]], sound: if self.how.sees { sound } else { 0 }, turn, n: 0.0 }); }
     }
     fn sorts_key(&self, looks: &[f32; DEED]) -> (u64, u64) { let of = |v: &[f32]| v.iter().fold(0u64, |a, x| a.wrapping_mul(1_000_003) ^ x.to_bits() as u64); (of(&looks[15..23]), of(&looks[23..31])) }
     fn keeps(&mut self, i: u32, e: Entry) { let k = self.p[i as usize].mind.keeps(e); self.notes.push(Note::Kept(i, k)); }

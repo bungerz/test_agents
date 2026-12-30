@@ -82,3 +82,10 @@ fn hunting_is_as_on_earth() {
     let mut w = World::on(Country::new(6, 5, Sort::Usual), 1, How::default()); let c = w.land.start; let who: Vec<u32> = (0..3).map(|k| w.grown_one(c, 300, k == 0)).collect(); let (s, k) = w.near(c).find_map(|s| w.places[s as usize].wild.iter().position(|x| x.large).map(|k| (s, k as u8))).unwrap(); let x = Idea { verb: TAKE, to: To::Wild(s, k), with: None, and: None, how: 0, hours: 1.0, seen: 1.0 }; w.begins();
     for n in [1, 1, 3] { w.acts_out(who[..n].iter().map(|i| (*i, x.clone(), 0)).collect()); assert_eq!(w.party.len(), 1); assert_eq!(w.party[0].2, n as f32); w.turn_ends(); }
 }
+
+/// One large catch in twenty tries counts for what it is, against a little each time; and it is still known after fifty tries.
+#[test]
+fn a_rare_catch_is_remembered() { use raised::memory::*; let mut m = Memory::default(); let e = |key: u64, kg: f32| Entry { key, deed: [0.0; DEED], came: { let mut c = [0.0; CAME]; c[1] = shown(1, kg); c }, sound: 0, turn: 0, n: 0.0 }; for k in 0..60 { m.keeps(e(1, if k == 5 || k == 25 || k == 45 { 40.0 } else { 0.0 })); m.keeps(e(2, 1.0)); } let of = |key: u64| m.kept.iter().find(|x| x.key == key).unwrap().came[1]; assert!((of(1) - shown(1, 2.0)).abs() < 0.02, "{}", of(1)); assert!(of(1) > of(2)); }
+/// Strangers come only where somebody still lives and there is room, and never where nobody is asked to come.
+#[test]
+fn strangers_come_where_there_is_room() { for room in [0usize, 12] { let mut w = World::on(Country::new(5, 5, Sort::Any), 3, How::default()); w.group(4); w.room = room; for _ in 0..MOMENTS * 12 { w.plain_moment(raised::plain::Life::Together { knows: true }); } if room == 0 { assert_eq!(w.came, 0.0); } else { assert!(w.came >= 5.0, "{}", w.came); } } }

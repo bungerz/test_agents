@@ -10,7 +10,8 @@ pub struct Plan { pub countries: u32, pub lines: u32, pub first: u64, pub wide: 
     pub goes_on: u32, /// lives by inborn feelings alone, without a brain
     pub plain: u32, /// 0: a country as it is. Otherwise a small situation: this many hundredths of what the people there need grow in a year; whether all in one place; hundredths of beasts a year (from 1 on; 0: as it is, 1: none); in how many groups they come; whether everything that happens is written down
     pub grows: u32, pub one_place: u32, pub beasts: u32, pub groups: u32, pub told: u32, /// only to test the raising itself: 0 a new country each time, otherwise only so many countries, over and over, each time with other luck
-    pub stays: u32 }
+    pub stays: u32, /// whether strangers come by where there is room again
+    pub comes: u32 }
 struct Seat { w: World, line: Vec<u32>, now: Vec<(u32, Vec<Idea>, bool)>, round: u64, until: i32, over: bool, looks: Vec<f32>, felt: Vec<f32>, left_out: u64 }
 pub struct Batch { plan: Plan, seats: Vec<Seat>, notes: Vec<(u32, i32, Option<Entry>)> }
 
@@ -20,7 +21,7 @@ impl Seat {
         if plan.told != 0 { w.told = Some(vec![]); }
         if plan.groups == 1 { w.group(plan.many as usize); } else if plan.groups == 2 { let e = plan.wide as u16 * plan.wide as u16 - 1; let k = plan.wide as u16 + 1; for c in [k, e - k] { w.group_at(plan.many as usize / 2, c); } } else if plan.many == 0 { let many = 12 + w.l.below(13); w.group(many); } else { w.strangers(plan.many as usize); }
         // the first round ends at different times, so that not all countries begin together ever after
-        let until = if round == 0 && plan.goes_on != 0 { (plan.moments * (k % 16 + 1) / 16).max(1) } else { plan.moments }; w.begins(); w.feels_now(); Seat { w, line: vec![NONE; plan.lines as usize], now: vec![], round, until: until as i32, over: false, looks: vec![], felt: vec![], left_out: 0 }
+        let until = if round == 0 && plan.goes_on != 0 { (plan.moments * (k % 16 + 1) / 16).max(1) } else { plan.moments }; if plan.comes != 0 { w.room = w.p.iter().filter(|p| w.acts_as(p)).count(); } w.begins(); w.feels_now(); Seat { w, line: vec![NONE; plan.lines as usize], now: vec![], round, until: until as i32, over: false, looks: vec![], felt: vec![], left_out: 0 }
     }
     fn looks(&mut self) {
         self.now.clear(); self.looks.clear(); self.felt.clear(); if self.over { return; } let mut l = self.w.l.clone();
@@ -29,10 +30,10 @@ impl Seat {
         self.w.l = l;
     }
 }
-fn moves(s: &mut Seat, choice: &[i32], sound: &[u8], good: &mut [f32], done: &mut [u8], k: usize, plan: &Plan) -> Vec<(u32, i32, Option<Entry>)> {
+fn moves(s: &mut Seat, choice: &[i32], sound: &[u8], good: &mut [f32], done: &mut [u8], came: &mut [f32], k: usize, plan: &Plan) -> Vec<(u32, i32, Option<Entry>)> {
     let mut all = vec![]; for (j, (i, v, _)) in s.now.iter().enumerate() { let c = choice[j]; if c > 0 && c as usize <= v.len() { all.push((*i, v[c as usize - 1].clone(), sound[j])); } else { s.w.says(*i, sound[j]); } }
     s.w.acts_out(all); s.w.turn_ends(); if s.w.which == TURNS && s.w.t < s.until { s.w.begins(); } let over = s.w.t >= s.until || plan.goes_on != 0 && !s.w.p.iter().any(|p| p.on && s.w.acts_as(p));
-    for (j, (i, _, _)) in s.now.iter().enumerate() { let p = &s.w.p[*i as usize]; good[j] = s.w.good(*i); done[j] = if !p.on { 1 } else if over { 2 } else { 0 }; if !p.on { s.line[p.line as usize] = NONE; } }
+    for (j, (i, _, _)) in s.now.iter().enumerate() { let p = &s.w.p[*i as usize]; good[j] = s.w.good(*i); came[2 * j..2 * j + 2].copy_from_slice(&p.came_of); done[j] = if !p.on { 1 } else if over { 2 } else { 0 }; if !p.on { s.line[p.line as usize] = NONE; } }
     let base = k as u32 * plan.lines; let mut out: Vec<(u32, i32, Option<Entry>)> = vec![]; let mut notes = std::mem::take(&mut s.w.notes); for (i, _, new) in &s.now { if *new { notes.extend((0..s.w.p[*i as usize].mind.kept.len()).map(|k| Note::Kept(*i, k))); } } // whoever had to wait for a line brings along what they remember
     notes.sort_by_key(|n| match n { Note::Empty(i) => (*i, 0), Note::Kept(i, k) => (*i, k + 1) }); notes.dedup_by_key(|n| match n { Note::Empty(i) => (*i, 0), Note::Kept(i, k) => (*i, *k + 1) });
     for n in notes { let i = match n { Note::Empty(i) | Note::Kept(i, _) => i }; let p = &s.w.p[i as usize]; if !p.on || p.line == NONE { continue; } match n { Note::Empty(_) => out.push((base + p.line, -1, None)), Note::Kept(_, k) => if let Some(e) = p.mind.kept.get(k) { out.push((base + p.line, k as i32, Some(e.clone()))) } } }
@@ -65,13 +66,13 @@ pub unsafe extern "C" fn raised_seen(b: *const Batch, line: *mut i64, new: *mut 
     let b = unsafe { &*b }; let (mut n, mut m) = (0, 0); let at: Vec<(usize, usize, usize)> = b.seats.iter().enumerate().map(|(k, s)| { let r = (k, n, m); n += s.now.len(); m += s.looks.len() / DEED; r }).collect(); let p = (line as usize, new as usize, ideas as usize, turn as usize, felt as usize, looks as usize, sound as usize);
     at.into_par_iter().for_each(|(k, n, m)| unsafe { let s = &b.seats[k]; let c = s.now.len(); let line = std::slice::from_raw_parts_mut((p.0 as *mut i64).add(n), c); let new = std::slice::from_raw_parts_mut((p.1 as *mut u8).add(n), c); let ideas = std::slice::from_raw_parts_mut((p.2 as *mut i64).add(n), c); let turn = std::slice::from_raw_parts_mut((p.3 as *mut f32).add(n), c); std::slice::from_raw_parts_mut((p.4 as *mut f32).add(n * SELF), c * SELF).copy_from_slice(&s.felt); std::slice::from_raw_parts_mut((p.5 as *mut f32).add(m * DEED), s.looks.len()).copy_from_slice(&s.looks); let sound = std::slice::from_raw_parts_mut((p.6 as *mut i64).add(m), s.looks.len() / DEED); let now = (s.w.t * TURNS as i32 + s.w.which as i32) as f32; let mut z = 0; for (j, (i, v, fresh)) in s.now.iter().enumerate() { line[j] = (k as u32 * b.plan.lines + s.w.p[*i as usize].line) as i64; new[j] = *fresh as u8; ideas[j] = v.len() as i64; turn[j] = now; for x in v { sound[z] = s.w.sound_of(*i, x) as i64; z += 1; } } });
 }
-/// They do and say it (0: nothing; in the order of `look`). How good it is now for each, and whether it is over: 1 dead, 2 the country's time is over. Gives back how many memories changed.
+/// They do and say it (0: nothing; in the order of `look`). How good it is now for each, what came of what they did (how it felt, kilograms), and whether it is over: 1 dead, 2 the country's time is over. Gives back how many memories changed.
 /// # Safety
 /// As much room as `raised_look` said.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn raised_act(b: *mut Batch, choice: *const i32, sound: *const u8, good: *mut f32, done: *mut u8) -> u64 {
-    let b = unsafe { &mut *b }; let mut n = 0; let at: Vec<usize> = b.seats.iter().map(|s| { let r = n; n += s.now.len(); r }).collect(); let p = (choice as usize, sound as usize, good as usize, done as usize); let plan = b.plan;
-    let notes: Vec<Vec<_>> = b.seats.par_iter_mut().zip(at).enumerate().map(|(k, (s, n))| { if s.over { return vec![]; } let c = s.now.len(); let (a, b, g, d) = unsafe { (std::slice::from_raw_parts((p.0 as *const i32).add(n), c), std::slice::from_raw_parts((p.1 as *const u8).add(n), c), std::slice::from_raw_parts_mut((p.2 as *mut f32).add(n), c), std::slice::from_raw_parts_mut((p.3 as *mut u8).add(n), c)) }; moves(s, a, b, g, d, k, &plan) }).collect(); b.notes = notes.into_iter().flatten().collect(); b.notes.len() as u64
+pub unsafe extern "C" fn raised_act(b: *mut Batch, choice: *const i32, sound: *const u8, good: *mut f32, done: *mut u8, came: *mut f32) -> u64 {
+    let b = unsafe { &mut *b }; let mut n = 0; let at: Vec<usize> = b.seats.iter().map(|s| { let r = n; n += s.now.len(); r }).collect(); let p = (choice as usize, sound as usize, good as usize, done as usize, came as usize); let plan = b.plan;
+    let notes: Vec<Vec<_>> = b.seats.par_iter_mut().zip(at).enumerate().map(|(k, (s, n))| { if s.over { return vec![]; } let c = s.now.len(); let (a, b, g, d, e) = unsafe { (std::slice::from_raw_parts((p.0 as *const i32).add(n), c), std::slice::from_raw_parts((p.1 as *const u8).add(n), c), std::slice::from_raw_parts_mut((p.2 as *mut f32).add(n), c), std::slice::from_raw_parts_mut((p.3 as *mut u8).add(n), c), std::slice::from_raw_parts_mut((p.4 as *mut f32).add(2 * n), 2 * c)) }; moves(s, a, b, g, d, e, k, &plan) }).collect(); b.notes = notes.into_iter().flatten().collect(); b.notes.len() as u64
 }
 /// What changed in memories: line, where it is kept (-1: everything is forgotten), how the deed looks and what came of it, the sound, when.
 /// # Safety
@@ -86,7 +87,7 @@ pub const TELLS: usize = 40;
 /// Room for TELLS numbers a country.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn raised_tells(b: *mut Batch, out: *mut f64) {
-    let b = unsafe { &mut *b }; for (k, s) in b.seats.iter_mut().enumerate() { let c = std::mem::take(&mut s.w.count); let mut v = vec![s.w.people() as f64, s.w.p.iter().filter(|p| p.on && s.w.acts_as(p)).count() as f64, s.w.t as f64, s.left_out as f64, c.lived, c.grown, c.good]; v.extend(c.died); v.extend(c.grown_died); v.extend([c.born, c.gave, c.taken, c.blows, c.kills, c.ate, c.bad_food, c.got, c.reaped, c.sown, c.fire, c.ill, c.hours, c.hungry, c.alone, c.cold, c.moved, c.made, c.said, c.spoiled]); v.extend(&c.deeds[..4]); v.push(s.round as f64); v.resize(TELLS, 0.0); unsafe { std::slice::from_raw_parts_mut(out.add(k * TELLS), TELLS).copy_from_slice(&v); } }
+    let b = unsafe { &mut *b }; for (k, s) in b.seats.iter_mut().enumerate() { let c = std::mem::take(&mut s.w.count); let mut v = vec![s.w.people() as f64, s.w.p.iter().filter(|p| p.on && s.w.acts_as(p)).count() as f64, s.w.t as f64, s.left_out as f64, c.lived, c.grown, c.good]; v.extend(c.died); v.extend(c.grown_died); v.extend([c.born, c.gave, c.taken, c.blows, c.kills, c.ate, c.bad_food, c.got, c.reaped, c.sown, c.fire, c.ill, c.hours, c.hungry, c.alone, c.cold, c.moved, c.made, c.said, c.spoiled]); v.extend(&c.deeds[..4]); v.push(s.round as f64); v.push(std::mem::take(&mut s.w.came)); v.resize(TELLS, 0.0); unsafe { std::slice::from_raw_parts_mut(out.add(k * TELLS), TELLS).copy_from_slice(&v); } }
 }
 /// Only to compare: everybody lives by inborn feelings alone for so many moments.
 /// # Safety
