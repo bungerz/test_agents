@@ -13,11 +13,14 @@ const AHEAD: f32 = 0.3;
 impl World {
     /// Only for measuring: whoever knows everything has a sharp stone. The best one that lies around is made for them, and costs them an hour.
     pub fn sharpens(&mut self) { for i in 0..self.p.len() as u32 { if !self.p[i as usize].on || self.p[i as usize].size < 0.7 || self.sharp(i).is_some() { continue; } let c = self.p[i as usize].place; let best = self.near(c).flat_map(|s| self.places[s as usize].raw.iter().copied()).max_by(|a, b| (armed(a) * (0.2 + edge_lasts(a, 1.0).min(10.0))).total_cmp(&(armed(b) * (0.2 + edge_lasts(b, 1.0).min(10.0))))); if let Some(s) = best { let x = self.new_thing(s, 1.0, 255, 0.0, At::Hand(i), vec![i]); self.things[x as usize].edge = edge_lasts(&s, 1.0); self.renames(x); self.p[i as usize].hours += 1.0; } } }
-    pub fn plain_turn(&mut self, life: Life) {
-        let mut l = self.l.clone(); let mut all = vec![]; for i in 0..self.p.len() as u32 { if !self.p[i as usize].on || !self.acts(i) { continue; } let v = self.comes_to_mind(&mut l, i); let mut best: Option<(f32, usize)> = None; for (k, x) in v.iter().enumerate() { let d = self.draws(i, x, life); if d > best.map_or(0.0, |b| b.0) { best = Some((d, k)); } } if let Some((_, k)) = best { all.push((i, v[k].clone(), 0)); } }
+    pub fn plain_turn(&mut self, life: Life) { self.plain_turn_but(life, &|_, _, _| true); }
+    /// The same, but some of what comes to mind some never do: to measure what a single deed is worth to whoever does it.
+    pub fn plain_turn_but(&mut self, life: Life, may: &dyn Fn(&World, u32, &Idea) -> bool) {
+        let mut l = self.l.clone(); let mut all = vec![]; for i in 0..self.p.len() as u32 { if !self.p[i as usize].on || !self.acts(i) { continue; } let v = self.comes_to_mind(&mut l, i); let mut best: Option<(f32, usize)> = None; for (k, x) in v.iter().enumerate() { if !may(self, i, x) { continue; } let d = self.draws(i, x, life); if d > best.map_or(0.0, |b| b.0) { best = Some((d, k)); } } if let Some((_, k)) = best { all.push((i, v[k].clone(), 0)); } }
         self.l = l; self.acts_out(all); self.turn_ends();
     }
-    pub fn plain_moment(&mut self, life: Life) { self.begins(); if !matches!(life, Life::Feels | Life::Hermit { knows: false } | Life::Together { knows: false }) { self.sharpens(); } for _ in 0..TURNS { self.plain_turn(life); } }
+    pub fn plain_moment(&mut self, life: Life) { self.plain_moment_but(life, &|_, _, _| true); }
+    pub fn plain_moment_but(&mut self, life: Life, may: &dyn Fn(&World, u32, &Idea) -> bool) { self.begins(); if !matches!(life, Life::Feels | Life::Hermit { knows: false } | Life::Together { knows: false }) { self.sharpens(); } for _ in 0..TURNS { self.plain_turn_but(life, may); } }
     fn takes_for(&self, kind: u8, kg: f32, knows: bool) -> f32 { if kind == 255 { 0.0 } else if !knows { LIKELY * kg } else if self.land.harms[kind as usize] > 0.0 { 0.0 } else { kg * self.n.kinds[kind as usize].food.get(FEEDS) / 1000.0 } }
     fn draws(&self, i: u32, x: &Idea, life: Life) -> f32 {
         let p = &self.p[i as usize]; let (knows, hand, all) = match life { Life::Feels => (false, false, false), Life::Hermit { knows } => (knows, true, false), Life::Together { knows } => (knows, true, true) }; let ahead = if hand { AHEAD } else { 0.0 };

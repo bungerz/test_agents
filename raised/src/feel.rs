@@ -7,10 +7,10 @@ impl World {
     pub fn with(&self, i: u32, k: &Known) -> f32 { let p = &self.p[i as usize]; self.with_heart(p, k.warm(p.heart[9]), k.who) }
     fn with_heart(&self, p: &Person, warm: f32, q: u32) -> f32 { (p.heart[0] * warm + p.heart[1] + if warm < 0.0 { 0.0 } else { p.heart[2] * (1.0 - self.p[q as usize].size).max(0.0).powi(2) }).clamp(0.0, 1.0) }
     /// How bad somebody feels, as one sees it, with one's own heart.
-    pub fn looks_bad(&self, q: u32, heart: &[f32; HEARTS]) -> f32 { let p = &self.p[q as usize]; body_feels(p, heart) + heart[6] * p.alone }
+    pub fn looks_bad(&self, q: u32, heart: &[f32; HEARTS]) -> f32 { let p = &self.p[q as usize]; deep(body_feels(p, heart) + heart[6] * p.alone) }
     /// What one feels of how those one knows feel, and of having lost somebody: the strongest most of all, but none of it is ever drowned by the rest. Whom one doesn't see any more, one feels as one last saw them, and that pales, whether they live or not: so going away takes no pain from anybody.
     pub fn others(&self, i: u32) -> f32 {
-        let p = &self.p[i as usize]; let (mut live, mut lost) = (0.0, p.grief); for k in &p.knows { let q = &self.p[k.who as usize]; let with = self.with(i, k); if !q.on { lost = lost.max(with * deep(k.seen)); } else { live += (with * if q.place == p.place { self.looks_bad(k.who, &p.heart) } else { k.seen }).powi(2); } } live.sqrt() + lost
+        let p = &self.p[i as usize]; let (mut live, mut lost) = (0.0, p.grief); for k in &p.knows { let q = &self.p[k.who as usize]; let with = self.with(i, k); if !q.on { lost = lost.max(with * k.seen); } else { live += (with * if q.place == p.place { self.looks_bad(k.who, &p.heart) } else { k.seen }).powi(2); } } live.sqrt() + lost
     }
     /// All that somebody feels at this moment, as one number: 0 is nothing bad at all. What one feels oneself, and what one feels for others; the worst of each is as bad as dying.
     pub fn bad(&self, i: u32) -> f32 { self.bad_if(i, self.p[i as usize].alone) }

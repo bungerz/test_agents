@@ -577,3 +577,15 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **One level up:** the question was never only "how does one mind learn?" but "how does what one has found out outlive them?". That is the whole project in small.
 **Also found:** nine tenths of all computing went into the learning step, one twenty-fifth into nature. I had been careful for days not to make nature too rich. It costs nothing. The learning step now runs twice as fast on the same computer with the same numbers.
 **The sign I missed:** in every test "sees what others do" and "doesn't" came out alike. I took it for a weakness of the brain. It was the plain truth: there was nobody worth looking at.
+
+## Thirty-third: the servant taken for the master (30 December 2026)
+
+**Sign:** the fourth prediction in a day failed, and for the third time a feeling was found that couldn't be felt.
+**Taken as given:** that what feels good is what a brain is raised by; that caring for children is a feeling one only has to make strong enough; that a repaired feeling is worth another night of raising.
+**Guesses and checks:**
+1. Parents don't notice that their children starve. Wrong: people by inborn feelings alone do feed them.
+2. Relief is mute just when it is needed. Right: with two hungry children, or one lately dead, feeding a child felt like exactly nothing. Repaired for all feelings at once, with a test that looks for any other such place.
+3. Even then it doesn't pay to feed them. Right, and this is the larger one: a mother who feeds her children has five times as many left and feels no better for it, not even if she cares four times as much.
+**How did it really go on Earth?** No brain was ever shaped by how happy its owner was. It was shaped by who left children who lived.
+**One level up:** I had gone over the feelings four times and never asked who their teacher is.
+**The sign I missed:** in the very first table of lives played by hand, those who shared nothing felt better (0.78) than those who shared everything (0.74), though more of the sharing ones were alive. I read the row that I had hoped for.

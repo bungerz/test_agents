@@ -295,20 +295,39 @@ The grown ones have become three times as good at living as people by inborn fee
 
 | A child of eight, hunger 0.8 (from about there on it may die of it) | before | now |
 |---|---|---|
-| the only hungry one | 0.114 | 0.078 |
-| another child is just as hungry | **0.0000** | 0.031 |
-| one died last month | **0.0000** | 0.033 |
-| the only one, but hunger already at 1.3 | **0.0000** | 0.023 |
+| the only hungry one | 0.114 | 0.039 |
+| another child is just as hungry | **0.0000** | 0.019 |
+| one died last month | **0.0000** | 0.015 |
+| the only one, but hunger already at 1.3 | **0.0000** | 0.006 |
 | for comparison: eating it oneself, just as hungry | 0.029 | 0.020 |
 
 So helping one's own child felt like nothing at all in just those moments when it was needed. I had written that one feels only the *strongest* suffering of others, that grief is felt instead of it, and that hunger stops getting worse at a certain point. And what one remembers of having given was only what it cost oneself. The raising learned exactly what it was taught.
 
 **This is the third time the same fault has turned up in the feelings: somewhere, relief isn't felt.** So it was not patched a third time. All feelings now follow one law:
 
-- What one feels oneself, and what one feels for others. Each can always get worse and always get better: small things as they are, large ones closer together, never quite as bad as dying.
+- Each one's suffering, as felt by themselves and by those who are close to them. It can always get worse and always get better: small things as they are, large ones closer together, never quite as bad as dying.
 - The strongest suffering of others is felt most, but none is drowned by the rest. Grief stands beside it, not in its place.
 - What one remembers of a deed is all one felt, also for others.
 
-The list of feelings and their strengths are the same as before. Nothing says that one should give. A test (`all_relief_is_felt`) goes through thousands of moments of random lives and looks for any relief, one's own or of somebody close, that isn't felt. It fails with the old law.
+The list of feelings and their strengths are the same as before. Nothing says that one should give. A test (`all_relief_is_felt`) goes through thousands of moments of random lives and looks for any relief, one's own or of somebody close, that isn't felt. It fails with the old law. (The first version still let one starving person nearly drown out another hungry child. The test found that too. The commit before it says the test passed; it didn't yet.)
 
-**What has to be said:** I had written that no further raising of this kind starts if none of the three marks comes. None came. The reason found is a fault of mine and not the poor teacher I had in mind, but that is easy to say afterwards. So whether there is one more raising is for the user to decide.
+### Is that enough? No.
+
+Before anything is raised again I measured what should have been measured before the first raising (`raised/examples/worthwhile.rs`): one mother in a group feeds her small children or doesn't, everything else begins the same, and nobody else feeds them. All of them know everything. 119 mothers each, countries 1 to 20, with the repaired feelings.
+
+| | she feeds them | she doesn't |
+|---|---|---|
+| Her small ones alive after a year, of 100 | **54** | **11** |
+| She herself alive after three years, of 100 | 54 | 59 |
+| What she feels, added up as in the raising | 0.539 | 0.523 (difference 0.016, give or take 0.016) |
+| The same, if she cares twice as much | 0.514 | 0.490 (0.024, give or take 0.015) |
+| The same, four times | 0.499 | 0.475 (0.024, give or take 0.014) |
+| Life on one's own, usual caring | 0.566 | 0.578 (-0.012, give or take 0.021) |
+
+Five times as many children live, and for her it comes to about the same. Whoever is dead is mourned for a while and then hurts no more; whoever lives has to be fed for years. Making the caring stronger changes little, so this isn't a number to turn. (The last lines of the measurement, stronger caring on one's own and people by feelings alone, were not waited for.)
+
+**So the fault is in what teaches, not in how strong a feeling is.** The raising takes "how good did *I* feel, all in all" as its only measure. On Earth that never shaped any brain. What shaped it is who left living children, and theirs. Feelings are themselves a result of that: they are what a body has so that it does what kept its forebears alive. I had taken the servant for the master.
+
+**The raising that ran on** was stopped after an hour of its second part (40 million turns) because it had missed its marks and still ran with the old feelings. It was no longer getting better: 20 of 100 alive at 33 million turns, 17 at 40 million.
+
+**What has to be said:** I had written that no further raising of this kind starts if none of the three marks comes. None came, so none starts. A raising with another teacher, "do I and those who come from me live on?", would be another kind. It changes what the user agreed to ("the only teacher is what feels good and bad"), so the user decides.

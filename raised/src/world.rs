@@ -192,7 +192,7 @@ impl World {
     /// Days shared make people close, whoever they are; days apart let it fade.
     fn days_shared(&mut self) {
         for i in 0..self.p.len() as u32 { if !self.p[i as usize].on { continue; } for k in &mut self.p[i as usize].knows { k.dear *= 1.0 - FADES / 12.0; k.came *= 1.0 - PALES; k.seen *= 1.0 - PALES; } self.p[i as usize].grief *= 1.0 - PALES;
-            let dead: f32 = self.p[i as usize].knows.iter().filter(|k| !self.p[k.who as usize].on).map(|k| self.with(i, k) * deep(k.seen)).fold(0.0, f32::max); let gone: Vec<u32> = self.p[i as usize].knows.iter().filter(|k| !self.p[k.who as usize].on).map(|k| k.who).collect(); let p = &mut self.p[i as usize]; p.grief = p.grief.max(dead); if !gone.is_empty() { p.knows.retain(|k| !gone.contains(&k.who)); }
+            let dead: f32 = self.p[i as usize].knows.iter().filter(|k| !self.p[k.who as usize].on).map(|k| self.with(i, k) * k.seen).fold(0.0, f32::max); let gone: Vec<u32> = self.p[i as usize].knows.iter().filter(|k| !self.p[k.who as usize].on).map(|k| k.who).collect(); let p = &mut self.p[i as usize]; p.grief = p.grief.max(dead); if !gone.is_empty() { p.knows.retain(|k| !gone.contains(&k.who)); }
             let there = self.places[self.p[i as usize].place as usize].people.clone(); if there.len() < 2 { continue; } let by = GROWS / 12.0 * (10.0 / there.len() as f32).min(1.0); let few = there.len() - 1 <= KNOWN; for &q in &there { if q != i && (few || self.l.chance(KNOWN as f32 / there.len() as f32) || self.knows(i, q).is_some()) { let k = self.known(i, q); k.dear += (1.0 - k.dear) * by; } } }
     }
     /// `of`: 0 a blow, 1 hunger, 2 a beast, 3 anything else. What they held falls to the ground, and whom they carried lies there.
