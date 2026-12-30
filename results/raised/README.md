@@ -367,4 +367,13 @@ If none comes, this way of raising is dead at this size, and I say so. If only t
 
 **Repaired:** what a life is worth is now worked out by solving the equations for all turns together, without steps (LSTD). Held against how long 312 people then really lived (`raised/check_fate.py`): taken to be worth 0.51, really 0.55, and right from the worst off (0.10 against 0.17) to the best (0.90 against 1.04).
 
-The raising begins again from nothing at 30 December, 09:05 UTC, with the same three marks and the same least number of turns.
+The raising begins again from nothing at 30 December, 08:53 UTC, with the same three marks and the same least number of turns.
+
+**Stopped again after 17 million turns, before any look at the marks,** because two things turned out to be missing in nature, and with them the first mark could not be reached:
+
+1. **Nobody could see whose child it was.** People saw how large, how hungry and how familiar somebody is, but not "this one I bore". After some months together all children are equally familiar. What counts was one's own children, and nobody could tell them apart. Now a mother knows whom she bore, a father if he was there when it was small, and children know both.
+2. **There were hardly any small children to care for.** After the first families had died, only single grown strangers came, for 15 years. In 60 rounds, people fed a small one they carried 20 times and gathered 198,000 times; from 20 times nobody learns anything. Now people come as they do on Earth, alone or as a family with their children (the same families as at the beginning).
+
+Nothing says what to do with a child. Checked with `raised/earns.py`: feeding a small one one carries brought 0.020 (give or take 0.014) more than was to be hoped, gathering 0.008. Among people who can't do anything yet it brings nothing, since all die anyway. So living has to be learned first.
+
+Begins again from nothing, 30 December, 09:31 UTC. The marks stand as they are, and so does the least number of turns.

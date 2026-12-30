@@ -6,7 +6,7 @@ Nothing in this file knows anything about nature: only how many numbers there ar
 import ctypes, math, os
 import numpy as np, torch, torch.nn as nn, torch.nn.functional as F
 
-SELF, DEED, CAME, KEPT, IDEAS, SOUNDS = 63, 64, 10, 48, 32, 16
+SELF, DEED, CAME, KEPT, IDEAS, SOUNDS = 63, 66, 10, 48, 32, 16
 WHAT = DEED + CAME
 STANDS = 40  # how somebody's body and surroundings stand, only for the raising (raised/src/batch.rs)
 D, S, HEADS = 64, 96, 4

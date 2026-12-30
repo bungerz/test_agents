@@ -81,6 +81,8 @@ impl World {
             To::Place(c, _) => { let k = &self.places[c as usize]; v[33] = self.apart(c, p.place) / 5.0; v[54] = (k.people.len() as f32).ln_1p(); v[55] = p.knows.iter().filter(|k| k.place == c).map(|k| k.dear).fold(0.0, f32::max); v[56] = k.fire.min(1.0); let m = self.month_of_year(); v[57] = k.wild.iter().filter(|w| !w.large && w.open[m]).map(|w| self.an_hour(k, w)).sum::<f32>().ln_1p(); } _ => {} }
         if let Some(y) = x.with { let y = &self.things[y as usize]; v[39] = y.kg.ln_1p(); if y.edge > 0.0 { v[58] = 1.0; } if y.holds > 0.0 { v[59] = 1.0; } }
         if let Some(q) = self.about(x) { let k = self.knows(i, q); let o = &self.p[q as usize]; let there = o.place == p.place; v[40] = o.size; v[41] = (o.woman != p.woman) as u8 as f32; if let Some(k) = k { v[42] = k.dear; v[43] = soft(k.came); v[49] = k.grew as u8 as f32; } v[46] = (o.carried == i) as u8 as f32; v[47] = self.small_one(q) as u8 as f32; v[50..54].copy_from_slice(&o.looks); v[60] = 1.0;
+            // whom one bore, and who bore one: she knows for sure; he knows whose father he is if he was there when it was small
+            v[64] = (o.from == i || o.father == i && k.is_some_and(|k| k.grew)) as u8 as f32; v[65] = (p.from == q || p.father == q && k.is_some_and(|k| k.grew)) as u8 as f32;
             if there { v[44] = soft(self.looks_bad(q, &p.heart)); v[45] = (o.ill > 0.0 || o.hurt > 0.5) as u8 as f32; v[48] = o.hands.iter().map(|x| self.things[*x as usize].kg).sum::<f32>().ln_1p() / 3.0; v[61] = o.hungry.min(2.0); } }
         if self.how.sees { let (mut n, mut dear) = (0.0f32, 0.0f32); for q in self.at_it(by, x) { n += 1.0; dear = dear.max(self.knows(i, q).map_or(0.0, |k| k.dear)); } v[62] = n.ln_1p(); v[63] = dear; }
         v

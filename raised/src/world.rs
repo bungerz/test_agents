@@ -72,11 +72,14 @@ impl World {
     /// A small group to be raised in: some couples with small ones of any age, some on their own.
     pub fn group(&mut self, many: usize) { let c = self.land.start; self.group_at(many, c); }
     pub fn group_at(&mut self, many: usize, c: u16) {
-        let mut all: Vec<u32> = vec![]; while all.len() < many {
-            let age = 18 * 12 + self.l.below(30 * 12) as i32; if self.l.chance(0.3) { let w = self.l.chance(0.5); all.push(self.grown_one(c, age, w)); continue; }
-            let a = self.grown_one(c, age, true); let older = (age + self.l.below(60) as i32).min(55 * 12); let b = self.grown_one(c, older, false); for (x, y) in [(a, b), (b, a)] { self.known(x, y).dear = 0.9; } all.push(a); all.push(b);
-            let mut old = self.l.below(48) as i32; let mut lap = NONE; let mut last = true; while age - old > 18 * 12 && old < 18 * 12 && all.len() < many + 2 { let q = self.is_born(a, b, c); let hungry = 0.1 * self.l.unit(); let p = &mut self.p[q as usize]; p.born = self.t - old * MOMENTS; p.size = grows_to(old); p.hungry = hungry; if p.size >= ACTS || lap != NONE { p.carried = NONE; } else { lap = q; } if last { self.p[a as usize].bore = self.month() - old; last = false; } for (x, y) in [(b, q), (q, b)] { let k = self.known(x, y); k.dear = 1.0; k.grew = true; } all.push(q); old += 24 + self.l.below(36) as i32; } }
+        let mut all: Vec<u32> = vec![]; while all.len() < many { let more = self.family(c, many + 2 - all.len()); all.extend(more); }
         for i in 0..all.len() { for j in 0..all.len() { if i != j && self.knows(all[i], all[j]).is_none() { let d = 0.5 * self.l.unit(); let (a, b) = (self.p[all[i] as usize].from, self.p[all[j] as usize].from); let k = self.known(all[i], all[j]); k.dear = d; if a != NONE && a == b { k.grew = true; } } } } self.count = Count::default();
+    }
+    /// People who belong together: somebody on their own, or a man and a woman with the children who are still with them; not more than so many.
+    fn family(&mut self, c: u16, most: usize) -> Vec<u32> {
+        let age = 18 * 12 + self.l.below(30 * 12) as i32; if self.l.chance(0.3) { let w = self.l.chance(0.5); return vec![self.grown_one(c, age, w)]; }
+        let a = self.grown_one(c, age, true); let older = (age + self.l.below(60) as i32).min(55 * 12); let b = self.grown_one(c, older, false); for (x, y) in [(a, b), (b, a)] { self.known(x, y).dear = 0.9; } let mut all = vec![a, b];
+        let mut old = self.l.below(48) as i32; let mut lap = NONE; let mut last = true; while age - old > 18 * 12 && old < 18 * 12 && all.len() < most { let q = self.is_born(a, b, c); let hungry = 0.1 * self.l.unit(); let p = &mut self.p[q as usize]; p.born = self.t - old * MOMENTS; p.size = grows_to(old); p.hungry = hungry; if p.size >= ACTS || lap != NONE { p.carried = NONE; } else { lap = q; } if last { self.p[a as usize].bore = self.month() - old; last = false; } for (x, y) in [(b, q), (q, b)] { let k = self.known(x, y); k.dear = 1.0; k.grew = true; } all.push(q); old += 24 + self.l.below(36) as i32; } all
     }
     pub fn month(&self) -> i32 { self.t.div_euclid(MOMENTS) }
     pub fn month_of_year(&self) -> usize { self.month().rem_euclid(12) as usize }
@@ -182,10 +185,10 @@ impl World {
             let ill = self.n.ill(self.places[self.p[i as usize].place as usize].people.len() as f32); if self.l.chance(frail(age) / 12.0 + ill * 0.01 * (2.0 - size)) { self.dies(i, 3); continue; } if self.how.forgets { self.p[i as usize].mind = Memory::default(); self.notes.push(Note::Empty(i)); } }
         if self.room > 0 { self.strangers_come(); }
     }
-    /// People move about, on Earth as here: where there is room again, somebody from elsewhere comes to where others live, grown, knowing nothing of this country.
+    /// People move about, on Earth as here, and with those who belong to them: where there is room again, somebody from elsewhere comes to where others live, alone or as a family, knowing nothing of this country.
     fn strangers_come(&mut self) {
         let who: Vec<u32> = (0..self.p.len() as u32).filter(|i| self.p[*i as usize].on && self.acts_as(&self.p[*i as usize])).collect(); if who.is_empty() || who.len() >= self.room { return; }
-        let c = self.p[who[self.l.below(who.len())] as usize].place; let age = 15 * 12 + self.l.below(20 * 12) as i32; let woman = self.l.chance(0.5); let i = self.grown_one(c, age, woman); self.tell(5, i, c as i32, 0); self.came += 1.0;
+        let c = self.p[who[self.l.below(who.len())] as usize].place; let all = self.family(c, 6); for &x in &all { for &y in &all { if x != y && self.p[x as usize].from != NONE && self.p[x as usize].from == self.p[y as usize].from { let k = self.known(x, y); k.dear = 1.0; k.grew = true; } } } for i in all { if self.age(i) >= GROWN { self.tell(5, i, c as i32, 0); } self.came += 1.0; }
     }
     /// A man from the same place she didn't grow up with. One is drawn to somebody as much as they would keep one from being alone.
     fn meets(&mut self, i: u32) -> Option<u32> { let men: Vec<(u32, f32)> = self.places[self.p[i as usize].place as usize].people.iter().filter(|q| !self.p[**q as usize].woman && self.age(**q) >= GROWN).filter_map(|q| match self.knows(i, *q) { Some(k) if k.grew => None, k => Some((*q, STRANGER + (1.0 - STRANGER) * k.map_or(0.0, |k| k.dear))) }).collect(); let mut x = self.l.unit() * men.iter().map(|m| m.1).sum::<f32>(); for m in &men { x -= m.1; if x <= 0.0 { return Some(m.0); } } men.last().map(|m| m.0) }
