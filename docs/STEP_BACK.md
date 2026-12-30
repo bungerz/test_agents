@@ -551,3 +551,14 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **One level up:** I had looked at what people do and at how many live, never at what they *feel*, although that is the only thing they are raised by. Two errors of mine in the given layer punished exactly what I was hoping to see: whoever brought meat for all felt robbed by all for weeks.
 **The rule for next time:** before any raising, play the good and the bad lives by hand and ask of each how it *feels*. If the better life doesn't feel clearly better, stop there.
 **The sign I missed:** "good: 0.1" stood in every line of the log for three raisings, on a scale from 0 to 1, and I never asked why hardly anybody ever has a good moment.
+
+**An hour later: half right.** They hunted more instead of giving it up, but far less than I had expected.
+
+## Thirty-first: my own wall (30 December 2026)
+
+**Sign:** the second prediction of the night failed.
+**Taken as given:** that hunting together brings a lot more to each, because it seems so natural; that my nature, once held against Earth, still is like Earth; that a brain which doesn't cross a wall is too weak.
+**Guesses and checks:** (1) The brain is too slow: not the reason yet, it stood at 26 of 100 where even people who know everything reach only 27 without hunting. (2) The land yields too little: wrong, it is generous by Earth's measure. (3) My hunting isn't Earth's: right, by a factor of 10 to 40. Two faults in three lines.
+**How did it really go on Earth?** I looked it up only now. One search would have been enough on the day I built it.
+**One level up:** nature learns by slopes. On Earth nearly everything that pays much also pays a little when done a little. Wherever my nature has a cliff, a mistake of mine is the first thing to suspect.
+**The sign I missed:** on 29 December the gate "living together must pay" didn't pass, I changed hunting, and then it passed with 6 instead of the needed 1.5. A number that jumps far beyond what one hoped for deserves more doubt than one that falls short.

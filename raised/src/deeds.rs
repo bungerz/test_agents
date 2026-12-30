@@ -30,9 +30,9 @@ impl World {
     pub fn edge(&self, x: Option<u32>) -> Stuff { x.map(|x| &self.things[x as usize]).filter(|x| x.edge > 0.0).map_or(self.stick, |x| x.stuff) }
     /// Hours of the day left for it after the way there and back.
     pub fn far(&self, s: u16, c: u16) -> f32 { (1.0 - 2.0 * roams(self.apart(s, c)) / WALKS / 8.0).max(0.0) }
-    /// Thousand kcal that so many hours bring there, after what has been taken there this month. For large animals: how many one meets and brings down on average.
+    /// Thousand kcal that so many hours bring there, after what has been taken there this month. For large animals: how many each of them brings down on average, if so many go together with so strong arms in all. They go together, so together they meet an animal once, and share it.
     pub fn brings(&self, s: u16, w: usize, hours: f32, arm: f32, many: f32) -> f32 {
-        let c = &self.places[s as usize]; let k = &c.wild[w]; if k.large { let kind = &self.n.kinds[k.kind as usize]; let meets = MEETS * k.stock.0 / (KM * KM) * (1.0 - (1.0 - NEARS.0 - NEARS.1 * kind.calm).powf(many)); return hours * meets / (1.0 + 3.0 * meets) * struggle(1.0, arm, kind.kg / 70.0, 1.0); }
+        let c = &self.places[s as usize]; let k = &c.wild[w]; if k.large { let kind = &self.n.kinds[k.kind as usize]; let meets = MEETS * k.stock.0 / (KM * KM) * (1.0 - (1.0 - NEARS.0 - NEARS.1 * kind.calm).powf(many)); return hours * meets / (1.0 + 3.0 * meets) * struggle(1.0, arm, kind.kg / 70.0, 1.0) / many; }
         let had = (k.had * c.year).max(1e-3); let all = |h: f32| had * (1.0 - (-k.hand * h / had).exp()); all(k.hours + hours) - all(k.hours)
     }
     /// What is near and what one could do with it: what looks most, some by luck. Nothing is left out because it would be bad.
@@ -105,6 +105,8 @@ impl World {
     /// What everybody has in mind this turn, and which of it they do and say. Everybody sees the same and then they act one after the other, whoever is quicker first.
     pub fn acts_out(&mut self, mut all: Vec<(u32, Idea, u8)>) {
         let mut l = self.l.clone(); l.mixup(&mut all); self.l = l; for q in &mut self.p { q.joy = 0.0; }
+        // who goes after the same animals at the same time goes together
+        self.party.clear(); for (i, x, _) in &all { if let To::Wild(s, w) = x.to { if self.places[s as usize].wild[w as usize].large && self.p[*i as usize].on { let arm = self.arm(*i, x.with); match self.party.iter_mut().find(|p| p.0 == (s, w)) { Some(p) => { p.1 += arm; p.2 += 1.0; } None => self.party.push(((s, w), arm, 1.0)) } } } }
         for (i, x, sound) in all { if !self.p[i as usize].on { continue; } self.says(i, sound); if self.still(i, &x) { self.does_and_minds(i, x); } }
     }
     pub fn says(&mut self, i: u32, sound: u8) { if sound != 0 { self.p[i as usize].said = (sound, self.t * TURNS as i32 + self.which as i32); self.count.said += 1.0; } }
@@ -167,7 +169,7 @@ impl World {
             (PUT, To::Mouth) => { let y = x.with.unwrap(); let (at, f) = (self.things[y as usize].at, self.feeds(y)); let g = f.min(self.belly_left(i)); if g <= 1e-4 { return; } let hands = self.things[y as usize].hands.clone(); let y = if g < 0.999 * f { self.part(y, g / f) } else { y }; if at != At::Hand(i) { self.is_missed(i, &hands, g); } self.eats(i, y, g); }
             (TAKE, To::Wild(s, w)) => {
                 let w = w as usize; let eff = hours * self.far(s, c) * self.able(i, 0); self.p[i as usize].skill[0] += hours; let kind = self.places[s as usize].wild[w].kind; let food = self.n.kinds[kind as usize].food;
-                let kg = if self.places[s as usize].wild[w].large { let arm = self.arm(i, x.with); let now = self.t; let k = &mut self.places[s as usize].wild[w]; if k.chase.0 != now { k.chase = (now, 0.0, 0.0); } k.chase.1 += arm; k.chase.2 += 1.0; let (_, arms, many) = k.chase; let hope = self.brings(s, w, eff, arms, many); self.wears(x.with, 0.2 * hours); if !self.l.chance(1.0 - (-hope).exp()) { return; } let k = &mut self.places[s as usize].wild[w]; k.stock.0 = (k.stock.0 - 1.0).max(0.02 * k.stock.1); self.count.kills += 1.0; self.n.kinds[kind as usize].kg * 0.5 }
+                let kg = if self.places[s as usize].wild[w].large { let (arms, many) = self.party.iter().find(|p| p.0 == (s, w as u8)).map_or((self.arm(i, x.with), 1.0), |p| (p.1, p.2)); let hope = self.brings(s, w, eff, arms, many); self.wears(x.with, 0.2 * hours); if !self.l.chance(1.0 - (-hope).exp()) { return; } let k = &mut self.places[s as usize].wild[w]; k.stock.0 = (k.stock.0 - 1.0).max(0.02 * k.stock.1); self.count.kills += 1.0; self.n.kinds[kind as usize].kg * 0.5 }
                     else { let g = self.brings(s, w, eff, 1.0, 1.0); self.places[s as usize].wild[w].hours += eff; g * 1000.0 / food.get(FEEDS).max(50.0) }; if kg < 1e-3 { return; } let y = self.new_thing(food, kg, kind, 0.0, At::Gone, vec![]); self.count.got += self.feeds(y) as f64; self.into_thing(y, i); self.into_hand(i, y); }
             (TAKE, To::Field(f)) => { let per = self.brings_in(i, f, x.with); let y = &mut self.fields[f as usize]; let g = (hours / per).min(y.stands); if g <= 1e-3 { return; } y.stands -= g; y.idle = 0; let (kind, bred, hands, empty) = (y.kind, y.bred, y.hands.clone(), y.stands <= 1e-2); self.count.reaped += g as f64; self.p[i as usize].skill[1] += hours; self.wears(x.with, hours * 0.5); let food = self.n.kinds[kind as usize].food; let z = self.new_thing(food, g * 1000.0 / food.get(FEEDS).max(50.0), kind, bred, At::Gone, hands.clone()); self.into_thing(z, i); self.is_missed(i, &hands, g); self.into_hand(i, z); if empty { self.fields[f as usize].stands = 0.0; self.fields[f as usize].hands.clear(); } }
             (TAKE, To::Raw(r)) => { let s = self.places[c as usize].raw[r as usize]; let y = self.new_thing(s, PIECE, 255, 0.0, At::Gone, vec![i]); self.into_hand(i, y); }

@@ -190,4 +190,37 @@ Also measured: with bare hands one hunter gets in the middle country a tenth of 
 
 **Written down before the run:** the same two things as last time, at the same number of turns (17 million, about an hour): (1) at least 5 large animals a year for each grown person, and (2) at least 25 of 100 alive after a year in left-out countries. Nothing else is changed: same brain, same settings of the raising. "Goodness" can't be compared with the earlier raisings, because its scale is a new one; the living can. If (2) comes without (1), the feelings were a fault but hunting has another reason. If neither comes, no further raising starts before the whole way of raising has been thought through again.
 
+**What came of it: neither, though both moved.** After 16 million turns (46 minutes) 1.8 large animals a year and 19 of 100 alive; after an hour 1.7 and 20. In both earlier raisings people had given up hunting in the first half hour, this time they did more of it. But the marks were 5 and 25, so by what stands above no further raising started before the whole thing was gone through again. The running one was stopped.
+
+### 30 December: a wall that doesn't exist on Earth
+
+**The question was: how does hunting really go on Earth?** Most of it is done alone or by two. In a model of the Ache built on measurements, living together lowers the risk of a day without food, while hunting together has only a modest effect on how much is brought home ([Janssen and Hill 2014](https://consensus.app/papers/details/w:1b89883c-ff69-400c-b2c7-11653ebdd2e7/?utm_source=claude_desktop)). In my nature eight hunters brought home 10 to 40 times as much **each** as one alone (`raised/examples/hunt.rs`).
+
+**The reason was two faults of mine**, made on 29 December while I was looking at the mark "living together must pay":
+1. Everybody in a party met animals of their own *and* had the strength of the whole party. Now a party meets an animal once and shares it.
+2. Whoever hunted four times in a row counted as a party of four. Now a party is who goes after the same animals at the same time.
+
+| Of 100 hunting days, so many bring something (middle country) | alone | two | four | eight |
+|---|---|---|---|---|
+| Never done it, bare hands | 1.5 | 3 | 5 | 5 |
+| Never done it, a good edge | 6 | 8 | 8 | 7 |
+| Years of practice and a good edge | 10 | 11 | 9 | 6 |
+
+Now there is a slope instead of a wall: first a sharp stone, then practice, then company. A test (`hunting_is_as_on_earth`) keeps it that way.
+
+**Said openly:** I had written "nature stands still from now on", and it didn't. It was changed because it contradicted what was measured on Earth, and the change makes life *harder*, not easier. How much the land yields was held against Earth as well and left alone: food for 0.7 people a square kilometre in the middle country, on Earth it is 0.01 to 1.
+
+**The gate had to be passed again.** Alone, 1.6 times as many die as ten together (needed: 1.5). The "6 times" further up came from the fault and no longer counts. Not knowing against knowing: 4 times as many.
+
+**What people played by hand reach in this nature**, of 100 first people after a year:
+
+| | countries 1 to 20 | left-out countries |
+|---|---|---|
+| Know everything, together | 66 | 68 |
+| Know everything, each alone | 47 | 42 |
+| Don't know, together | 22 | 14 |
+| Inborn feelings only | 13 | 12 |
+
+**Written down before the run**, after about an hour (17 million turns): (1) at least 27 of 100 alive after a year in left-out countries, that is half of the way from inborn feelings to somebody who knows everything and lives alone; (2) finding out counts: on countries 1 to 20 at least 5 of 100 more are left than of the same people who forget everything each month (before: 4). If (1) fails, the way of raising itself is too slow for this computer, and then that is the next question and no longer nature or feelings.
+
 The marks of the test stay the same. No country of the test has been looked at.

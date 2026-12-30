@@ -8,9 +8,9 @@ pub const LOOKS: usize = 8;
 /// How many kilometres a place is wide. How far good and bad years go up and down.
 pub const KM: f32 = 3.0;
 pub const UPS: f32 = 0.25;
-/// Something that lives there. `had`: thousand kcal a month while there is any; `hand`: thousand kcal an hour while there is plenty; `hours`: spent on it this month by everybody; `stock`: large animals that are there, and how many there can be; `chase`: when they were last gone after, how strong those were together, and how many.
+/// Something that lives there. `had`: thousand kcal a month while there is any; `hand`: thousand kcal an hour while there is plenty; `hours`: spent on it this month by everybody; `stock`: large animals that are there, and how many there can be.
 #[derive(Clone)]
-pub struct Wild { pub kind: u8, pub had: f32, pub hand: f32, pub open: [bool; 12], pub large: bool, pub hours: f32, pub stock: (f32, f32), pub chase: (i32, f32, f32) }
+pub struct Wild { pub kind: u8, pub had: f32, pub hand: f32, pub open: [bool; 12], pub large: bool, pub hours: f32, pub stock: (f32, f32) }
 #[derive(Clone)]
 pub struct Place { pub c: Cell, pub x: f32, pub y: f32, pub wild: Vec<Wild>, pub year: f32, pub level: f32, pub used: f32, pub rest: f32, pub raw: Vec<Stuff>, pub raw_sorts: Vec<u16>, pub burns: Option<Stuff>, /// for how many moments the fire there is still fed
     pub fire: f32, pub people: Vec<u32>, pub heaps: Vec<u32>, pub fields: Vec<u32> }
@@ -33,7 +33,7 @@ impl Country {
         let places = (0..wide * wide).map(|k| {
             let (x, y) = (x0 + KM * (k % wide) as f32 + 1.0, y0 + KM * (k / wide) as f32 + 1.0); let c = n.cell(x, y); let spots: Vec<(f32, f32, Cell)> = (0..9).map(|d| { let (x, y) = (x + (d % 3) as f32 - 1.0, y + (d / 3) as f32 - 1.0); (x, y, n.cell(x, y)) }).collect();
             let wild = (0..KINDS).filter_map(|i| { let k = &n.kinds[i]; let lives: f32 = spots.iter().map(|s| n.lives(i, &s.2, s.0, s.1)).sum(); if lives < 0.1 { return None; } let open: [bool; 12] = std::array::from_fn(|m| ((m as f32 + 0.5) / 12.0 - k.ripe).rem_euclid(1.0) < k.lasts.max(1.0 / 12.0)); let months = open.iter().filter(|o| **o).count().max(1) as f32; let had = k.wild * lives / 1000.0 / months;
-                let large = k.kg > 0.0; let many = if large { had * 12.0 / (0.15 * k.kg * 0.5 * k.food.get(FEEDS) / 1000.0) } else { 0.0 }; if large && many < 1.0 { return None; } Some(Wild { kind: i as u8, had, hand: if large { 0.0 } else { k.hand / 1000.0 / (1.0 + grinds(&n, i) * k.hand / 1000.0) }, open, large, hours: 0.0, stock: (many, many), chase: (-1, 0.0, 0.0) }) }).collect();
+                let large = k.kg > 0.0; let many = if large { had * 12.0 / (0.15 * k.kg * 0.5 * k.food.get(FEEDS) / 1000.0) } else { 0.0 }; if large && many < 1.0 { return None; } Some(Wild { kind: i as u8, had, hand: if large { 0.0 } else { k.hand / 1000.0 / (1.0 + grinds(&n, i) * k.hand / 1000.0) }, open, large, hours: 0.0, stock: (many, many) }) }).collect();
             let mut raw: Vec<Stuff> = (0..28).filter(|g| spots.iter().any(|s| n.lies(*g, s.0, s.1))).map(|g| n.ground[g].stuff).collect(); raw.extend((0..KINDS).filter(|i| n.lives(*i, &c, x, y) > 0.1).map(|i| n.kinds[i].rest)); let burns = raw.iter().filter(|s| s.get(BURNS) > 3.0).max_by(|a, b| a.get(BURNS).total_cmp(&b.get(BURNS))).copied();
             Place { level: c.level * 100.0 * KM * KM, c, x, y, wild, year: 1.0, used: 0.0, rest: 160.0, raw, raw_sorts: vec![], burns, fire: 0.0, people: vec![], heaps: vec![], fields: vec![] } }).collect();
         Country { n, wide, places, harms, beasts: BEAST.1 * l.unit(), start: (wide / 2 * wide + wide / 2) as u16 }

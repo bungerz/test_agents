@@ -47,14 +47,15 @@ pub struct World {
     pub struck: Vec<(u32, u32)>, /// what grows around each camp, as it was when somebody last looked: when, and kg an hour, where, which, whether large; what looks most first
     pub sight: Vec<(i32, Vec<(f32, u16, u8, bool)>)>, /// what people will remember of this turn
     pub notes: Vec<Note>, /// who is at what right now: last turn, and in this one so far 
-    pub doing: Vec<crate::deeds::Doing>, pub joining: Vec<crate::deeds::Doing>, /// only for looking at from outside: which turn, what (0 went, 1 gave, 2 took from somebody, 3 struck, 4 died), who, whom or from where, where to or where
+    pub doing: Vec<crate::deeds::Doing>, pub joining: Vec<crate::deeds::Doing>, /// who hunts together this turn: which animals, how strong all of their arms are, how many they are
+    pub party: Vec<((u16, u8), f32, f32)>, /// only for looking at from outside: which turn, what (0 went, 1 gave, 2 took from somebody, 3 struck, 4 died), who, whom or from where, where to or where
     pub told: Option<Vec<[i32; 5]>> }
 use earth::land;
 
 impl World {
     pub fn on(land: Country, luck: u64, how: How) -> World {
         let n = land.n.clone(); let places = land.places.clone(); let stick = n.kinds[0].rest; let l = Luck(mix(n.seed, 0x11FE, luck));
-        let mut w = World { n, land, places, things: vec![], fields: vec![], p: vec![], l, t: 0, which: 0, how, count: Count::default(), sleeping: vec![], sorts: HashMap::new(), free_things: vec![], going: vec![], free_fields: vec![], stick, struck: vec![], sight: vec![], notes: vec![], doing: vec![], joining: vec![], told: None }; w.sight = vec![(-1, vec![]); w.places.len()];
+        let mut w = World { n, land, places, things: vec![], fields: vec![], p: vec![], l, t: 0, which: 0, how, count: Count::default(), sleeping: vec![], sorts: HashMap::new(), free_things: vec![], going: vec![], free_fields: vec![], stick, struck: vec![], sight: vec![], notes: vec![], doing: vec![], party: vec![], joining: vec![], told: None }; w.sight = vec![(-1, vec![]); w.places.len()];
         for k in 0..w.places.len() { let raw = w.places[k].raw.clone(); w.places[k].raw_sorts = raw.iter().map(|s| w.names(255, s, 0.0, 0.0)).collect(); } w.new_year(); w
     }
     pub fn wide(&self) -> usize { self.land.wide }

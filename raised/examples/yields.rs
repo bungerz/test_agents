@@ -1,0 +1,9 @@
+//! yields <from> <to>: how many people the land feeds, for each square kilometre, month by month, by what doesn't make ill and doesn't run away, and by large animals if only as many are taken as grow again. On Earth where nobody sows: 0.01 to 1 in all.
+use raised::{land::*, world::*}; use folk::given::NEED;
+fn main() {
+    let a: Vec<u64> = std::env::args().skip(1).map(|x| x.parse().unwrap()).collect(); let mut all = vec![];
+    for s in a[0]..=a[1] { let sort = if s >= 900_000 { Sort::Left } else { Sort::Any }; let w = World::on(Country::new(s, 5, sort), 0, How::default()); let km = 225.0; let mut m = [0f32; 12]; let mut bad = 0f32; let mut large = 0f32; let mut reach = [0f32; 12]; let near: Vec<u16> = w.near(w.land.start).collect();
+        for (c, p) in w.places.iter().enumerate() { for x in &p.wild { if x.large { large += x.had / NEED / km; continue; } for j in 0..12 { if x.open[j] { if w.land.harms[x.kind as usize] > 0.0 { bad += x.had / 12.0 / NEED / km; } else { m[j] += x.had / NEED / km; if near.contains(&(c as u16)) { reach[j] += x.had / NEED; } } } } } }
+        let mean = m.iter().sum::<f32>() / 12.0; let mut o = m; o.sort_by(f32::total_cmp); println!("{s}: people a km2 from gathering {mean:.3} (leanest month {:.3}, third leanest {:.3}), from what makes ill {bad:.3}, large animals {large:.3}, together {:.3}; people fed within reach of the camp, by month {:?}; warm {:.0}", o[0], o[2], mean + large, reach.map(|x| x.round() as i32), w.places[12].c.warm); all.push((mean, o[0], large, mean + large)); }
+    let mid = |f: &dyn Fn(&(f32, f32, f32, f32)) -> f32| { let mut v: Vec<f32> = all.iter().map(f).collect(); v.sort_by(f32::total_cmp); v[v.len() / 2] }; println!("middle country: gathering {:.3}, leanest month {:.3}, large {:.3}, together {:.3}", mid(&|x| x.0), mid(&|x| x.1), mid(&|x| x.2), mid(&|x| x.3));
+}

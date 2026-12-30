@@ -73,3 +73,12 @@ fn relief_counts_at_every_depth() {
     let mut w = World::on(Country::new(3, 5, Sort::Usual), 1, How::default()); let c = w.land.start; let a = w.grown_one(c, 300, true); let mut at = |bad: f32| { w.p[a as usize].bad = bad; w.p[a as usize].joy = 0.0; w.good(a) };
     let (well, wretched) = (at(1.0) - at(3.0), at(30.0) - at(32.0)); assert!((well - wretched).abs() < 1e-5 && well > 0.0); assert!(at(WORST) == 0.0 && at(0.0) == 1.0);
 }
+
+/// Hunting is as on Earth: somebody practised with a good edge brings something home on some 3 to 40 of 100 days alone, a beginner with bare hands hardly ever, and going together changes what each of them gets only a little. Whoever goes after the same animals at the same time is one party, whoever goes again later isn't two.
+#[test]
+fn hunting_is_as_on_earth() {
+    let mut v = vec![]; for s in 1..=60 { let mut w = World::on(Country::new(s, 5, Sort::Any), 0, How::default()); w.group(12); w.begins(); let c = w.land.start; let m = w.month_of_year(); let all: Vec<(u16, usize)> = w.near(c).flat_map(|s| (0..w.places[s as usize].wild.len()).map(move |k| (s, k))).collect(); let day = |arm: f32, many: f32| all.iter().filter(|(s, k)| { let x = &w.places[*s as usize].wild[*k]; x.large && x.open[m] }).map(|(s, k)| w.brings(*s, *k, 8.0 * w.far(*s, c), many * arm, many)).fold(0.0, f32::max); v.push((day(4.0, 1.0), day(4.0, 8.0), day(0.4, 1.0))); }
+    let mid = |k: usize| { let mut x: Vec<f32> = v.iter().map(|x| [x.0, x.1, x.2][k]).collect(); x.sort_by(f32::total_cmp); x[30] }; let (one, eight, new) = (mid(0), mid(1), mid(2)); assert!((0.03..0.4).contains(&one), "{one}"); assert!(eight > 0.4 * one && eight < 2.0 * one, "{eight} {one}"); assert!(new < 0.3 * one, "{new}");
+    let mut w = World::on(Country::new(6, 5, Sort::Usual), 1, How::default()); let c = w.land.start; let who: Vec<u32> = (0..3).map(|k| w.grown_one(c, 300, k == 0)).collect(); let (s, k) = w.near(c).find_map(|s| w.places[s as usize].wild.iter().position(|x| x.large).map(|k| (s, k as u8))).unwrap(); let x = Idea { verb: TAKE, to: To::Wild(s, k), with: None, and: None, how: 0, hours: 1.0, seen: 1.0 }; w.begins();
+    for n in [1, 1, 3] { w.acts_out(who[..n].iter().map(|i| (*i, x.clone(), 0)).collect()); assert_eq!(w.party.len(), 1); assert_eq!(w.party[0].2, n as f32); w.turn_ends(); }
+}
