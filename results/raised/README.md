@@ -266,3 +266,49 @@ The tiny room was passed again with this brain: 99 to 100 of 100 in the last qua
 3. **what is found out stays among people:** in countries that go on (1 to 20, six years, `raised/settle.py`), of the strangers who come in the third to fifth year at least 10 of 100 more are alive a year later than of those who can't see or hear what others do.
 
 If (3) comes, one life really makes the next one easier, for the first time in this project without anybody having written how. If none of the three comes, no fifth raising of this kind is started: then learning from feelings alone is too poor a teacher at this size, and that is said to the user.
+
+**What came of it, after 27.5 million turns: none of the three.**
+
+| | needed | reached |
+|---|---|---|
+| 1. Alive after a year in left-out countries, of 100 | 27 | 16 (15 million turns), 18 (27 million) |
+| 2. More left than of the same people who forget each month, of 100 | 5 | about 1 |
+| 3. More of the strangers of years three to five alive a year later than of those who can't see others, of 100 | 10 | 5 (22 against 16; those who forget: 18) |
+
+**What did come, and is new:** in countries they have never seen, people now find hunting in their own life. They bring down 7 large animals a year each in the first year and 14 to 15 afterwards, about as many as those who know everything. Those who forget each month: 4, then 6. In all raisings before it was nearly none. So finding out within a life works, and memory is what it hangs on. (Hunting was not one of the three marks, so it doesn't count as passed.)
+
+### 30 December: they let their children starve
+
+They get about as much food as people who know everything and live alone (1,136 against 1,165 thousand kcal for each year lived), and yet only half as many are left. `raised/who.py` and `raised/examples/who.rs`, countries 1 to 20, of 100 alive after a year:
+
+| | under five or carried | children | grown | thousand kcal given to others, or times |
+|---|---|---|---|---|
+| Know everything, share everything | 67 | 64 | 66 | 113 times a year |
+| Know everything, each alone | 32 | 17 | 74 | 9 |
+| Don't know, share | 28 | 25 | 19 | 92 |
+| Inborn feelings only | 11 | 15 | 13 | 38 |
+| **Raised** | **1** | **15** | **41** | **1** |
+
+The grown ones have become three times as good at living as people by inborn feelings alone. The small ones die, nearly all of them, because nobody gives them anything.
+
+**Why, measured** (`raised/examples/feeds.rs`): how much better a parent feels right after feeding their own hungry child, on a scale from 0 to 1.
+
+| A child of eight, hunger 0.8 (it dies at about 1.5) | before | now |
+|---|---|---|
+| the only hungry one | 0.114 | 0.078 |
+| another child is just as hungry | **0.0000** | 0.031 |
+| one died last month | **0.0000** | 0.033 |
+| the only one, but hunger already at 1.3 | **0.0000** | 0.023 |
+| for comparison: eating it oneself, just as hungry | 0.029 | 0.020 |
+
+So helping one's own child felt like nothing at all in just those moments when it was needed. I had written that one feels only the *strongest* suffering of others, that grief is felt instead of it, and that hunger stops getting worse at a certain point. And what one remembers of having given was only what it cost oneself. The raising learned exactly what it was taught.
+
+**This is the third time the same fault has turned up in the feelings: somewhere, relief isn't felt.** So it was not patched a third time. All feelings now follow one law:
+
+- What one feels oneself, and what one feels for others. Each can always get worse and always get better: small things as they are, large ones closer together, never quite as bad as dying.
+- The strongest suffering of others is felt most, but none is drowned by the rest. Grief stands beside it, not in its place.
+- What one remembers of a deed is all one felt, also for others.
+
+The list of feelings and their strengths are the same as before. Nothing says that one should give. A test (`all_relief_is_felt`) goes through thousands of moments of random lives and looks for any relief, one's own or of somebody close, that isn't felt. It fails with the old law.
+
+**What has to be said:** I had written that no further raising of this kind starts if none of the three marks comes. None came. The reason found is a fault of mine and not the poor teacher I had in mind, but that is easy to say afterwards. So whether there is one more raising is for the user to decide.

@@ -8,12 +8,16 @@ impl World {
     fn with_heart(&self, p: &Person, warm: f32, q: u32) -> f32 { (p.heart[0] * warm + p.heart[1] + if warm < 0.0 { 0.0 } else { p.heart[2] * (1.0 - self.p[q as usize].size).max(0.0).powi(2) }).clamp(0.0, 1.0) }
     /// How bad somebody feels, as one sees it, with one's own heart.
     pub fn looks_bad(&self, q: u32, heart: &[f32; HEARTS]) -> f32 { let p = &self.p[q as usize]; body_feels(p, heart) + heart[6] * p.alone }
-    /// What one feels of how those one knows feel: the strongest of it, for one has only one heart to feel it with. Whom one doesn't see any more, one feels as one last saw them, and that pales, whether they live or not: so going away takes no pain from anybody.
-    fn others(&self, i: u32) -> f32 { let p = &self.p[i as usize]; p.knows.iter().map(|k| { let q = &self.p[k.who as usize]; self.with(i, k) * if q.on && q.place == p.place { self.looks_bad(k.who, &p.heart) } else { k.seen } }).fold(p.grief, f32::max) }
-    /// All that somebody feels at this moment, as one number: 0 is nothing bad at all.
-    pub fn bad(&self, i: u32) -> f32 { let p = &self.p[i as usize]; body_feels(p, &p.heart) + p.heart[6] * p.alone + p.heart[10] * p.wrong + self.others(i) }
+    /// What one feels of how those one knows feel, and of having lost somebody: the strongest most of all, but none of it is ever drowned by the rest. Whom one doesn't see any more, one feels as one last saw them, and that pales, whether they live or not: so going away takes no pain from anybody.
+    pub fn others(&self, i: u32) -> f32 {
+        let p = &self.p[i as usize]; let (mut live, mut lost) = (0.0, p.grief); for k in &p.knows { let q = &self.p[k.who as usize]; let with = self.with(i, k); if !q.on { lost = lost.max(with * deep(k.seen)); } else { live += (with * if q.place == p.place { self.looks_bad(k.who, &p.heart) } else { k.seen }).powi(2); } } live.sqrt() + lost
+    }
+    /// All that somebody feels at this moment, as one number: 0 is nothing bad at all. What one feels oneself, and what one feels for others; the worst of each is as bad as dying.
+    pub fn bad(&self, i: u32) -> f32 { self.bad_if(i, self.p[i as usize].alone) }
+    /// The same, if one were so alone.
+    pub fn bad_if(&self, i: u32, alone: f32) -> f32 { let p = &self.p[i as usize]; deep(body_feels(p, &p.heart) + p.heart[6] * alone + p.heart[10] * p.wrong) + deep(self.others(i)) }
     /// How good a moment is: 1 when nothing is bad, 0 at the worst there is, and nothing for the dead. A straight line between, so that relief counts as much for the wretched as for the well.
-    pub fn good(&self, i: u32) -> f32 { let p = &self.p[i as usize]; if p.on { 1.0 - ((p.bad - p.joy - self.held(i)) / WORST).clamp(0.0, 1.0) } else { 0.0 } }
+    pub fn good(&self, i: u32) -> f32 { let p = &self.p[i as usize]; if p.on { 1.0 - (p.bad - p.joy - self.held(i)) / WORST } else { 0.0 } }
     /// Holding a small one feels good, for as long as one holds it.
     pub fn held(&self, i: u32) -> f32 { let p = &self.p[i as usize]; if self.places[p.place as usize].people.iter().any(|q| self.p[*q as usize].carried == i) { p.heart[6] * HOLDS } else { 0.0 } }
     /// How it is now for everybody, and how those look whom one sees.

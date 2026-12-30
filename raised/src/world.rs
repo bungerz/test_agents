@@ -192,7 +192,7 @@ impl World {
     /// Days shared make people close, whoever they are; days apart let it fade.
     fn days_shared(&mut self) {
         for i in 0..self.p.len() as u32 { if !self.p[i as usize].on { continue; } for k in &mut self.p[i as usize].knows { k.dear *= 1.0 - FADES / 12.0; k.came *= 1.0 - PALES; k.seen *= 1.0 - PALES; } self.p[i as usize].grief *= 1.0 - PALES;
-            let dead: f32 = self.p[i as usize].knows.iter().filter(|k| !self.p[k.who as usize].on).map(|k| self.with(i, k) * k.seen).fold(0.0, f32::max); let gone: Vec<u32> = self.p[i as usize].knows.iter().filter(|k| !self.p[k.who as usize].on).map(|k| k.who).collect(); let p = &mut self.p[i as usize]; p.grief = p.grief.max(dead); if !gone.is_empty() { p.knows.retain(|k| !gone.contains(&k.who)); }
+            let dead: f32 = self.p[i as usize].knows.iter().filter(|k| !self.p[k.who as usize].on).map(|k| self.with(i, k) * deep(k.seen)).fold(0.0, f32::max); let gone: Vec<u32> = self.p[i as usize].knows.iter().filter(|k| !self.p[k.who as usize].on).map(|k| k.who).collect(); let p = &mut self.p[i as usize]; p.grief = p.grief.max(dead); if !gone.is_empty() { p.knows.retain(|k| !gone.contains(&k.who)); }
             let there = self.places[self.p[i as usize].place as usize].people.clone(); if there.len() < 2 { continue; } let by = GROWS / 12.0 * (10.0 / there.len() as f32).min(1.0); let few = there.len() - 1 <= KNOWN; for &q in &there { if q != i && (few || self.l.chance(KNOWN as f32 / there.len() as f32) || self.knows(i, q).is_some()) { let k = self.known(i, q); k.dear += (1.0 - k.dear) * by; } } }
     }
     /// `of`: 0 a blow, 1 hunger, 2 a beast, 3 anything else. What they held falls to the ground, and whom they carried lies there.
@@ -241,7 +241,9 @@ impl World {
     pub fn grows_on(&mut self, f: u32, place: u16, ha: f32, bred: f32) { let rest = self.places[place as usize].rest; let z = &mut self.fields[f as usize]; let more = (z.sown + ha - z.ha).max(0.0); z.bred = z.bred.max(bred); z.sown += ha; z.idle = 0; z.rich = (z.rich * z.ha + rest * more) / (z.ha + more).max(1e-6); z.ha += more; self.places[place as usize].used += more; }
 }
 fn had_a_hand(hands: &mut Vec<u32>, i: u32) { hands.retain(|q| *q != i); hands.push(i); if hands.len() > HANDS { hands.remove(0); } }
+/// However bad something is, it can get worse and it can get better, and either is always felt: small things as they are, large ones closer together, never quite as bad as this times itself: dying.
+pub fn deep(x: f32) -> f32 { x / (1.0 + x / DYING) }
 /// How bad a body feels by itself: hunger, tiredness, pain and illness, cold.
-pub fn body_feels(p: &Person, heart: &[f32; HEARTS]) -> f32 { heart[4] * hurts(p.hungry, p.size).min(DYING) + heart[5] * (p.hours / DAYS / TIRED_AT).powi(2) + heart[7] * (p.hurt + if p.ill > 0.0 { ILL } else { 0.0 }) + heart[11] * COLD * p.cold * p.cold }
+pub fn body_feels(p: &Person, heart: &[f32; HEARTS]) -> f32 { heart[4] * hurts(p.hungry, p.size) + heart[5] * (p.hours / DAYS / TIRED_AT).powi(2) + heart[7] * (p.hurt + if p.ill > 0.0 { ILL } else { 0.0 }) + heart[11] * COLD * p.cold * p.cold }
 /// Months of food that a body can eat in a moment.
 pub fn belly(whole: f32) -> f32 { BELLY * NEED * whole / MOMENTS as f32 }
