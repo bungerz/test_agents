@@ -12,6 +12,9 @@ pub enum To { Mouth, Here, Thing(u32), Field(u32), Ground, Fire, Oven(u32), Pers
 pub struct Idea { pub verb: usize, pub to: To, pub with: Option<u32>, pub and: Option<u32>, pub how: u8, pub hours: f32, pub seen: f32 }
 impl To { pub fn sort(&self) -> usize { match self { To::Mouth => 0, To::Here => 1, To::Thing(_) => 2, To::Field(_) => 3, To::Ground => 4, To::Fire => 5, To::Oven(_) => 6, To::Person(_) => 7, To::Place(..) => 8, To::Wild(..) => 9, To::Raw(_) => 10 } } }
 pub fn named(deed: u8) -> String { format!("{} {}", ["go", "take", "put", "press"][deed as usize / 16], ["mouth", "down", "thing", "field", "ground", "fire", "oven", "person", "place", "wild", "raw"][deed as usize % 16]) }
+/// Somebody is at something: where, who, what, and with which sorts of things, as others see them (with an edge or not).
+#[derive(Clone, Debug)]
+pub struct Doing { pub place: u16, pub who: u32, pub what: Idea, pub with: Option<(u16, bool)>, pub and: Option<(u16, bool)> }
 fn idea(verb: usize, to: To, with: Option<u32>) -> Idea { Idea { verb, to, with, and: None, how: 0, hours: 0.1, seen: 0.0 } }
 /// A piece one picks up weighs so much; hours to look for it.
 pub const PIECE: f32 = 5.0;
@@ -56,6 +59,8 @@ impl World {
         for (k, q) in who.iter().copied().enumerate() { if let Some(x) = some(l, &mine) { let x = if l.chance(0.7) { some(l, &mine.iter().copied().filter(|x| self.things[*x as usize].kind != 255).collect::<Vec<_>>()).unwrap_or(x) } else { x }; v.push(Idea { how: l.below(2) as u8, ..idea(PUT, To::Person(q), Some(x)) }); }
             if self.small_one(q) && self.p[q as usize].carried == NONE { v.push(idea(TAKE, To::Person(q), None)); } if self.p[q as usize].carried == i { v.push(Idea { and: Some(q), ..idea(PUT, To::Here, None) }); }
             if k == 0 || k + 1 == who.len() { if let Some(x) = some(l, &self.p[q as usize].hands) { v.push(idea(TAKE, To::Thing(x), None)); } v.push(Idea { how: l.below(2) as u8, ..idea(PRESS, To::Person(q), used(l)) }); } }
+        // what others here are at right now: one could do that too
+        if self.how.sees { let at: Vec<&Doing> = self.doing.iter().filter(|y| y.place == p.place && y.who != i).collect(); if !at.is_empty() { let a = l.below(at.len()); for k in 0..at.len().min(SEES) { let y = at[(a + k) % at.len()]; if !v.iter().any(|z| self.same(z, y)) { if let Some(x) = self.joins_in(l, i, y, slot) { v.push(x); } } } } }
         // where one could go: to somebody one knows, to where people are, to what looks best, anywhere
         let mut places: Vec<(u16, u32)> = vec![]; let gone: Vec<&Known> = p.knows.iter().filter(|k| k.place != p.place && self.p[k.who as usize].on && self.apart(k.place, p.place) <= 9.0).collect(); if !gone.is_empty() { let k = gone[l.below(gone.len())]; places.push((k.place, k.who)); }
         let round: Vec<u16> = self.next(p.place).filter(|c| *c != p.place).collect(); let full: Vec<u16> = round.iter().copied().filter(|c| !self.places[*c as usize].people.is_empty()).collect(); if !full.is_empty() { places.push((full[l.below(full.len())], NONE)); } if let Some(w) = wild.iter().find(|w| w.1 != p.place && self.apart(w.1, p.place) <= 9.0) { places.push((w.1, NONE)); } places.push((round[l.below(round.len())], NONE));
@@ -68,8 +73,8 @@ impl World {
     pub fn about(&self, x: &Idea) -> Option<u32> { match x.to { To::Person(q) => Some(q), To::Place(_, q) if q != NONE => Some(q), To::Thing(t) => Some(self.holder(t)).filter(|q| *q != NONE), _ => x.and.filter(|_| x.verb == PUT && x.to == To::Here && x.with.is_none()) } }
     /// Which sort of thing a deed is done to, or with.
     pub fn sorts(&self, i: u32, x: &Idea) -> (Option<u16>, Option<u16>) { let of = |t: u32| self.things[t as usize].sort; (match x.to { To::Thing(t) | To::Oven(t) => Some(of(t)), To::Field(f) => Some(self.fields[f as usize].kind as u16), To::Wild(s, w) => Some(self.places[s as usize].wild[w as usize].kind as u16), To::Raw(r) => self.places[self.p[i as usize].place as usize].raw_sorts.get(r as usize).copied(), _ => None }, if x.verb == PUT && x.to == To::Here && x.with.is_none() { None } else { x.with.map(of) }) }
-    /// All that is to be seen of it, as numbers. What it is good for isn't among them.
-    pub fn deed_looks(&self, i: u32, x: &Idea) -> [f32; DEED] {
+    /// All that somebody sees of it when `by` does it, as numbers. What it is good for isn't among them.
+    pub fn deed_looks(&self, i: u32, by: u32, x: &Idea) -> [f32; DEED] {
         let mut v = [0.0f32; DEED]; let p = &self.p[i as usize]; v[x.verb] = 1.0; v[4 + x.to.sort()] = 1.0; let (to, with) = self.sorts(i, x); if let Some(s) = to { v[15..23].copy_from_slice(&self.land.looks(s)); } if let Some(s) = with { v[23..31].copy_from_slice(&self.land.looks(s)); }
         v[31] = match x.to { To::Wild(..) => x.seen, To::Thing(t) => self.things[t as usize].kg, To::Field(f) => self.fields[f as usize].ha, _ => 0.0 }.ln_1p(); v[32] = x.hours / (DAY * DAYS / TURNS as f32); v[34] = x.how as f32; v[35] = [match x.to { To::Thing(t) => Some(t), _ => None }, x.with].iter().flatten().any(|t| self.things[*t as usize].kind != 255) as u8 as f32;
         match x.to { To::Wild(s, w) => { v[33] = self.apart(s, p.place) / 5.0; v[36] = self.places[s as usize].wild[w as usize].large as u8 as f32; } To::Field(f) => v[37] = (self.fields[f as usize].stands > 0.0) as u8 as f32, To::Thing(t) | To::Oven(t) => { v[37] = (self.things[t as usize].edge > 0.0) as u8 as f32; v[38] = (self.things[t as usize].holds > 0.0) as u8 as f32; }
@@ -77,10 +82,23 @@ impl World {
         if let Some(y) = x.with { let y = &self.things[y as usize]; v[39] = y.kg.ln_1p(); if y.edge > 0.0 { v[58] = 1.0; } if y.holds > 0.0 { v[59] = 1.0; } }
         if let Some(q) = self.about(x) { let k = self.knows(i, q); let o = &self.p[q as usize]; let there = o.place == p.place; v[40] = o.size; v[41] = (o.woman != p.woman) as u8 as f32; if let Some(k) = k { v[42] = k.dear; v[43] = soft(k.came); v[49] = k.grew as u8 as f32; } v[46] = (o.carried == i) as u8 as f32; v[47] = self.small_one(q) as u8 as f32; v[50..54].copy_from_slice(&o.looks); v[60] = 1.0;
             if there { v[44] = soft(self.looks_bad(q, &p.heart)); v[45] = (o.ill > 0.0 || o.hurt > 0.5) as u8 as f32; v[48] = o.hands.iter().map(|x| self.things[*x as usize].kg).sum::<f32>().ln_1p() / 3.0; v[61] = o.hungry.min(2.0); } }
+        if self.how.sees { let (mut n, mut dear) = (0.0f32, 0.0f32); for q in self.at_it(by, x) { n += 1.0; dear = dear.max(self.knows(i, q).map_or(0.0, |k| k.dear)); } v[62] = n.ln_1p(); v[63] = dear; }
         v
     }
+    fn sees_of(&self, t: Option<u32>) -> Option<(u16, bool)> { t.map(|t| { let y = &self.things[t as usize]; (y.sort, y.edge > 0.0) }) }
+    /// Whether that is the same: the same deed, to the same, or with the same sort of thing.
+    fn same(&self, x: &Idea, y: &Doing) -> bool { x.verb == y.what.verb && match (x.to, y.what.to) { (To::Place(a, _), To::Place(b, _)) => a == b, (a, b) => a == b && (matches!(a, To::Wild(..) | To::Field(_) | To::Person(_) | To::Raw(_)) || self.sees_of(x.with).map(|s| s.0) == y.with.map(|s| s.0)) } }
+    /// Who else from here is at that right now.
+    pub fn at_it<'a>(&'a self, i: u32, x: &'a Idea) -> impl Iterator<Item = u32> + 'a { let c = self.p[i as usize].place; self.joining.iter().chain(self.doing.iter().filter(move |y| !self.joining.iter().any(|z| z.who == y.who))).filter(move |y| y.place == c && y.who != i && self.same(x, y)).map(|y| y.who) }
+    /// The same as somebody else is doing, for oneself: with what one has oneself. Any deed, not a certain one.
+    fn joins_in(&self, l: &mut Luck, i: u32, y: &Doing, slot: f32) -> Option<Idea> {
+        let o = &y.what; if o.to == To::Person(i) { return None; } let mine = |s: (u16, bool)| if s.1 { self.sharp(i) } else { self.in_reach(i, true, true).into_iter().find(|x| self.things[*x as usize].sort == s.0 && [i, NONE].contains(&self.holder(*x))) };
+        let mut x = Idea { how: o.how, hours: o.hours.min(slot), ..idea(o.verb, o.to, y.with.and_then(mine)) }; if y.with.is_some() && x.with.is_none() && !matches!(o.to, To::Wild(..) | To::Field(_)) { return None; } x.and = y.and.and_then(mine).filter(|t| Some(*t) != x.with);
+        if o.to == To::Here && y.with.is_none() { x.and = Some(self.places[self.p[i as usize].place as usize].people.iter().copied().find(|q| self.p[*q as usize].carried == i)?); }
+        match o.to { To::Wild(s, w) => { x.seen = self.sight[self.p[i as usize].place as usize].1.iter().find(|k| k.1 == s && k.2 == w)?.0 * rough(l); x.hours = slot; } To::Field(_) => x.hours = slot, To::Place(c, _) => x.to = To::Place(c, y.who), _ => {} } Some(x)
+    }
     /// What makes two deeds the same thing in one's memory: the deed, to and with which sort of thing, about whom, and who did it.
-    fn deed_key(&self, i: u32, x: &Idea, by: u32, to_me: bool) -> u64 { let (to, with) = self.sorts(i, x); let who = self.about(x).map_or(0, |q| q as u64 + 1); let at = if let To::Place(c, _) = x.to { c as u64 + 1 } else { 0 }; earth::luck::mix((x.verb * 16 + x.to.sort()) as u64 | (to.map_or(0, |s| s as u64 + 1)) << 8 | (with.map_or(0, |s| s as u64 + 1)) << 24 | at << 40, who, (by as u64 + 1) << 1 | to_me as u64) }
+    fn deed_key(&self, i: u32, x: &Idea, by: u32, to_me: bool) -> u64 { let (to, with) = self.sorts(i, x); let who = self.about(x).map_or(0, |q| q as u64 + 1); let at = if let To::Place(c, _) = x.to { c as u64 + 1 } else { 0 }; earth::luck::mix((x.verb * 16 + x.to.sort()) as u64 | ((self.how.sees && self.at_it(by, x).next().is_some()) as u64) << 7 | (to.map_or(0, |s| s as u64 + 1)) << 8 | (with.map_or(0, |s| s as u64 + 1)) << 24 | at << 40, who, (by as u64 + 1) << 1 | to_me as u64) }
 
     // ---- a turn ----
     /// What everybody has in mind this turn, and which of it they do and say. Everybody sees the same and then they act one after the other, whoever is quicker first.
@@ -95,11 +113,11 @@ impl World {
         match x.to { To::Thing(t) => if x.verb == TAKE { self.things[t as usize].at != At::Gone && self.place(t) == p.place } else { here(t) }, To::Oven(t) => here(t), To::Person(q) => self.p[q as usize].on && self.p[q as usize].place == p.place, To::Field(f) => self.fields[f as usize].on, _ => true }
     }
     fn does_and_minds(&mut self, i: u32, mut x: Idea) {
-        if let (PRESS, To::Thing(y)) = (x.verb, x.to) { x.hours = self.shapes(x.with, y, x.how).0.min(self.slot(i)); } let deed = (x.verb * 16 + x.to.sort()) as u8; let looks = self.deed_looks(i, &x); let key = self.deed_key(i, &x, i, false); let place = self.p[i as usize].place; let turn = self.t * TURNS as i32 + self.which as i32;
+        if let (PRESS, To::Thing(y)) = (x.verb, x.to) { x.hours = self.shapes(x.with, y, x.how).0.min(self.slot(i)); } let deed = (x.verb * 16 + x.to.sort()) as u8; let looks = self.deed_looks(i, i, &x); let key = self.deed_key(i, &x, i, false); let place = self.p[i as usize].place; let turn = self.t * TURNS as i32 + self.which as i32;
         let own = |w: &World, q: u32| { let p = &w.p[q as usize]; body_feels(p, &p.heart) + p.heart[10] * p.wrong + if w.p[q as usize].place != place || x.verb == GO { p.heart[6] * w.alone_at(q, p.place) } else { p.heart[6] * p.alone } - p.joy - w.held(q) }; let other = self.about(&x).filter(|q| *q != i && self.acts(*q) && self.p[*q as usize].place == place && x.verb != GO); let (was, had, was_q) = (own(self, i), self.holds(i), other.map(|q| own(self, q)));
         let seers: Vec<u32> = if self.how.sees { let there: Vec<u32> = self.places[place as usize].people.iter().copied().filter(|q| *q != i && Some(*q) != other && self.acts(*q)).collect(); if there.is_empty() { vec![] } else { let a = self.l.below(there.len()); (0..there.len().min(SEES)).map(|k| there[(a + k) % there.len()]).collect() } } else { vec![] };
-        let mut keys: Vec<(u32, u64, bool)> = seers.iter().map(|q| (*q, self.deed_key(i, &x, i, false) ^ 0x5EE5, false)).collect(); if let Some(q) = other { keys.push((q, self.deed_key(i, &x, i, true), true)); } let keys: Vec<(u32, u64, bool, [f32; DEED])> = keys.into_iter().map(|(q, key, to_me)| (q, key, to_me, self.deed_looks(q, &x))).collect(); // everybody sees it with their own eyes
-        self.count.deeds[x.verb] += 1.0; self.p[i as usize].hours += x.hours; self.p[i as usize].did = deed; self.does(i, &x);
+        let mut keys: Vec<(u32, u64, bool)> = seers.iter().map(|q| (*q, self.deed_key(i, &x, i, false) ^ 0x5EE5, false)).collect(); if let Some(q) = other { keys.push((q, self.deed_key(i, &x, i, true), true)); } let keys: Vec<(u32, u64, bool, [f32; DEED])> = keys.into_iter().map(|(q, key, to_me)| (q, key, to_me, self.deed_looks(q, i, &x))).collect(); // everybody sees it with their own eyes
+        self.count.deeds[x.verb] += 1.0; self.p[i as usize].hours += x.hours; self.p[i as usize].did = deed; let (with, and) = (self.sees_of(x.with), if x.to == To::Here { None } else { self.sees_of(x.and) }); self.joining.push(Doing { place, who: i, what: x.clone(), with, and }); self.does(i, &x);
         let got = self.holds(i) - had; if self.p[i as usize].on { let kind = { let (a, b) = self.sorts_key(&looks); earth::luck::mix(deed as u64, a, b) }; if self.p[i as usize].mind.done.insert(kind) { self.p[i as usize].joy += self.p[i as usize].heart[3]; } }
         // what came of it: for whoever did it as it feels, for the others as it looks
         let felt = |w: &World, q: u32, was: f32| if w.p[q as usize].on { was - own(w, q) } else { -20.0 }; let mine = felt(self, i, was); let show = |x: f32| (5.0 * x).asinh() / 2.0; let sound = self.p[i as usize].said; let sound = if sound.1 == turn { sound.0 } else { 0 };

@@ -24,7 +24,7 @@ impl Seat {
     fn looks(&mut self) {
         self.now.clear(); self.looks.clear(); self.felt.clear(); if self.over { return; } let mut l = self.w.l.clone();
         for i in 0..self.w.p.len() as u32 { if !self.w.p[i as usize].on || !self.w.acts(i) { continue; } let mut new = false; if self.w.p[i as usize].line == NONE { let Some(k) = self.line.iter().position(|q| *q == NONE) else { self.left_out += 1; continue }; self.line[k] = i; self.w.p[i as usize].line = k as u32; new = true; }
-            let v = self.w.comes_to_mind(&mut l, i); self.felt.extend(self.w.self_looks(i)); for x in &v { let d = self.w.deed_looks(i, x); self.looks.extend(d); } self.now.push((i, v, new)); }
+            let v = self.w.comes_to_mind(&mut l, i); self.felt.extend(self.w.self_looks(i)); for x in &v { let d = self.w.deed_looks(i, i, x); self.looks.extend(d); } self.now.push((i, v, new)); }
         self.w.l = l;
     }
 }

@@ -3,7 +3,7 @@ use crate::given::*;
 use std::collections::HashSet;
 
 /// So many numbers say how a deed looks (deeds.rs fills them), and so many what came of it: 0 how much worse or better it felt; 1 how much one got; 2 how often one has seen it; 3 whether one did it oneself; 4 whether it was done to one; 5 how close whoever did it is, 6 what came from them until now, 7 their size, 8 and 9 their looks.
-pub const DEED: usize = 62;
+pub const DEED: usize = 64;
 pub const CAME: usize = 10;
 #[derive(Clone)]
 pub struct Entry { pub key: u64, pub deed: [f32; DEED], pub came: [f32; CAME], pub sound: u8, pub turn: i32, pub n: f32 }

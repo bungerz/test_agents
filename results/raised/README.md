@@ -149,3 +149,23 @@ Two trials of ten and thirty minutes were thrown away; they only decided how lar
 - **Which brain is taken:** every 15 minutes the brain lives for a year in 48 left-out countries (900,000 to 900,047). The one with the most goodness lived there for each first person is the one that takes the test.
 - **The test:** one luck for each life; the measured speed gives no room for more.
 - **A medium review of the program** found twelve faults, all repaired. The three that mattered most: whoever watched somebody got the other's private feelings into their memory; picking up a small one felt good each time, so doing it again and again paid (now holding it feels good, as long as it lasts); the "forgetful" people kept a part of their memory. The feelings-only people feared a harm that taking doesn't bring here; they don't any more, so the bar for "they live" is now a bit higher.
+
+### 30 December: the raising stopped after two hours, and why
+
+After 33 million turns the brain was still getting a little better (one in five people alive after a year in left-out countries), but more and more slowly. Before spending the other eight hours I looked at what they do, on practice countries 1 to 20 only. Of 100 first people, alive after one year:
+
+| Life | Left | Food in an hour of work |
+|---|---|---|
+| Played by hand: everybody knows everything and shares | 86 | 1.59 |
+| The same, but nobody touches a large animal | **27** | 0.48 |
+| The same, but each hunts only for what they need themselves | 82 | 0.99 |
+| **The raised brain** | **22** | 0.46 |
+| Inborn feelings only | 15 | 0.46 |
+
+So the raised people already live about as well as anybody can live there without hunting. They kill no animal at all. **Hunting pays only with others, and nobody in this world could see that somebody was at it.** All of them made up their minds at the same time, and nobody could join in.
+
+**What was missing in minds, and is general:** to see what the others here are doing right now, and to be able to do the same. It holds for every deed alike: gathering, going, carrying, striking, making. One sees how many are at it and how close the dearest of them is. Whether to join in is not written anywhere. The two ways of the test in which people can't see others don't have it.
+
+**Written down before the first run:** within the first hour, and compared with the stopped raising at the same number of turns, (1) people bring down at least 5 large animals a year for each grown person (before: 0.02), and (2) clearly more are alive after a year in the left-out countries (before, after an hour: 14 of 100; needed: at least 25). If neither comes, this was not the reason, and the stopped raising goes on from where it stood.
+
+The marks of the test stay the same. No country of the test has been looked at.
