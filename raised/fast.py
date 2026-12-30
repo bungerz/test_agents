@@ -24,7 +24,7 @@ class FastHeads:
         self.what = torch.zeros(rows * KEPT, WHAT); self.sound = torch.zeros(rows * KEPT, dtype=torch.long); self.turn = torch.zeros(rows * KEPT); self.there = torch.zeros(rows * KEPT, dtype=torch.bool)
 
     @property
-    def state(self): s = np.zeros((self.rows, S), np.float32); self.lib.heads_state(self.h, p(s)); return torch.from_numpy(s)
+    def state(self): s = np.zeros((self.rows, S), np.float32); self.lib.heads_mood(self.h, p(s)); return torch.from_numpy(s)
 
     def again(self): self.lib.heads_again(self.h, p(self.flat.now()), ctypes.c_uint64(self.flat.many), p(self.flat.at))
 

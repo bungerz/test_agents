@@ -85,7 +85,7 @@ const SAYS: usize = 12;
 const HOPE1: usize = 13;
 const HOPE2: usize = 14;
 const EXPECTS: usize = 15;
-/// After the layers: sounds, the running state (two layers with what is always added), sharp, pales.
+/// After the layers: sounds, the running mood (two layers with what is always added), sharp, pales.
 pub const PLACES: usize = 2 * LAYERS + 7;
 #[derive(Clone)]
 struct Brain { l: Vec<Layer>, sound: Vec<f32>, x: Layer, h: Layer, sharp: [f32; HEADS], pales: [f32; HEADS] }
@@ -100,7 +100,7 @@ impl Brain {
     /// Things kept in mind: how to find them again (each part made as long as one), and what they say.
     fn minds(&self, n: usize, d: &[f32], came: &dyn Fn(usize, &mut [f32]), k: &mut [f32], v: &mut [f32]) -> (Vec<f32>, Vec<f32>) { self.l[KEY].goes(n, d, k); let raw = k[..n * D].to_vec(); for r in k[..n * D].chunks_exact_mut(H) { let l = 1.0 / (dot(r, r).sqrt() + NEAR0); for x in r { *x *= l; } } const W: usize = D + WHAT - DEED; let mut x = vec![0.0; n * W]; for j in 0..n { x[j * W..j * W + D].copy_from_slice(&d[j * D..(j + 1) * D]); came(j, &mut x[j * W + D..(j + 1) * W]); } self.l[WORTH].goes(n, &x, v); (raw, x) }
     fn body(&self, n: usize, x: &[f32], mid: &mut [f32], y: &mut [f32]) { self.l[BODY1].goes(n, x, mid); for v in &mut mid[..n * 96] { *v = v.max(0.0); } self.l[BODY2].goes(n, mid, y); }
-    /// The running state goes on by one turn. `keep`: r, z, n, and what the old state said for n.
+    /// The running mood goes on by one turn. `keep`: r, z, n, and what the old mood said for n.
     fn runs(&self, x: &[f32], h: &mut [f32], keep: &mut [f32]) { let mut a = [0.0; 3 * S]; let mut b = [0.0; 3 * S]; self.x.goes(1, x, &mut a); self.h.goes(1, h, &mut b); for k in 0..S { let r = 1.0 / (1.0 + e_to(-(a[k] + b[k]))); let z = 1.0 / (1.0 + e_to(-(a[S + k] + b[S + k]))); let n = bends(a[2 * S + k] + r * b[2 * S + k]); keep[k] = r; keep[S + k] = z; keep[2 * S + k] = n; keep[3 * S + k] = b[2 * S + k]; h[k] = (1.0 - z) * n + z * h[k]; } }
 }
 
@@ -110,13 +110,13 @@ struct Turn { q: Vec<f32>, a: Vec<f32>, by: [[f32; HEADS]; MOST], w: Vec<f32>, g
 impl Turn {
     fn new() -> Turn { let z = |n: usize| vec![0.0f32; n]; Turn { q: z(MOST * D), a: z(MOST * D), by: [[0.0; HEADS]; MOST], w: z(HEADS * MOST * KEPT), got: z(MOST * D), x: z(MOST * D), s: z(S + D), ma: z(2 * D), u: z(MOST * D), score: z(MOST), sp: z(S + 2 * D), mid: z(64), hope: 0.0, sx: z(S + 2 * D), says: z(SAID), log: z(KEPT), kt: z(KEPT * H), m: 0, n: 0 } }
     /// d: how the n things one could do look, the first is doing nothing. k, v: the m things in mind, and ln(1 + how long ago / 64) of each.
-    fn goes(&mut self, b: &Brain, state: &[f32], n: usize, d: &[f32], m: usize, k: &[f32], v: &[f32], log: &[f32]) {
-        self.n = n; self.m = m; b.l[ASK].goes(n, d, &mut self.q); b.l[ASKS].goes(1, state, &mut self.q[n * D..]); self.log[..m].copy_from_slice(&log[..m]); self.got[..(n + 1) * D].fill(0.0);
+    fn goes(&mut self, b: &Brain, mood: &[f32], n: usize, d: &[f32], m: usize, k: &[f32], v: &[f32], log: &[f32]) {
+        self.n = n; self.m = m; b.l[ASK].goes(n, d, &mut self.q); b.l[ASKS].goes(1, mood, &mut self.q[n * D..]); self.log[..m].copy_from_slice(&log[..m]); self.got[..(n + 1) * D].fill(0.0);
         for h in 0..HEADS { let sharp = b.sharp[h].exp(); let fades = -(1.0 + b.pales[h].exp()).ln(); for j in 0..=n { let (q, a) = (&self.q[j * D + h * H..][..H], &mut self.a[j * D + h * H..][..H]); let len = dot(q, q).sqrt(); self.by[j][h] = len; let c = sharp / (len + NEAR0); for (a, q) in a.iter_mut().zip(q) { *a = c * q; } }
             for j in 0..m { for z in 0..H { self.kt[z * KEPT + j] = k[j * D + h * H + z]; } } let w = &mut self.w[h * MOST * KEPT..][..MOST * KEPT]; for j in 0..=n { for (w, l) in w[j * KEPT..][..m].iter_mut().zip(log) { *w = fades * l; } } adds(n + 1, H, m, &self.a[h * H..], (D, 1), &self.kt, KEPT, w, KEPT);
             for j in 0..=n { let w = &mut w[j * KEPT..][..m]; let top = w.iter().copied().fold(0.0, f32::max); let mut all = (-top).exp(); for x in w.iter_mut() { *x = e_to(*x - top); } all += w.iter().sum::<f32>(); let all = 1.0 / all; for x in w { *x *= all; } } if m > 0 { adds(n + 1, m, H, w, (KEPT, 1), &v[h * H..], D, &mut self.got[h * H..], D); } }
         b.l[A].goes(n, d, &mut self.x); adds(n, D, D, &self.got, (D, 1), &b.l[B].t, D, &mut self.x, D); for x in &mut self.x[..n * D] { *x = bends(*x); }
-        self.s[..S].copy_from_slice(state); self.s[S..].copy_from_slice(&self.got[n * D..(n + 1) * D]); b.l[C].goes(1, &self.s, &mut self.ma); let (mul, more) = self.ma.split_at(D); let last = &b.l[LAST];
+        self.s[..S].copy_from_slice(mood); self.s[S..].copy_from_slice(&self.got[n * D..(n + 1) * D]); b.l[C].goes(1, &self.s, &mut self.ma); let (mul, more) = self.ma.split_at(D); let last = &b.l[LAST];
         for j in 0..n { let (x, u) = (&self.x[j * D..][..D], &mut self.u[j * D..][..D]); for z in 0..D { u[z] = bends(x[z] + more[z]); } self.score[j] = dot(u, &last.w) + last.b[0] + dot(x, mul) / (D as f32).sqrt(); } likely(&mut self.score[..n]);
         self.sp[..S + D].copy_from_slice(&self.s); let pool = &mut self.sp[S + D..]; pool.fill(0.0); for j in 0..n { add(pool, 1.0 / n as f32, &self.x[j * D..][..D]); } b.l[HOPE1].goes(1, &self.sp, &mut self.mid); for x in &mut self.mid { *x = bends(*x); } self.hope = dot(&self.mid, &b.l[HOPE2].w) + b.l[HOPE2].b[0];
     }
@@ -142,15 +142,15 @@ impl Turn {
 
 // ---------------------------------------------------------------- living
 /// What everybody has in their head right now.
-pub struct Heads { b: Brain, rows: usize, state: Vec<f32>, what: Vec<f32>, sound: Vec<u8>, turn: Vec<f32>, there: Vec<bool>, k: Vec<f32>, v: Vec<f32>, none: Vec<f32>, t: Box<Turn>, luck: earth::luck::Luck }
+pub struct Heads { b: Brain, rows: usize, mood: Vec<f32>, what: Vec<f32>, sound: Vec<u8>, turn: Vec<f32>, there: Vec<bool>, k: Vec<f32>, v: Vec<f32>, none: Vec<f32>, t: Box<Turn>, luck: earth::luck::Luck }
 impl Heads {
     fn reads(&mut self, at: &[usize]) { for at in at.chunks(256) { let n = at.len(); let mut x = vec![0.0; n * IN]; for (j, a) in at.iter().enumerate() { self.b.line(&self.what[a * WHAT..], self.sound[*a] as usize, &mut x[j * IN..]); } let (mut mid, mut d, mut k, mut v) = (vec![0.0; n * 96], vec![0.0; n * D], vec![0.0; n * D], vec![0.0; n * D]); self.b.looks(n, &x, &mut mid, &mut d); let what = &self.what; self.b.minds(n, &d, &|j, o| o.copy_from_slice(&what[at[j] * WHAT + DEED..(at[j] + 1) * WHAT]), &mut k, &mut v); for (j, a) in at.iter().enumerate() { self.k[a * D..(a + 1) * D].copy_from_slice(&k[j * D..(j + 1) * D]); self.v[a * D..(a + 1) * D].copy_from_slice(&v[j * D..(j + 1) * D]); } } }
-    fn born(&mut self, r: usize) { self.state[r * S..(r + 1) * S].fill(0.0); self.there[r * KEPT..(r + 1) * KEPT].fill(false); }
+    fn born(&mut self, r: usize) { self.mood[r * S..(r + 1) * S].fill(0.0); self.there[r * KEPT..(r + 1) * KEPT].fill(false); }
 }
 /// # Safety
 /// `p`: all numbers of the brain; `at`: PLACES of them, where each part begins.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn heads_new(rows: u64, luck: u64, p: *const f32, many: u64, at: *const u64) -> *mut Heads { let b = unsafe { Brain::new(of(p, many as usize), of(at, PLACES)) }; let r = rows as usize; let mut h = Heads { b, rows: r, state: vec![0.0; r * S], what: vec![0.0; r * KEPT * WHAT], sound: vec![0; r * KEPT], turn: vec![0.0; r * KEPT], there: vec![false; r * KEPT], k: vec![0.0; r * KEPT * D], v: vec![0.0; r * KEPT * D], none: vec![0.0; D], t: Box::new(Turn::new()), luck: earth::luck::Luck(luck) }; h.empties(); Box::into_raw(Box::new(h)) }
+pub unsafe extern "C" fn heads_new(rows: u64, luck: u64, p: *const f32, many: u64, at: *const u64) -> *mut Heads { let b = unsafe { Brain::new(of(p, many as usize), of(at, PLACES)) }; let r = rows as usize; let mut h = Heads { b, rows: r, mood: vec![0.0; r * S], what: vec![0.0; r * KEPT * WHAT], sound: vec![0; r * KEPT], turn: vec![0.0; r * KEPT], there: vec![false; r * KEPT], k: vec![0.0; r * KEPT * D], v: vec![0.0; r * KEPT * D], none: vec![0.0; D], t: Box::new(Turn::new()), luck: earth::luck::Luck(luck) }; h.empties(); Box::into_raw(Box::new(h)) }
 impl Heads { fn empties(&mut self) { let mut x = vec![0.0; IN]; self.b.line(&[0.0; DEED], 0, &mut x); let mut mid = vec![0.0; 96]; let mut d = vec![0.0; D]; self.b.looks(1, &x, &mut mid, &mut d); self.none = d; } }
 /// # Safety
 /// `h` comes from heads_new and isn't used again.
@@ -161,11 +161,11 @@ pub unsafe extern "C" fn heads_free(h: *mut Heads) { drop(unsafe { Box::from_raw
 /// As heads_new.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn heads_again(h: *mut Heads, p: *const f32, many: u64, at: *const u64) { let h = unsafe { &mut *h }; h.b = unsafe { Brain::new(of(p, many as usize), of(at, PLACES)) }; h.empties(); let all: Vec<usize> = (0..h.rows * KEPT).filter(|k| h.there[*k]).collect(); h.reads(&all); }
-/// The running state of all.
+/// The running mood of all.
 /// # Safety
 /// Room for rows times S.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn heads_state(h: *const Heads, out: *mut f32) { let h = unsafe { &*h }; unsafe { of_mut(out, h.rows * S) }.copy_from_slice(&h.state); }
+pub unsafe extern "C" fn heads_mood(h: *const Heads, out: *mut f32) { let h = unsafe { &*h }; unsafe { of_mut(out, h.rows * S) }.copy_from_slice(&h.mood); }
 /// What changed in memories.
 /// # Safety
 /// n lines of each.
@@ -179,11 +179,11 @@ pub unsafe extern "C" fn heads_learns(h: *mut Heads, n: u64, row: *const i64, sl
 pub unsafe extern "C" fn heads_decide(h: *mut Heads, n: u64, row: *const i64, new: *const u8, ideas: *const i64, turn: *const f32, felt: *const f32, looks: *const f32, sound: *const i64, peeks: u8, choice: *mut i64, said: *mut i64, lp: *mut f32, hope: *mut f32) {
     let h = unsafe { &mut *h }; let n = n as usize; if n == 0 { return; } let (row, new, ideas, turn, felt) = unsafe { (of(row, n), of(new, n), of(ideas, n), of(turn, n), of(felt, n * FELT)) }; let all = ideas.iter().sum::<i64>() as usize; let (looks, sound) = unsafe { if all == 0 { (&[][..], &[][..]) } else { (of(looks, all * DEED), of(sound, all)) } }; let (choice, said, lp, hope) = unsafe { (of_mut(choice, n), of_mut(said, n), of_mut(lp, n), of_mut(hope, n)) };
     let (mut mid, mut body) = (vec![0.0; n * 96], vec![0.0; n * D]); h.b.body(n, felt, &mut mid, &mut body); let mut z = 0; let (mut x, mut mid, mut d) = (vec![0.0; MOST * IN], vec![0.0; MOST * 96], vec![0.0; MOST * D]); let mut keep = [0.0; 4 * S]; let (mut k, mut v, mut log) = (vec![0.0; KEPT * D], vec![0.0; KEPT * D], [0.0; KEPT]);
-    for i in 0..n { let r = row[i] as usize; let c = ideas[i] as usize; let mut state = [0.0; S]; let fresh = new[i] != 0; if !fresh { state.copy_from_slice(&h.state[r * S..(r + 1) * S]); } if fresh && peeks == 0 { h.born(r); }
-        h.b.runs(&body[i * D..(i + 1) * D], &mut state, &mut keep); if peeks == 0 { h.state[r * S..(r + 1) * S].copy_from_slice(&state); }
+    for i in 0..n { let r = row[i] as usize; let c = ideas[i] as usize; let mut mood = [0.0; S]; let fresh = new[i] != 0; if !fresh { mood.copy_from_slice(&h.mood[r * S..(r + 1) * S]); } if fresh && peeks == 0 { h.born(r); }
+        h.b.runs(&body[i * D..(i + 1) * D], &mut mood, &mut keep); if peeks == 0 { h.mood[r * S..(r + 1) * S].copy_from_slice(&mood); }
         for j in 0..c { h.b.line(&looks[(z + j) * DEED..], sound[z + j] as usize, &mut x[j * IN..]); } z += c; d[..D].copy_from_slice(&h.none); h.b.looks(c, &x, &mut mid, &mut d[D..]);
         let mut m = 0; if !fresh { for a in r * KEPT..(r + 1) * KEPT { if h.there[a] { k[m * D..(m + 1) * D].copy_from_slice(&h.k[a * D..(a + 1) * D]); v[m * D..(m + 1) * D].copy_from_slice(&h.v[a * D..(a + 1) * D]); log[m] = ((turn[i] - h.turn[a]).max(0.0) / 64.0).ln_1p(); m += 1; } } }
-        h.t.goes(&h.b, &state, c + 1, &d, m, &k, &v, &log); hope[i] = h.t.hope; if peeks != 0 { continue; } let takes = |v: &[f32], mut u: f32| { for (k, x) in v.iter().enumerate() { u -= x.exp(); if u < 0.0 { return k; } } v.len() - 1 }; let u = h.luck.unit(); let a = takes(&h.t.score[..c + 1], u); h.t.speaks(&h.b, a); let u = h.luck.unit(); let s = takes(&h.t.says, u); choice[i] = a as i64; said[i] = s as i64; lp[i] = h.t.score[a] + h.t.says[s]; }
+        h.t.goes(&h.b, &mood, c + 1, &d, m, &k, &v, &log); hope[i] = h.t.hope; if peeks != 0 { continue; } let takes = |v: &[f32], mut u: f32| { for (k, x) in v.iter().enumerate() { u -= x.exp(); if u < 0.0 { return k; } } v.len() - 1 }; let u = h.luck.unit(); let a = takes(&h.t.score[..c + 1], u); h.t.speaks(&h.b, a); let u = h.luck.unit(); let s = takes(&h.t.says, u); choice[i] = a as i64; said[i] = s as i64; lp[i] = h.t.score[a] + h.t.says[s]; }
 }
 
 // ---------------------------------------------------------------- learning
@@ -202,9 +202,9 @@ pub unsafe extern "C" fn learns(l: *const Lived, some: *const i64, many: u64, p:
     let mut xn = vec![0.0; IN]; b.line(&[0.0; DEED], 0, &mut xn); let (mut mn, mut dn, mut gn) = (vec![0.0; 96], vec![0.0; D], vec![0.0; D]); b.looks(1, &xn, &mut mn, &mut dn);
     let mut place = vec![u32::MAX; l.minds as usize]; let mut w = Box::new(Turn::new()); let by = 1.0 / l.all;
     for &r in some { let r = r as usize; let v = &mine[r]; let n = v.len(); if n == 0 { continue; }
-        // the body and the running state, turn after turn
-        let mut f = vec![0.0; n * FELT]; for (k, i) in v.iter().enumerate() { f[k * FELT..(k + 1) * FELT].copy_from_slice(&felt[i * FELT..(i + 1) * FELT]); } let (mut fm, mut fb) = (vec![0.0; n * 96], vec![0.0; n * D]); b.body(n, &f, &mut fm, &mut fb); let mut before = vec![0.0; n * S]; let mut after = vec![0.0; n * S]; let mut keep = vec![0.0; n * 4 * S]; let mut state = [0.0; S]; state.copy_from_slice(&start[r * S..(r + 1) * S]);
-        for (k, i) in v.iter().enumerate() { if new[*i] != 0 { state.fill(0.0); } before[k * S..(k + 1) * S].copy_from_slice(&state); b.runs(&fb[k * D..(k + 1) * D], &mut state, &mut keep[k * 4 * S..(k + 1) * 4 * S]); after[k * S..(k + 1) * S].copy_from_slice(&state); }
+        // the body and the running mood, turn after turn
+        let mut f = vec![0.0; n * FELT]; for (k, i) in v.iter().enumerate() { f[k * FELT..(k + 1) * FELT].copy_from_slice(&felt[i * FELT..(i + 1) * FELT]); } let (mut fm, mut fb) = (vec![0.0; n * 96], vec![0.0; n * D]); b.body(n, &f, &mut fm, &mut fb); let mut before = vec![0.0; n * S]; let mut after = vec![0.0; n * S]; let mut keep = vec![0.0; n * 4 * S]; let mut mood = [0.0; S]; mood.copy_from_slice(&start[r * S..(r + 1) * S]);
+        for (k, i) in v.iter().enumerate() { if new[*i] != 0 { mood.fill(0.0); } before[k * S..(k + 1) * S].copy_from_slice(&mood); b.runs(&fb[k * D..(k + 1) * D], &mut mood, &mut keep[k * 4 * S..(k + 1) * 4 * S]); after[k * S..(k + 1) * S].copy_from_slice(&mood); }
         // all they could have done, and all they had in mind
         let of_idea: Vec<usize> = v.iter().flat_map(|i| first[*i]..first[*i + 1]).collect(); let m = of_idea.len(); let mut x = vec![0.0; m * IN]; for (k, j) in of_idea.iter().enumerate() { b.line(&looks[j * DEED..], sound[*j] as usize, &mut x[k * IN..]); } let (mut mid, mut d) = (vec![0.0; m * 96], vec![0.0; m * D]); b.looks(m, &x, &mut mid, &mut d); let mut gd = vec![0.0; m * D];
         let mut ids: Vec<usize> = vec![]; for i in v { for e in &mind[i * KEPT..(i + 1) * KEPT] { let e = *e as usize; if e > 0 && place[e] == u32::MAX { place[e] = ids.len() as u32; ids.push(e); } } } let q = ids.len(); let mut mx = vec![0.0; q * IN]; for (k, e) in ids.iter().enumerate() { b.line(&what[e * WHAT..], heard[*e] as usize, &mut mx[k * IN..]); } let (mut mm, mut md, mut mk, mut mv) = (vec![0.0; q * 96], vec![0.0; q * D], vec![0.0; q * D], vec![0.0; q * D]); b.looks(q, &mx, &mut mm, &mut md); let (raw, wx) = b.minds(q, &md, &|j, o| o.copy_from_slice(&what[ids[j] * WHAT + DEED..(ids[j] + 1) * WHAT]), &mut mk, &mut mv); let (mut gmk, mut gmv) = (vec![0.0; q * D], vec![0.0; q * D]);
