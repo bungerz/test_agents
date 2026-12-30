@@ -589,3 +589,12 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 **How did it really go on Earth?** No brain was ever shaped by how happy its owner was. It was shaped by who left children who lived.
 **One level up:** I had gone over the feelings four times and never asked who their teacher is.
 **The sign I missed:** in my table of lives played by hand, those who shared nothing felt better (0.78) than those who shared everything (0.74), though more of the sharing ones were alive. I read the row that I had hoped for.
+
+## Thirty-fourth: nobody ever began from nothing (30 December 2026)
+
+**Sign:** the seventh raising failed all its marks, and between the start and the end I had filled four gaps, one after the other.
+**Taken as given:** that a brain must begin empty to be honest; that a country is a place where people can live; that an average over twenty countries says how people do.
+**Guesses and checks:** caring is a wall (wrong, it is a slope), the season of the beginning decides (wrong), nature is deadlier than Earth (right: half of the countries can't feed the people I put there, whatever they know).
+**How did it really go on Earth?** No newborn mind ever had to find out that one eats when hungry and feeds a crying child. That is some two hundred million years older than people. And nobody lives in such numbers where the land can't carry them.
+**One level up:** I had been asking one small brain to repeat, in an hour, what animals took ages for, and to get to living together on top of it. What I want to see begins only after that.
+**The sign I missed:** "alive of 100: 64" for people who know *everything* stood in my tables for a week. I took it for the ceiling. It was an average of "nearly all" and "nearly none".

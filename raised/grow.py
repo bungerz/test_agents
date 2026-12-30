@@ -24,7 +24,9 @@ def grows(brain, lib, seeds, years, way, luck=0):
         for i, p in enumerate(c.told(k)[1]):
             t = came[k].get(i); d = died[k].get(i, 1 << 40)
             if t is not None: at, to = t, strange
-            elif p[3] >= 0: at, to = (int(p[2]) + 42) * MONTH, grew
+            elif p[3] >= 0:
+                at, to = (int(p[2]) + 42) * MONTH, grew
+                if came[k].get(int(p[3]), 0) > at: continue  # came with their mother, already big: didn't grow up here
             else: continue
             if first <= at < last and d > at: to.append(d > at + 24 * MONTH)
     c.close(); return grew, strange, count
@@ -32,4 +34,4 @@ def grows(brain, lib, seeds, years, way, luck=0):
 
 if __name__ == "__main__":
     torch.set_num_threads(int(os.environ.get("THREADS", 1))); lib, path, a, b, years, ways = sys.argv[1], sys.argv[2], *map(int, sys.argv[3:6]), sys.argv[6].split(","); brain = Brain(); brain.load_state_dict(torch.load(path)["brain"])
-    for way in ways: torch.manual_seed(0); g, s, count = grows(brain, lib, (a, b), years, way); print(json.dumps(dict(way=way, grew=len(g), alive_two_years_later=round(float(np.mean(g)), 3) if g else None, strangers=len(s), of_these=round(float(np.mean(s)), 3) if s else None, each_year_people_born_kills_gave_countries=count)), flush=True)
+    for way in ways: torch.manual_seed(0); g, s, count = grows(brain, lib, (a, b), years, way, int(os.environ.get('LUCK', 0))); print(json.dumps(dict(way=way, luck=int(os.environ.get('LUCK', 0)), grew=len(g), alive_two_years_later=round(float(np.mean(g)), 3) if g else None, strangers=len(s), of_these=round(float(np.mean(s)), 3) if s else None, each_year_people_born_kills_gave_countries=count)), flush=True)

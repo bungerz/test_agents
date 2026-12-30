@@ -377,3 +377,32 @@ The raising begins again from nothing at 30 December, 08:53 UTC, with the same t
 Nothing says what to do with a child. Checked with `raised/earns.py`: feeding a small one one carries brought 0.020 (give or take 0.014) more than was to be hoped, gathering 0.008. Among people who can't do anything yet it brings nothing, since all die anyway. So living has to be learned first.
 
 Begins again from nothing, 30 December, 09:31 UTC. The marks stand as they are, and so does the least number of turns.
+
+### Outcome at 25 million turns: none of the three
+
+| | mark | reached |
+|---|---|---|
+| 1. Of those under five, alive after a year, of 100 | 15 | **0** |
+| 2. Of all, alive after a year in left-out kinds of country, of 100 | 27 | **14.5** (13 after 7 million turns, so it stood nearly still) |
+| 3. Of those who grew up there, alive two years after they begin to act, more than of those who can't see what others do | 10 more of 100 | **1 of 43, against 0 of 43** |
+
+(The tool for the third mark first gave 65 of 100: it counted children who had come later as if they had always been there. Repaired before the judgement. The third mark was held against the country kinds of practice countries 1 to 20.)
+
+**So this way of raising is dead at this size, as was written before the run.** A brain that knows nothing at all at the beginning does not learn to live, to care and to hand on in the hours this computer can give it. Seven raisings, seven times not enough.
+
+**What the step back showed:**
+
+- *Caring is a wall that single meals don't get over.* Wrong. A mother who feeds in 10 of 100 turns has 23 of 100 small ones left, in 25 of 100 turns 42, in none 17 (`raised/examples/wall.rs`). It is a slope. One meal is only far too small beside everything else that happens to be noticed: 83 forced meals brought -0.010, give or take 0.007.
+- *It is the season in which a country begins.* Wrong. 62 to 67 of 100 in all four (`raised/examples/season.rs`).
+- *My nature is far deadlier than Earth.* Right. Even people who know everything die of hunger in the first year, 43 for 100 years lived, later mostly 11 to 14. And it isn't spread evenly. In ten of the twenty countries nearly all who know live (86 to 105 of 100), in most of the others they die whatever they know. These can't feed so many people. There, the raising could teach nothing. New people came until there were as many as at first, so it even kept such places full of starving people.
+
+**But that alone doesn't explain it.** In the ten countries where one can live (`raised/where.py`), of 100 after a year:
+
+| | all | grown |
+|---|---|---|
+| Know everything | 97 | |
+| Raised | 27 | 52 |
+| Raised, but can't see others | 31 | |
+| Inborn feelings only | 27 | 24 |
+
+The raised grown-ups live twice as well as people with inborn feelings alone. Their children do worse. The raised brain has to find out from nothing even what every animal is born with.
