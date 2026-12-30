@@ -588,4 +588,4 @@ And a "full" land here holds about two people on a square kilometre. Farmers on 
 3. Even then it doesn't pay to feed them. Right, and this is the larger one: a mother who feeds her children has five times as many left and feels no better for it, not even if she cares four times as much.
 **How did it really go on Earth?** No brain was ever shaped by how happy its owner was. It was shaped by who left children who lived.
 **One level up:** I had gone over the feelings four times and never asked who their teacher is.
-**The sign I missed:** in the very first table of lives played by hand, those who shared nothing felt better (0.78) than those who shared everything (0.74), though more of the sharing ones were alive. I read the row that I had hoped for.
+**The sign I missed:** in my table of lives played by hand, those who shared nothing felt better (0.78) than those who shared everything (0.74), though more of the sharing ones were alive. I read the row that I had hoped for.
