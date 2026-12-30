@@ -293,7 +293,7 @@ The grown ones have become three times as good at living as people by inborn fee
 
 **Why, measured** (`raised/examples/feeds.rs`): how much better a parent feels right after feeding their own hungry child, on a scale from 0 to 1.
 
-| A child of eight, hunger 0.8 (it dies at about 1.5) | before | now |
+| A child of eight, hunger 0.8 (from about there on it may die of it) | before | now |
 |---|---|---|
 | the only hungry one | 0.114 | 0.078 |
 | another child is just as hungry | **0.0000** | 0.031 |

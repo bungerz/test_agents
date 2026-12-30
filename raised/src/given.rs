@@ -14,7 +14,7 @@ pub const BELLY: f32 = 3.0;
 /// 4 hunger; 5 tiredness; 6 being alone; 7 pain and illness; 8 losing something one had a hand in, against the hunger its lack would bring; 9 how much what came from somebody changes how close they are; 10 being wronged; 11 cold
 pub const HEARTS: usize = 12;
 pub const MIDDLE: [f32; HEARTS] = [0.5, 0.05, 0.3, 0.1, 1.0, 1.0, 1.0, 1.0, 0.5, 1.0, 1.0, 1.0];
-/// How feelings add up is one law (world.rs: deep, feel.rs): what one feels oneself, and what one feels for others and for whoever is lost; each can always get worse and always get better, and never gets as bad as this.
+/// All feelings add up in one and the same way (world.rs: deep, feel.rs): what one feels oneself, and what one feels for others and for whoever is lost; each can always get worse and always get better, and never gets as bad as this.
 /// Dying of hunger feels as bad as this. The worst one can feel is to die of hunger and to watch the dearest one die of it: only there does life feel no better than none.
 pub const DYING: f32 = 20.0;
 pub const WORST: f32 = 2.0 * DYING;
